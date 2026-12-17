@@ -1,7 +1,7 @@
 import {positionAtProgress} from './inspection.mjs?v=scroll-4.2.2';
 import {stories} from './chapters.mjs?v=scroll-4.2.2';
 import {evaluateNarrative,progressFromAnchors} from './model.mjs?v=scroll-4.2.2';
-import {createNarrativeRenderer} from './renderer.mjs?v=scroll-4.2.2';
+import {createNarrativeRenderer} from './renderer.mjs?v=alpine-6.1';
 import {createExplorer} from './explore.mjs?v=scroll-4.2.2';
 import {esc} from '../render.mjs?v=scroll-4.2.2';
 /** One scroll input, one pure frame. Navigation and autoplay move the page, never mutate a chapter. */
