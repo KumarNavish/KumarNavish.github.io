@@ -1,23 +1,47 @@
-import {byId} from './content.mjs?v=scroll-4.2.2';
-import {home,detail,notFound} from './render.mjs?v=scroll-4.2.2';
-const main=document.querySelector('main');let dispose=()=>{},onHome=true,homeY=0,lastWork=null,sequence=0,currentRoute='';
+import {mountReading} from './reading.mjs';
+import {headline} from './fieldnotes.mjs';
+import {byId} from './content.mjs?v=field-5.0';
+import {home,archive,detail,notFound} from './render.mjs?v=field-5.0';
+const main=document.querySelector('main');let reading, lastOrigin='timeline';let dispose=()=>{},onHome=true,homeY=0,lastWork=null,sequence=0,currentRoute='';
 try{homeY=Number(sessionStorage.getItem('timeline-y')||0);history.scrollRestoration='manual';}catch{}
 function remember(){homeY=scrollY;try{sessionStorage.setItem('timeline-y',String(homeY));}catch{}}
-document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;if(a.dataset.work&&onHome){remember();lastWork=a.dataset.work;}if(a.hasAttribute('data-back')){e.preventDefault();location.hash='#timeline';}});
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;if(a.dataset.work&&onHome){remember();lastWork=a.dataset.work;lastOrigin=currentRoute==='archive'?'timeline':(location.hash.slice(1)||'top');}if(a.hasAttribute('data-back')){e.preventDefault();location.hash='#'+lastOrigin;}});
 window.addEventListener('pagehide',()=>{if(onHome)remember();});window.addEventListener('hashchange',()=>route());
 async function route(initial=false){
  const seq=++sequence;let hash;try{hash=decodeURIComponent(location.hash.slice(1));}catch{hash='work/invalid';}
- if(!hash.startsWith('work/')&&onHome&&currentRoute==='home'&&!initial){document.getElementById(hash||'top')?.scrollIntoView();return;}
+ const library=['timeline','now','past','frontier'].includes(hash);
+ const destination=library?'archive':'home';
+ const move=()=>{
+  if(hash==='trails'){reading?.go(1,true);return;}
+  if(hash.startsWith('project/')){
+   reading?.select(hash.slice(8));
+   const target=main.querySelector('.studies');
+   if(innerWidth<820)target?.scrollIntoView({behavior:"instant"});else main.querySelector('.folio-grid')?.scrollIntoView({behavior:"instant"});
+  }else (document.getElementById(hash||'top')||main).scrollIntoView({behavior:"instant"});
+ };
+ if(!hash.startsWith('work/')&&onHome&&currentRoute===destination&&!initial){move();return;}
  dispose();dispose=()=>{};
  if(hash.startsWith('work/')){
   onHome=false;const parts=hash.split('/'),w=byId[parts[1]],at=parts[2]==='at'&&Number.isFinite(+parts[3])?Math.max(0,Math.min(1,+parts[3])):null,chapter=parts[2]==='chapter'&&Number.isFinite(+parts[3])?Math.max(0,+parts[3]-1):null;
   main.innerHTML=w?detail(w):notFound();document.body.dataset.work=w?.id||'';document.title=w?`${w.title} — Navish Kumar`:'Work not found — Navish Kumar';window.scrollTo({top:0,behavior:'instant'});main.querySelector('h1')?.focus({preventScroll:true});currentRoute=w?.id||'invalid';if(!w)return;
+  if(lastOrigin!=='timeline')for(const a of main.querySelectorAll('[data-back]')){a.href='#'+lastOrigin;a.lastChild.textContent=' Back to my work';}
   const experience=main.querySelector('.experience');experience.className='experience scroll-experience';experience.innerHTML='<div id="demo-root"><p class="world-loading" role="status">Opening the explanation…</p></div>';
-  try{const {mountScrollNarrative}=await import('./narrative/director.mjs?v=scroll-4.2.2');if(seq!==sequence)return;const n=mountScrollNarrative(w,experience.firstElementChild,{at,chapter,startExploring:parts[2]==='explore'});dispose=()=>n.dispose();}catch(error){experience.innerHTML='<p class="world-load-error">The interactive explanation could not load. The original sources and contribution remain available below.</p>';console.error(error);}
+  try{const {mountScrollNarrative}=await import('./narrative/director.mjs?v=field-5.0');if(seq!==sequence)return;const n=mountScrollNarrative(w,experience.firstElementChild,{at,chapter,startExploring:parts[2]==='explore'});dispose=()=>n.dispose();}catch(error){experience.innerHTML='<p class="world-load-error">The interactive explanation could not load. The original sources and contribution remain available below.</p>';console.error(error);}
  }else{
-  const wasHome=onHome;onHome=true;document.body.dataset.work='';if(!initial||!main.querySelector('.journey'))main.innerHTML=home();document.title='Navish Kumar — A body of work, in motion';currentRoute='home';
-  try{const{mountJourney}=await import('./narrative/journey.mjs?v=scroll-4.2.2');if(seq!==sequence)return;dispose=mountJourney(main);}catch(error){console.error(error);}
-  requestAnimationFrame(()=>{if(seq!==sequence)return;if(!initial&&!wasHome&&hash==='timeline'){window.scrollTo({top:homeY,behavior:'instant'});if(lastWork)main.querySelector(`[data-work="${lastWork}"]`)?.focus({preventScroll:true});}else if(hash)document.getElementById(hash)?.scrollIntoView();});
+  const returning=!onHome&&lastWork&&lastOrigin===(hash||'top');
+  onHome=true;document.body.dataset.work='';currentRoute=destination;
+  if(library){
+   main.innerHTML=archive();if(!returning)move();document.title='Interactive archive · Navish Kumar';
+   try{const {mountJourney}=await import('./narrative/journey.mjs?v=field-5.0');if(seq!==sequence)return;dispose=mountJourney(main);}catch(error){console.error(error);}
+  }else{
+   if(!initial||!main.querySelector('.overture'))main.innerHTML=home();
+   document.title=headline;reading=mountReading(main);dispose=()=>{reading.dispose();reading=null;};
+  }
+  requestAnimationFrame(()=>{if(seq!==sequence)return;if(returning){
+    window.scrollTo({top:homeY,behavior:'instant'});
+    const origin=[...main.querySelectorAll('[data-work]')].find(el=>el.dataset.work===lastWork&&el.offsetWidth>0);
+    origin?.focus({preventScroll:true});
+   }else if(hash)move();else window.scrollTo({top:0,behavior:'instant'});});
  }
 }
 route(true);
