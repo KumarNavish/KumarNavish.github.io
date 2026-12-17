@@ -5,13 +5,34 @@ import {home,archive,detail,notFound} from './render.mjs?v=alpine-6.1';
 const main=document.querySelector('main');let reading, lastOrigin='timeline';let dispose=()=>{},onHome=true,homeY=0,lastWork=null,sequence=0,currentRoute='';
 try{homeY=Number(sessionStorage.getItem('timeline-y')||0);history.scrollRestoration='manual';}catch{}
 function remember(){homeY=scrollY;try{sessionStorage.setItem('timeline-y',String(homeY));}catch{}}
-document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;if(a.dataset.work&&onHome){remember();lastWork=a.dataset.work;lastOrigin=currentRoute==='archive'?'timeline':(location.hash.slice(1)||'top');}if(a.hasAttribute('data-back')){e.preventDefault();location.hash='#'+lastOrigin;}});
+document.addEventListener('click',e=>{
+ const a=e.target.closest('a[href^="#"]');
+ if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
+ if(a.classList.contains('identity')){
+  e.preventDefault();
+  // Explicit Home is a fresh start. Only a return to an essay's origin restores its position.
+  lastWork=null;
+  if(location.hash==='#top')reading?.go(0,true);
+  else location.hash='top';
+  return;
+ }
+ if(a.dataset.work&&onHome){
+  remember();
+  lastWork=a.dataset.work;
+  lastOrigin=currentRoute==='archive'?'timeline':(location.hash.slice(1)||'top');
+ }
+ if(a.hasAttribute('data-back')){
+  e.preventDefault();
+  location.hash='#'+lastOrigin;
+ }
+});
 window.addEventListener('pagehide',()=>{if(onHome)remember();});window.addEventListener('hashchange',()=>route());
 async function route(initial=false){
  const seq=++sequence;let hash;try{hash=decodeURIComponent(location.hash.slice(1));}catch{hash='work/invalid';}
  const library=['timeline','now','past','frontier'].includes(hash);
  const destination=library?'archive':'home';
  const move=()=>{
+  if(hash==='top'){reading?.go(0,true);return;}
   if(hash==='trails'){reading?.go(1,true);return;}
   if(hash.startsWith('project/')){
    reading?.select(hash.slice(8));
