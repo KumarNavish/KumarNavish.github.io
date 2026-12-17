@@ -1,35 +1,45 @@
-import {plate} from './plates.mjs';
-import {compare} from './trails.mjs';
+import {plate} from './plates.mjs?v=7';
+import {compare} from './trails.mjs?v=7';
 const gh='https://github.com/KumarNavish';
 export const headline='Navish Kumar · Machine learning at the University of Basel';
 const out='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>';
 const arrow='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>';
 const path=(label,uri)=>`<a href="${uri}" ${uri.startsWith('#work/')?'data-work="'+uri.slice(6)+'"':''}>${label} ${uri.startsWith('#')?arrow:out}</a>`;
 export function masthead(){
- return `<header class="site-header"><a href="#top" class="identity" aria-label="Navish Kumar, home"><img src="./favicon.svg" width="36" height="36" alt="">Navish Kumar</a>
+ return `<header class="site-header"><a href="#top" class="identity" aria-label="Navish Kumar, home"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none"><path d="m2 25 9-15 10 15H2Zm14-8 4-7 10 15h-9M8 15l4 2 2-2"/><circle cx="24" cy="6" r="3"/></svg>Navish Kumar</a>
  <nav aria-label="Primary navigation"><a href="#research">Research</a><a href="#papers">Papers</a>${path('GitHub',gh)}<a href="#contact">Contact</a></nav></header>`;
 }
 const routes=[
  'M528 501C561 484 545 473 595 470S604 447 635 439 648 423 677 415',
  'M528 501C579 529 578 492 628 509S689 463 725 479 759 437 804 459 831 423 864 443 948 431 965 418',
- 'M528 501C526 475 581 465 559 438S614 403 601 379 685 378 674 347 748 354 738 333 783 322 770 300 819 283 809 263 849 253 848 230'
+ 'M528 501C526 475 581 465 559 438S614 403 601 379 685 378 674 347 748 354 738 333 783 322 770 300 819 283 809 263 849 253 848 230',
+ 'M528 501C576 556 609 529 626 550S708 505 733 535 769 566 800 548 865 522 925 527'
 ];
 function landscape(){
  return `<div class="scenery" aria-hidden="true"><div class="panorama">
  <img alt="" src="./assets/alpine.webp" fetchpriority="high" width="2540" height="1349">
  <svg preserveAspectRatio="none" viewBox="0 0 1150 611" class="trails" fill="none" stroke-linejoin="round" stroke-linecap="round">
  <g stroke="#253d41" stroke-width="1.2" class="flock"><path d="M746 160q7-5 11-1 2-5 9-6M769 177q4-3 8 0 1-4 7-4M728 181q4-2 7 1 1-4 6-5"/></g>
- ${routes.map((d,i)=>`<g class="trail t${i}"><path d="${d}" stroke="#fff9e9" stroke-width="4" opacity=".87"/><path d="${d}" class="trace" stroke-width="1.95" pathLength="100" stroke="#b44320"/>
- <g transform="translate(${['677 415','965 418','848 230'][i]})"><circle r="7" fill="#b44320" stroke="#fffbee" stroke-width="2"/><circle r="2" fill="#fffbee"/>
- <g class="sign"><rect x="-29" y="-37" width="58" height="22" rx="4" fill="#fdfbf4" /><text y="-22" text-anchor="middle" fill="#132e31" font-size="12">${['Pines','Lake','Pass'][i]}</text></g></g></g>`).join('')}
+ ${routes.map((d,i)=>`<g class="trail t${i}">
+ <path d="${d}" stroke="#fff" stroke-width="5" opacity=".86"/>
+ <path d="${d}" pathLength="100" stroke="#575757" stroke-width="1.25" stroke-dasharray="2.8 5"/>
+ <path d="${d}" class="trace" stroke-width="2.8" pathLength="100" stroke="${i<2?'#175e55':'#b7471e'}"/>
+ <g class="scout"><circle r="9" fill="white" stroke="#262626" stroke-width=".85"/><circle r="4" fill="${i<2?'#175e55':'#b7471e'}"/></g>
+ ${i<2?`<g class="sign" transform="translate(${i?'965 418':'677 415'})">
+ <rect x="-63" y="-44" width="126" height="28" rx="14" fill="white" stroke="#bbb"/>
+ <text x="0" y="-25" text-anchor="middle" fill="#171717" font-size="13">${i?'Lake · 60 min':'Pines · 30 min'}</text>
+ <path class="check" d="M-4 0l3 3 5-6" fill="none" stroke="#146658" stroke-width="2"/></g>`:''}</g>`).join('')}
+ <path class="gap-line" pathLength="100" stroke="#bf4817" stroke-width="4.6" fill="none"/>
+ <g data-endpoint-box transform="translate(848 230)"><rect x="-71" y="-65" width="142" height="30" rx="15" fill="#171717"/><text data-endpoint text-anchor="middle" y="-45" font-size="14" fill="white">Pass · 34 min</text></g>
+ <g class="prediction"><circle r="8" stroke="white" fill="#b7471e" stroke-width="2.4"/><circle r="2.7" fill="white"/></g>
  <circle cx="528" cy="501" r="6" stroke="#fff9e9" stroke-width="2.5" fill="#183b3c"/>
- <g class="walker"><ellipse cx="-2" cy="0" rx="9" ry="1.7" fill="#24393c" opacity=".35"/><path d="M-1 -14L-4 -6 -9 -2 -7 -1M-1 -14L3 -8 4 -1 6 -1" stroke="#1e3235" stroke-width="3.1"/>
+ <g class="walker"><g class="figure"><ellipse cx="-2" cy="0" rx="9" ry="1.7" fill="#24393c" opacity=".35"/><path d="M-1 -14L-4 -6 -9 -2 -7 -1M-1 -14L3 -8 4 -1 6 -1" stroke="#1e3235" stroke-width="3.1"/>
  <path d="M0 -25L4 -21 3 -12 -4 -12 -4 -22Z" fill="#dd5022"/><path d="M-4 -23L-6 -23 -7 -16 -4 -15" stroke="#1b3737" stroke-width="3.2"/>
- <path d="M2 -21L5 -16 10 -18" stroke="#b73d1a" stroke-width="2.6"/><path d="M10 -19L8 -2" stroke="#183233" stroke-width="1.3"/><circle cx="1" cy="-27" r="3" fill="#1d3737"/><path d="M-2 -28Q0 -34 4 -29L6 -29" fill="#cf4726" stroke="#cf4726"/></g>
+ <path d="M2 -21L5 -16 10 -18" stroke="#b73d1a" stroke-width="2.6"/><path d="M10 -19L8 -2" stroke="#183233" stroke-width="1.3"/><circle cx="1" cy="-27" r="3" fill="#1d3737"/><path d="M-2 -28Q0 -34 4 -29L6 -29" fill="#cf4726" stroke="#cf4726"/></g></g>
  </svg></div></div>`;
 }
 function table(){
- return `<table class="walk-table"><thead><tr><th>Trail</th><th>Length</th><th>Climb</th><th>Before</th><th>After</th></tr></thead><tbody>
+ return `<table class="walk-table"><thead><tr><th>Trail</th><th>Length</th><th>Climb</th><th>Walk</th><th>Model</th></tr></thead><tbody>
  ${compare(2).map((w,j)=>`<tr><th scope="row">${w.name}</th><td>${w.km} km</td><td>${w.rise} m</td><td>${w.original} min</td><td data-time="${j}">${w.updated} min</td></tr>`).join('')}</tbody></table>`;
 }
 export function prologue(){
@@ -37,34 +47,37 @@ export function prologue(){
  ${landscape()}
  <div class="narration">
  <div class="leaf first">
- <p class="folio">PhD researcher &nbsp; · &nbsp; University of Basel</p>
- <h1 tabindex="-1">What does a<br> model <em>forget</em><br> as it learns?</h1>
+ <p class="folio">PhD researcher &nbsp;·&nbsp; University of Basel</p>
+ <h1 tabindex="-1">What does a<br> model forget<br> as it learns?</h1>
  <p class="lede">I’m Navish. I study how we can teach a model something new and still trust it with what it knew yesterday.</p>
  <div class="start"><button data-advance>Try the experiment ${arrow}</button><a href="#research">See my work ↓</a></div></div>
  <div class="leaf">
- <p class="folio">A thought experiment &nbsp; / &nbsp; 1 of 3</p><h2>Take a walk<br> in the Alps.</h2>
- <p>Imagine a model that estimates how long a walk will take. It has learned to account for both the distance and the climb.</p>
- <p>After an update, we test it on two trails it remembers. Both estimates are exactly right.</p>
+ <p class="folio">01 &nbsp; / &nbsp; Test the update</p><h2>Two walks.<br> Two perfect scores.</h2>
+ <p>Imagine a hiking app has just updated its model. Two agents check its predictions against walks you’ve recorded. Each one tests a different trail.</p>
  ${table()}
- <button data-advance>Try a steeper trail ${arrow}</button>
+ <p>Both times match. You can send one more agent. Which trail would tell you the most?</p>
+ <button data-advance>Choose a trail ${arrow}</button>
  </div>
  <div class="leaf">
- <p class="folio">A thought experiment &nbsp; / &nbsp; 2 of 3</p><h2>The pass gives<br> it away.</h2>
- <p>The pass is just as far away as the pines, but much higher. See how much earlier the updated model expects us to arrive.</p>
- ${table()}
- <p>On the first two walks the climb doubles when the distance doubles. The model can give distance too much weight and the climb too little. The two errors cancel.</p>
+ <p class="folio">02 &nbsp; / &nbsp; Direct the third agent</p><h2>Where would<br> you send it?</h2>
+ <p>Pick a route. The dot follows the model’s prediction. The hiker follows your recorded time.</p>
+ <div class="choice" role="group" aria-label="Trail for the third agent"><button data-route="meadow" aria-pressed="false">Gentle meadow</button><button data-route="pass" aria-pressed="true">Steep pass</button></div>
+ <table class="walk-table"><thead><tr><th>Trail</th><th>Length</th><th>Climb</th><th>Walk</th><th>Model</th></tr></thead><tbody><tr class="choice-row"><th scope="row">Pass</th><td>2 km</td><td>300 m</td><td>50 min</td><td>34 min</td></tr></tbody></table>
+ <div class="clock"><button data-again aria-label="Replay the walk"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg></button><input type="range" data-clock aria-label="Time along the trail" min="0" max="100" value="0"><output data-elapsed>0 min</output></div>
+ <p data-outcome aria-live="polite"></p>
  <button data-advance>Change the model ${arrow}</button>
  </div>
- <div class="leaf last"><p class="folio">A thought experiment &nbsp; / &nbsp; 3 of 3</p>
+ <div class="leaf last"><p class="folio">03 &nbsp; / &nbsp; Try your own rule</p>
  <h2>How much does<br> the climb count?</h2>
- <p>Change the cost of climbing. The model adjusts its walking pace to fit both familiar trails.</p>
+ <p>Try changing the cost of climbing. The model adjusts its pace on flat ground to keep both familiar walks right.</p>
  <label class="cost" for="change"><span>Time per 100 m climbed</span><output for="change">2 min</output></label>
  <input id="change" aria-label="Minutes per 100 metres climbed" type="range" min="0" max="20" step="1" value="2">
  <div class="readout"><span data-flat>14 min per km</span><button data-reset>Restore original rule</button></div>
  ${table()}
- <p class="implication">One steep trail tells us more than another gentle one. Which examples should a model keep to protect a skill?</p>
+ <p class="implication"><strong data-difference aria-live="polite"></strong> A steep trail can reveal what a whole collection of gentle walks might miss. That’s why I study which examples a model keeps.</p>
  <a class="into" href="#research">Follow the research ${arrow}</a></div></div>
- <div class="story-nav"><div class="playback"><button data-play-story aria-label="Play story"><svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path d="M5 3L16 10 5 17Z"/></svg><span>Play story</span></button><div class="marks">${['Introduction','The familiar trails','The steeper trail','Try the model'].map((label,j)=>`<button aria-label="${label}" data-beat="${j}"></button>`).join('')}</div><button data-prev-step aria-label="Previous scene">←</button><button data-next-step aria-label="Next scene">→</button></div><span class="scroll-hint">Scroll to follow the trail ↓</span><span class="fiction">Illustrative model · fictional trails</span></div>
+ <div class="map-key" aria-hidden="true"><i></i>Model<svg class="key-hiker" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="3" r="1.5"/><path d="m5 18 3-5 1-5 2-2 2 4 3 1M9 11l4 3 1 4M9 7l-4 2-1 3"/></svg>Hiker <span data-remaining></span></div>
+ <div class="story-nav"><div class="playback"><button data-play-story aria-label="Play story"><svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path d="M5 3L16 10 5 17Z"/></svg><span>Play story</span></button><div class="marks">${['Introduction','The familiar trails','Choose the test trail','Try the model'].map((label,j)=>`<button aria-label="${label}" data-beat="${j}"></button>`).join('')}</div><button data-prev-step aria-label="Previous scene">←</button><button data-next-step aria-label="Next scene">→</button></div><span class="scroll-hint">Scroll to follow the trail ↓</span><span class="fiction">Illustrative simulation</span></div>
  </div></section>`;
 }
 /* Public questions, with worked examples kept separate from manuscript evidence. */
