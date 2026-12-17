@@ -1,3 +1,4 @@
+import {diagram} from './diagrams.mjs';
 import {createStage,clear,metric,fmt} from './scene-kit.mjs?v=scroll-4.2.2';
 import {stories} from './chapters.mjs?v=scroll-4.2.2';
 import {gainScene,boundsScene} from './graph-scenes.mjs?v=scroll-4.2.2';
@@ -12,11 +13,11 @@ export function createNarrativeRenderer(key,host,{onSelect=()=>{},onDrag=null,co
  host.innerHTML='<div class="n-canvas-host world-viewport"></div><div class="n-scene-overlay"></div>';
  const canvasHost=host.firstElementChild,overlay=host.lastElementChild;
  if(key==='case'){canvasHost.classList.add('n-case-canvas');scene=caseScene(canvasHost);}
- else{const [background,dark]=palettes[key];try{view=createStage(canvasHost,{background,dark,camera:stories[key].cameras[0],target:stories[key].targets[0],floor:false,onPick:onSelect,onDrag});view.interactive(false);view.controls.enableDamping=false;view.setTick(null);view.pause(true);scene=factories[key](view,overlay);if(scene.picks)view.setPickables(scene.picks);}catch(e){canvasHost.innerHTML='<p class="n-graphics-fallback">3D is unavailable in this browser. The narrative and live calculations remain available below.</p>';host.dataset.graphics='unavailable';}}
+ else{const [background,dark]=palettes[key];try{view=createStage(canvasHost,{background,dark,camera:stories[key].cameras[0],target:stories[key].targets[0],floor:false,onPick:onSelect,onDrag});view.interactive(false);view.controls.enableDamping=false;view.setTick(null);view.pause(true);scene=factories[key](view,overlay);if(scene.picks)view.setPickables(scene.picks);}catch(e){view?.dispose();view=null;scene=null;canvasHost.replaceChildren();overlay.replaceChildren();host.dataset.graphics='diagram';}}
  let touchButton=null;const gestures=()=>{if(!view)return;const mobile=innerWidth<=780,canvas=canvasHost.querySelector('canvas');canvas.style.setProperty('pointer-events',free&&(!mobile||touch)?'auto':'none','important');canvas.style.setProperty('touch-action',free&&mobile&&touch?'none':'pan-y','important');if(touchButton){touchButton.hidden=!mobile||!free;touchButton.textContent=touch?'Finish moving':'Move view';touchButton.setAttribute('aria-pressed',String(touch));}};if(view){touchButton=document.createElement('button');touchButton.type='button';touchButton.dataset.touchView='';touchButton.textContent='Move view';touchButton.onclick=()=>{touch=!touch;gestures();};canvasHost.querySelector('.camera-tools').prepend(touchButton);}window.addEventListener('resize',gestures);
  const fallback=document.createElement('div');fallback.className='n-fallback-reading';fallback.hidden=!!scene;overlay.append(fallback);
  return{render(f){if(disposed)return;host.dataset.frame=JSON.stringify({progress:f.progress,index:f.index,parameters:f.parameters,reveal:f.reveal,camera:f.camera,target:f.target});host.dataset.science=JSON.stringify(f.science);host.dataset.chapter=String(f.index);host.dataset.mode=f.exploring?'explore':'guide';
-  if(scene)scene.render(f);else{fallback.innerHTML=textualFrame(f);}
+  if(scene)scene.render(f);else{canvasHost.innerHTML=diagram(f);fallback.innerHTML=textualFrame(f);}
   if(view){if(!f.exploring)view.seekCamera(f.camera,f.target);if(f.exploring!==free){free=f.exploring;touch=false;view.interactive(free);gestures();}
    // The scroll clock is the only clock: no queued or invisible scene animations.
    host.dataset.renderRevision=String(++renderRevision);view.setFrameToken(renderRevision);view.setTick(null);view.invalidate(true);

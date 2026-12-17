@@ -60,3 +60,17 @@ test('each current project has its own illustration and a legible comparison',()
    assert(scene.includes('aria-live="polite"'));
  }
 });
+
+import {diagram} from '../modules/narrative/diagrams.mjs';
+import {evaluateNarrative} from '../modules/narrative/model.mjs';
+test('all nine GPU-free diagrams follow the guide without invalid SVG values',()=>{
+ for(const {mechanism} of works.filter(w=>w.mechanism!=='case')){
+   const states=new Set();
+   for(let i=0;i<=50;i++){
+     const graphic=diagram(evaluateNarrative(mechanism,i/50));
+     assert(!/NaN|Infinity|undefined|null/.test(graphic),mechanism+' '+i);
+     states.add(graphic);
+   }
+   assert(states.size>1,mechanism);
+ }
+});
