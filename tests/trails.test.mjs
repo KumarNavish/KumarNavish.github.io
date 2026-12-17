@@ -74,3 +74,39 @@ test('all nine GPU-free diagrams follow the guide without invalid SVG values',()
    assert(states.size>1,mechanism);
  }
 });
+
+import {audit, positions} from '../modules/trails.mjs';
+test('the two agents agree on the first walks and only the pass detects a changed rule',()=>{
+ for(let cost=0;cost<=20;cost++){
+  const flat=audit(cost,'meadow'),steep=audit(cost,'pass');
+  assert.equal(flat.gap,0);
+  assert.equal(flat.updated,45);
+  assert.equal(steep.gap,2*cost-20);
+  for(const t of [steep,flat]){
+   assert(t.rows.slice(0,2).every(v=>v.original===v.updated));
+   for(let i=0;i<=100;i++){
+    const {elapsed,walker,prediction}=positions(t,i/100);
+    assert(walker<=1&&prediction<=1&&walker>=0&&prediction>=0);
+    assert(Math.abs(walker*t.original-elapsed)<1e-9);
+    assert(Math.abs(prediction*t.updated-elapsed)<1e-9);
+    if(i===100)assert.equal(Math.max(walker,prediction),1);
+   }
+  }
+ }
+ assert.throws(()=>audit(10,'unknown'),RangeError);
+});
+test('scrubbing the pass reveals sixteen minutes of unaccounted climbing',()=>{
+ const pass=audit(2);
+ assert.deepEqual(positions(pass,-1),{elapsed:0,walker:0,prediction:0});
+ assert.deepEqual(positions(pass,1),{elapsed:34,walker:.68,prediction:1});
+ assert.equal(pass.original-pass.first,16);
+ assert.deepEqual(positions(audit(10),1),{elapsed:50,walker:1,prediction:1});
+});
+test('the reader uses system type and the clock and model have independent controls',()=>{
+ const markup=home();
+ assert.equal(markup.split('class="trace"').length,5);
+ assert.equal(markup.split('data-route=').length,3);
+ assert.match(markup,/data-clock aria-label/);
+ assert.match(markup,/output for="change"/);
+ assert(!readFileSync(new URL('../fieldnotes.css',import.meta.url),'utf8').includes('@font-face'));
+});

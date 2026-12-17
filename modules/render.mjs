@@ -1,4 +1,4 @@
-import {prologue, notebook, writing} from './fieldnotes.mjs';
+import {prologue, notebook, writing} from './fieldnotes.mjs?v=7';
 import {periods,works,byId} from './content.mjs?v=alpine-6.0';
 export const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const arrow = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
