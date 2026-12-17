@@ -1,3 +1,4 @@
+import {plate} from './plates.mjs';
 import {compare} from './trails.mjs';
 const gh='https://github.com/KumarNavish';
 export const headline='Navish Kumar · Machine learning at the University of Basel';
@@ -49,9 +50,9 @@ export function prologue(){
  </div>
  <div class="leaf">
  <p class="folio">A thought experiment &nbsp; / &nbsp; 2 of 3</p><h2>The pass gives<br> it away.</h2>
- <p>The pass is just as far away as the pines, but much higher. Now the model thinks we’ll arrive early.</p>
+ <p>The pass is just as far away as the pines, but much higher. See how much earlier the updated model expects us to arrive.</p>
  ${table()}
- <p>Both familiar trails climb at the same rate. The model can put less weight on climbing and more on distance without changing either prediction.</p>
+ <p>On the first two walks the climb doubles when the distance doubles. The model can give distance too much weight and the climb too little. The two errors cancel.</p>
  <button data-advance>Change the model ${arrow}</button>
  </div>
  <div class="leaf last"><p class="folio">A thought experiment &nbsp; / &nbsp; 3 of 3</p>
@@ -75,7 +76,7 @@ const notes=[
  ['replay','Experience replay','What if the practice test is too easy?',
  'Imagine a child who can recite every answer on yesterday’s worksheet. You change the numbers and the child gets stuck. How would you have noticed if you had kept giving the same worksheet?',
  'I study when a model can fit its stored examples while losing the skill they were meant to protect. I compare the questions it practised with fresh ones that require the same reasoning.',
- 'Change the example, keep the rule','A familiar question','A new question','The answer is four. A child who memorised “four” and a child who can divide look exactly alike here.', [['Inspect the replay example','#work/experience-replay'],['Read its code',gh+'/KumarNavish.github.io/blob/master/modules/worlds/math.mjs']]],
+ 'Share the fruit equally','12 apples · 3 friends','35 pears · 5 friends','Both children say “four.” One learnt how to divide. The other remembers the answer from yesterday.', [['Inspect the replay example','#work/experience-replay'],['Read its code',gh+'/KumarNavish.github.io/blob/master/modules/worlds/math.mjs']]],
  ['influence','Learning from examples','Which example would change my answer?',
  'You can take a single old exercise into your next lesson. The hardest one might teach you something valuable, but it might have little bearing on the question you actually need to answer.',
  'I want to predict how revisiting a particular example would change a particular prediction. Knowing the direction of that change could help a learner choose what to practise before spending time on another update.',
@@ -91,7 +92,7 @@ const notes=[
  ['casepath','CasePath','Which decisions depend on a single date?',
  'A lab reports a broken camera in May. The repair shop writes June. The policy ended between those dates, so a single word could change the outcome of the claim.',
  'I work on making each finding traceable to the document behind it. In CasePath a reviewer can correct the date and follow the consequences of that correction without losing the original report.',
- 'A fictional claim','Read the claim','Add the repair report','The claim puts the accident before the end of the policy. The repair invoice is a separate piece of evidence.', [['Walk through a claim','#work/casepath'],['Source and tests',gh+'/casepath']]],
+ 'A fictional claim · two possible dates','Read the claim','Add the repair report','The claim puts the accident before the end of the policy. The repair invoice is a separate piece of evidence.', [['Walk through a claim','#work/casepath'],['Source and tests',gh+'/casepath']]],
  ['sciescape','Sciescape','What stays put when you turn around?',
  'You ask for a clearing in a bamboo forest. A path curves behind you. You turn, take a step, then look back. Is the path where you left it?',
  'I built Sciescape to examine the gap between creating a convincing view and creating a place you can revisit. The recorded scenes show what exists today. Stable movement and a guide who shares your view are the longer-term questions.',
@@ -99,19 +100,19 @@ const notes=[
  ['einstein','Einstein Lab','Can you interrupt an explanation?',
  'Halfway through a derivation you lose the thread. You want to point to one line and ask where a term came from, without starting the whole explanation again.',
  'I worked on a voice research companion that brings a source passage into the conversation. The public prototype documents a revealing failure too. It could guide a reader through marked steps, yet struggled when the reader interrupted.',
- 'An example from a maths lesson','Follow the derivation','Ask about a line','The last step is easy if you noticed which term disappeared. What if you missed it?', [['Inspect the prototype',gh+'/EinsteinLab-public'],['Read the evaluation',gh+'/EinsteinLab-public/blob/main/docs/OPUS_FINAL_REVIEW.md']]]
+ 'An example from a maths lesson','Follow the derivation','Ask about a line','“Why can you take away the three?” A reader who asks this needs to see the step the guide skipped.', [['Inspect the prototype',gh+'/EinsteinLab-public'],['Read the evaluation',gh+'/EinsteinLab-public/blob/main/docs/OPUS_FINAL_REVIEW.md']]]
 ];
 export const ids=notes.map(n=>n[0]);
 const icons=['M5 5h15M5 12h10M5 19h6m5 0h3','M3 12a9 9 0 1 0 3-7L3 9m0-6v6h6M12 7v5l4 2','M3 5l9 7 8-1M3 19l9-7m4-4 4 3-3 4','M4 5v15h16M4 20 18 6M12 6h6v6','M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 6v6l5 2','M5 3h10l4 4v14H5ZM8 11h8m-8 4h5','M2 18l5-8 4 4 5-9 6 13ZM3 21h18','M2 12h2m3-5v10m4-14v18m4-15v12m4-9v6m3-3h1'];
 const alternatives={
  forgetting:'Now the model gets it right. That changes what I would test next. I’d try several new problems in both formats before concluding that a skill was lost.',
- replay:'The answer is seven. Repeating “four” would now expose the difference between remembering the worksheet and understanding division.',
+ replay:'This time the answer is seven. A child who kept saying “four” would have passed every test we gave them yesterday.',
  influence:'The numbers in this lesson are familiar, but the operation has changed. What I need to measure is how each lesson changes the next prediction.',
  adaptation:'With a second independent direction the student can reach the target. In a real model the challenge is to identify the directions that matter.',
  time:'If you arrive for the old departure, your train has already left. Learning the new time should still leave you with the right route.',
  casepath:'The repair shop puts the accident after the policy ended. Pause the decision and check the date. The amount on the invoice is still the same.',
  sciescape:'The two trees come into view. For a guide to give directions here, it needs to know where you are looking as well as where the trees are.',
- einstein:'The guide has to pause, find the line you mean, then return to it. A fluent explanation alone tells us little about whether it can do that.'
+ einstein:'Subtracting the same amount on both sides keeps the equation balanced. A good guide can pause here, explain that move and pick up where you stopped.'
 };
 function sketch(id){
  const labels={
@@ -124,8 +125,7 @@ function sketch(id){
  };
  if(id==='adaptation')return `<svg viewBox="0 0 350 126" aria-label="The target point above the line becomes reachable inside the plane." role="img"><path class="plane" d="M30 83 98 12H320L252 83Z" fill="#d1dfd3"/><path d="M30 83H252" stroke="#2f6a59" stroke-width="2"/><path d="M73 83H195V32" stroke="#2f6a59" stroke-dasharray="4 4" fill="none"/><circle cx="73" cy="83" r="4"/><circle cx="195" cy="32" r="6" fill="#b44526"/><circle class="can" cx="195" cy="83" r="10" fill="none" stroke="#30574c" stroke-width="2"/><text x="210" y="36">Target</text><text x="54" y="107">Start</text></svg>`;
  if(id==='sciescape')return `<svg viewBox="0 0 350 126" role="img" aria-label="A fixed arrangement of trees and a curving footpath"><g class="grove"><path d="M175 68l-39 -57q39 -14 78 0Z" fill="#efb16c" opacity=".64"/></g><circle cx="175" cy="68" r="5" fill="#193e38"/><g><path d="M172 123Q109 92 172 71T162 14" fill="none" stroke="#b64b27" stroke-width="2" stroke-dasharray="3 4"/>${[[67,93],[90,67],[180,47],[118,48],[231,92],[258,80],[261,35],[183,120],[150,117]].map(([x,y])=>`<path d="M${x} ${y}l12 -25 12 25Z" fill="#437460"/>`).join('')}</g></svg>`;
- const [a,b,c,d]=labels[id];
- return `<div class="switch-label"><div><small>${a}</small><strong>${b}</strong></div><div><small>${c}</small><strong>${d}</strong></div></div>`;
+ return plate(id,labels[id]);
 }
 export function notebook(){
  return `<section class="notebook desk" id="research">

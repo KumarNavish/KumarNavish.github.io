@@ -1,7 +1,7 @@
 import {mountReading} from './reading.mjs';
 import {headline} from './fieldnotes.mjs';
-import {byId} from './content.mjs?v=field-5.0';
-import {home,archive,detail,notFound} from './render.mjs?v=field-5.0';
+import {byId} from './content.mjs?v=alpine-6.0';
+import {home,archive,detail,notFound} from './render.mjs?v=alpine-6.0';
 const main=document.querySelector('main');let reading, lastOrigin='timeline';let dispose=()=>{},onHome=true,homeY=0,lastWork=null,sequence=0,currentRoute='';
 try{homeY=Number(sessionStorage.getItem('timeline-y')||0);history.scrollRestoration='manual';}catch{}
 function remember(){homeY=scrollY;try{sessionStorage.setItem('timeline-y',String(homeY));}catch{}}
@@ -26,13 +26,13 @@ async function route(initial=false){
   main.innerHTML=w?detail(w):notFound();document.body.dataset.work=w?.id||'';document.title=w?`${w.title} — Navish Kumar`:'Work not found — Navish Kumar';window.scrollTo({top:0,behavior:'instant'});main.querySelector('h1')?.focus({preventScroll:true});currentRoute=w?.id||'invalid';if(!w)return;
   if(lastOrigin!=='timeline')for(const a of main.querySelectorAll('[data-back]')){a.href='#'+lastOrigin;a.lastChild.textContent=' Back to my work';}
   const experience=main.querySelector('.experience');experience.className='experience scroll-experience';experience.innerHTML='<div id="demo-root"><p class="world-loading" role="status">Opening the explanation…</p></div>';
-  try{const {mountScrollNarrative}=await import('./narrative/director.mjs?v=field-5.0');if(seq!==sequence)return;const n=mountScrollNarrative(w,experience.firstElementChild,{at,chapter,startExploring:parts[2]==='explore'});dispose=()=>n.dispose();}catch(error){experience.innerHTML='<p class="world-load-error">The interactive explanation could not load. The original sources and contribution remain available below.</p>';console.error(error);}
+  try{const {mountScrollNarrative}=await import('./narrative/director.mjs?v=alpine-6.0');if(seq!==sequence)return;const n=mountScrollNarrative(w,experience.firstElementChild,{at,chapter,startExploring:parts[2]==='explore'});dispose=()=>n.dispose();}catch(error){experience.innerHTML='<p class="world-load-error">The interactive explanation could not load. The original sources and contribution remain available below.</p>';console.error(error);}
  }else{
   const returning=!onHome&&lastWork&&lastOrigin===(hash||'top');
   onHome=true;document.body.dataset.work='';currentRoute=destination;
   if(library){
    main.innerHTML=archive();if(!returning)move();document.title='Interactive archive · Navish Kumar';
-   try{const {mountJourney}=await import('./narrative/journey.mjs?v=field-5.0');if(seq!==sequence)return;dispose=mountJourney(main);}catch(error){console.error(error);}
+   try{const {mountJourney}=await import('./narrative/journey.mjs?v=alpine-6.0');if(seq!==sequence)return;dispose=mountJourney(main);}catch(error){console.error(error);}
   }else{
    if(!initial||!main.querySelector('.overture'))main.innerHTML=home();
    document.title=headline;reading=mountReading(main);dispose=()=>{reading.dispose();reading=null;};

@@ -37,3 +37,26 @@ test('published HTML contains the complete reading view and local art',()=>{
     assert.ok(readFileSync(new URL('../'+file,import.meta.url)).length>0);
   }
 });
+
+import {archive, detail} from '../modules/render.mjs';
+import {works} from '../modules/content.mjs';
+test('each archived essay has a question, a worked example, an evidence section and a return path',()=>{
+ const volume=archive();
+ for(const w of works){
+   assert.ok(volume.includes('data-work="'+w.id+'"'));
+   const html=detail(w);
+   assert.match(html,/<h1 tabindex="-1">[^<]+<\/h1>/);
+   assert.match(html,/class="lead">[^<]+<\/p>/);
+   assert.match(html,/id="demo-root"/);
+   assert.match(html,/Evidence and limits/);
+   assert.match(html,/data-back/);
+   assert(!html.includes('undefined'));
+ }
+});
+test('each current project has its own illustration and a legible comparison',()=>{
+ for(const id of ids){
+   const scene=home().split('data-study="'+id+'"')[1].split('</article>')[0].split('class="scene"')[1];
+   assert(scene.includes('<svg viewBox="0 0 350 126"'));
+   assert(scene.includes('aria-live="polite"'));
+ }
+});
