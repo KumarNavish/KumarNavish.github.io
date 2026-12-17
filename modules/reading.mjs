@@ -1,4 +1,5 @@
-import {compare} from './trails.mjs';
+import {animateWalk} from './agents.mjs?v=7';
+import {compare} from './trails.mjs?v=7';
 
 export function mountReading(main){
  const signaler = new AbortController(),signal=signaler.signal;
@@ -6,14 +7,14 @@ export function mountReading(main){
  const panels=[...frame.querySelectorAll('.leaf')],marks=[...frame.querySelectorAll('[data-beat]')];
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
  const play=frame.querySelector('[data-play-story]'),range=frame.querySelector('#change');
- const trail=frame.querySelector('.t2 .trace'),walker=frame.querySelector('.walker'),length=trail.getTotalLength();
+ const walk=animateWalk(frame,reduce,signal);
  let timer=0,render=0,step=-1,manual=0;
- const compact=()=>innerHeight<740||innerWidth<820||innerHeight<=innerWidth*.40||reduce.matches;
+ const compact=()=>getComputedStyle(frame).position!=='sticky';
  const stride=()=>Math.max(400,(section.offsetHeight-frame.offsetHeight)/3);
  const paused=()=>{clearInterval(timer);timer=0;play.setAttribute('aria-label','Play story');play.querySelector('span').textContent='Play story';};
  function show(i){
   if(i===step)return;
-  step=i;frame.dataset.step=i;
+  step=i;frame.dataset.step=i;walk.enter(i);
   panels.forEach((p,j)=>{p.inert=i!==j;p.setAttribute('aria-hidden',i!==j);marks[j].setAttribute('aria-current',i===j?'step':'false');});
   frame.querySelector('[data-prev-step]').disabled=i===0;
   frame.querySelector('[data-next-step]').setAttribute('aria-label',i===3?'Continue to research':'Next scene');
@@ -25,10 +26,6 @@ export function mountReading(main){
   const p=screen?manual:Math.max(0,Math.min(3,(height-section.getBoundingClientRect().top)/stride()));
   if(!screen)manual=Math.round(p);
   show(Math.round(p));
-  const along=Math.max(0,Math.min(1,(p-1.25)/1.07));
-  const point=trail.getPointAtLength((.075+.89*along)*length);
-  walker.setAttribute('transform','translate('+point.x+' '+point.y+')');
-  frame.style.setProperty('--trace',String(100-100*along));
   frame.style.setProperty('--zoom',reduce.matches?1:1+p*.022);
   if(timer && (section.getBoundingClientRect().bottom<height||section.getBoundingClientRect().top>innerHeight))paused();
  }
@@ -42,8 +39,8 @@ export function mountReading(main){
    if(focus){const heading=panels[manual].querySelector('h1,h2');heading.tabIndex=-1;heading.focus({preventScroll:true});}
  }
  function calculate(){
-  const cost=+range.value;
-  frame.querySelector('output').textContent=cost+' min';
+  const cost=+range.value;walk.adjust();
+  frame.querySelector('.last output').textContent=cost+' min';
   frame.querySelector('[data-flat]').textContent=(15-cost/2)+' min per km';
   const result=compare(cost);
   range.setAttribute('aria-valuetext',cost+' minutes per 100 metres climbed. Pass prediction '+result[2].updated+' minutes');
@@ -63,6 +60,7 @@ export function mountReading(main){
    timer=setInterval(()=>go(step+1),9500);return;
   }
   paused();
+  if(button.matches('[data-route],[data-again]'))return;
   if(button.hasAttribute('data-reset')){range.value=10;calculate();return;}
   go(button.hasAttribute('data-beat')? +button.dataset.beat:step+(button.hasAttribute('data-prev-step')?-1:1),button.hasAttribute('data-advance'));
  },{signal});

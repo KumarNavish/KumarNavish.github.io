@@ -30,7 +30,7 @@ c++ -std=c++17 -O3 scripts/art/ridge.cpp -o "$art/ridge"
 (cd "$art" && ./ridge && magick base.ppm -resize 2540x -quality 85 alpine.webp)
 ```
 
-The browser uses the pre-rendered image and locally hosted Fraunces and DM Sans. Their font licences are in [assets](assets).
+The interface uses the reader’s system typeface. The illustration is pre-rendered. The two simulated checks on the familiar trails run together. The reader then sends the third agent to the meadow or the pass. In [the animation](modules/agents.mjs), each marker travels at a constant rate along the drawn path. The clock stops at the earlier arrival. The model and the walker coincide exactly when their times agree. Everything runs locally. No external agent is called.
 
 ## Interactive archive
 
