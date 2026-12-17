@@ -1,6 +1,12 @@
-# Navish Kumar — Scroll-authored scientific worlds
+# Navish Kumar · Continual learning at the University of Basel
 
-One canonical **Past → Now → Frontier** timeline, ten living previews, and ten reversible scientific narratives. Scrolling—not a timer—is the default explanation. Each argument ends in an explorer operating on the same scientific model.
+[Try the alpine experiment](https://kumarnavish.github.io/#trails) · [Current work](https://kumarnavish.github.io/#research) · [Papers](https://kumarnavish.github.io/#papers) · [Interactive archive](https://kumarnavish.github.io/#timeline)
+
+A model estimates walking time from distance and ascent. On the first two trails, every kilometre comes with the same climb. A model can give both answers perfectly while ignoring ascent altogether. Take a steeper route and the difference becomes visible.
+
+The [calculation](modules/trails.mjs) is short enough to check by hand. The slider changes the cost of climbing while keeping the two familiar estimates fixed. The numbers and trails are fictional. They illustrate why choosing what to test matters when measuring forgetting.
+
+[Read the project notes](modules/fieldnotes.mjs) for the eight questions and prototypes on the front page. Each is linked to a worked example, public project record or publication. The [archive](modules/content.mjs) keeps the longer explanations and their evidence together.
 
 ## Run
 
@@ -14,7 +20,19 @@ python scripts/scroll_acceptance.py --url http://127.0.0.1:8765 --out /tmp/scrol
 
 This is a static site. Node is required for tests and the HTML generator, not delivery. There is no model API, paid backend, database, analytics or runtime CDN. Three.js 0.180.0 is vendored with its license. Nine scientific viewports use WebGL 2; CasePath uses a persistent document workspace. Without WebGL, the same narrative retains its calculated reading view. Without JavaScript, the generated timeline and original-source links remain readable.
 
-## Narrative architecture
+## How the landscape is made
+
+The [renderer](scripts/art/ridge.cpp) samples layers of ridged terrain, estimates surface normals for snow and rock, and grows trees along the silhouettes. The foreground paths, waymarks and hiker are drawn separately in SVG. To generate a new landscape in a scratch directory with a C++17 compiler and ImageMagick, run the following from the root of the repository.
+
+```sh
+art=$(mktemp -d)
+c++ -std=c++17 -O3 scripts/art/ridge.cpp -o "$art/ridge"
+(cd "$art" && ./ridge && magick base.ppm -resize 2540x -quality 85 alpine.webp)
+```
+
+The browser uses the pre-rendered image and locally hosted Fraunces and DM Sans. Their font licences are in [assets](assets).
+
+## Interactive archive
 
 `modules/content.mjs` remains the canonical record of role, contribution, evidence, status, sources and intellectual connections. Published results, active research, replications and conceptual interfaces are not conflated.
 

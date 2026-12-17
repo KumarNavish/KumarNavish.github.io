@@ -14,14 +14,14 @@ export const works = [
   fullTitle:'Interaction dynamics between hate and counter users on Twitter',
   question:'What disappears when we count posts instead of conversations?',
   summary:'Look at who replies to whom—not just how much each group posts.',
-  role:'Co-author; accompanying analysis notebooks are in my repository.',
+  role:'Co-author. I studied how conversations differ between groups.',
   contribution:'Joint empirical study of lexical, linguistic and psycholinguistic characteristics of users in tweet–reply conversations.',
   demonstrated:'The research analyses paired interactions. The fictional network here explains that unit of analysis; its counts are not findings from the paper.',
   application:'Two groups can produce the same volume of posts while participating in very different conversations.',
   limitation:'Descriptive interaction patterns do not establish that counterspeech causes a change in another person’s beliefs or behaviour. No real users or posts appear in this demo.',
   mechanism:'interaction', predecessor:[], successors:['spectral-bounds'], currentExperiment:null,
   nextQuestion:'Which structure is lost when a system is reduced to an aggregate?',
-  sources:[paper('Published paper','https://doi.org/10.1145/3371158.3371172','Publication record; no numerical paper results are reproduced here.'),code('Analysis notebooks','https://github.com/KumarNavish/Twitter-Hate-and-counter-speakers','Repository README describes the lexical, linguistic and psycholinguistic analysis.')],
+  sources:[paper('Published paper','https://doi.org/10.1145/3371158.3371172','Publication record; no numerical paper results are reproduced here.')],
   guide:guide(['Count the posts','Both fictional groups contribute eight messages. A total alone cannot show the interaction pattern.'],['Reveal the pairs','Follow the arrows. Replies can concentrate on one account even when the group totals match.'],['Change the pattern','Redistribute the same eight replies across four accounts. The aggregate stays unchanged.'],['Keep the distinction','Pair-level observation makes the difference visible. It does not by itself establish a causal effect.'])
  },
  { id:'spectral-bounds', period:'past', year:'2021', status:'Published · Linear Algebra and its Applications', title:'Extremal spectral bounds',
@@ -35,7 +35,7 @@ export const works = [
   limitation:'The example uses four vertices and ±1 gains. Exhaustive search is feasible here, not a general scalable repair algorithm. The displayed Rayleigh bound is a basic illustration, not the paper’s full family of bounds.',
   mechanism:'bounds', predecessor:['interaction-dynamics'], successors:['gain-graphs'], currentExperiment:null,
   nextQuestion:'How can graph structure be compared independently of vertex degree?',
-  sources:[paper('Paper and publication record','https://arxiv.org/abs/2102.07560','Abstract and gain-Laplacian definition; published DOI 10.1016/j.laa.2021.05.009.'),code('Accompanying experiments','https://github.com/KumarNavish/gain-extremal-bounds','Original linked experiment repository; this browser calculation is separate.')],
+  sources:[paper('Paper and publication record','https://arxiv.org/abs/2102.07560','Abstract and gain-Laplacian definition; published DOI 10.1016/j.laa.2021.05.009.')],
   guide:guide(['A consistent network','A plus edge asks its endpoints to agree; a minus edge asks them to oppose. All-plus is consistent.'],['Introduce a conflict','Flip an edge. A cycle can now ask for an impossible combination of agreements.'],['Measure the repair','The eigenvalue supplies a lower bound. Exhaustive enumeration gives the actual minimum number of edges to remove in this tiny graph.'],['Repair, then recheck','Remove the conflicting edges. The remaining graph is balanced and its smallest Laplacian eigenvalue returns to zero.'])
  },
  { id:'gain-graphs', period:'past', year:'2022', status:'Published · American Journal of Combinatorics', title:'Normalized gain Laplacians',
@@ -63,10 +63,10 @@ export const works = [
   limitation:'The hexagons are not geographic H3 cells. The times do not justify a real fleet decision; payload, routing, weather and operating constraints are omitted.',
   mechanism:'urban', predecessor:['interaction-dynamics'], successors:['spatial-world'], currentExperiment:null,
   nextQuestion:'How should intelligent systems retain the context of the physical world?',
-  sources:[paper('Workshop paper','https://arxiv.org/abs/2301.12887','Abstract: two datasets, H3 cells, OpenStreetMap context and initial service-time modelling.'),code('Green Last Mile','https://github.com/KumarNavish/green-last-mile','Related spatial-modelling project linked from the previous portfolio.')],
+  sources:[paper('Workshop paper','https://arxiv.org/abs/2301.12887','Abstract: two datasets, H3 cells, OpenStreetMap context and initial service-time modelling.')],
   guide:guide(['One delivery','Begin with the same parcel and route length. Transport time alone is not the whole task.'],['Enter a dense street','Parking search and the walk from a parked vehicle change the service time.'],['Change the neighbourhood','Select another hexagon. The balance changes because the local context changes.'],['Keep the components','Compare travel, parking and walking separately before making an operational judgement.'])
  },
- { id:'natural-gradient', period:'past', year:'2025', status:'Preprint', title:'Natural-gradient guarantees',
+ { id:'natural-gradient', period:'past', year:'2025', status:'Published · TMLR', title:'Natural-gradient guarantees',
   fullTitle:'Optimization Guarantees for Square-Root Natural-Gradient Variational Inference',
   question:'When does a fast way to learn also come with a convergence guarantee?',
   summary:'Fit a distribution, not just a point—and expose the update geometry.',
@@ -77,7 +77,7 @@ export const works = [
   limitation:'This diagonal quadratic example implements Algorithm 1 with exact derivatives; surface height represents probability density. It is not a replay of the paper’s experiments, and its error curve is not evidence of a universal speed advantage.',
   mechanism:'natural', predecessor:['gain-graphs'], successors:['experience-replay'], currentExperiment:null,
   nextQuestion:'What happens when one learning update must also preserve earlier capabilities?',
-  sources:[paper('Preprint','https://arxiv.org/abs/2507.07853','Author list and scope.'),paper('Algorithm 1 and assumptions','https://arxiv.org/html/2507.07853v1#S3.SS4','Square-root update; Sections 4–5 contain conditions and convergence results.')],
+  sources:[paper('TMLR · May 2025','https://openreview.net/pdf/3da75e8a611992da2d33233fc5bfa44e66728d85.pdf','Journal version, including the assumptions and experiments.'),paper('arXiv','https://arxiv.org/abs/2507.07853','Authors and accessible full text.'),paper('Algorithm 1 and assumptions','https://arxiv.org/html/2507.07853v1#S3.SS4','Square-root update; Sections 4–5 contain conditions and convergence results.')],
   guide:guide(['An uncertain estimate','The jade surface is the Gaussian approximation. Gold contours show the target posterior in this analytic example.'],['Update mean and shape','Take a square-root natural-gradient step. The mean and covariance change together.'],['Follow the actual error','Run more steps. The plotted KL divergence is computed from the two Gaussian distributions, not a scripted curve.'],['Separate example from theorem','The example illustrates the update. The paper’s contribution is a convergence analysis under stated assumptions.'])
  },
  { id:'experience-replay', period:'now', year:'2026', status:'Active research', title:'Experience Replay',
@@ -86,13 +86,13 @@ export const works = [
   summary:'Learn something new. Lose an old skill. Choose the missing correction.',
   role:'Research with Aurelien Lucchi; replay viewed through constrained correction matching.',
   contribution:'Investigating which corrections a finite memory buffer can express, and how to measure the mismatch that remains.',
-  demonstrated:'The browser computes a three-parameter quadratic learning example and a projection onto selected memory directions. The current manuscript record could not be independently retrieved during this update; no unpublished performance or acceptance claim is made here.',
+  demonstrated:'The browser computes a three-parameter quadratic learning example and a projection onto selected memory directions. The projection is exact in this small example.',
   application:'A system that learns after deployment must choose useful memories, not merely retain a large archive.',
   limitation:'The toy tasks are partly incompatible. Reducing old-task error can increase new-task error. Matching a correction does not prove that real-world forgetting is solved.',
   mechanism:'replay', predecessor:['natural-gradient'], successors:['rank-feasibility','tic-lm'],
   currentExperiment:'The live example asks whether the selected memories span the desired correction. It is not a reported research experiment.',
   nextQuestion:'When is the needed repair outside the adaptation space itself?',
-  sources:[paper('Linked manuscript record','https://openreview.net/forum?id=4z7il66fFb','Link preserved from the prior site. Current contents and review status were not independently retrieved.')],
+  sources:[code('Inspect the worked example','https://github.com/KumarNavish/KumarNavish.github.io/blob/master/modules/worlds/math.mjs','The small example used on this page. The research is ongoing.')],
   guide:guide(['Learn two old skills','The model predicts 1 for each earlier skill. Its shared parameters are (1, 1).'],['Learn a new task','The new target asks their sum to be 4. Moving to (2, 2) fits it—but damages both earlier skills.'],['Replay an incomplete memory','Remembering only skill A can correct only the first parameter. Skill B’s missing correction remains visible.'],['Add the missing memory','Include both skills. The desired correction becomes expressible, but preserving the old tasks still costs some fit on the new task.'])
  },
  { id:'rank-feasibility', period:'now', year:'2026', status:'Active research', title:'Rank Feasibility',
@@ -103,11 +103,11 @@ export const works = [
   contribution:'Investigating whether an adaptation space can express a required correction before treating the failure as an optimization problem.',
   demonstrated:'The demo solves a three-dimensional minimum-norm repair under explicit linear inequalities and rank-indexed subspaces. This standard constrained example explains the question; it is not a novelty claim or a complete model of LoRA training.',
   application:'More optimization cannot make a rank-one matrix express three independent correction directions.',
-  limitation:'Real task constraints need not require a unique full matrix. Feasibility in a nonlinear model and the cost of preserving current learning need separate evidence. Manuscript contents and current review status were not independently retrieved.',
+  limitation:'Real task constraints need not require a unique full matrix. Feasibility in a nonlinear model and the cost of preserving current learning need separate evidence.',
   mechanism:'rank', predecessor:['experience-replay'], successors:['tic-lm'],
   currentExperiment:'An exactly solved, rank-indexed three-constraint repair problem with a separate quadratic change budget.',
   nextQuestion:'Which repairs remain relevant as the task itself changes over time?',
-  sources:[paper('Linked manuscript record','https://openreview.net/forum?id=CwmHHYCbjK','Link preserved from the prior site; no current acceptance or experimental-result claim.')],
+  sources:[code('Inspect the worked example','https://github.com/KumarNavish/KumarNavish.github.io/blob/master/modules/worlds/math.mjs','The small example used on this page. The research is ongoing.')],
   guide:guide(['Three changes are needed','The target repair has three independent directions. Each bar is one singular value.'],['Restrict the adapter','Rank one can express only one of those directions. The remaining matrix error cannot be trained away within that rank limit.'],['Expand the available rank','Rank three can express this entire repair. Expressibility is now satisfied.'],['Check the other cost','The complete repair also changes the current task. Increase or tighten its cost budget: possible does not automatically mean acceptable.'])
  },
  { id:'tic-lm', period:'now', year:'2026', status:'Replication / ongoing investigation', title:'TiC-LM replication',
@@ -142,7 +142,7 @@ export const works = [
  },
  { id:'spatial-world', period:'frontier', year:'Frontier', status:'Working interface prototype · research direction', title:'GenAI × spatial computing',
   fullTitle:'Language as persistent, inspectable world state',
-  question:'What if a sentence changed your world instead of generating another picture?',
+  question:'Can you move a microscope without changing the rest of the room?',
   summary:'Create a laboratory. Move one object. Keep the rest of the world.',
   role:'Exploring persistent spatial interfaces and situated systems.',
   contribution:'A local prototype with 3D coordinates, object identity, direct manipulation, revision history, explicit relations and deterministic path planning.',
@@ -157,4 +157,4 @@ export const works = [
  }
 ];
 export const byId = Object.fromEntries(works.map(work=>[work.id,work]));
-export const checkedAt = '2026-09-13';
+export const checkedAt = '2026-12-17';
