@@ -33,7 +33,9 @@ function skip(){
  target.focus({preventScroll:true});target.scrollIntoView({behavior:'instant'});
 }
 // #chapter/<slug> is a current line of work: it lands on its entry under Research.
+const aliases={now:'y2026',past:'y2025',frontier:'',timeline:''};
 function land(hash){
+ if(hash in aliases)hash=aliases[hash];
  const [kind,id]=hash.split('/');
  const target=kind==='chapter'?document.getElementById(chapter(id)?.slug)||document.getElementById('research'):!hash||hash==='top'?null:document.getElementById(hash)||main;
  if(!target){window.scrollTo({top:0,behavior:'instant'});return;}
@@ -96,8 +98,7 @@ async function route(initial=false){
  if(next==='index'){
   main.innerHTML=index();
   describe('All work · Navish Kumar','Papers, current work, systems and earlier questions by Navish Kumar, newest first.','timeline',null);
-  if(!returning)landing={now:'y2026',past:'y2025'}[hash]||(hash==='timeline'||hash==='frontier'?'':hash);
-  if(!returning&&!landing)main.querySelector('h1')?.focus({preventScroll:true});
+  if(!returning&&!aliases[hash])main.querySelector('h1')?.focus({preventScroll:true});
  }else{
   if(!initial||!main.querySelector('#opening'))main.innerHTML=home();
   describe(headline,meta.description,'',null);
