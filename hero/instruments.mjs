@@ -409,6 +409,9 @@ export function mountInstrument(figure){
     on(el,'pointerdown',e=>{
       if(id!==null||e.button!==0||!e.isPrimary)return
       quiet()
+      // Capturing a touch can leave :focus-visible on the moved dot. Keep
+      // keyboard focus, but never let its outline read as a charted star.
+      stage.classList.add('ni-pointing')
       if(handler.start(local(e),e)===false)return
       e.preventDefault()
       id=e.pointerId
@@ -467,13 +470,13 @@ export function mountInstrument(figure){
   const observer=new IntersectionObserver(entries=>{
     ratio=entries.at(-1).intersectionRatio
     visible=ratio>0
-    if(!visible&&hinted)pulse.remove()
     draw()
   },{threshold:[0,.01,.4]})
   const resize=new ResizeObserver(draw)
   resize.observe(stage)
   observer.observe(stage)
   on(document,'visibilitychange',draw)
+  on(document,'keydown',()=>stage.classList.remove('ni-pointing'))
   on(stage,'keydown',quiet)
   const ready=Promise.all([img.decode().catch(()=>{}),document.fonts.ready]).then(draw)
   return {ready,dispose(){

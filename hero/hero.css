@@ -203,3 +203,4 @@ figure[data-figure] figcaption {
 @container instrument (max-width:420px){
   .ni-live output {font-size:.8125rem;letter-spacing:-.012em}
 }
+.ni-stage.ni-pointing button:focus-visible {outline:none}
