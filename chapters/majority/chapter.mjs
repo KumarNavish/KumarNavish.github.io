@@ -32,7 +32,7 @@ function geometry({rows,wins,score},positions){
 }
 export function mountChapter(section){
   const ui=stage(section,{
-    slug:'reliable-majority',
+    slug:'majority',
     description:'Slide the three bars. Each voter is correct on sixty of a hundred cases. A pillar marks a case where at least two are correct.',
     controls:'<span class="sk-hidden">'+cells.map(i=>rangeInput('Slide voter '+(i+1),0,99,0)).join('')+
       '</span><button type="button">Show worst</button>',

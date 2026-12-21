@@ -7,11 +7,11 @@ import {rng} from './reference/random.mjs';
 import * as memoryRef from './reference/silent-memory.mjs';
 import * as driftRef from './reference/signed-drift.mjs';
 import * as cacheRef from './reference/sparse-cache.mjs';
-import * as majorityRef from './reference/reliable-majority.mjs';
+import * as majorityRef from './reference/majority.mjs';
 import * as memory from '../chapters/silent-memory/model.mjs';
 import * as drift from '../chapters/signed-drift/model.mjs';
 import * as cache from '../chapters/sparse-cache/model.mjs';
-import * as votes from '../chapters/reliable-majority/model.mjs';
+import * as votes from '../chapters/majority/model.mjs';
 
 const close=(a,b,tol=1e-12,what='')=>assert.ok(Math.abs(a-b)<=tol,`${what} ${a} differs from ${b}`);
 
@@ -140,7 +140,7 @@ test('sparse cache: the second number pins both stored temperatures, narrows the
  }
 });
 
-// ---- How many votes must change before a majority can be trusted? ----
+// ---- Is a majority better than its voters? ----
 // Three voters on 100 cases, each slid to an integer offset 0..99. Every configuration is checked.
 test('majority: every reachable configuration keeps each voter at 60%, and the majority is a recount of the drawn bars',()=>{
  const bars=[0,1,2].map(i=>Array.from({length:100},(_,x)=>{

@@ -75,11 +75,11 @@ main{display:block}
 #earlier .questions a{padding:13px 0;font-size:clamp(18px,1.6vw,21px);line-height:1.3}
 @media(min-width:721px){
  .chapter{padding-block:3.3svh}
- #chapter-reliable-majority>h2{font-size:clamp(32px,3.05vw,48px);max-width:94%}
- #chapter-reliable-majority .sk-foot{margin-top:16px}
+ #chapter-majority>h2{font-size:clamp(32px,3.05vw,48px);max-width:94%}
+ #chapter-majority .sk-foot{margin-top:16px}
 }
 @media(max-width:720px){.chapter>h2{margin-bottom:4svh}@media(scripting:enabled){.chapter:not(:has([data-chapter-state=failed])){min-height:95svh}}}
-@media(max-width:365px){#chapter-reliable-majority{padding-block:20px}#chapter-reliable-majority>h2{font-size:28px;margin-bottom:16px}}
+@media(max-width:365px){#chapter-majority{padding-block:20px}#chapter-majority>h2{font-size:28px;margin-bottom:16px}}
 
 .paper{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:0 16px;padding:20px 0}
 .year,.meta{font-size:var(--small);color:var(--ink-2);line-height:1.5}

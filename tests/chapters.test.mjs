@@ -9,12 +9,12 @@ const html=readFileSync(new URL('index.html',root),'utf8');
 const app=readFileSync(new URL('modules/app.mjs',root),'utf8');
 
 test('four chapters, one per current line, each a single question, all published',()=>{
- assert.deepEqual(chapters.map(c=>c.slug),['silent-memory','signed-drift','sparse-cache','reliable-majority']);
+ assert.deepEqual(chapters.map(c=>c.slug),['silent-memory','signed-drift','sparse-cache','majority']);
  assert.deepEqual(chapters.map(c=>c.question),[
   'Why does a remembered example stop teaching?',
   'When does new data move an old class the wrong way?',
   'How much of a distribution does one number remember?',
-  'How many votes must change before a majority can be trusted?'
+  'Is a majority better than its voters?'
  ]);
  assert.ok(chapters.every(c=>c.published));
  assert.equal(embargo,'Under review. Details on publication.');

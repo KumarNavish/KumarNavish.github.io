@@ -26,7 +26,7 @@ body{margin:0;background:#f3eee4}.clean [data-beat],.clean .at-note{visibility:h
 <article class="demo" id="silent-memory"><section data-chapter="silent-memory"><h1 data-chapter-heading>Why does a remembered example stop teaching?</h1></section></article>
 <article class="demo" id="signed-drift"><section data-chapter="signed-drift"><h1 data-chapter-heading>When does new data move an old class the wrong way?</h1></section></article>
 <article class="demo" id="sparse-cache"><section data-chapter="sparse-cache"><h1 data-chapter-heading>How much of a distribution does one number remember?</h1></section></article>
-<article class="demo" id="reliable-majority"><section data-chapter="reliable-majority"><h1 data-chapter-heading>How many votes must change before a majority can be trusted?</h1></section></article>
+<article class="demo" id="majority"><section data-chapter="majority"><h1 data-chapter-heading>Is a majority better than its voters?</h1></section></article>
 </main>
 <script type="module">
 import {mountHero} from '../hero/hero.mjs'
@@ -39,7 +39,7 @@ const modules={
   'silent-memory':()=>import('./silent-memory/chapter.mjs'),
   'signed-drift':()=>import('./signed-drift/chapter.mjs'),
   'sparse-cache':()=>import('./sparse-cache/chapter.mjs'),
-  'reliable-majority':()=>import('./reliable-majority/chapter.mjs')
+  'majority':()=>import('./majority/chapter.mjs')
 }
 const near=new IntersectionObserver(entries=>{
   for(const {target,isIntersecting} of entries){

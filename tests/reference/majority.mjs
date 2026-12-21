@@ -1,4 +1,4 @@
-// Reference mathematics for "How many votes must change before a majority can be trusted?"
+// Reference mathematics for "Is a majority better than its voters?"
 // K voters each answer an item with a valid label or "invalid". The panel outputs the label that
 // at least m voters give (m = floor(K/2) + 1 for strict majority; invalid never wins) and abstains
 // otherwise. Each voter j on item i has a law p[i][j][a] over labels a = 0..A-1 (valid) and A (invalid).

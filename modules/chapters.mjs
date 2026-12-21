@@ -6,7 +6,7 @@ export const chapters=[
  {slug:'silent-memory',question:'Why does a remembered example stop teaching?',published:true},
  {slug:'signed-drift',question:'When does new data move an old class the wrong way?',published:true},
  {slug:'sparse-cache',question:'How much of a distribution does one number remember?',published:true},
- {slug:'reliable-majority',question:'How many votes must change before a majority can be trusted?',published:true}
+ {slug:'majority',question:'Is a majority better than its voters?',published:true}
 ];
 export const chapter=slug=>chapters.find(c=>c.slug===slug);
 export const embargo='Under review. Details on publication.';

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {rng} from './reference/random.mjs';
-import * as V from './reference/reliable-majority.mjs';
+import * as V from './reference/majority.mjs';
 
 const close=(a,b,tol=1e-7)=>assert.ok(Math.abs(a-b)<=tol*(1+Math.abs(a)+Math.abs(b)),`${a} vs ${b}`);
 const law=(r,O,peak=2)=>{const w=Array.from({length:O},()=>r.uniform(0,1)**peak),s=w.reduce((a,b)=>a+b,0);return w.map(x=>x/s);};

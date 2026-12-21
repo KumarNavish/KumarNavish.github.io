@@ -43,15 +43,15 @@
 .sk-silent-memory .sk-formula{margin-top:28px}
 .sk .sk-tools input{width:100%}
 .sk:has(input:focus-visible) .sk-thumb{stroke:var(--cool);stroke-width:4px}
-.sk-reliable-majority .sk-tools button{color:var(--cool);text-decoration:underline;text-underline-offset:5px}
-.sk-reliable-majority .sk-formula{width:fit-content;position:relative;padding-bottom:18px}
+.sk-majority .sk-tools button{color:var(--cool);text-decoration:underline;text-underline-offset:5px}
+.sk-majority .sk-formula{width:fit-content;position:relative;padding-bottom:18px}
 .sk .sk-meter{position:absolute;bottom:2px;left:7%;right:7%;height:2px;background:var(--fine)}
 .sk .sk-meter:before{content:'';position:absolute;left:var(--share);top:50%;transform:translate(-50%,-50%);width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 30% 24%,#b6dcf1,var(--dark) 54%)}
 .sk[data-row="0"] .sk-row-0,.sk[data-row="1"] .sk-row-1,.sk[data-row="2"] .sk-row-2{outline:2px solid var(--cool);outline-offset:5px}
 .sk-signed-drift .sk-tools{min-height:0;margin:0 auto 20px}
 .sk-signed-drift:has(input:focus-visible) .sk-thumb{fill:none}
 @media(max-width:365px){
- .sk-reliable-majority .sk-tools{margin:0 0 8px}
- .sk-reliable-majority .sk-foot{margin:12px auto 0}
+ .sk-majority .sk-tools{margin:0 0 8px}
+ .sk-majority .sk-foot{margin:12px auto 0}
  .sk .sk-line{font-size:22px}
 }

@@ -130,13 +130,13 @@ async function chapterChecks(width,height){
   // Each range changes the sentence (or, for the majority, the score it reports).
   for(const [k,range] of (await host(page,c.slug).locator('input[type=range]').all()).entries()){
    const name=await range.getAttribute('aria-label');
-   if(c.slug==='reliable-majority'&&k===0){await host(page,c.slug).getByRole('button').click();await page.waitForTimeout(1100);}
+   if(c.slug==='majority'&&k===0){await host(page,c.slug).getByRole('button').click();await page.waitForTimeout(1100);}
    const s0=await sentence(page,c.slug),v0=await range.getAttribute('aria-valuetext');
    await range.focus();
    let changed=false;
    for(const key of ['End','Home','ArrowRight','PageUp']){await page.keyboard.press(key);await page.waitForTimeout(60);if(await sentence(page,c.slug)!==s0){changed=true;break;}}
    const v1=await range.getAttribute('aria-valuetext');
-   check(`${label}: the ${name} range ${c.slug==='reliable-majority'&&k?'changes the score it reports':'changes the sentence'}`,(c.slug==='reliable-majority'&&k?v1!==v0:changed)&&v1!==v0,`${s0} / ${v0} → ${v1}`);
+   check(`${label}: the ${name} range ${c.slug==='majority'&&k?'changes the score it reports':'changes the sentence'}`,(c.slug==='majority'&&k?v1!==v0:changed)&&v1!==v0,`${s0} / ${v0} → ${v1}`);
   }
   // Each switch or button changes what the chapter says, and changes it again on a second press.
   for(const button of await host(page,c.slug).locator('button').all()){
@@ -382,7 +382,7 @@ for(const [width,height] of [[1440,900],[390,844]]){
    check(`${size} ${label}: chapter ${c.slug} mounts and draws`,(await states(still))[c.slug]==='live'&&await host(still,c.slug).locator('svg.sk-desk g *').count()>0);
   }
   if(options.reducedMotion){
-   const slug=published.find(c=>c.slug==='reliable-majority')?.slug;
+   const slug=published.find(c=>c.slug==='majority')?.slug;
    if(slug){
     await approach(still,slug);
     const s0=await sentence(still,slug),f0=(await counters(still)).frames;

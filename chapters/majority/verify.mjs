@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {twoOfThree} from '../../tests/reference/reliable-majority.mjs'
+import {twoOfThree} from '../../tests/reference/majority.mjs'
 import {majority,worst,best,correct,runs} from './model.mjs'
 
 test('each voter keeps sixty successes, including through both seams',()=>{
