@@ -52,9 +52,12 @@ test('memory: the pull of an example is at most √2 (1 − p_y), and at loss 0.
  const z=[Math.log(Math.exp(-loss)),Math.log(-Math.expm1(-loss)),-800];close(M.norm(M.logitGradient(z,0)),b.upper,1e-12);
 });
 
-test('class means: weights −1/4 and 5/4 for pairs at 0 and 1, ridge 1/4, class at 2; a unit move of the first moves the class down a quarter',()=>{
- const w=byId['signed-drift'],{weights}=D.arrowWeights([[0],[1]],[.5,.5],.25,[2]);
- close(weights[0],-1/4);close(weights[1],5/4);says(w,'−1/4 and 5/4');says(w,'ridge 1/4');
+test('class means: pairs at 0 and 1, class at 2: weights −1 and 2 with no ridge (the figure), −1/4 and 5/4 with ridge 1/4',()=>{
+ const w=byId['signed-drift'];
+ const free=D.arrowWeights([[0],[1]],[.5,.5],0,[2]).weights;close(free[0],-1);close(free[1],2);says(w,'no ridge the weights are −1 and 2');
+ close(D.ridgeDisplacement([[0],[1]],[[1],[0]],[.5,.5],1e-15,[2])[0],-1,1e-9);says(w,'moves down by one');
+ const {weights}=D.arrowWeights([[0],[1]],[.5,.5],.25,[2]);
+ close(weights[0],-1/4);close(weights[1],5/4);says(w,'−1/4 and 5/4');says(w,'ridge of 1/4');
  close(D.ridgeDisplacement([[0],[1]],[[1],[0]],[.5,.5],.25,[2])[0],-1/4);says(w,'down by a quarter');
  // The displayed weights: l_i = p_i (1 + u_iᵀ H⁻¹ (q − x̄)) sum to one, equal p_i at the centre, and some turn
  // negative far enough out in any direction the inputs vary.
@@ -68,13 +71,14 @@ test('class means: weights −1/4 and 5/4 for pairs at 0 and 1, ridge 1/4, class
  }
 });
 
-test('truncated distribution: keep 0.5 and 0.3, 0.2 over ten tail tokens: 20% at the stored temperature, 26% to 53% at twice it',()=>{
- const w=byId['sparse-cache'],head=[.5,.3],m=.2,d=10,h=Math.min(...head),share=(tail,a)=>S.temper([...head,...tail],a).slice(head.length).reduce((x,y)=>x+y,0);
- const even=S.uniformTail(m,d),packed=S.packedTail(m,h,d);
- close(share(even,1),.2);close(share(packed,1),.2);says(w,'20%');
+test('truncated distribution: the figure’s sky, 0.35, 0.30 and 0.05 kept, 0.30 over 600 tail tokens: exactly 30%, then 49.61% to 90.78% at twice the temperature',()=>{
+ const w=byId['sparse-cache'],head=[.35,.30,.05],m=.30,d=600,h=Math.min(...head),share=(tail,a)=>S.temper([...head,...tail],a).slice(head.length).reduce((x,y)=>x+y,0);
+ const even=S.uniformTail(m,d),packed=S.packedTail(m,h,d),p2=x=>(100*x).toFixed(2)+'%';
+ assert.equal(packed.filter(x=>x>0).length,6);
+ close(share(even,1),.3);close(share(packed,1),.3);says(w,'exactly 30%');
  const a=1/2,hi=share(even,a),lo=share(packed,a),b=S.oneMassBounds(m,h,d,a),Sa=S.powerSum(head,a);
  close(hi,S.massFrom(Sa,b.high));close(lo,S.massFrom(Sa,b.low));
- says(w,`${pct(hi)} if the 0.2 was spread evenly`);says(w,`${pct(lo)} if it sat on one token`);
+ says(w,`${p2(hi)} if the 0.30 was spread evenly`);says(w,`${p2(lo)} if it sat on six tokens at the cap`);
  // Every tail with these totals lands between the two.
  const r=rng(53);
  for(let k=0;k<3000;k++){const raw=Array.from({length:d},()=>r.next()**3),t=raw.reduce((x,y)=>x+y,0),tail=raw.map(x=>x*m/t);if(Math.max(...tail)>h)continue;const s=share(tail,a);assert.ok(s>=lo-1e-12&&s<=hi+1e-12);}

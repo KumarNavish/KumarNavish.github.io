@@ -82,6 +82,8 @@ main{display:block}
 .ledger{list-style:none;margin:0;padding:0}
 .ledger-entry,.ledger-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px clamp(28px,4vw,64px);align-items:start}
 .ledger-entry{position:relative;padding:clamp(24px,2.6vw,34px) 0;border-bottom:1px solid var(--rule)}
+/* What is kept sets the first row; a longer “Why?” beside it grows the second, so the figure never moves. */
+.ledger-entry:has(>figure[data-figure]){grid-template-rows:auto 1fr}
 .tag{font-size:13px;line-height:1.5;color:var(--ink-2);margin-bottom:4px}
 .kept h4,.keeps-title{font:400 clamp(21px,1.85vw,26px)/1.22 var(--display-font);letter-spacing:-.012em;text-wrap:balance}
 .ledger-entry:not(.plain) .kept h4::before,.ledger-pair .keeps-title::before{content:'';display:inline-block;width:7px;height:7px;margin:0 .45em .2em 0;border-radius:50%;background:var(--pin);vertical-align:middle}
@@ -98,6 +100,10 @@ main{display:block}
 .ledger-entry .lost{grid-column:2;grid-row:1/span 2}
 /* The figure fills the space under what is kept, so an entry is no taller than its text needs. */
 .ledger-entry figure[data-figure]{grid-column:1;grid-row:2;position:relative;z-index:1;width:100%;margin-top:6px;font-size:13px}
+/* A live instrument's caption changes length with its state: reserve its longest (two lines and the readout)
+   so the figure keeps one height. Its transparent controls stay inside the plate. */
+figure[data-figure=pointers].ni-live>figcaption{min-height:calc(3lh + .54em)}
+figure.ni-live .ni-stage{overflow-x:clip}
 .built{list-style:none;margin:0;padding:0}
 .built li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:2px clamp(28px,4vw,64px);padding:14px 0;border-bottom:1px solid var(--rule)}
 .built a{font:400 19px/1.3 var(--display-font)}
@@ -206,6 +212,7 @@ body:not([data-view=home]) .site-footer{border-top:1px solid var(--rule);margin-
  .back{padding:0 0 18px}
  .ledger-entry,.ledger-pair,.built li{grid-template-columns:minmax(0,1fr)}
  .ledger-entry .lost,.ledger-entry figure[data-figure]{grid-column:1;grid-row:auto}
+ .ledger-entry:has(>figure[data-figure]){grid-template-rows:none}
  .lost{margin-top:4px}
  .identity{font-size:19px}
  .site-header nav{gap:20px}

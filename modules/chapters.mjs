@@ -39,7 +39,7 @@ export const chapters=[
   why:{
    reason:`A ridge estimate of the class’s move gives each stored pair a weight ${$(li)}, where ${$(sub(v('u'),v('i')))} is the pair’s offset from their centre ${$(bar(v('x')))} and ${$(v('H'))} their spread plus the ridge. The offsets average to zero, so the weights always sum to one, and at the centre they are the pairs’ own, all positive. They change linearly as the class ${$(v('q'))} moves away, so far enough out in any direction the pairs vary, one turns negative and the class is pushed against that pair’s move.`,
    math:display(li,o('='),pi_,paren(n(1),o('+'),subsup(v('u'),v('i'),T),inv(v('H')),paren(v('q'),o('−'),bar(v('x'))))),
-   example:'Two pairs at 0 and 1, weighted equally, ridge 1/4, the class at 2: the weights are −1/4 and 5/4. If the pair at 0 moves up by one, the estimate moves the class down by a quarter.'},
+   example:'Two pairs at 0 and 1, weighted equally, the class at 2: with no ridge the weights are −1 and 2, as in the figure, so if the pair at 0 moves up by one the class moves down by one. A ridge of 1/4 shrinks them to −1/4 and 5/4, and the class moves down by a quarter.'},
   cv:'A stored class mean carried across a feature update is a signed combination of the moves of the stored pairs, so away from them an old class can be moved the wrong way.',
   brief:[
    'A classifier that keeps one mean per old class stores it in yesterday’s feature space. After an update every feature moves, and the mean has to be moved with it, estimated from before-and-after pairs of features. Any ridge estimate of that move is a signed combination of the observed displacements:',
@@ -55,7 +55,7 @@ export const chapters=[
   why:{
    reason:`Tempering raises every probability to the power ${$(v('a'),o('='),v('τ'),o('/'),v('T'))} and renormalises. The kept head’s powers are known exactly; the tail enters only through the sum of its powers, ${$(Phi(v('a')))}, and the one stored number fixes that sum at ${$(v('a'),o('='),n(1))} and nowhere else. At any other power the same number allows every sum between a tail spread evenly and one packed under the smallest kept probability, and the tempered share follows.`,
    math:display(Phi(v('a')),o('='),under(o('∑'),row(v('i'),o('∈'),up('tail'))),subsup(v('p'),v('i'),v('a')),o(','),space,Phi(n(1)),o('='),v('m')),
-   example:'Keep 0.5 and 0.3, with 0.2 left over across ten tail tokens. At the stored temperature the tail’s share is 20%. At twice that temperature it is 53% if the 0.2 was spread evenly and 26% if it sat on one token, and anything in between.'},
+   example:'Keep 0.35, 0.30 and 0.05, as in the figure, with 0.30 left over across 600 tail tokens. At the stored temperature the tail’s share is exactly 30%. At twice that temperature it is 90.78% if the 0.30 was spread evenly and 49.61% if it sat on six tokens at the cap, and anything in between.'},
   cv:'A truncated distribution with one number for the rest is exact only at the temperature it was stored at; at any other it brackets the truth, and both ends of the bracket are reached.',
   brief:[
    `Distillation from stored teacher outputs often keeps only the ${$(v('K'))} largest probabilities and the leftover mass ${$(v('m'))} of the ${$(v('d'))} tokens in the tail. Tempering is a power map, so at a new temperature ${$(v('T'))} the tail’s share is`,

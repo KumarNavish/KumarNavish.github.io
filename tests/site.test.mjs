@@ -25,7 +25,7 @@ test('the page opens with the night sky as hero/README.md writes it, plus the ro
  assert.equal(count(html,'<h1'),1);
  const order=['id="opening"','id="research"','id="current"','id="earlier"','id="built"','id="papers"','id="about"'].map(s=>html.indexOf(s));
  assert.deepEqual(order,[...order].sort((a,b)=>a-b));assert.ok(order.every(i=>i>0));
- assert.match(html,/<link rel="stylesheet" href="\.\/site\.css\?v=14"><link rel="stylesheet" href="\.\/hero\/hero\.css"><\/head>/);
+ assert.match(html,/<link rel="stylesheet" href="\.\/site\.css\?v=15"><link rel="stylesheet" href="\.\/hero\/hero\.css"><\/head>/);
  assert.doesNotMatch(html,/worlds\.css|narrative\.css|vendor\/|studio|three\.(module|core)|data-demo|Interactive archive/);
  for(const link of ['mailto:navish.kumar@unibas.ch','https://github.com/KumarNavish','scholar.google.com','dmi.unibas.ch'])assert.ok(html.includes(link),link);
  assert.ok(html.includes(intro)&&html.includes(bio.join(' '))&&html.includes(closing));
@@ -65,7 +65,8 @@ test('Research: the intro, then the ledger: four current entries, each kept and 
  const readme=readFileSync(new URL('../hero/README.md',import.meta.url),'utf8');
  for(const b of memoryBeats)assert.ok(readme.includes(`<span data-beat>${b}</span>`),b);
  for(const [slug,[alt,caption]] of Object.entries(pictures)){
-  assert.ok(readme.includes(`| \`${slug}\` | ${caption} |`),slug);
+  const flat=x=>x.replace(/>\s+</g,'><').replace(/\s+/g,' ');
+  assert.ok(flat(readme).includes(flat(plate(slug))),'README markup: '+slug);assert.ok(plate(slug).includes(`<figcaption>${caption}</figcaption>`),slug);
   assert.ok(plate(slug).includes(`srcset="./hero/figures/${slug}-phone.webp"`)&&plate(slug).includes(`src="./hero/figures/${slug}.webp" alt="${alt}"`));
   for(const f of [slug,slug+'-phone'])assert.ok(readFileSync(new URL(`../hero/figures/${f}.webp`,import.meta.url)).length>1000,f);
  }

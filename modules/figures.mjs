@@ -72,14 +72,18 @@ function signed(el){
 const demos={natural,gain,signed};
 export function mountDemo(el){return demos[el.dataset.demo]?.(el)??(()=>{});}
 
-// The current work's memory figure is the designer's (hero/README.md): mounted live by hero/figure.mjs,
-// sharing the opening's WebGL surface, disposed on every route change. The other three are plain pictures.
-// Without the module the four captions stay as text.
-// mounted resolves once the figure has its plate (its final height), not when its image has decoded.
+// The current work's four figures are the designer's (hero/README.md): hero/figure.mjs mounts each
+// figure[data-figure] once (memory shares the opening's WebGL surface; pointers, light and majority are 2D
+// instruments) and every one is disposed on a route change, which restores its static markup.
+// Without the module the memory captions stay as text and the other three keep their pictures and captions.
+// mounted resolves once each figure has its controls and plate (its final height), not when images decode.
 export function mountFigures(root){
- const el=root.querySelector('figure[data-figure="memory"]');
- if(!el)return {mounted:Promise.resolve(),dispose(){}};
- let gone=false,figure=null;
- const mounted=import('../hero/figure.mjs').then(({mountFigure})=>{if(!gone)figure=mountFigure(el);}).catch(error=>console.error(error));
- return {mounted,dispose(){gone=true;figure?.dispose();figure=null;}};
+ const els=[...root.querySelectorAll('figure[data-figure]')];
+ if(!els.length)return {mounted:Promise.resolve(),dispose(){}};
+ let gone=false,figures=[];
+ const mounted=import('../hero/figure.mjs').then(({mountFigure})=>{
+  if(gone)return;
+  for(const el of els){try{figures.push(mountFigure(el));}catch(error){console.error(error);}}
+ }).catch(error=>console.error(error));
+ return {mounted,dispose(){gone=true;for(const f of figures)f.dispose();figures=[];}};
 }

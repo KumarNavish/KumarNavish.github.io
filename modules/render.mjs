@@ -14,13 +14,14 @@ const venue=w=>[w.venue,w.year].filter(Boolean).map(esc).join(', ');
 const links=(list,more='')=>list.length||more?`<div class="links">${list.map(([label,url])=>`<a href="${esc(url)}">${esc(label)}</a>`).join('')}${more}</div>`:'';
 const others=w=>w.authors?.length>1?'with '+w.authors.filter(a=>a!==me).map(esc).join(', ').replace(/, ([^,]+)$/,' and $1'):'';
 
-// The designer's figures for the current work (hero/README.md): memory is mounted live by hero/figure.mjs
-// and keeps its four captions as text; the other three are pictures with alt text and a caption.
+// The designer's figures for the current work, in hero/README.md's exact markup: memory keeps its four
+// captions as text; the other three keep a responsive picture and one caption, the no-JavaScript fallback
+// that hero/figure.mjs replaces with a live instrument and restores on disposal.
 export const memoryBeats=['So show it the three it kept, again and again.','Each one corrects it only as far as it is still wrong.','It gets all three right, so repeating them changes nothing.','Seen from a slightly different place, they teach again.'];
 export const pictures={
  pointers:['A line through two stars extends to a ring. The dotted line shows their old positions.','Lift the left star and the prediction beyond the other star falls.'],
- light:['Three views of the same kept stars. One glow can resolve into dust that disappears or six stars that remain visible.','Same total light. Raising the contrast hides the dust but leaves six stars visible.'],
- majority:['A dot marks one sighting. Four stars have three sightings on the left. Nine have two on the right. Rings mark every majority.','Each sees six of ten, yet a majority sees four on the left and nine on the right.']
+ light:['One glow can resolve into dust that disappears or six stars that remain visible.','Same total light. Raising the contrast hides the dust but leaves six stars visible.'],
+ majority:['A dot marks one sighting. Rings mark four stars on the left and nine on the right.','Each sees six of ten, yet a majority sees four on the left and nine on the right.']
 };
 export function plate(slug){
  if(slug==='memory')return `<figure data-figure="memory"><figcaption>${memoryBeats.map(b=>`<span data-beat>${b}</span>`).join(' ')}</figcaption></figure>`;

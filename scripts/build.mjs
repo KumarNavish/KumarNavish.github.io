@@ -12,8 +12,8 @@ const html=`<!doctype html>
 <meta property="og:type" content="profile"><meta property="og:site_name" content="Navish Kumar"><meta property="og:title" content="${headline}"><meta property="og:description" content="${description}"><meta property="og:url" content="https://kumarnavish.github.io/"><meta property="profile:first_name" content="Navish"><meta property="profile:last_name" content="Kumar"><meta name="twitter:card" content="summary">
 <script type="application/ld+json">${JSON.stringify(person)}</script>
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">${font('Fraunces_400Regular')}${font('DMSans_400Regular')}
-<link rel="stylesheet" href="./site.css?v=14"><link rel="stylesheet" href="./hero/hero.css"></head>
-<body data-view="home"><a class="skip-link" href="#main">Skip to content</a><main id="main">${home()}</main>${about()}<script type="module" src="./modules/app.mjs?v=14"></script></body></html>
+<link rel="stylesheet" href="./site.css?v=15"><link rel="stylesheet" href="./hero/hero.css"></head>
+<body data-view="home"><a class="skip-link" href="#main">Skip to content</a><main id="main">${home()}</main>${about()}<script type="module" src="./modules/app.mjs?v=15"></script></body></html>
 `;
 if(import.meta.url===`file://${process.argv[1]}`){
  await writeFile(new URL('../index.html',import.meta.url),html);
