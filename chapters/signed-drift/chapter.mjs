@@ -31,6 +31,7 @@ function draw(id,q,{weights,parts,shift}){
     lead([end[0]+128*parts[1],end[1]],[596,labelY],'Weighted moves','middle',blue)+
     lead([X(0),284],[60,275],'Examples','start',red))+
     group('sum',thread([[X(-1),359],[X(3),359]],3.1)+
+    circle(at,17,'none','class="sk-thumb"')+
     path([[X(0),345],[X(0),368]],blue,1.4)+path([[X(1),345],[X(1),368]],blue,1.4)+
     horizontal(at,128*shift,12)+bead(id,at,11)+
     lead(at,[at[0],402],'Class','middle'))
@@ -39,7 +40,7 @@ export function mountChapter(section){
   const ui=stage(section,{
     slug:'signed-drift',
     description:'Slide the class bead along the thread. The height of each rod end weights the movement below it.',
-    controls:'<label>Class'+rangeInput('Class position',-1,3,.5,.02)+'</label>',
+    controls:'<label class="sk-hidden">'+rangeInput('Class position',-1,3,.5,.02)+'</label>',
     formula:term('left',live('first'))+live('operator')+term('right',live('second'))+' = '+term('sum','1'),
     exact:[
       'For examples xᵢ with mass pᵢ, movements rᵢ and class position q, the update is q⁺ − q = ∑ᵢ ℓᵢ rᵢ.',
@@ -61,7 +62,7 @@ export function mountChapter(section){
     ui.say(state.shift<0?'Both examples move right, yet the class moves left.':
       state.shift===0?'The two pulls cancel and the class stands still.':
       a<0||b<0?'One weight has turned negative and pulls left.':
-      q<0||q>1?'Outside the examples, one weight falls toward zero.':
+      q<0||q>1?'Beyond the examples, one weight falls toward zero.':
       'Between its examples, the class moves with them.')
     return draw(ui.id,q,state)
   })

@@ -6,7 +6,7 @@ const Z=i=>44-16*i
 const floor=desk(P,-4,104,-7,8,18,4)
 const cells=range(3,i=>i)
 const mid=(x,i)=>P(x,0,Z(i)+2.6)
-function geometry({rows,wins,score}){
+function geometry({rows,wins,score},positions){
   let footprint='',comb=''
   for(const [start,length] of runs(wins)){
     footprint+=path([P(start,0),P(start+length,0)],ink,9)
@@ -19,7 +19,11 @@ function geometry({rows,wins,score}){
     const z=Z(i)
     const frame=block(P,0,0,z,100,3.6,5.2,false,.32)
     const strip=runs(rows[i]).map(([x,len])=>block(P,x,0,z,len,3.6,5.2,true,.96)).join('')
-    return group('votes','<g class="sk-row-'+i+'">'+frame+strip+'</g>')
+    const grip=range(3,j=>{
+      const x=wrap(positions[i]+j+3)
+      return path([P(x,0,z+1.3),P(x,0,z+4)],'#fff5e4',1.6)
+    }).join('')
+    return group('votes','<g class="sk-row-'+i+'">'+frame+strip+grip+'</g>')
   }).join('')
   const label=lead(P(50,0),[P(50,0)[0],400],score+'% together','middle')
   return group('desk',floor)+group('total',comb)+spans+
@@ -74,7 +78,7 @@ export function mountChapter(section){
     ui.one('.sk-meter').style.setProperty('--share',2*(n-40)+'%')
     ui.say(n===40?'Each gets 60% right, but every mistake is shared.':
       n===90?'Each gets 60% right, and two cover almost every case.':
-      'Each gets 60% right, but shared mistakes change the result.')
-    return geometry(result)
+      'Each gets 60% right, yet shared mistakes change the majority.')
+    return geometry(result,positions)
   })
 }

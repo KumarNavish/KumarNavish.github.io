@@ -13,3 +13,7 @@ body{margin:0;background:#f3eee4;color:#17182c;font:400 16px 'DM Sans',sans-seri
  .demo:has(.sk-reliable-majority) .sk-foot{margin-top:16px}
  .demo:has(.sk-reliable-majority) footer{margin-top:5px}
 }
+@media(max-width:365px){
+ .demo:has(.sk-reliable-majority){padding-block:20px}
+ .demo:has(.sk-reliable-majority) h1{font-size:28px;margin-bottom:16px}
+}
