@@ -1,9 +1,8 @@
-import {stops,rest,end,stars,original,clamp,span,exit,mix} from './score.mjs'
-import {firmament,paperStars} from './field.mjs'
+import {stops as openingStops,rest,stars,original,clamp,span,exit,mix} from './score.mjs'
+import {backdrop,paperStars} from './field.mjs'
 import {illustrate,project} from './drawing.mjs'
 
-const steps=[rest,...stops]
-const labels=['Examples','Pattern','New learning','Kept examples','Release','Chart','Choose','Statement']
+const openingLabels=['Examples','Pattern','New learning','Kept examples','Release','Chart','Choose','Statement']
 const icons={
   'Auto-play':'M4 3L16 10L4 17Z',Pause:'M6 4V16M14 4V16',
   Skip:'M3 4L13 10L3 16Z M16 4V16',Replay:'M3 3V10H10M3 10A7 7 0 1 1 6 16',
@@ -13,14 +12,22 @@ function nameButton(button,name){
   if(button.textContent===name)return
   button.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="'+icons[name]+'"/></svg>'+name
 }
-const beat=t=>Math.min(stops.length,steps.filter(s=>s+.21<t).length)
-const letters=(t,i)=>(i?span(t,steps[i-1]+.21,steps[i-1]+.55):1)*(i===stops.length?1:1-span(t,steps[i],steps[i]+.21))
-
 export function mountHero(section){
+  return mountStage(section)
+}
+
+export function mountStage(section,scene){
+  const stops=scene?.stops??openingStops,labels=scene?.labels??openingLabels
+  const steps=[rest,...stops],end=stops.at(-1)
+  const beat=t=>Math.min(stops.length,steps.filter(s=>s+.21<t).length)
+  const letters=(t,i)=>(i?span(t,steps[i-1]+.21,steps[i-1]+.55):1)*(i===stops.length?1:1-span(t,steps[i],steps[i]+.21))
+
   const stage=section.querySelector('.ns-stage')
   const plate=stage.querySelector('.ns-plate'),image=plate.querySelector('img')
-  const lines=[stage.querySelector('h1'),...stage.querySelectorAll('p[data-beat]')]
+  const lines=Array.from(stage.querySelectorAll('p[data-beat]'))
+  if(!scene)lines.unshift(stage.querySelector('h1'))
   const oldHeight=section.style.height
+  if(scene)section.classList.add('ns-live')
   section.style.height=100+88*stops.length+(CSS.supports('height','100svh')?'svh':'vh')
   const abort=new AbortController()
   const on=(target,type,handler)=>target.addEventListener(type,handler,{signal:abort.signal})
@@ -40,6 +47,9 @@ export function mountHero(section){
   const [legend,controls,hit]=ui.children
   const [play,skip,cue,dashes]=controls.children
   nameButton(skip,'Skip');nameButton(cue,'Scroll to start')
+  if(scene)legend.innerHTML=scene.legend
+  nameButton(play,'Auto-play')
+  cue.hidden=!!scene
   const buttons=labels.map((name,i)=>{
     const btn=document.createElement('button')
     btn.setAttribute('aria-label',name)
@@ -72,8 +82,8 @@ export function mountHero(section){
   function buttonsAt(t){
     nameButton(play,playing?'Pause':t===end?'Replay':'Auto-play')
     skip.hidden=t===end
-    cue.hidden=t>0||playing
-    dashes.hidden=!cue.hidden||t===end
+    cue.hidden=!!scene||t>0||playing
+    dashes.hidden=!cue.hidden||(!scene&&t===end)
     buttons.forEach((b,i)=>{
       b.style.setProperty('--lit',clamp((t-steps[i])/(stops[i]-steps[i])))
       const current=Math.max(1,beat(t))===i+1
@@ -84,7 +94,7 @@ export function mountHero(section){
   function render(time,force=false){
     now=clamp(time/end)*end
     if(dead||!w||!h||!visible()){drawn=-1;return}
-    if(!sky)sky=motion.matches?paperStars(canvas):firmament(canvas)
+    if(!sky)sky=motion.matches?paperStars(canvas):backdrop(canvas,lost)
     flat=!!sky.still||motion.matches
     const t=flat?steps.reduce((a,b)=>Math.abs(b-now)<Math.abs(a-now)?b:a):Math.round(now*24)/24
     if(drawn===t&&!force)return
@@ -92,25 +102,35 @@ export function mountHero(section){
     buttonsAt(t)
     const i=beat(t)
     lines.forEach((line,j)=>{
-      const show=(i===stops.length?0:i)===j
-      line.style.opacity=show?(flat?1:letters(t,i)):0
-      line.style.visibility=show?'visible':'hidden'
+      const show=(scene?Math.max(0,i-1):i===stops.length?0:i)===j
+      line.style.opacity=show?(flat||scene&&i<2&&t<=stops[0]?1:letters(t,i)):0
+      line.style.pointerEvents=show?'':'none'
     })
+    if(scene){
+      const lens=project(w,h,portrait.matches,25)
+      sky.draw(lens)
+      scene.draw(ink,lens,t,pin,flat)
+      return
+    }
     const leaving=exit(t)
-    plate.style.opacity=1-leaving
-    plate.style.clipPath=leaving===1?'inset(100%)':''
-    if(leaving>0){
-      const edge=100*leaving
-      plate.style.maskImage=portrait.matches?
-        'linear-gradient(transparent '+(29+edge)+'%,black '+(45+edge)+'%)':
-        'linear-gradient(90deg,transparent '+edge+'%,black '+(15+edge)+'%)'
+    // Let the chart recede first. The hill travels up with the page.
+    ink.style.opacity=1-leaving
+    field.style.opacity=1-.55*leaving
+    plate.style.opacity=1-.12*leaving
+    if(leaving){
+      const rim=portrait.matches?'linear-gradient(transparent 29%,black 45%)':'linear-gradient(90deg,transparent,black 15%)'
+      const bottom='linear-gradient(black 91%,rgba(0,0,0,'+(1-leaving)+'))'
+      const reach=portrait.matches?58:95
+      const dusk='radial-gradient(ellipse 133% '+reach+'% at 93% 96%,black 26%,rgba(0,0,0,'+(1-leaving)+') 100%)'
+      plate.style.maskImage=[rim,dusk,bottom].join(',')
+      plate.style.maskComposite='intersect'
     }else plate.style.removeProperty('mask-image')
     Array.from(legend.children).forEach((el,j)=>{
       el.style.opacity=span(t,[.4,4,15.65][j],[.8,4.5,16.15][j])*(1-leaving)
     })
     const use=t>=28.5&&t<=31.65
     hit.hidden=!use
-    if(leaving===1)return
+    if(leaving===1){sky.draw(project(w,h,portrait.matches,25));return}
     const lens=project(w,h,portrait.matches,t)
     sky.draw(lens)
     points=illustrate(ink,lens,t,chosen,pin)
@@ -128,7 +148,7 @@ export function mountHero(section){
   }
   function go(t){
     stop();expected=null
-    if(t===0)chosen=[...original]
+    if(t===0){chosen=[...original];scene?.reset()}
     place(t);buttonsAt(t)
   }
   function tick(ms){
@@ -163,6 +183,7 @@ export function mountHero(section){
   }
   function scroll(){
     if(dead||document.hidden)return
+    top=section.getBoundingClientRect().top+scrollY
     if(expected!=null&&Math.abs(scrollY-expected)<1.5)return
     expected=null
     const t=timeAt(scrollY),forward=t>now
@@ -179,7 +200,7 @@ export function mountHero(section){
     chosen[i]=stars[n]
     render(now,true)
   }
-  const handles=chosen.map((_,i)=>{
+  const handles=scene?[]:chosen.map((_,i)=>{
     const b=document.createElement('button')
     b.type='button'
     b.setAttribute('role','slider')
@@ -219,6 +240,14 @@ export function mountHero(section){
     on(b,'lostpointercapture',()=>{drag=null})
     return b
   })
+  if(scene)scene.bind({plate,hit,on,redraw(){stop();render(now,true)}})
+  const name=stage.querySelector('[data-name]')
+  if(name)on(name,'click',event=>{
+    if(location.hash==='#opening'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey){
+      event.preventDefault()
+      go(0)
+    }
+  })
   on(play,'click',start)
   on(skip,'click',()=>go(end))
   on(cue,'click',()=>{stop();if(flat)go(stops[0]);else complete()})
@@ -233,13 +262,20 @@ export function mountHero(section){
   })
   on(motion,'change',()=>{
     stop()
-    if(sky?.still&&!motion.matches){sky.dispose();sky=null;canvas.hidden=false}
+    if(sky){sky.dispose();sky=null;canvas.hidden=false}
     render(now,true)
   })
-  on(canvas,'webglcontextlost',()=>{
+  function lost(){
     if(dead)return
     stop();sky?.dispose();sky=paperStars(canvas);render(now,true)
+  }
+  const observer=new ResizeObserver(()=>{
+    if(dead)return
+    size()
+    render(timeAt(scrollY))
   })
+  observer.observe(document.body)
+  observer.observe(stage)
   size()
   render(timeAt(scrollY))
   const ready=Promise.all([image.decode().catch(()=>{}),document.fonts.ready]).then(()=>{
@@ -247,12 +283,13 @@ export function mountHero(section){
   })
   return {ready,dispose(){
     if(dead)return
-    dead=true;stop();abort.abort()
+    dead=true;stop();abort.abort();observer.disconnect()
     sky?.dispose();field.remove();ui.remove()
     lines.forEach(line=>{
-      line.style.removeProperty('visibility');line.style.removeProperty('opacity')
+      line.style.removeProperty('pointer-events');line.style.removeProperty('opacity')
     })
-    for(const key of ['opacity','mask-image','clip-path'])plate.style.removeProperty(key)
+    for(const key of ['opacity','mask-image','mask-composite'])plate.style.removeProperty(key)
+    if(scene)section.classList.remove('ns-live')
     section.style.height=oldHeight
   }}
 }

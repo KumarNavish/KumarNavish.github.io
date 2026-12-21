@@ -82,3 +82,42 @@ test('every admissible three-star choice interpolates exactly, in any handle ord
   }
   assert.equal(n,27720)
 })
+
+import {memoryAt,memoryStops,doubles} from './memory.mjs'
+
+test('repetition returns precisely the released line, even between the kept stars',()=>{
+  const base=thread(25)
+  for(const t of [0,1,memoryStops[0],memoryStops[1],6.75,8.5,memoryStops[2],9.85]){
+    const {at}=memoryAt(t)
+    for(const p of mesh)assert.ok(dist(base(p.t),at(p.t))<1e-8)
+  }
+})
+test('zero, full and half misses correct in proportion throughout the return',()=>{
+  let last=Infinity
+  for(let i=110;i<161;i++){
+    const {at}=memoryAt(i/24)
+    const [a,b,c]=original.map(p=>dist(p,at(p.t)))
+    assert.ok(a<1e-9&&Math.abs(b-2*c)<1e-8)
+    assert.ok(b<=last)
+    last=b
+  }
+  assert.ok(last<1e-8)
+})
+test('companions come from the former stroke, which is sampled again only at those sites',()=>{
+  const old=thread(10)
+  for(const p of doubles)assert.ok(dist(p,old(p.t))<1e-8)
+  const base=thread(25)
+  for(const star of doubles)assert.ok(dist(base(star.t),star)>20)
+  for(let frame=237;frame<=360;frame++){
+    const {at}=memoryAt(frame/24)
+    for(const star of original)assert.ok(dist(star,at(star.t))<1e-8)
+  }
+  for(const shift of [-100,-20,0,50]){
+    const {at,targets}=memoryAt(15,shift)
+    assert.equal(targets.length,6)
+    const expected=solve([...targets].sort((a,b)=>a.t-b.t),1,14)
+    for(const p of targets)assert.ok(dist(p,at(p.t))<1e-8)
+    for(const p of mesh)assert.ok(dist(at(p.t),expected(p.t))<1e-8)
+    assert.equal(targets[4].y,doubles[1].y+shift)
+  }
+})

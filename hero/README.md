@@ -1,6 +1,6 @@
 # The night sky
 
-Serve this repository over HTTP and open [the standalone opening](demo.html) or [the cut without prose](demo.html?clean). Both use the same score. The clean cut keeps playback, navigation through the score and the three draggable stars. Only the proof page rewrites the outbound navigation to the author's site. The host owns the actual destination IDs.
+Serve this repository over HTTP and open [the standalone opening and Memory](demo.html) or [the cut without prose](demo.html?clean). Both use the same score. The clean cut keeps playback, navigation through the score and the three draggable stars. On the proof page Research leads to Memory. Papers and About link to the author’s site. The host owns the actual destination IDs.
 
 ## Host contract
 
@@ -47,7 +47,7 @@ await opening.ready
 opening.dispose()
 ```
 
-The scroll height is set during the call. The promise resolves after image decoding, fonts and initial layout. Disposal is idempotent. The module does not change anchors, intercept wheel events or retain a render loop at rest. Forward input settles after 240 ms of quiet. Backward input can stop anywhere. For reduced motion or unavailable WebGL2, each sentence has a discrete still and all three choices still work. The sky uses a single WebGL2 context, with an SVG fallback. Text is HTML. The two foreground plates are independent mobile and desktop engravings. Only one downloads on arrival.
+The scroll height is set during the call. The promise resolves after image decoding, fonts and initial layout. Disposal is idempotent. The module handles a repeated click on the current #opening anchor. It leaves wheel events to the browser and has no render loop at rest. Forward input settles after 240 ms of quiet. Backward input can stop anywhere. For reduced motion or unavailable WebGL2, each sentence has a discrete still and all three choices still work. The sky uses a single WebGL2 context, with an SVG fallback. Text is HTML. The two foreground plates are independent mobile and desktop engravings. Only one downloads on arrival.
 
 ## Score
 
@@ -58,3 +58,46 @@ The stag is one continuous walk through 56 distinct stars. The pen doubles back 
 The progress dashes share one Tab stop. Use Left and Right there to move between sentences. At the question, drag one outlined star to another star in the old pattern, or tab to a handle. Right and Up advance along the original drawing. Left and Down go back. Home and End go to the first and last available stars. Start replay to restore the first choice.
 
 Run `node --test hero/verify.mjs tests/thread.test.mjs` at the repository root. This includes the original mathematical tests, continuous release checks and all 27,720 choices.
+
+## Memory
+
+Place this section in normal flow after the opening and the host’s introductory text. The ID is optional. Use a unique ID if the host already has a Research anchor. Keep the sentences as children of the stage in reading order. They are ordinary paragraphs before mount and remain in the accessibility tree after mount. The plate uses the same assets as the opening.
+
+```html
+<section id="memory" data-scene="memory" aria-label="Why does a remembered example stop teaching?">
+  <div class="ns-stage">
+    <div class="ns-plate" aria-hidden="true">
+      <picture>
+        <source media="(max-aspect-ratio: 1/1)" srcset="./hero/hill-phone.webp">
+        <img src="./hero/hill.webp" alt="">
+      </picture>
+    </div>
+    <p data-beat>So show it the three it kept, again and again.</p>
+    <p data-beat>Each one corrects it only as far as it is still wrong.</p>
+    <p data-beat>It gets all three right, so repeating them changes nothing.</p>
+    <p data-beat>Seen from a slightly different place, they teach again.</p>
+  </div>
+</section>
+```
+
+```js
+import {mountScene} from './hero/scene.mjs'
+
+const memory = mountScene(document.querySelector('[data-scene="memory"]'))
+await memory.ready
+
+// Before removing the section or changing route
+memory.dispose()
+```
+
+Mount the opening and all present scenes in document order before resolving deep links. Each call sets its scroll height immediately. Memory takes 452 small viewport heights, including the sticky screen. The host can put any amount of text between the sections. No additional state attribute is needed for Memory. This release supports only `data-scene="memory"`.
+
+Both sections use the same playback controls. Skip lands on the last frame of the current section. On the last beat of Memory, drag the ring around the middle companion vertically or focus it and use the arrow keys. Home and End reach the two limits. Replay restores its original position. Append `?clean` to the standalone demo URL for both sections without prose.
+
+One shared WebGL2 surface supplies the star field. Each section retains its last projection, so the tail of one and the start of the next can both be visible. The foreground stroke is SVG. Reduced motion and missing WebGL2 both give discrete SVG stops with the same draggable companion. The second still holds the three unequal errors just before correction. Hidden tabs and offscreen stages do no drawing. Call both disposers when leaving the page.
+
+### What moves
+
+Memory begins with the opening’s default three-point solution. Choosing different stars in the opening is a local experiment. Memory uses the original three so that the companions correspond to the same three nearby parts of the old walk. A brief displacement illustrates zero, full and half misses. The dotted lengths are the actual projected residuals at the knots. Each correction takes the same proportion of its own residual. Once all three are exact, repetition adds no constraint and the line stays still.
+
+The companions take their initial locations and material coordinates from the old stroke. At each new coordinate we first sample the relaxed line, then move that sample toward its companion with a critically damped response. The same solver minimises the energy through those moving constraints and the three unchanged originals. Dragging moves one target and recomputes the six-point solution. No other old samples constrain the result.

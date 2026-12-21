@@ -1,5 +1,5 @@
 /* The stage and its poster exist before the module runs. */
-#opening[data-hero]:has(> .ns-stage) {
+#opening[data-hero]:has(> .ns-stage),.ns-live[data-scene] {
   --stock:var(--paper,#f3eee4); --type:var(--ink,#17182c);
   --serif:var(--display-font,Fraunces,Georgia,serif);
   --sans:var(--text-font,"DM Sans",sans-serif);
@@ -31,14 +31,14 @@
 .ns-stage nav { gap:3vw; font-size:1.04em }
 .ns-stage a { display:block; color:inherit; text-decoration:none; padding:.4em 0 }
 .ns-stage [data-name] { font:400 2.12vw/1 var(--serif); letter-spacing:-.025em; padding:0 }
-.ns-stage h1,#opening .ns-stage p[data-beat] {
+.ns-stage h1,:is(#opening,.ns-live) .ns-stage p[data-beat] {
   position:absolute; left:var(--edge); top:50%; transform:translateY(-50%);
   margin:0; font:400 4.03vw/1.10 var(--serif); letter-spacing:-.026em;
   width:39.7vw; max-width:none; text-wrap:pretty; transition:none;
 }
-#opening .ns-stage p[data-beat] {display:none; font-size:3.52vw; width:35.5vw; text-wrap:balance}
+:is(#opening,.ns-live) .ns-stage p[data-beat] {display:none; font-size:3.52vw; width:35.5vw; text-wrap:balance}
 #opening[data-hero]:not([data-hero-state=live]) .ns-stage p[data-beat]:last-of-type { display:none }
-#opening[data-hero-state=live] .ns-stage p[data-beat] {display:block;opacity:0}
+:is(#opening[data-hero-state=live],.ns-live) .ns-stage p[data-beat] {display:block;opacity:0}
 .ns-controls {
   position:absolute; bottom:5.55%; left:var(--edge); gap:2.1vw; font-size:.95em;
 }
@@ -59,7 +59,7 @@
 .ns-dashes button:hover::before { opacity:1 }
 .ns-key {
   position:absolute; bottom:14.4%; left:var(--edge); gap:1.4em;
-  font-size:.89em; color:var(--ink-2,var(--type));
+  font-size:.89em; color:var(--type);
 }
 .ns-key span {display:flex; align-items:center; gap:.58em}
 .ns-key span:before {content:"";width:.49em;height:.49em;background:var(--type);border-radius:50%}
@@ -71,9 +71,10 @@
 }
 .ns-drag button:active {cursor:grabbing}
 .ns-drag button:focus-visible {outline:1px dashed #fff1db; outline-offset:-5px}
-.ns-clean .ns-stage :is(header,h1,[data-beat],.ns-key) { visibility:hidden!important }
+.ns-clean .ns-stage header {display:none}
+.ns-clean .ns-stage :is(h1,[data-beat],.ns-key) { opacity:0!important;pointer-events:none }
 @media(max-aspect-ratio:1/1){
-  #opening[data-hero]:has(> .ns-stage){--edge:6vw}
+  #opening[data-hero]:has(> .ns-stage),.ns-live[data-scene]{--edge:6vw}
   .ns-stage { font-size:min(3.35vw,2.07svh) }
   .ns-plate { width:100%; mask-image:linear-gradient(transparent 29%,#000 45%) }
   .ns-field {mask-image:linear-gradient(transparent 46%,#000 50%,#000 83%,transparent 86%)}
@@ -81,10 +82,10 @@
   .ns-stage header { top:2.9%; width:88vw; justify-content:space-between; gap:0 }
   .ns-stage [data-name] { font-size:1.7em }
   .ns-stage nav { gap:5.4vw; font-size:1em }
-  .ns-stage h1,#opening .ns-stage p[data-beat] {
+  .ns-stage h1,:is(#opening,.ns-live) .ns-stage p[data-beat] {
     top:23.4%; width:88vw; font-size:min(8.87vw,4.32svh); line-height:1.11;
   }
-  #opening .ns-stage p[data-beat] { top:19.8%; font-size:min(8.6vw,5.15svh); width:85vw }
+  :is(#opening,.ns-live) .ns-stage p[data-beat] { top:19.8%; font-size:min(8.6vw,5.15svh); width:85vw }
   .ns-controls {bottom:auto;top:38.4%; transform:translateY(-50%);gap:5.6vw;font-size:1em}
   .ns-key {bottom:auto;top:30.3%;font-size:.95em}
   .ns-dashes button {width:4.3vw}
@@ -100,3 +101,17 @@
 @media (max-width:360px) and (max-aspect-ratio:1/1) {
   .ns-stage nav {gap:4.7vw}
 }
+.ns-stage .ns-dashes button:focus-visible {outline:none}
+.ns-dashes button:focus-visible::before {
+  outline:1.5px solid currentColor; outline-offset:3px; opacity:1;
+}
+.ns-live .ns-key span:first-child:before {width:1.7em;height:1px;border-radius:0}
+.ns-live .ns-key span:last-child:before {width:.6em;height:.6em;border-radius:50%}
+.ns-live .ns-stage {overflow-anchor:none}
+.ns-live .ns-drag button {color:#fff1db}
+[data-scene="memory"]:not(.ns-live) > .ns-stage {
+  position:static;height:auto;padding:3em 6vw;font:400 1.4rem/1.3 var(--display-font,Fraunces,serif);
+}
+[data-scene="memory"]:not(.ns-live) > .ns-stage p {max-width:32em;margin:.8em auto}
+[data-scene="memory"]:not(.ns-live) .ns-plate {display:none}
+.ns-live .ns-stage p[data-beat]:nth-of-type(3) {text-wrap:pretty}

@@ -12,6 +12,14 @@
 @font-face{font-family:'DM Sans';src:url(./DMSans_400Regular.woff) format("woff");font-display:swap}
 body{margin:0;background:#f3eee4}
 </style>
+<noscript><style>
+#opening .ns-stage {position:relative;height:auto;padding:100svh var(--edge) 0}
+#opening .ns-plate {height:100svh}
+#opening .ns-stage header {top:4svh}
+#opening .ns-stage h1 {top:50svh}
+#opening[data-hero] .ns-stage p[data-beat] {display:block;position:static;transform:none;font-size:1.4rem;margin:1em auto;width:auto;max-width:32em}
+@media(max-aspect-ratio:1/1){#opening .ns-stage h1{top:23.4svh}}
+</style></noscript>
 </head>
 <body>
 <main>
@@ -25,7 +33,7 @@ body{margin:0;background:#f3eee4}
     </div>
     <header>
       <a href="#opening" data-name>Navish Kumar</a>
-      <nav aria-label="Primary">
+      <nav a:not([href="#research"])ria-label="Primary">
         <a href="#research">Research</a>
         <a href="#papers">Papers</a>
         <a href="#about">About</a>
@@ -41,16 +49,35 @@ body{margin:0;background:#f3eee4}
     <p data-beat>Which three would you keep?</p>
   </div>
 </section>
+<section id="research" data-scene="memory" aria-label="Why does a remembered example stop teaching?">
+  <div class="ns-stage">
+    <div class="ns-plate" aria-hidden="true">
+      <picture>
+        <source media="(max-aspect-ratio: 1/1)" srcset="./hill-phone.webp">
+        <img src="./hill.webp" alt="">
+      </picture>
+    </div>
+    <p data-beat>So show it the three it kept, again and again.</p>
+    <p data-beat>Each one corrects it only as far as it is still wrong.</p>
+    <p data-beat>It gets all three right, so repeating them changes nothing.</p>
+    <p data-beat>Seen from a slightly different place, they teach again.</p>
+  </div>
+</section>
 </main>
 <script type="module">
 import {mountHero} from './hero.mjs'
+import {mountScene} from './scene.mjs'
 const section=document.getElementById('opening')
 const query=new URLSearchParams(location.search)
 section.classList.toggle('ns-clean',query.has('clean'))
 // Only the standalone proof links out. Production links are the host's anchors.
-for(const a of section.querySelectorAll('nav a'))a.href='https://kumarnavish.github.io/'+a.hash
+for(const a of section.querySelectorAll('nav a:not([href="#research"])'))a.href='https://kumarnavish.github.io/'+a.hash
 const hero=mountHero(section)
 section.dataset.heroState='live'
+const research=document.querySelector('[data-scene]')
+research.classList.toggle('ns-clean',query.has('clean'))
+const scene=mountScene(research)
+if(query.has('proof'))window.scene=scene
 if(query.has('proof'))window.proof=hero
 </script>
 </body></html>

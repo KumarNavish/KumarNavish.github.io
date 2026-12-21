@@ -54,10 +54,10 @@ void main(){
   if(flare>.5)value=max((1.-smoothstep(.09,.30,r)),(1.-smoothstep(.0,.055,d.x*d.y))*(1.-smoothstep(.14,1.,r)));
   outColor=vec4(vec3(1.,.944,.83),1.)*value*glow;
 }`
-export function firmament(canvas){
+function firmament(canvas){
   const points=catalogue()
   const gl=canvas.getContext('webgl2',{alpha:true,depth:false,antialias:false,preserveDrawingBuffer:true})
-  if(!gl)return paperStars(canvas,points)
+  if(!gl)return null
   const program=gl.createProgram()
   for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
     const s=gl.createShader(type)
@@ -67,7 +67,8 @@ export function firmament(canvas){
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
     gl.deleteProgram(program)
-    return paperStars(canvas,points)
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return null
   }
   gl.useProgram(program)
   const buffer=gl.createBuffer()
@@ -118,4 +119,41 @@ export function paperStars(canvas,points=catalogue()){
   return {still:true,draw({scale,cx,cy,angle,ox,oy}){
     svg.firstChild.setAttribute('transform','translate('+cx+' '+cy+') rotate('+angle*180/Math.PI+') scale('+scale+') translate('+(-ox)+' '+(-oy)+')')
   },dispose:()=>svg.remove()}
+}
+
+// A single WebGL surface prints the sky onto each stage. The retained copies
+// let two partially visible sections coexist through a page transition.
+let press
+export function backdrop(canvas,onLoss){
+  if(!press){
+    const surface=document.createElement('canvas')
+    const renderer=firmament(surface)
+    if(!renderer)return paperStars(canvas)
+    const readers=new Set()
+    surface.addEventListener('webglcontextlost',()=>{
+      for(const lost of [...readers])lost()
+    })
+    press={surface,renderer,readers}
+  }
+  const {surface,renderer,readers}=press
+  readers.add(onLoss)
+  const copy=canvas.getContext('2d')
+  let last
+  return {
+    draw(lens){
+      const {w,h,scale,cx,cy,angle}=lens
+      const key=[w,h,scale,cx,cy,angle,devicePixelRatio].join()
+      if(key===last)return
+      renderer.draw(lens)
+      if(canvas.width!==surface.width)canvas.width=surface.width
+      if(canvas.height!==surface.height)canvas.height=surface.height
+      copy.globalCompositeOperation='copy'
+      copy.drawImage(surface,0,0)
+      last=key
+    },
+    dispose(){
+      readers.delete(onLoss)
+      if(!readers.size){renderer.dispose();press=null}
+    }
+  }
 }
