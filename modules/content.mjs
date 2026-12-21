@@ -2,13 +2,13 @@
  * paper's public record (author order from arXiv). Nothing is added that those do not state.
  * kind: paper (published or public preprint), system (built software), note (an earlier question with
  * a short page). routes: every hash route that opens the record; the first is its address. */
-import {essays,status} from './arguments.mjs';
+import {four,status} from './four-works.mjs';
 import {v,up,n,o,row,sub,sup,paren,bracket,space,$,display} from './math.mjs';
 export const me='Navish Kumar';
 const gh='https://github.com/KumarNavish';
-// The current work first: kind current, an argument each (arguments.mjs), titled by its proposition.
-const current=essays.map(e=>({id:e.slug,kind:'current',routes:['work/'+e.slug,'chapter/'+e.slug],year:'2026',sort:2026,
- title:e.title,venue:status,links:[],finding:e.gist,brief:[],essay:e}));
+// The current work first: kind current, a film and a short text each (four-works.mjs), titled by its proposition.
+const current=four.map(f=>({id:f.slug,kind:'current',routes:['work/'+f.slug,'chapter/'+f.slug],year:'2026',sort:2026,
+ title:f.title,venue:status,links:[],finding:f.sentence,brief:[],work:f}));
 const dot=x=>`<mover accent="true">${x}<mo>˙</mo></mover>`,T=up('⊤'),C=v('C');
 export const works=[...current,
  {id:'natural-gradient',kind:'paper',routes:['work/natural-gradient'],year:'2025',sort:2025,
@@ -131,6 +131,4 @@ export const relations=[['spectral-bounds','gain-graphs'],['silent-memory','expe
 for(const [a,b] of relations){(byId[a].related??=[]).push(b);(byId[b].related??=[]).push(a);}
 export const byRoute=Object.fromEntries(works.flatMap(w=>w.routes.map(r=>[r,w])));
 export const papers=ordered.filter(w=>w.kind==='paper');
-// Home after the current work: the earlier papers, in this order; then what he built.
-export const earlier=['natural-gradient','spectral-bounds','gain-graphs','urban-microregions','interaction-dynamics'].map(id=>byId[id]);
 export const built=works.filter(w=>w.kind==='system');

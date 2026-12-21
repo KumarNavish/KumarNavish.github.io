@@ -71,22 +71,3 @@ function signed(el){
 }
 const demos={natural,gain,signed};
 export function mountDemo(el){return demos[el.dataset.demo]?.(el)??(()=>{});}
-
-// The arguments' figures are hero/'s. hero/figure.mjs names the kinds it can draw in figureKinds; a slot of any
-// other kind, or one that fails to mount, leaves the page, so no empty frame or orphan caption shows. Every
-// mounted figure is disposed on a route change.
-export function mountFigures(root){
- const els=[...root.querySelectorAll('figure[data-figure]')];
- if(!els.length)return ()=>{};
- let gone=false,figures=[];
- import('../hero/figure.mjs').then(hero=>{
-  if(gone)return;
-  const kinds=hero.figureKinds??[];
-  for(const el of els){
-   if(!kinds.includes(el.dataset.figure)){el.remove();continue;}
-   el.hidden=false;
-   try{figures.push(hero.mountFigure(el));}catch(error){console.error(error);el.remove();}
-  }
- }).catch(error=>{console.error(error);if(!gone)els.forEach(el=>el.remove());});
- return ()=>{gone=true;for(const f of figures)f.dispose();figures=[];};
-}

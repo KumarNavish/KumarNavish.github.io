@@ -2,10 +2,10 @@
 // the CV and the cross-links.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {essays} from '../modules/arguments.mjs';
+import {four} from '../modules/four-works.mjs';
 import {works,byId,papers,relations,me} from '../modules/content.mjs';
 import {page,publications,cv,reference} from '../modules/render.mjs';
-import {masthead,about,intro} from '../modules/fieldnotes.mjs';
+import {masthead,about,statement} from '../modules/fieldnotes.mjs';
 import {bibtex} from '../modules/cite.mjs';
 import {eigenvaluesSymmetric} from '../modules/mechanisms.mjs';
 import {rng} from './reference/random.mjs';
@@ -90,13 +90,13 @@ test('the CV, Related and the masthead’s current section',()=>{
  const c=cv();
  assert.equal(count(c,'<h1'),1);
  for(const w of papers)assert.ok(c.includes(reference(w)),w.id);
- for(const e of essays)assert.ok(c.includes(e.title)&&c.includes(e.gist),e.slug);
- assert.ok(c.includes(intro));
+ for(const e of four)assert.ok(c.includes(e.title)&&c.includes(e.sentence),e.slug);
+ assert.ok(c.includes(statement));
  assert.doesNotMatch(c,/[Cc]ited by|h-index|Education|Employment/);
  assert.ok(about().includes('<a href="#cv">CV</a>'));
  assert.ok(masthead('papers').includes('href="#papers" aria-current="true"'));assert.equal(count(masthead('research'),'aria-current'),1);assert.equal(count(masthead(),'aria-current'),0);
- // An argument page ends with its way back; the companion's page still names it.
- for(const [a,b] of relations.map(r=>byId[r[0]].essay?[r[1],r[0]]:r)){assert.ok(page(byId[a]).includes(`<a href="#${byId[b].routes[0]}" data-work="${b}">`));if(!byId[b].essay)assert.ok(page(byId[b]).includes(`<a href="#${byId[a].routes[0]}" data-work="${a}">`));}
+ // A work's page ends with its way back; the companion's page still names it.
+ for(const [a,b] of relations.map(r=>byId[r[0]].work?[r[1],r[0]]:r)){assert.ok(page(byId[a]).includes(`<a href="#${byId[b].routes[0]}" data-work="${b}">`));if(!byId[b].work)assert.ok(page(byId[b]).includes(`<a href="#${byId[a].routes[0]}" data-work="${a}">`));}
  assert.equal(count(page(byId['majority']),'class="related"'),0);
  assert.ok(me==='Navish Kumar');
 });

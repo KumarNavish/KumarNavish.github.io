@@ -1,7 +1,8 @@
-import {headline,masthead,email,profiles} from './fieldnotes.mjs';
+import {headline,masthead,beat,email,profiles} from './fieldnotes.mjs';
 import {byRoute,me} from './content.mjs';
 import {home,page,index,notFound,authors,cv} from './render.mjs';
-import {mountDemo,mountFigures} from './figures.mjs';
+import {mountDemo} from './figures.mjs';
+import {mountPrints} from './prints.mjs';
 const main=document.querySelector('main'),site='https://kumarnavish.github.io/';
 const meta={description:document.querySelector('meta[name=description]')?.content||''};
 // origin: the list position a page was opened from, so Back returns to the link that was followed.
@@ -30,7 +31,7 @@ function copy(details){
 document.addEventListener('click',e=>{
  const cite=e.target.closest('details.cite>summary');
  if(cite&&!cite.parentElement.open){e.preventDefault();copy(cite.parentElement);return;}
- if(e.target.closest('[data-print]')){window.print();return;}
+ if(e.target.closest('[data-print-page]')){window.print();return;}
  const a=e.target.closest('a[href^="#"]');
  if(!a||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
  if(a.classList.contains('skip-link')){e.preventDefault();skip();return;}
@@ -44,7 +45,7 @@ document.addEventListener('click',e=>{
  // The navigation goes to the section itself, not back to a link followed earlier.
  if(a.closest('nav[aria-label=Primary]')){origin=null;save();}
  if(a.hasAttribute('data-back')&&origin){e.preventDefault();location.hash='#'+origin.hash;return;}
- // From an argument, back to the proposition it was opened from.
+ // From a work, back to the print it was opened from.
  if(a.hasAttribute('data-return')&&origin&&origin.hash!=='timeline'&&origin.href===location.hash){e.preventDefault();location.hash='#'+origin.hash;return;}
  if(a.dataset.work&&isList(view)){
   origin={hash:location.hash.slice(1)||'top',y:scrollY,top:a.getBoundingClientRect().top,href:a.getAttribute('href')};save();
@@ -52,7 +53,7 @@ document.addEventListener('click',e=>{
 });
 window.addEventListener('hashchange',()=>route());
 function skip(){
- const target=view==='home'?document.querySelector('#research h2'):main.querySelector('h1')||main;
+ const target=main.querySelector('#research h2, .work-text h2')||main.querySelector('h1')||main;
  if(!target.hasAttribute('tabindex'))target.tabIndex=-1;
  target.focus({preventScroll:true});target.scrollIntoView({behavior:'instant'});
 }
@@ -63,17 +64,26 @@ function land(hash){
  if(!target){window.scrollTo({top:0,behavior:'instant'});return;}
  target.scrollIntoView({behavior:'instant'});
 }
-// The opening belongs to hero/. Resolves once the section has its final height, so anchors and Back land
-// in the right place. Without the module the landing still stays.
-function mountOpening(section){
- let opening=null,gone=false;
- const ready=import('../hero/hero.mjs').then(({mountHero})=>{
+// The films belong to hero/: the opening's, and one for each work. load() brings the module and starts it. Resolves
+// once the section has its final height, so anchors and Back land in the right place. Without the module the
+// landing still stays.
+function mountStage(section,load){
+ let film=null,gone=false;
+ const ready=load().then(start=>{
   if(gone)return;
-  opening=mountHero(section);section.dataset.heroState='live';
+  if(!start){section.dataset.heroState='still';return;}
+  film=start(section);section.dataset.heroState='live';
   return document.fonts.ready;
  }).catch(error=>{if(!gone){console.error(error);section.dataset.heroState='still';}});
- return {ready,dispose(){gone=true;opening?.dispose();}};
+ return {ready,dispose(){gone=true;film?.dispose?film.dispose():film?.();}};
 }
+const opening=()=>import('../hero/hero.mjs').then(m=>m.mountHero);
+// A work's sentences are its film's, so they join the stage with the module that shows them. A work whose film is
+// not made yet keeps the landing still.
+const work=slug=>()=>import('../hero/films.mjs').then(({films,mountFilm})=>films[slug]&&(section=>{
+ section.querySelector('.ns-stage').insertAdjacentHTML('beforeend',films[slug].captions.map(beat).join(''));
+ return mountFilm(section,slug);
+}));
 // Title, description, Open Graph and structured data follow the route.
 function describe(title,description,hash,data){
  document.title=title;
@@ -107,25 +117,27 @@ async function route(initial=false){
  dispose();dispose=()=>{};
  const returning=!initial&&isList(next)&&!isList(view)&&origin?.hash===(hash||'top');
  view=next;document.body.dataset.view=deep?'page':next;
- // Home has one name and one navigation, inside the opening. Every other route has the masthead.
+ // Home and the four works have one name and one navigation, inside the film. Every other route has the masthead.
  // It marks the section the route belongs to.
  const w=deep?byRoute[kind+'/'+id]:null;
+ if(w?.work)document.body.dataset.view='film';
  document.querySelector('.site-header')?.remove();
- if(next!=='home')main.insertAdjacentHTML('beforebegin',masthead(next==='cv'?'about':w?.kind==='paper'?'papers':'research'));
+ if(next!=='home'&&!w?.work)main.insertAdjacentHTML('beforebegin',masthead(next==='cv'?'about':w?.kind==='paper'?'papers':'research'));
  if(next==='cv'){
-  main.innerHTML=cv();main.querySelector('[data-print]').hidden=false;
+  main.innerHTML=cv();main.querySelector('[data-print-page]').hidden=false;
   describe('CV · Navish Kumar','Navish Kumar, PhD researcher at the University of Basel: research, current work, publications and contact.','cv',null);
   window.scrollTo({top:0,behavior:'instant'});main.querySelector('h1')?.focus({preventScroll:true});
   return;
  }
  if(deep){
   main.innerHTML=w?page(w):notFound();
-  if(w)describe(`${w.title} · Navish Kumar`,plain(w.kind==='paper'?`${w.title}. ${plain(authors(w))}. ${w.venue?w.venue+', ':''}${w.year}. ${w.finding}`:`${w.title}${w.essay?'.':':'} ${w.finding}`),w.routes[0],article(w,w.routes[0]));
+  if(w)describe(`${w.title} · Navish Kumar`,plain(w.kind==='paper'?`${w.title}. ${plain(authors(w))}. ${w.venue?w.venue+', ':''}${w.year}. ${w.finding}`:`${w.title}${w.work?'.':':'} ${w.finding}`),w.routes[0],article(w,w.routes[0]));
   else describe('Not found · Navish Kumar',meta.description,'',null);
   if(w&&origin&&origin.hash!=='timeline')for(const a of main.querySelectorAll('[data-back]'))a.textContent='Back';
   window.scrollTo({top:0,behavior:'instant'});main.querySelector('h1')?.focus({preventScroll:true});
-  const demo=main.querySelector('[data-demo]'),undo=[demo?mountDemo(demo):()=>{},mountFigures(main)];
-  dispose=()=>undo.forEach(f=>f());
+  const demo=main.querySelector('[data-demo]');
+  if(w?.work){const film=mountStage(main.querySelector('.night-sky'),work(id)),prints=mountPrints(main);dispose=()=>{film.dispose();prints();};}
+  else if(demo)dispose=mountDemo(demo);
   return;
  }
  if(next==='index'){
@@ -135,8 +147,8 @@ async function route(initial=false){
  }else{
   if(!initial||!main.querySelector('#opening'))main.innerHTML=home();
   describe(headline,meta.description,'',null);
-  const film=mountOpening(main.querySelector('#opening'));
-  dispose=film.dispose;
+  const film=mountStage(main.querySelector('#opening'),opening),prints=mountPrints(main);
+  dispose=()=>{film.dispose();prints();};
   // Land once the opening has its height, so nothing moves under the anchor.
   await film.ready;if(seq!==sequence)return;
  }

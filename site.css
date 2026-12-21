@@ -3,17 +3,17 @@
 @font-face{font-family:Fraunces;src:url(./assets/Fraunces_400Regular_Italic.woff) format('woff');font-weight:400;font-style:italic;font-display:swap}
 @font-face{font-family:'DM Sans';src:url(./assets/DMSans_400Regular.woff) format('woff');font-weight:400;font-style:normal;font-display:swap}
 :root{
- --paper:#f3eee4;--ink:#17182c;--ink-2:color-mix(in srgb,var(--blue) 85%,var(--ink));--rule:color-mix(in srgb,var(--ink) 15%,transparent);--wash:color-mix(in srgb,var(--ink) 5%,transparent);
+ --paper:#f3eee4;--ink:#17182c;--ink-2:color-mix(in srgb,var(--blue) 45%,var(--ink));--rule:color-mix(in srgb,var(--ink) 15%,transparent);--wash:color-mix(in srgb,var(--ink) 5%,transparent);
  --pin:#e0452b; /* one meaning everywhere: kept (the opening's kept stars, a figure's kept summary) */
  --display-font:Fraunces,'Iowan Old Style',Georgia,serif;--text-font:'DM Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;
  --small:14px;--body:17px;--title:clamp(23px,2.35vw,31px);--display:clamp(34px,4.7vw,66px);
- --gutter:clamp(20px,5.5vw,88px);--page:1280px;--head:72px;--hang:28px; /* from a hanging number to the text it numbers */
+ --gutter:max(20px,4.76vw);--page:1740px;--head:72px; /* the gutter is the film's own margin, so a page keeps its left edge */
  --blue:#4b64b3;
  color-scheme:light;font-family:var(--text-font);color:var(--ink);background:var(--paper);font-synthesis:none;-webkit-text-size-adjust:100%;text-rendering:optimizeLegibility
 }
 *{box-sizing:border-box}
 html{background:var(--paper);scroll-padding-top:56px}
-html:has(body:not([data-view=home])){scroll-padding-top:calc(var(--head) + 16px)}
+html:has(.site-header){scroll-padding-top:calc(var(--head) + 16px)}
 body{margin:0;font-size:var(--body);line-height:1.6;background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased}
 h1,h2,h3,h4,p{margin:0}
 h1,h2,h3,h4{font-weight:400}
@@ -44,8 +44,9 @@ svg{display:block}
 main{display:block}
 .part{width:min(100% - 2 * var(--gutter),var(--page));margin-inline:auto}
 
-/* The opening is hero/'s (hero.css) and reads as in hero/demo.html: its small type is ink, not the page's blue. */
-#opening{--ink-2:var(--ink)}
+/* The films are hero/'s (hero.css); their small type is ink, not the page's blue. */
+:is(#opening,.night-sky){--ink-2:var(--ink)}
+.ns-stage nav a[aria-current]{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.35em}
 /* Without JavaScript the landing stays as it is, and the sentences
    follow it as text, below the picture; the question needs the film, so hero.css keeps it hidden. */
 @media(scripting:none){
@@ -75,32 +76,17 @@ main{display:block}
 .me{color:var(--ink)}
 .question{font:italic 400 clamp(17px,1.35vw,19px)/1.4 var(--display-font);color:var(--ink);text-wrap:pretty}
 
-/* Research: the intro, four propositions, then plain entries. */
-.intro{font:400 clamp(21px,2vw,28px)/1.38 var(--display-font);letter-spacing:-.01em;max-width:30em;text-wrap:pretty}
-.sub{margin-top:clamp(48px,6vw,80px);padding-bottom:12px;border-bottom:1px solid var(--rule);font:400 var(--small)/1.5 var(--text-font);color:var(--ink-2)}
-/* A proposition is one link; its number hangs in the margin, as on its argument page. */
-.propositions{list-style:none;margin:clamp(40px,5vw,72px) 0 0;padding:0}
-.propositions li{border-top:1px solid var(--rule)}
-.propositions a{display:block;position:relative;padding:clamp(36px,4vw,56px) 0}
-.propositions h3{font:400 clamp(1.5rem,3.2vw,2.3rem)/1.14 var(--display-font);letter-spacing:-.018em;max-width:20em;text-wrap:balance}
-.propositions .number{position:absolute;right:calc(100% + var(--hang));line-height:clamp(1.71rem,3.65vw,2.62rem)}
-.propositions .gist{margin-top:16px;max-width:36em;text-wrap:balance}
-.propositions .meta{margin-top:14px}
-.propositions a:hover h3{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.14em;text-decoration-color:var(--ink-2)}
-.propositions a:focus-visible{outline-offset:-4px}
-.number{font-variant-numeric:tabular-nums}
-/* Earlier work and Built: title, venue and year, one sentence, links. */
-.entries{list-style:none;margin:0;padding:0}
-.entries li{padding:clamp(22px,2.4vw,30px) 0;border-bottom:1px solid var(--rule)}
-.entries h4{font:400 clamp(19px,1.6vw,22px)/1.3 var(--display-font);letter-spacing:-.008em;max-width:34em;text-wrap:pretty}
-.entries h4 a:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.15em}
-.entries .meta{margin-top:4px}
-.entries p:not(.meta){margin-top:10px;max-width:38em;text-wrap:pretty}
-.entries .links{margin-top:8px}
-#research div>.links{margin-top:18px}
-.closing{margin-top:clamp(40px,5vw,64px);font:400 clamp(19px,1.6vw,22px)/1.4 var(--display-font)}
-.closing a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.15em;text-decoration-color:var(--rule)}
-.closing a:hover{text-decoration-color:currentColor}
+/* Research: one line, then the four works as a series of prints on the page's own paper. Print, title and sentence
+   share their rows across the series. */
+.four{width:min(100% - 2 * var(--gutter),var(--page));margin:clamp(88px,11vw,176px) auto 0}
+.four h2{font:400 clamp(32px,4.03vw,68px)/1.1 var(--display-font);letter-spacing:-.024em;max-width:17.5em;text-wrap:balance}
+.works{list-style:none;margin:clamp(48px,6vw,96px) 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 clamp(24px,3.4vw,60px)}
+.works li,.works a{display:grid;grid-row:span 3;grid-template-rows:subgrid}
+.works h3{margin-top:clamp(22px,2vw,34px);font:400 clamp(20px,1.67vw,28px)/1.22 var(--display-font);letter-spacing:-.012em;text-wrap:balance}
+.works p{margin-top:12px;font-size:clamp(15px,1.12vw,18px);line-height:1.55;text-wrap:pretty}
+.works a:hover h3{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.16em}
+.works a:focus-visible{outline-offset:10px}
+.four>.meta{margin-top:clamp(36px,3.6vw,56px)}
 sub,sup{line-height:0}
 /* Mathematics: MathML Core. Variables in the display face's italic, as in the text around them; operators,
    radicals and large symbols from a math font where there is one. A displayed line never widens the page:
@@ -116,14 +102,15 @@ math[display=block]{display:block math;margin:16px 0;padding:4px 0;font-size:1.1
 .formula math[display=block]{flex:0 1 auto;margin:0;font-size:1.24em}
 .formula span{margin:0 1em}
 
-/* Publications: year, then a conventional citation. */
-.papers{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
-.paper{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:0 16px;padding:20px 0;border-bottom:1px solid var(--rule)}
-.year{font-size:var(--small);color:var(--ink-2);padding-top:.15em;font-variant-numeric:tabular-nums}
-.paper .title{display:block;line-height:1.45;max-width:38em;text-wrap:pretty}
-.paper .title:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
-.paper .authors{margin-top:4px}
-.paper .links{margin-top:4px}
+/* Papers: title, authors, venue and year, what it found, links. */
+.papers{list-style:none;margin:0;padding:0}
+.paper+.paper{margin-top:clamp(36px,3.6vw,56px)}
+.paper h3{font:400 clamp(20px,1.67vw,26px)/1.28 var(--display-font);letter-spacing:-.01em;max-width:30em;text-wrap:pretty}
+.paper .title:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.16em}
+.paper .authors{margin-top:8px}
+.paper .finding{margin-top:10px;max-width:38em;text-wrap:pretty}
+.paper .links{margin-top:6px}
+.links.all{margin-top:clamp(40px,4vw,64px)}
 
 /* About, at the foot of every route. */
 .site-footer{padding-bottom:clamp(64px,9vw,120px)}
@@ -187,17 +174,17 @@ body:not([data-view=home]) .site-footer{border-top:1px solid var(--rule);margin-
 .rows p{grid-column:1/-1;font-size:var(--small);max-width:52em;text-wrap:pretty}
 .year-group>.label{font-variant-numeric:tabular-nums}
 
+@media(max-aspect-ratio:1/1){:root{--gutter:max(20px,6vw)}}
+@media(max-width:1000px){.works{grid-template-columns:1fr 1fr;column-gap:clamp(32px,6vw,64px)}.works li:nth-child(n+3){margin-top:clamp(48px,8vw,80px)}}
+@media(max-width:560px){.works{grid-template-columns:minmax(0,1fr)}.works li+li{margin-top:64px}}
 @media(max-width:780px){
  :root{--head:60px;--body:16px}
  .part,.part>section{display:block}
  .part>.label,.part>section>.label{padding:0 0 14px}
  .back{padding:0 0 18px}
- .propositions .number{position:static;display:block;margin-bottom:8px;line-height:1.5}
  .identity{font-size:19px}
  .site-header nav{gap:20px}
  .site-header nav a{font-size:14px}
- .paper{grid-template-columns:1fr;gap:4px}
- .year{padding:0}
  .plots{grid-template-columns:1fr}
  .rows li{grid-template-columns:1fr}
  .pager{grid-template-columns:1fr}
@@ -211,22 +198,20 @@ body:not([data-view=home]) .site-footer{border-top:1px solid var(--rule);margin-
 .why-holds p{max-width:36em;text-wrap:pretty}
 .why-holds math[display=block]{max-width:36em}
 
-/* A current work's page: one essay, one text column, numbers in the margin, figures up to 880px. */
-.argument{--text:clamp(17px,1.3vw,18.5px);--column:calc(36 * var(--text))}
-.argument .head{grid-column:2}
-.argument h1{font-size:clamp(36px,4.6vw,62px);line-height:1.06;letter-spacing:-.024em;max-width:15em;margin-top:18px}
-.argument .move{margin-top:clamp(60px,6.4vw,92px)}
-.argument .number{justify-self:end;margin-right:calc(var(--hang) - clamp(24px,4vw,64px));padding:0;line-height:clamp(29px,2.6vw,36px)}
-.argument h2{font:400 clamp(24px,2.15vw,30px)/1.2 var(--display-font);letter-spacing:-.014em;text-wrap:balance}
-.argument .move p:not(.number,.meta,.links){margin-top:14px;font-size:var(--text);line-height:1.68;text-wrap:pretty}
-.argument :is(.move p,.formula,figcaption,h2,.stops>div){max-width:var(--column)}
-.argument .formula:last-child{margin-bottom:0}
-.argument .formula+p:not(.number){margin-top:0}
-.argument figure[data-figure]{max-width:880px;margin:clamp(32px,3.6vw,52px) 0}
-.argument .move>div>figure:last-child{margin-bottom:0}
-.argument .stops>div{padding-top:clamp(40px,4.4vw,60px);border-top:1px solid var(--rule)}
-.argument .stops .meta{margin-top:28px}
-@media(max-width:780px){.argument .number{justify-self:auto;margin:0;padding:0 0 6px;line-height:1.5}}
+/* A work's page: the film, then a few short blocks, the way back and the next work's print. */
+.work-text{margin-top:clamp(80px,9vw,150px)}
+.work-text>section:first-child{margin-top:0}
+.work-text>section{margin-top:clamp(48px,5vw,80px)}
+.work-text>section p{font-size:clamp(17px,1.3vw,20px);line-height:1.65;max-width:34em;text-wrap:pretty}
+.work-text .formula{justify-content:flex-start;max-width:calc(34 * clamp(17px,1.3vw,20px))}
+.work-text .formula:last-child{margin-bottom:0}
+.onward{margin-top:clamp(72px,8vw,128px)}
+.onward .next{display:grid;grid-template-columns:clamp(150px,13vw,210px) minmax(0,1fr);grid-template-rows:1fr auto auto 1fr;column-gap:clamp(20px,2.4vw,40px);max-width:38em;margin-top:clamp(28px,3vw,44px)}
+.onward .ns-print{grid-row:1/-1}
+.onward .label{grid-row:2;grid-column:2}
+.onward .title{grid-row:3;grid-column:2;margin-top:4px;font:400 clamp(20px,1.9vw,30px)/1.2 var(--display-font);letter-spacing:-.014em;text-wrap:balance}
+.onward .next:hover .title{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.16em}
+.onward .links{margin-top:0}
 
 /* Related work, one line. */
 .related{margin-top:clamp(36px,4.5vw,56px);font-size:15px}
@@ -267,7 +252,7 @@ body:not([data-view=home]) .site-footer{border-top:1px solid var(--rule);margin-
  :root{--paper:white;--ink:#0d0e1a;--ink-2:#2c3350;--rule:color-mix(in srgb,#0d0e1a 22%,transparent);--body:10.5pt;--small:9pt;--gutter:0px}
  html,body{background:white}
  body{font-size:10.5pt;line-height:1.45}
- .site-header,.skip-link,.site-footer,.pager,.back,[data-print],.cv-print{display:none!important}
+ .site-header,.skip-link,.site-footer,.pager,.back,[data-print-page],.cv-print{display:none!important}
  .part{width:100%;margin-top:0;column-gap:8mm}
  .cv .head h1{font-size:24pt;margin-top:0}
  .cv-role{font-size:11pt;margin-top:2pt}

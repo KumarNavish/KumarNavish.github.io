@@ -1,6 +1,6 @@
-import {opening,intro,closing,role,email,profiles,institutions,bio} from './fieldnotes.mjs';
-import {me,ordered,papers,earlier,built,byId,works} from './content.mjs';
-import {status} from './arguments.mjs';
+import {opening,film,statement,role,email,profiles,institutions,bio} from './fieldnotes.mjs';
+import {me,ordered,papers,built,byId} from './content.mjs';
+import {four,status} from './four-works.mjs';
 import {lines} from './math.mjs';
 import {bibtex} from './cite.mjs';
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -15,58 +15,51 @@ export function authors(w){
 const venue=w=>[w.venue,/\b20\d\d\b/.test(w.venue)?'':w.year].filter(Boolean).map(esc).join(', ');
 const links=(list,more='')=>list.length||more?`<div class="links">${list.map(([label,url])=>`<a href="${esc(url)}">${esc(label)}</a>`).join('')}${more}</div>`:'';
 
-// Research on home: the four propositions, each one link to its argument, then the earlier papers and what he
-// built as plain entries.
-const current=()=>ordered.filter(w=>w.kind==='current');
-const proposition=(w,i)=>`<li id="${w.id}"><a href="${href(w)}" data-work="${w.id}" aria-labelledby="p-${w.id}"><span class="label number">${i+1}</span>
- <h3 id="p-${w.id}">${esc(w.title)}.</h3><p class="gist">${esc(w.finding)}</p><p class="meta">${esc(w.venue)}</p></a></li>`;
-const entry=w=>`<li><h4><a href="${href(w)}" data-work="${w.id}">${esc(w.title)}</a></h4>
- <p class="meta">${venue(w)}</p><p>${esc(w.finding)}</p>${links(w.links)}</li>`;
+// The engraving of a work: hero/figures' still, which hero/prints.mjs brings to life (prints.mjs).
+const print=f=>`<div class="ns-print" data-print="${f.slug}"${f.alt?'':' aria-hidden="true"'}><img src="./hero/figures/print-${f.slug}.webp" alt="${esc(f.alt)}" width="840" height="960" loading="lazy" decoding="async"></div>`;
+// Research on home: one line, then the four works, each one link: its print, its title, one sentence.
+export const heading='Four ways a machine loses what it knew, and what it takes to keep it.';
+const work=f=>`<li id="${f.slug}"><a href="#work/${f.slug}" data-work="${f.slug}" aria-labelledby="t-${f.slug}" aria-describedby="s-${f.slug}">${print(f)}
+ <h3 id="t-${f.slug}">${esc(f.title)}</h3><p id="s-${f.slug}">${esc(f.sentence)}</p></a></li>`;
 export function research(){
- return `<section id="research" class="part" aria-labelledby="research-title"><h2 id="research-title" class="label">Research</h2>
- <div><p class="intro">${intro}</p>
- <ol class="propositions" id="current">${current().map(proposition).join('')}</ol>
- <h3 class="sub" id="earlier">Earlier work</h3>
- <ol class="entries">${earlier.map(entry).join('')}</ol>
- <h3 class="sub" id="built">Built</h3>
- <ul class="entries">${built.map(entry).join('')}</ul>
- <p class="links"><a href="#timeline">All work, by year</a></p>
- <p class="closing">${closing}</p></div></section>`;
+ return `<section id="research" class="four" aria-labelledby="research-title"><h2 id="research-title">${heading}</h2>
+ <ol class="works">${four.map(work).join('\n ')}</ol>
+ <p class="meta">${status}</p></section>`;
 }
 // "Cite": without JavaScript it shows the BibTeX entry; with it, a click copies the entry (app.mjs).
 export function cite(w){
  return w.bib?`<details class="cite" data-cite="${w.id}"><summary>Cite<span class="visually-hidden">: BibTeX for ${esc(w.title)}</span></summary><pre tabindex="0" aria-label="BibTeX for ${esc(w.title)}">${esc(bibtex(w))}</pre></details>`:'';
 }
 function citation(w){
- return `<li class="paper"><span class="year">${esc(w.year)}</span><div>
- <a class="title" href="${esc(w.links[0][1])}">${esc(w.title)}</a>
- <p class="authors">${authors(w)}</p>${w.venue?`<p class="venue">${esc(w.venue)}</p>`:''}
- ${links(w.links.slice(1),`<a href="${href(w)}" data-work="${w.id}" aria-label="Explained: ${esc(w.title)}">Explained</a>${cite(w)}`)}</div></li>`;
+ return `<li class="paper"><h3><a class="title" href="${esc(w.links[0][1])}">${esc(w.title)}</a></h3>
+ <p class="authors">${authors(w)}</p><p class="venue">${venue(w)}</p>
+ <p class="finding">${esc(w.finding)}</p>
+ ${links(w.links.slice(1),`<a href="${href(w)}" data-work="${w.id}" aria-label="Explained: ${esc(w.title)}">Explained</a>${cite(w)}`)}</li>`;
 }
 export function publications(){
- return `<section id="papers" class="part" aria-labelledby="papers-title"><h2 id="papers-title" class="label">Publications</h2>
- <div><ol class="papers">${papers.map(citation).join('')}</ol></div></section>`;
+ return `<section id="papers" class="part" aria-labelledby="papers-title"><h2 id="papers-title" class="label">Papers</h2>
+ <div><ol class="papers">${papers.map(citation).join('')}</ol>
+ <p class="links all"><a href="#timeline">All work, by year</a></p></div></section>`;
 }
 export function home(){return opening()+research()+publications();}
 
-// A current work's page: its argument in numbered moves, then what is proved and where that stops. A figure slot
-// stays hidden until hero/figure.mjs draws its kind, and leaves the page if it cannot (figures.mjs).
-const block=x=>typeof x==='string'?`<p>${x}</p>`:x.math?lines(x.math)
- :`<figure data-figure="${x.figure}" hidden><figcaption>${x.caption}</figcaption></figure>`;
-export function argument(w){
- const e=w.essay,id=i=>`move-${i+1}`;
- return `<article class="page part argument" data-page="${w.id}">
- <header class="head"><p class="label">${esc(e.kicker)}</p><h1 tabindex="-1">${esc(w.title)}</h1></header>
- ${e.moves.map((m,i)=>`<section class="move" aria-labelledby="${id(i)}"><p class="label number" aria-hidden="true">${i+1}</p>
- <div><h2 id="${id(i)}">${m.title}</h2>${m.body.map(block).join('\n ')}</div></section>`).join('\n ')}
- <section class="move stops" aria-labelledby="stops"><div><h2 id="stops">Proved, and where it stops</h2><p>${e.stops}</p>
- <p class="meta">${status}</p><p class="links"><a href="#research" data-return>Back to Research</a></p></div></section>
+// A current work's page: its film, then a few short blocks, what is proved and where that stops, the way back and the
+// next of the four. The film's sentences are hero/films.mjs's; app.mjs hands them over once the module is there.
+const piece=x=>typeof x==='string'?`<p>${x}</p>`:lines(x.math);
+const part=(label,body,i)=>`<section aria-labelledby="b-${i}"><h2 id="b-${i}" class="label">${label}</h2><div>${body}</div></section>`;
+export function workPage(f){
+ const next=four[(four.indexOf(f)+1)%four.length];
+ return `${film(f.slug,esc(f.title))}
+ <article class="part work-text" data-page="${f.slug}">
+ ${[...f.blocks.map(b=>[b.label,b.body.map(piece).join('\n ')]),['Proved, and where it stops',`<p>${f.stops}</p>`]].map(([l,b],i)=>part(l,b,i+1)).join('\n ')}
+ <nav class="onward" aria-label="The four works"><p class="links"><a href="#research" data-return>Back to the four</a></p>
+ <a class="next" href="#work/${next.slug}" data-work="${next.slug}" rel="next">${print({...next,alt:''})}<span class="label">Next</span><span class="title">${esc(next.title)}</span></a></nav>
  </article>`;
 }
 // Every other route: one page. Masthead (app), a quiet back link, the record, why the result holds and a computed
 // figure where the paper has one, In brief, the limits, then the neighbouring work.
 export function page(w){
- if(w.essay)return argument(w);
+ if(w.work)return workPage(w.work);
  const i=ordered.indexOf(w),prev=ordered[i-1],next=ordered[i+1];
  const sub=w.subtitle||w.question;
  const label=[kinds[w.kind],w.year].filter(Boolean).join(' · ');
@@ -113,13 +106,13 @@ export function reference(w){
  return `${authors(w)}. ${esc(w.title)}. <i>${esc(venue)}</i>${tail?', '+tail:''}, ${b.year}.${id?` <span class="id">${esc(id)}</span>`:''}`;
 }
 export function cv(){
- const now=ordered.filter(w=>w.kind==='current'),site='kumarnavish.github.io';
+ const site='kumarnavish.github.io';
  const block=(id,label,body)=>`<section aria-labelledby="cv-${id}"><h2 id="cv-${id}" class="label">${label}</h2><div>${body}</div></section>`;
  return `<article class="cv part" data-page="cv">
  <header class="head"><h1 tabindex="-1">${me}</h1><p class="cv-role">${esc(role.replace(' · ',', '))}, working with Aurelien Lucchi</p>
- <p class="cv-print"><button type="button" data-print hidden>Print or save as PDF</button></p></header>
- ${block('research','Research',`<p class="cv-statement">${intro}</p>`)}
- ${block('current','Current work',`<ol class="cv-list">${now.map(w=>`<li><p class="cv-title"><a href="#${w.routes[0]}" data-work="${w.id}">${esc(w.title)}</a></p><p>${esc(w.finding)}</p></li>`).join('')}</ol><p class="meta">All four ${status.toLowerCase().replace(', ',' in ')}.</p>`)}
+ <p class="cv-print"><button type="button" data-print-page hidden>Print or save as PDF</button></p></header>
+ ${block('research','Research',`<p class="cv-statement">${statement}</p>`)}
+ ${block('current','Current work',`<ol class="cv-list">${four.map(f=>`<li><p class="cv-title"><a href="#work/${f.slug}" data-work="${f.slug}">${esc(f.title)}</a></p><p>${esc(f.sentence)}</p></li>`).join('')}</ol><p class="meta">All four ${status.toLowerCase().replace(', ',' in ')}.</p>`)}
  ${block('papers','Publications',`<ol class="cv-list cv-refs">${papers.map(w=>`<li>${reference(w)}</li>`).join('')}</ol>`)}
  ${block('built','Built',`<ul class="cv-list">${built.map(w=>`<li><p><span class="cv-title">${esc(w.title)}</span>. ${esc(w.subtitle)}.</p></li>`).join('')}</ul>`)}
  ${block('coauthors','Co-authors at',`<p>${institutions.join(', ')}.</p>`)}
