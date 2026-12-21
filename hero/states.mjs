@@ -1,14 +1,15 @@
 import run from './exposures.mjs'
-import {span} from './recollection.mjs'
 
 export function remainder(m,a,d){
   if(a===1||m===0||m===1)return m
   const rest=d**(1-a)*m**a
   return rest/((1-m)**a+rest)
 }
+// Even with just two alternatives, neither can outrank the kept word.
+export const cool=1.45
 export function seam(face,a){
   if(a===1)return face
-  const lut=Array.from([2,100000],d=>Uint8Array.from({length:256},(_,i)=>Math.round(255*remainder(i/255,a,d))))
+  const lut=Array.from([2,100000],d=>Uint8Array.from({length:256},(_,i)=>Math.round(255*Math.min(1,1.5*remainder((2/3)*(i/255),a,d)))))
   return Uint8Array.from(face,(p,i)=>lut[+(i%run.width>=run.width/2)][p])
 }
 
@@ -77,8 +78,3 @@ export const truth=[.02,.1,-.1,.02,-.05,.02]
 export const move=([a,b,c,d,u,v],x,y)=>[a*x+b*y+u,c*x+d*y+v]
 export const weight=s=>s>=1?0:10**(-4*s)
 export const register=(samples,s)=>fit(samples,weight(s))
-export function alignment(estimate){
-  // An overprint traps the last sub-stroke discrepancy. Leave the fitted
-  // coordinates untouched, including the residual of the own-only fit.
-  return span(Math.hypot(estimate[4]-truth[4],estimate[5]-truth[5]),.003,.012)
-}

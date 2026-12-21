@@ -1,7 +1,7 @@
 import {warp,measurements} from './register.mjs'
 import {mountStage} from './hero.mjs'
 import {span,scene as opening,captions,recovered} from './recollection.mjs'
-import {witness,vote,seam} from './states.mjs'
+import {witness,vote,seam,cool} from './states.mjs'
 
 export const films={
   'silent-memory':{
@@ -42,7 +42,7 @@ function cue(t,changes){
 const result=n=>'Each witness 60% · the vote '+Number((vote(n/80).accuracy*100).toFixed(3))+'%'
 // Centre is the saved temperature. The two halves cover different ranges
 // of the power, with one exact step at the common value.
-export const power=n=>1+(60-n)/(n<60?150:200)
+export const power=n=>1+(60-n)*(n<60?(cool-1)/60:1/200)
 export const scores={
   'silent-memory':{
     stops:[0,6,12,15.5],memory:true,errorBeat:1,initial:recovered,
@@ -58,7 +58,7 @@ export const scores={
     snap:n=>Math.abs(n-60)<=3?60:n,
     value:n=>n===60?'Saved temperature':(100/power(n)).toFixed(1)+'% of saved temperature',
     scene(t,n){
-      const a=1+.4*span(t,10.7,13.6)+(power(n)-1.4)*span(t,14.65,16.5)
+      const a=1+(cool-1)*span(t,10.7,13.6)**1.6+(power(n)-cool)*span(t,14.65,16.5)
       return {...cue(t,[1.2,5,9.6,14.55]),power:a,key:a}
     },
     compute(face,s){return {plane:seam(face,s.power)}}

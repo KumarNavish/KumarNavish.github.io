@@ -15,16 +15,16 @@ for(const slug of ['silent-memory','signed-drift','sparse-cache','majority']){
   const make=()=>createCanvas(raw.width,raw.height)
   const canvas=make()
   canvas.ownerDocument={createElement:make}
-  const draw=press(canvas,slug,{face,samples,points,planes},420)
+  const draw=press(canvas,slug,{face,samples,points,planes},310)
   for(const t of [0,1]){
     draw(t)
     const pixels=canvas.getContext('2d').getImageData(0,0,raw.width,raw.height).data
     // Two spot colours, four coverage levels. Full precision during playback.
     for(let i=0;i<pixels.length;i+=4){
-      const red=pixels[i]>103
-      pixels[i]=red?224:23
-      pixels[i+1]=red?69:24
-      pixels[i+2]=red?43:44
+      const red=pixels[i+1]<150
+      pixels[i]=red?224:246
+      pixels[i+1]=red?69:238
+      pixels[i+2]=red?43:220
       pixels[i+3]=85*Math.round(pixels[i+3]/85)
     }
     const encoded=await sharp(Buffer.from(pixels),{raw}).webp({lossless:true,effort:5}).toBuffer()

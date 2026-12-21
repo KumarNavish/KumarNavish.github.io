@@ -12,7 +12,7 @@
   position:sticky; top:0; height:100vh; height:100svh;
   isolation:isolate; overflow:clip;
 }
-.ns-plate,.ns-plate :is(img,svg,canvas,picture),.ns-field,.ns-drag {
+.ns-plate,.ns-plate :is(img,svg,canvas,picture),.ns-field {
   position:absolute; inset:0; display:block; width:100%; height:100%; pointer-events:none;
 }
 .ns-plate { left:auto; width:62.5%; mask-image:linear-gradient(90deg,transparent,#000 15%) }
@@ -51,12 +51,6 @@
 }
 .ns-dashes button::after { opacity:1; transform:scaleX(var(--lit,0)); transform-origin:left; height:2px }
 .ns-dashes button:hover::before { opacity:1 }
-.ns-drag button {
-  position:absolute; width:44px; height:44px; border-radius:50%;
-  transform:translate(-50%,-50%); pointer-events:auto; touch-action:none; cursor:grab;
-}
-.ns-drag button:active {cursor:grabbing}
-.ns-drag button:focus-visible {outline:1px dashed #fff1db; outline-offset:-5px}
 .ns-clean .ns-stage header {display:none}
 .ns-clean .ns-stage :is(h1,[data-beat]) { opacity:0!important;pointer-events:none }
 @media(max-aspect-ratio:1/1){
@@ -145,172 +139,6 @@
   .ns-distance input {height:34px}
 }
 
-/* Ordinary, column-width research illustrations. */
-figure[data-figure] {
-  --type:var(--ink,#17182c); margin:0; color:var(--type); max-width:100%;
-  font:400 .9375rem/1.45 var(--text-font,'DM Sans',sans-serif);
-}
-figure[data-figure] picture, figure[data-figure] picture img,
-.nf-image {display:block; width:100%; aspect-ratio:8/5}
-figure[data-figure] figcaption {
-  font:inherit; color:inherit; margin:.65rem 0 0; text-wrap:pretty;
-}
-.nf-live {container:memory / inline-size;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:1.25rem}
-.nf-image {position:relative; grid-column:1/-1; isolation:isolate}
-.nf-image :is(.nf-stars,svg,canvas) {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.nf-image .nf-stars {
-  opacity:.49;
-  mask-image:linear-gradient(transparent 4%,black 17% 64%,transparent 79%),linear-gradient(90deg,transparent 3%,black 12% 88%,transparent 97%);
-  mask-composite:intersect;
-}
-.nf-live [hidden] {display:none!important}
-.nf-live figcaption {display:grid;align-content:start}
-.nf-live [data-beat] {grid-area:1/1;opacity:0;pointer-events:none;margin:0;font:inherit}
-.nf-live [data-current] {opacity:1;pointer-events:auto}
-.nf-live button {
-  border:none;background:none;padding:0;cursor:pointer;font:inherit;color:inherit;
-}
-.nf-live .ns-drag button {cursor:grab}
-.nf-live .ns-drag button:active {cursor:grabbing}
-.nf-controls,.nf-controls div,.nf-controls button {display:flex;align-items:center}
-.nf-controls {font-size:.875rem;gap:.85rem;align-self:start;margin-top:.08rem}
-.nf-controls button {height:40px;justify-content:center;gap:.4em}
-.nf-controls button:hover {text-decoration:underline;text-underline-offset:3px}
-.nf-controls button:focus-visible {outline:1.5px solid currentColor;outline-offset:1px}
-.nf-controls button svg {height:1em;width:1em;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
-.nf-controls>button {min-width:4.75rem}
-.nf-controls div button {width:25px}
-.nf-controls div button::after {content:'';width:20px;height:1px;background:currentColor;opacity:.3}
-.nf-controls div button[data-lit]::after {opacity:1}
-.nf-controls div button[aria-current=step]::after {height:2px}
-.nf-controls div button:hover::after {opacity:1}
-.nf-controls div button:focus-visible {outline:none}
-.nf-controls div button:focus-visible::after {outline:1px solid currentColor;outline-offset:3px}
-@container memory (width < 420px){
-  .nf-live figcaption,.nf-controls {grid-column:1/-1}
-  .nf-controls {justify-content:space-between;margin-top:.25rem}
-}
-@media(max-width:560px){
-  figure[data-figure] picture,figure[data-figure] picture img,.nf-image {aspect-ratio:4/5}
-}
-
-/* The mark is the control. Keep the entire margin available for scrolling. */
-.ni-stage {user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-.ni-stage picture {
-  mask-image:linear-gradient(transparent,black 5% 95%,transparent),linear-gradient(90deg,transparent,black 5% 95%,transparent);
-  mask-composite:intersect;
-}
-.ni-stage button {
-  position:absolute;width:44px;height:44px;transform:translate(-50%,-50%);border:0;
-  background:transparent;border-radius:50%;padding:0;touch-action:none;cursor:grab;
-}
-.ni-stage button:focus-visible {outline:1.5px solid #fff1db;outline-offset:2px}
-.ni-stage button:active {cursor:grabbing}
-.ni-stage .ni-dot {height:29px}
-.ni-stage .ni-sky {inset:0;width:100%;height:100%;border-radius:0;transform:none;cursor:ns-resize}
-.ni-stage .ni-sky:focus-visible {outline:1.5px solid var(--type);outline-offset:-1px}
-.ni-stage i {position:absolute;pointer-events:none;opacity:0;border:1px solid #fff1db;border-radius:50%;width:24px;height:24px}
-@keyframes ni-pulse {
-  0% {opacity:0;transform:translate(-50%,-50%) scale(.45)}
-  18% {opacity:.82}
-  100% {opacity:0;transform:translate(-50%,-50%) scale(2.15)}
-}
-@media(prefers-reduced-motion:no-preference){
-  .ni-stage .ni-show {animation:ni-pulse 1.35s ease-out .18s 2}
-}
-.ni-live figcaption {display:grid;gap:.27em}
-.ni-live output {color:var(--type);font:inherit;font-variant-numeric:tabular-nums;line-height:1.45}
-.ni-live output strong {color:inherit;font-weight:700;font-synthesis:weight}
-/* Size the caption to its longest sentence at the actual width and font size. */
-.ni-live[data-figure=pointers] figcaption {align-content:start}
-.ni-live[data-figure=pointers] figcaption>span,
-.ni-live[data-figure=pointers] figcaption::before {grid-area:1/1}
-.ni-live[data-figure=pointers] figcaption::before {content:attr(data-reserve);visibility:hidden}
-.ni-live {container:instrument / inline-size}
-@container instrument (min-width:800px){
-  .ni-live figcaption {grid-template-columns:1fr auto;column-gap:1.25rem}
-}
-@container instrument (max-width:420px){
-  .ni-live output {font-size:.8125rem;letter-spacing:-.012em}
-}
-.ni-stage.ni-pointing button:focus-visible {outline:none}
-
-/* The four paper figures. Diagram coordinates and text sizes are CSS pixels. */
-.ha {
-  --sheet:var(--paper,#f3eee4); --type:var(--ink,#17182c);
-  --new:var(--ink-2,#405594); --stored:var(--pin,#e0452b);
-  --roman:var(--display-font,Fraunces,Georgia,serif);
-  color:var(--type); width:100%; font:400 var(--small,14px)/1.4 var(--text-font,'DM Sans',sans-serif);
-  font-variant-numeric:tabular-nums; container:ha / inline-size;
-}
-.ha-stage {position:relative}
-.ha-stage svg {display:block;width:100%;overflow:visible}
-.ha-stage :is(circle,path) {stroke:currentColor;stroke-width:1;stroke-linejoin:round;stroke-linecap:round;fill:none}
-.ha-stage text {font:inherit;fill:currentColor}
-.ha-stage .name {font:400 max(var(--small,14px),clamp(17px,2.55cqw,21px))/1.2 var(--roman);letter-spacing:-.015em}
-.ha-stage .knock {stroke:var(--sheet);stroke-width:5px;stroke-linejoin:round;paint-order:stroke fill}
-.ha-stage .kept {color:var(--stored)}
-.ha-stage .new {color:var(--new)}
-.ha-stage .bead {fill:currentColor;stroke:var(--sheet);stroke-width:1.7}
-.ha-stage .solid {fill:currentColor;stroke:none}
-.ha-stage .graph {stroke-width:2.15}
-.ha-stage .vector {stroke-width:2.6}
-.ha-stage .ring {stroke-width:1.45}
-.ha-stage .hair {stroke-width:.82}
-.ha-stage .axis {stroke-width:1.15}
-.ha-stage .cursor {stroke-width:1.3}
-.ha-stage .guide,.ha-stage .dash {stroke-dasharray:2 4}
-.ha-stage .section {stroke-width:1.4}
-.ha-stage .engraving {stroke-width:.42}
-.ha-voice .ha-stage,.ha-trigger .ha-stage {cursor:crosshair;touch-action:pan-y;user-select:none}
-.ha-stage button {
-  position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;
-  border:none;border-radius:50%;background:transparent;padding:0;touch-action:none;cursor:grab;
-}
-.ha-stage button:active {cursor:grabbing}
-.ha button:focus-visible,.ha input:focus-visible {outline:1.5px dashed currentColor;outline-offset:1px}
-.ha output {display:block;text-align:center;margin-top:.65em;font:inherit;font-variant-numeric:tabular-nums}
-.ha-tools {display:flex;justify-content:center}
-.ha-strength {display:flex;align-items:center;gap:1em;width:min(100%,31rem)}
-.ha-strength span:last-child {width:5ch;text-align:end}
-.ha-strength input {
-  flex:1;min-width:0;appearance:none;padding:0;cursor:ew-resize;color:var(--type);
-  height:44px;margin:0;background:linear-gradient(currentColor,currentColor) center / 100% 1px no-repeat;
-}
-.ha-strength input::-webkit-slider-thumb {
-  appearance:none;border-radius:50%;background:var(--type);box-shadow:0 0 0 3px var(--sheet),0 0 0 4px var(--type);
-  width:12px;height:12px;
-}
-.ha-strength input::-moz-range-thumb {border-radius:50%;border:0;background:var(--type);box-shadow:0 0 0 3px var(--sheet),0 0 0 4px var(--type);width:12px;height:12px}
-.ha-switch {display:flex;justify-content:center;gap:1.55em}
-.ha-switch button {
-  border:0;background:none;color:inherit;cursor:pointer;min-height:44px;
-  font:400 18px/1.25 var(--roman);padding:0 .12em;
-}
-.ha-switch button[aria-pressed=true] {text-decoration:underline;text-underline-offset:.3em;text-decoration-thickness:1.5px}
-.ha-switch button:hover {text-decoration:underline;text-underline-offset:.3em}
-.ha-stage .contour {stroke-width:.6}
-.ha-voice .section {stroke-width:2}
-.ha-stage .bar {stroke:currentColor;stroke-width:1.2}
-.ha-stage .shared.vector {stroke-dasharray:4 4}
-:is(.ha-weights,.ha-trust,.ha-band) .ha-stage {cursor:ew-resize;touch-action:pan-y;user-select:none}
-.ha-stage .seam {stroke:var(--sheet);stroke-width:var(--cut);stroke-linecap:butt}
-.ha-stage .split {stroke:var(--sheet);stroke-width:2.5}
-.ha-stage .wash {stroke:none;fill:color-mix(in srgb,var(--sheet) 86%,#b99757)}
-.ha-band .ha-tools {flex-direction:column;align-items:center}
-.ha-band .ha-strength span:last-child {width:6ch}
-.ha-store {
-  display:flex;align-items:center;gap:.55em;border:none;min-height:44px;
-  background:transparent;cursor:pointer;color:inherit;font:inherit;padding:0 .4em;
-}
-.ha-store::before {content:'';width:12px;height:12px;border:1.35px solid currentColor;border-radius:50%}
-.ha-store[aria-pressed=true]::before {background:var(--stored);border-color:var(--stored);box-shadow:inset 0 0 0 2px var(--sheet)}
-.ha-store:hover {text-decoration:underline;text-underline-offset:.25em}
-.ha-coupling .ha-strength span:last-child {width:auto}
-
-/* Ink on the host paper. Preserve the intrinsic box across the swap. */
-.ns-print > :is(img,canvas) {display:block;width:100%;height:auto;aspect-ratio:7/8}
-
 .night-sky .ns-stage h1 {font-size:3.82vw;width:37vw;text-wrap:balance}
 .ns-work .ns-distance {top:61%;width:32vw}
 .ns-work #ns-question {top:49%}
@@ -325,4 +153,43 @@ figure[data-figure] figcaption {
 .ns-distance.ns-detent input {
   background:linear-gradient(currentColor,currentColor) center / 1px 9px no-repeat,
              linear-gradient(currentColor,currentColor) center / 100% 1px no-repeat;
+}
+
+/* One night behind the row. A single impression also fits a Next link. */
+.ns-print {
+  position:relative; isolation:isolate; align-self:center;
+  aspect-ratio:7/8; width:100%;
+}
+.ns-print > :is(img,canvas) {
+  position:absolute; display:block; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:80%; height:auto; aspect-ratio:7/8; pointer-events:none;
+}
+.ns-print::before {
+  content:""; position:absolute; inset:1.875% 0; z-index:-1; pointer-events:none;
+  background:url('./night-phone.webp') center / 100% 100% no-repeat;
+}
+.works li:nth-child(2) .ns-print::before {transform:scaleX(-1)}
+.works li:nth-child(3) .ns-print::before {transform:rotate(180deg)}
+.works li:nth-child(4) .ns-print::before {transform:scaleY(-1)}
+.works:has(.ns-print) h3 {margin-top:12px}
+@media (width > 1000px) {
+  .works:has(.ns-print) {
+    container-type:inline-size; position:relative; isolation:isolate;
+    margin-top:clamp(26px,2.6vw,48px);
+  }
+  .works:has(.ns-print)::before {
+    content:""; position:absolute; top:0; left:-5%; width:110%;
+    aspect-ratio:2400/828; background:url('./night.webp') center / 100% 100% no-repeat;
+    z-index:-1; pointer-events:none;
+  }
+
+  .works:has(.ns-print) h3 {margin-top:6px}
+  /* Half the sky height less half the 7:8 box. */
+  .works .ns-print {margin-block:calc(18.975cqw - 57.142857%)}
+  .works .ns-print::before {content:none;background-image:none}
+  .works .ns-print > :is(img,canvas) {width:23.8cqw}
+  .works li:nth-child(1) .ns-print > * {left:12.6cqw}
+  .works li:nth-child(2) .ns-print > * {left:calc(100% / 3 + 4.2cqw)}
+  .works li:nth-child(3) .ns-print > * {left:calc(200% / 3 - 4.2cqw)}
+  .works li:nth-child(4) .ns-print > * {left:calc(100% - 12.6cqw)}
 }

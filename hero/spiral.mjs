@@ -13,7 +13,7 @@ const frag=`#version 300 es
 precision highp float;
 in vec2 uv;
 uniform sampler2D firstAnswer,secondAnswer;
-uniform float fraction,trace;
+uniform float fraction,trace,coils;
 uniform highp sampler2D positions;
 uniform vec2 current;
 uniform bool plates;
@@ -23,19 +23,19 @@ float lineAt(vec2 pos,float answer){
   vec2 p=q*vec2(${W}./${H}.,1.);
   float r=length(p);
   float theta=atan(p.y,p.x);
-  float turn=r*${turns}.-theta/6.28318530718;
+  float turn=r*coils-theta/6.28318530718;
   // A slight wandering of the burin, shared by both edges of the line.
   turn+=.019*sin(216.*p.x+sin(p.y*84.)) * sin(302.*p.y+sin(p.x*124.));
   float d=abs(fract(turn+.5)-.5);
   float hw=.46*pow(answer,.8);
   // Integrate both edges, including the gap on the next turn at phone scale.
-  float aa=max(.001,fwidth(r)*${turns}.);
+  float aa=max(.001,fwidth(r)*coils);
   float stroke=clamp(.5+(hw-d)/aa,0.,1.)-clamp(.5+(-hw-d)/aa,0.,1.);
   stroke+=clamp(.5+(hw+d-1.)/aa,0.,1.);
   float rim=1.-smoothstep(.346,.51,length(q));
   rim*=1.-smoothstep(.44,.5,max(abs(q.x),abs(q.y)));
   float winding=floor(turn+.5)+theta/6.28318530718;
-  float head=1.-smoothstep(trace*.52*${turns}.-.13,trace*.52*${turns}.,winding);
+  float head=1.-smoothstep(trace*.52*coils-.13,trace*.52*coils,winding);
   return stroke*rim*head;
 }
 vec2 at(ivec2 c){return texelFetch(positions,c,0).xy;}
@@ -101,10 +101,11 @@ function engrave(canvas){
   for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])
     gl.texParameteri(gl.TEXTURE_2D,key,gl.NEAREST)
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RG32F,1,1,0,gl.RG,gl.FLOAT,null)
-  const plates=location('plates'),current=location('current')
+  const coils=location('coils'),plates=location('plates'),current=location('current')
   const loaded=[]
   return {
-    draw(a,b,f,progress,warp){
+    draw(a,b,f,progress,warp,density=turns){
+      gl.uniform1f(coils,density)
       gl.uniform1i(plates,warp?1:0)
       gl.uniform2fv(current,warp?warp.offset:[0,0])
       if(warp){
@@ -135,7 +136,8 @@ function engrave(canvas){
 // into a still image only when a beat, a slider stop or the size changes.
 function still(canvas){
   const ctx=canvas.getContext('2d')
-  return {dispose(){},draw(a,b,f,progress,warp){
+  return {dispose(){},draw(a,b,f,progress,warp,turns=run.spacing){
+    if(f)a=Float32Array.from(a,(p,i)=>p+(b[i]-p)*f)
     const {width:w,height:h}=canvas,image=ctx.createImageData(w,h),data=image.data
     function line(u,v){
       const ux=u*W/H,r=Math.hypot(ux,v)
@@ -172,34 +174,59 @@ function still(canvas){
   }}
 }
 
-export function portrait(field,pin,onLoss){
-  let canvas=field.firstElementChild
-  const marks=field.lastElementChild
-  let renderer=onLoss&&engrave(canvas),flat=!renderer,last='',lastPins=null
-  if(!renderer){
-    const copy=document.createElement('canvas')
-    canvas.replaceWith(copy)
-    canvas=copy
-    renderer=still(canvas)
+// One drawing buffer for the whole page. Each plate retains its last
+// impression while another plate uses the press, even on the same frame.
+let shared
+export function surface(canvas,onLoss){
+  if(!onLoss || typeof document==='undefined')return still(canvas)
+  if(!shared){
+    const sheet=document.createElement('canvas'),gpu=engrave(sheet)
+    if(!gpu)return still(canvas)
+    shared={sheet,gpu,users:0}
   }
-  const lost=()=>onLoss?.()
-  canvas.addEventListener('webglcontextlost',lost)
-  function pins(points){
-    const w=marks.width,h=marks.height,g=marks.getContext('2d')
-    g.clearRect(0,0,w,h)
-    g.fillStyle=pin
-    const radius=h/434
-    for(let i=0;i<points.length;i+=3){
-      const u=(points[i]+.5)/W,v=(points[i+1]+.5)/H
-      g.globalAlpha=1-span(Math.hypot(u-.5,v-.5),.36,.502)
-      g.beginPath()
-      g.arc(u*w,v*h,radius,0,Math.PI*2)
-      g.fill()
-    }
-    lastPins=points
-  }
+  const pool=shared,{sheet,gpu}=pool,ctx=canvas.getContext('2d')
+  pool.users++
+  sheet.addEventListener('webglcontextlost',onLoss)
   return {
-    flat,
+    live:true,
+    draw(...args){
+      if(sheet.width!==canvas.width)sheet.width=canvas.width
+      if(sheet.height!==canvas.height)sheet.height=canvas.height
+      gpu.draw(...args)
+      ctx.globalCompositeOperation='copy'
+      ctx.drawImage(sheet,0,0)
+      ctx.globalCompositeOperation='source-over'
+    },
+    dispose(){
+      sheet.removeEventListener('webglcontextlost',onLoss)
+      if(--pool.users===0){
+        shared=null
+        gpu.dispose()
+      }
+    }
+  }
+}
+
+export function pins(marks,points,pin){
+  const w=marks.width,h=marks.height,g=marks.getContext('2d')
+  g.clearRect(0,0,w,h)
+  g.fillStyle=pin
+  const radius=h/434
+  for(let i=0;i<points.length;i+=3){
+    const u=(points[i]+.5)/W,v=(points[i+1]+.5)/H
+    g.globalAlpha=1-span(Math.hypot(u-.5,v-.5),.36,.502)
+    g.beginPath()
+    g.arc(u*w,v*h,radius,0,Math.PI*2)
+    g.fill()
+  }
+}
+
+export function portrait(field,pin,onLoss){
+  const canvas=field.firstElementChild,marks=field.lastElementChild
+  const renderer=surface(canvas,onLoss)
+  let last='',lastPins=null
+  return {
+    flat:!renderer.live,
     draw(s,planes,points,progress){
       const d=devicePixelRatio
       const w=Math.round(field.clientWidth*d),h=Math.round(field.clientHeight*d)
@@ -210,7 +237,7 @@ export function portrait(field,pin,onLoss){
         lastPins=null
         last=''
       }
-      if(s.pins&&points&&points!==lastPins)pins(points)
+      if(s.pins&&points&&points!==lastPins){pins(marks,points,pin);lastPins=points}
       marks.style.opacity=s.pins
       const key=[s.key,s.a,s.b,s.f,progress].join()
       if(key===last)return
@@ -218,7 +245,6 @@ export function portrait(field,pin,onLoss){
       last=key
     },
     dispose(){
-      canvas.removeEventListener('webglcontextlost',lost)
       renderer.dispose()
     }
   }

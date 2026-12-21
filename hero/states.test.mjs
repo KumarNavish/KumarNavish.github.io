@@ -20,13 +20,17 @@ test('all positions preserve all three individual counts and the exact vote',()=
 })
 test('both halves agree at storage, exchange their order across it',()=>{
   assert.equal(seam(face,1),face)
-  for(const a of [.7,.9,1,1.12,1.4]){
+  for(const a of [.7,.9,1,1.12,1.45]){
     const q=seam(face,a)
-    face.forEach((m,i)=>{
+    face.forEach((tone,i)=>{
+      const m=(2/3)*(tone/255)
+      assert.ok(m/2<=1-m)
       const d=i%140<70?2:100000
-      const f=remainder(m/255,a,d)
-      assert.ok(Math.abs(f-q[i]/255)<.002)
-      if(m&&m<255)assert.equal(Math.sign(f-remainder(m/255,a,d===2?100000:2)),Math.sign(a-1)*(d===2?1:-1)||0)
+      const f=remainder(m,a,d)
+      const tail=d*(m/d)**a
+      const expected=Math.min(1,1.5*tail/((1-m)**a+tail))
+      assert.ok(Math.abs(expected-q[i]/255)<.002)
+      if(m)assert.equal(Math.sign(f-remainder(m,a,d===2?100000:2)),Math.sign(a-1)*(d===2?1:-1)||0)
     })
   }
 })
@@ -95,14 +99,14 @@ test('every interactive scalar is the answer shown on its plate',()=>{
     assert.equal(ballot.readout(i),'Each witness 60% · the vote '+(40+i*.625)+'%')
   }
   const split=scores['sparse-cache']
-  for(const [step,p] of [[60,1],[42,1.12],[0,1.4],[80,.9],[120,.7]]){
+  for(const [step,p] of [[60,1],[44,1.12],[0,1.45],[80,.9],[120,.7]]){
     assert.ok(Math.abs(power(step)-p)<1e-12)
     assert.deepEqual(split.compute(face,split.scene(split.stops.at(-1),step)).plane,seam(face,p))
   }
 })
-test('the opening, four fallback prints, hill, both fonts and code fit even without compression',()=>{
+test('the opening, prints, backgrounds, fonts and code fit the home budget',()=>{
   const files=['hero.css','hero.mjs','recollection.mjs','spiral.mjs','resources.mjs','states.mjs',
-    'exposures.mjs','prints.mjs','exposure.bin','answers.bin','arrows.bin','hill.webp',
+    'exposures.mjs','prints.mjs','register.mjs','exposure.bin','arrows.bin','hill.webp',
     'DMSans_400Regular.woff','Fraunces_400Regular.woff']
   for(const slug in films){
     for(const suffix of ['','-resolved']){
@@ -115,5 +119,33 @@ test('the opening, four fallback prints, hill, both fonts and code fit even with
     }
   }
   const bytes=files.reduce((n,file)=>n+statSync(new URL(file,import.meta.url)).size,0)
-  assert.ok(bytes<1500000,bytes)
+  // Older browsers can still fetch the original training payload.
+  assert.ok(bytes+read('answers.bin').length<1500000)
+  const wide=read('night.webp'),phone=read('night-phone.webp')
+  assert.ok(wide.length<260000&&phone.length<90000)
+  const total=bytes+read('answers.pack').length+wide.length
+  assert.ok(total<1500000,total)
+})
+
+import {press} from './prints.mjs'
+test('the prints use the film exposures, including the local fit under the cream plate',()=>{
+  const table=neighbourhood(samples)
+  for(const slug of ['signed-drift','sparse-cache','majority']){
+    const score=scores[slug]
+    let impression
+    const draw=press({getContext:()=>({})},slug,{face,samples},310,{
+      draw(plane,second,f,progress,warp){impression={plane,warp}}
+    })
+    for(const t of [0,1]){
+      draw(t)
+      if(slug==='signed-drift'){
+        const state=score.scene(t?score.stops[3]:score.stops[2],100)
+        assert.deepEqual(impression,score.compute(face,state,table))
+      }else if(slug==='sparse-cache'){
+        assert.deepEqual(impression.plane,seam(face,t?1:1.45))
+      }else{
+        assert.deepEqual(impression.plane,witness(face,t?1:.56))
+      }
+    }
+  }
 })

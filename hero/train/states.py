@@ -54,10 +54,13 @@ for name,pr in [('left behind',lambda x:x*0),('all',allp),('nearest',interp(NT))
     S.append(comp((red,alpha(P,plate(pr))),(cream,A0)))
 S.append(comp((cream,A0),(red,alpha(P,plate(interp(NT)))*.95)))
 # --- cache
-def temp(m,a,d):F=d**(1-a)*m**a;return F/((1-m)**a+F)
+def temp(tone,a,d):
+    m=(2/3)*tone
+    F=d**(1-a)*m**a
+    return np.minimum(1,1.5*F/((1-m)**a+F))
 half=np.arange(140)<70
 C=[]
-for a_ in(1.,1.12,1.4,.9,.7):
+for a_ in(1.,1.12,1.45,.9,.7):
     Q=np.where(half[None],temp(P,a_,2),temp(P,a_,1e5));C.append(comp((cream,alpha(Q,X))))
 # --- vote
 H,W=128,112;T=zoom(P,(H/160,W/140),order=1)>.5;n=H*W
