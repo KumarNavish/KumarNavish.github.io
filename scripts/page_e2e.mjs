@@ -5,12 +5,10 @@
 import {createRequire} from 'node:module';
 import {mkdirSync} from 'node:fs';
 import {beats,statement,headline} from '../modules/fieldnotes.mjs';
-import {chapters,status,pattern} from '../modules/chapters.mjs';
+import {essays,status} from '../modules/arguments.mjs';
 import {bibtex} from '../modules/cite.mjs';
 import {works,papers,earlier,built,byRoute} from '../modules/content.mjs';
-import {memoryBeats,pictures} from '../modules/render.mjs';
 import {published} from '../tests/published.mjs';
-import {restShare,charted} from '../hero/figure-models.mjs';
 // The opening's own score: the landing, the end and one hold per sentence (the last is the statement).
 import {stops,end,rest} from '../hero/score.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
@@ -95,7 +93,7 @@ async function home(page,hash=''){await page.goto(base+hash,{waitUntil:'networki
 async function shot(page,name){if(shots)await page.screenshot({path:`${shots}/${name}.jpg`,type:'jpeg',quality:82});}
 // The Research section in consecutive viewport steps from its top until Publications (viewport captures:
 // a full-page capture smears sticky and fixed elements).
-async function ledgerShots(page,width){
+async function researchShots(page,width){
  if(!shots)return;
  const {from,to,h}=await page.evaluate(()=>({from:document.querySelector('#research').getBoundingClientRect().top+scrollY-24,to:document.querySelector('#papers').getBoundingClientRect().top+scrollY,h:innerHeight}));
  for(let y=from,n=1;y<to;y+=h-64,n++){await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),y);await page.waitForTimeout(350);await shot(page,`research-${width}-${String(n).padStart(2,'0')}`);}
@@ -104,83 +102,9 @@ const top=(page,sel)=>page.locator(sel).evaluate(el=>Math.round(el.getBoundingCl
 const visible=(page,sel)=>page.locator(sel).evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return e.checkVisibility({opacityProperty:true,visibilityProperty:true})&&r.bottom>0&&r.top<innerHeight;}));
 
 
-// The three live instruments (hero/instruments.mjs) in a host figure: each answers its gesture by keyboard and by
-// drag, and its readout shows the exact value hero/figure-models.mjs computes at known positions.
-const percent=x=>Number((100*x).toFixed(x>0&&x<.001?Math.ceil(-Math.log10(x*100))+1:2))+'%';
-const lightText=a=>{const r=restShare(a);return 'the rest holds '+(a===1?'exactly '+percent(r.lower):'between '+percent(r.lower)+' and '+percent(r.upper))+' of the light';};
-// Greedy sighting moves for the majority chart: toward 9 charted stars or toward 4.
-function plan(rows,goal){
- rows=rows.map(r=>[...r]);const moves=[],votes=r=>{const v=Array(10).fill(0);for(const x of r)for(const i of x)v[i]++;return v;};
- const score=r=>{const c=charted(r),v=votes(r);return goal===9?c*100-v.filter(n=>n===3).length:-c*100+v.filter(n=>n===3).length-v.filter(n=>!n).length;};
- for(let n=0;n<40&&charted(rows)!==goal;n++){
-  let best=null;
-  for(let o=0;o<3;o++)for(let k=0;k<6;k++)for(let t=0;t<10;t++){if(rows[o].includes(t))continue;const r=rows.map(x=>[...x]);r[o][k]=t;const sc=score(r);if(!best||sc>best.sc)best={sc,o,from:rows[o][k],t,r};}
-  moves.push([best.o,best.from,best.t]);rows=best.r;
- }
- return moves;
-}
-const readout=async fig=>{await fig.page().evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));return fig.locator('output').textContent();};
-async function rowsOf(fig){
- const labels=await fig.locator('.ni-dot').evaluateAll(b=>b.map(e=>e.getAttribute('aria-label')));
- const rows=[[],[],[]];for(const l of labels){const [,o,s]=l.match(/Observer (\d), star (\d+)/);rows[o-1].push(s-1);}return rows;
-}
-const press=async(page,key)=>{await page.keyboard.press(key);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));};
-async function sightingByKeyboard(page,fig,[o,from,to]){
- await fig.locator('.ni-dot[tabindex="0"]').focus();
- for(let i=0;i<18;i++){const l=await page.evaluate(()=>document.activeElement.getAttribute('aria-label'));if(l.startsWith(`Observer ${o+1}, star ${from+1},`))break;await press(page,'ArrowRight');}
- await press(page,'Enter');
- for(let i=0;i<10;i++){await press(page,'ArrowRight');const l=await page.evaluate(()=>document.activeElement.getAttribute('aria-label'));if(l.includes(`Move to star ${to+1},`))break;}
- await press(page,'Enter');
-}
-async function drag(page,from,to,steps=12){await page.mouse.move(from.x,from.y);await page.mouse.down();for(let i=1;i<=steps;i++)await page.mouse.move(from.x+(to.x-from.x)*i/steps,from.y+(to.y-from.y)*i/steps);await page.mouse.up();await page.waitForTimeout(120);}
-const centre=async loc=>{const b=await loc.boundingBox();return {x:b.x+b.width/2,y:b.y+b.height/2};};
-async function instruments(page,label,scope){
- const results={};
- // Pointers: the ring starts at q = 2; End and Home are q = 2 and −1; between the stars both weights are positive.
- {const fig=page.locator(`${scope} figure[data-figure=pointers]`);await fig.scrollIntoViewIfNeeded();await page.waitForTimeout(250);
-  const ring=fig.getByRole('slider',{name:'Prediction position'}),stage=fig.locator('.ni-stage'),box=await stage.boundingBox();
-  const start=await readout(fig);
-  await ring.focus();await page.keyboard.press('Home');const home=await readout(fig);
-  for(let i=0;i<30;i++)await page.keyboard.press('ArrowRight');const mid=await readout(fig),midNow=await ring.getAttribute('aria-valuenow');
-  await page.keyboard.press('End');const end=await readout(fig);
-  const heights=new Set();heights.add(Math.round((await fig.boundingBox()).height));
-  // Drag the ring from q = 2 to between the stars, then past the second star to the end of its range.
-  await drag(page,await centre(ring),{x:box.x+.4*box.width,y:(await centre(ring)).y});const dragged=await readout(fig),q=+await ring.getAttribute('aria-valuenow');
-  heights.add(Math.round((await fig.boundingBox()).height));
-  await drag(page,await centre(ring),{x:box.x+box.width-4,y:(await centre(ring)).y});const back=await readout(fig);
-  const pos=t=>t.match(/weights (\S+) and (\S+)/).slice(1).map(x=>+x.replace('−','-'));
-  const ok=start==='weights −1.00 and 2.00'&&home==='weights 2.00 and −1.00'&&midNow==='0.5'&&mid==='weights 0.50 and 0.50'&&end==='weights −1.00 and 2.00'&&q>0&&q<1&&pos(dragged).every(x=>x>0)&&back==='weights −1.00 and 2.00';
-  check(`${label} pointers: keyboard and drag move the ring; −1.00 and 2.00 at q = 2, both positive between the stars`,ok,JSON.stringify({start,home,mid,midNow,end,dragged,q,back}));
-  results.pointersHeights=[...heights];}
- // Light: exactly 30% at power 1, the exact interval elsewhere, by keyboard and by drag.
- {const fig=page.locator(`${scope} figure[data-figure=light]`);await fig.scrollIntoViewIfNeeded();await page.waitForTimeout(250);
-  const sky=fig.getByRole('slider'),start=await readout(fig);
-  await sky.focus();await page.keyboard.press('PageDown');const low=await readout(fig);
-  await page.keyboard.press('Home');const home=await readout(fig);
-  await page.keyboard.press('ArrowUp');const up=await readout(fig),upNow=+await sky.getAttribute('aria-valuenow');
-  const box=await fig.locator('.ni-stage').boundingBox();
-  await drag(page,{x:box.x+box.width/2,y:box.y+box.height*.7},{x:box.x+box.width/2,y:box.y+box.height*.45});
-  const dragged=await readout(fig),a=+await sky.getAttribute('aria-valuenow');
-  await page.keyboard.press('PageDown');
-  const ok=start===lightText(1)&&start==='the rest holds exactly 30% of the light'&&low==='the rest holds between 49.61% and 90.78% of the light'&&home===start&&upNow===1.1&&up===lightText(1.1)&&a>1.5&&dragged===lightText(a);
-  check(`${label} light: exactly 30% at power 1, the exact interval away from it, by keyboard and by drag`,ok,JSON.stringify({start,low,home,up,upNow,dragged,a}));}
- // Majority: within 4 to 9 always; both ends reached by keyboard; a drag moves a sighting.
- {const fig=page.locator(`${scope} figure[data-figure=majority]`);await fig.scrollIntoViewIfNeeded();await page.waitForTimeout(250);
-  const count=async()=>+(await readout(fig)).match(/charted: (\d+) of 10/)[1],seen=[await count()];
-  for(const goal of [4,9]){for(const m of plan(await rowsOf(fig),goal)){await sightingByKeyboard(page,fig,m);seen.push(await count());}results['reached'+goal]=await count();}
-  // From 9, drag one sighting (a dot) to a star its observer does not see: the chart changes and stays in range.
-  const rows=await rowsOf(fig),[o,from,to]=plan(rows,4)[0];
-  const dot=fig.locator('.ni-dot').nth(rows.slice(0,o).reduce((n,r)=>n+r.length,0)+rows[o].indexOf(from));
-  const box=await fig.locator('.ni-stage').boundingBox(),star=[[.22,.25],[.46,.205],[.76,.245],[.135,.51],[.36,.445],[.59,.385],[.854,.46],[.285,.705],[.54,.64],[.745,.695]][to];
-  await drag(page,await centre(dot),{x:box.x+star[0]*box.width,y:box.y+star[1]*box.height});
-  const afterDrag=await count(),moved=JSON.stringify(await rowsOf(fig))!==JSON.stringify(rows);seen.push(afterDrag);
-  const text=await readout(fig);
-  check(`${label} majority: both ends, 4 and 9, reached by keyboard; a drag moves a sighting; the count stays within 4 to 9`,results.reached4===4&&results.reached9===9&&moved&&afterDrag===8&&seen.every(n=>n>=4&&n<=9)&&text===`charted: ${afterDrag} of 10 (4 to 9 possible)`,JSON.stringify({seen,moved,text}));
-  // Leave it at the extreme for the record.
-  for(const m of plan(await rowsOf(fig),9))await sightingByKeyboard(page,fig,m);
-  await press(page,'Escape');}
- return results;
-}
+// The kinds hero/figure.mjs says it can draw. A slot of any other kind must have left the page.
+const kindsOf=page=>page.evaluate(async()=>(await import('./hero/figure.mjs')).figureKinds??[]);
+const slotsOf=e=>e.moves.flatMap(m=>m.body.filter(b=>b.figure).map(b=>b.figure));
 const browser=await chromium.launch({args:GL});
 const noGL=await chromium.launch({args:['--disable-gpu','--disable-webgl','--disable-webgl2']});
 if(shots)mkdirSync(shots,{recursive:true});
@@ -321,66 +245,33 @@ for(const [width,height] of [[1440,900],[390,844]]){
   const y=await top(page,'#research');
   check(`${size} ${hash} lands on Research`,y>=0&&y<120&&await page.title()===headline,`${y}`);
  }
- for(const c of chapters){
+ for(const c of essays){
   await page.goto(base+'#chapter/'+c.slug,{waitUntil:'networkidle'});await page.waitForSelector('.page h1');
   check(`${size} #chapter/${c.slug} opens its page at #work/${c.slug}`,page.url().endsWith('#work/'+c.slug)&&(await page.locator('h1').textContent())===c.title);
  }
  await home(page,'#research');
- // The ledger: the kept line is each entry's title and its one link; what is lost beside it.
- const ledger=await page.locator('#research .ledger-entry').evaluateAll(els=>els.map(e=>({id:e.id,keeps:e.querySelector('h4').textContent,links:e.querySelectorAll('a').length,href:e.querySelector('h4 a').getAttribute('href'),tag:e.querySelector('.lost .tag').textContent,dot:getComputedStyle(e.querySelector('h4'),'::before').backgroundColor})));
- const want=[...chapters.map(c=>({id:c.slug,keeps:c.keeps,href:'#work/'+c.slug,tag:'It loses'})),...earlier.map(w=>({id:'l-'+w.id,keeps:w.ledger.plain?w.title:w.ledger.keeps,href:'#'+w.routes[0],tag:w.ledger.loses?'It loses':'Found'}))];
- check(`${size} Research is a ledger: ${want.length} entries, the kept line the title and the one link, then what is lost or found`,JSON.stringify(ledger.map(({id,keeps,href,tag})=>({id,keeps,href,tag})))===JSON.stringify(want)&&ledger.every(e=>e.links===1),JSON.stringify(ledger.map(e=>e.keeps)));
- check(`${size} vermilion marks every kept line and nothing in the plain entry`,ledger.filter(e=>e.dot==='rgb(224, 69, 43)').length===want.length-earlier.filter(w=>w.ledger.plain).length,JSON.stringify(ledger.map(e=>e.dot)));
- check(`${size} the current entries carry their question, open question and status; no working titles on home`,
-  JSON.stringify(await page.locator('#research .ledger-entry .kept .question').allTextContents())===JSON.stringify(chapters.map(c=>c.question))&&
-  (await page.locator('#research .ledger-entry .open').count())===4&&
-  (await page.locator('#research .ledger-entry .meta').allTextContents()).slice(0,4).every(t=>t===status)&&
-  !(await page.locator('#research').textContent()).includes(chapters[0].title));
- check(`${size} Built lists the systems, each linking to its page`,JSON.stringify(await page.locator('#research .built a[data-work]').allTextContents())===JSON.stringify(built.map(w=>w.title)));
- // Clicking anywhere on an entry's text follows its one link.
- {const para=page.locator('#l-natural-gradient .lost p:not(.tag)').first();await para.scrollIntoViewIfNeeded();const box=await para.boundingBox();await page.mouse.click(box.x+20,box.y+5);
-  await page.waitForSelector('.page h1');check(`${size} the whole entry is the link's target`,page.url().endsWith('#work/natural-gradient'));}
- // The four figures, with the real files: memory live on the shared WebGL surface, the other three live
- // instruments on their own plates, each with a caption line and a readout.
- await home(page,'#research');
- for(const id of chapters.map(c=>c.slug)){await page.locator('#'+id+' figure').scrollIntoViewIfNeeded();await page.waitForTimeout(250);}
- await page.waitForTimeout(600);
- const figs=await page.locator('#research figure[data-figure]').evaluateAll(els=>els.map(e=>({slug:e.dataset.figure,live:e.classList.contains(e.dataset.figure==='memory'?'nf-live':'ni-live'),h:Math.round(e.getBoundingClientRect().height),img:e.querySelector('picture img')?.naturalWidth||0,canvas:e.querySelectorAll('canvas').length,caption:e.querySelector(':scope>figcaption')?.firstChild?.textContent.trim()||'',out:e.querySelector('output')?.textContent||'',inside:e.closest('.ledger-entry')?.id})));
- check(`${size} the four figures mount: memory live, three instruments live on their plates, each with a caption and a readout`,
-  figs.length===4&&figs.map(f=>f.slug).join()==='memory,pointers,light,majority'&&figs.every(f=>f.live&&f.h>150&&f.inside===chapters.find(c=>c.figure===f.slug).slug)&&figs.slice(1).every(f=>f.img>0&&f.canvas===1&&f.caption&&f.out),JSON.stringify(figs));
- const atRest=await quiet(page,900);
- check(`${size} the instruments are at rest: no frames, no draws while nothing moves`,!atRest.frames&&!atRest.draws2d,JSON.stringify(atRest));
- const played=await instruments(page,size,'#research');
- check(`${size} the pointers figure keeps its height while its caption changes`,played.pointersHeights.length===1,JSON.stringify(played.pointersHeights));
- // The readout and caption lines fit the column: no line wider than the figure.
- const fit=await page.locator('#research figure.ni-live').evaluateAll(els=>els.map(f=>{const w=f.getBoundingClientRect().width,o=f.querySelector('output');return {slug:f.dataset.figure,fits:[...f.querySelectorAll(':scope>figcaption>*')].every(e=>e.scrollWidth<=w+1),outLines:Math.round(o.getBoundingClientRect().height/parseFloat(getComputedStyle(o).lineHeight))};}));
- check(`${size} each readout is one line and every caption line fits the column`,fit.every(f=>f.fits&&f.outLines===1),JSON.stringify(fit));
- const gl=await page.evaluate(()=>({webgl2:window.__probe.contexts.filter(c=>c.type==='webgl2'&&!c.context.isContextLost()).length,opening:!!document.querySelector('#opening .ns-field'),memory:!!document.querySelector('figure[data-figure=memory].nf-live'),instruments:document.querySelectorAll('figure.ni-live').length}));
- check(`${size} one WebGL2 context with the opening and memory both mounted (the instruments draw in 2D)`,gl.webgl2===1&&gl.opening&&gl.memory&&gl.instruments===3,JSON.stringify(gl));
- const off=await counters(page);
- check(`${size} no figure has drawn while off screen`,off.off2d===0&&off.stray===0,JSON.stringify(off));
- // "Why?" opened beside a live figure leaves the figure where it was (desktop) and the same size (both).
- for(const c of chapters.slice(1)){
-  const e=page.locator('#'+c.slug);await e.scrollIntoViewIfNeeded();
-  const where=()=>e.evaluate(el=>{const f=el.querySelector('figure').getBoundingClientRect(),t=el.getBoundingClientRect();return {top:Math.round(f.top-t.top),w:Math.round(f.width),h:Math.round(f.height),out:el.querySelector('output').textContent};});
-  const before=await where();await e.locator('details.why summary').click();await page.waitForTimeout(300);const after=await where();
-  await e.locator('details.why summary').click();await page.waitForTimeout(200);
-  check(`${size} ${c.slug}: “Why?” opens without moving or resizing the live figure${width>height?'':' (below it on a phone)'}`,(width>height?after.top===before.top:true)&&after.w===before.w&&after.h===before.h&&after.out===before.out,JSON.stringify({before,after}));
- }
- // The four entries at rest for the record: pointers at q = 2, light at power 1/2, majority at 9.
- for(const c of chapters){await page.evaluate(id=>{const e=document.getElementById(id);scrollTo({top:e.getBoundingClientRect().top+scrollY-(innerWidth>800?24:12),behavior:'instant'});},c.slug);await page.waitForTimeout(450);await shot(page,`entry-${c.slug}-${width}`);
-  if(width<height){await page.locator('#'+c.slug+' figure').evaluate(f=>{const r=f.getBoundingClientRect();scrollBy(0,r.bottom-innerHeight+12);});await page.waitForTimeout(350);await shot(page,`entry-${c.slug}-figure-${width}`);}}
- const place=await page.evaluate(()=>{const e=document.querySelector('#silent-memory'),f=e.querySelector('figure').getBoundingClientRect(),k=e.querySelector('.kept').getBoundingClientRect(),l=e.querySelector('.lost').getBoundingClientRect();return {underKept:f.top>=k.bottom-1&&Math.abs(f.left-k.left)<2,besideLost:l.left>f.right,height:Math.round(e.getBoundingClientRect().height)};});
- check(`${size} the figure sits ${width>height?'under what is kept, beside what is lost':'below the text, full width'}`,width>height?place.underKept&&place.besideLost&&place.height<height:place.underKept&&!place.besideLost,JSON.stringify(place));
+ // Research: four propositions, each one link holding its number, gist and status; then plain entries.
+ const items=await page.locator('#research .propositions>li').evaluateAll(els=>els.map(e=>({id:e.id,links:e.querySelectorAll('a').length,href:e.querySelector('a').getAttribute('href'),number:e.querySelector('.number').textContent,title:e.querySelector('h3').textContent,gist:e.querySelector('.gist').textContent,status:e.querySelector('.meta').textContent})));
+ check(`${size} Research states four propositions, each one link with its number, gist and status`,JSON.stringify(items)===JSON.stringify(essays.map((e,i)=>({id:e.slug,links:1,href:'#work/'+e.slug,number:String(i+1),title:e.title+'.',gist:e.gist,status}))),JSON.stringify(items));
+ check(`${size} Earlier work and Built are plain entries, each title linking to its page`,JSON.stringify(await page.locator('#research .entries h4 a').allTextContents())===JSON.stringify([...earlier,...built].map(w=>w.title))&&await page.locator('#research .entries .links a').count()===[...earlier,...built].reduce((n,w)=>n+w.links.length,0));
+ check(`${size} home has no figure and no disclosure in Research`,await page.locator('#research :is(figure,details)').count()===0);
+ // Vermilion marks what is kept, and nothing in Research is a kept thing.
+ check(`${size} nothing in Research or in its numbers is vermilion`,await page.locator('#research *').evaluateAll(els=>els.every(e=>{const c=getComputedStyle(e);return ![c.color,c.backgroundColor,c.borderTopColor].includes('rgb(224, 69, 43)');})));
+ // Clicking anywhere on a proposition opens its argument; its way back returns to it.
+ {const gist=page.locator('#sparse-cache .gist');await gist.scrollIntoViewIfNeeded();const y0=await page.evaluate(()=>scrollY),b=await gist.boundingBox();await page.mouse.click(b.x+20,b.y+5);
+  await page.waitForSelector('.argument h1');check(`${size} the whole proposition is the link's target`,page.url().endsWith('#work/sparse-cache'));
+  await page.locator('.argument [data-return]').click();await page.waitForFunction(()=>document.querySelector('#opening')?.dataset.heroState==='live');await page.waitForTimeout(250);
+  const back=await page.evaluate(()=>({y:scrollY,on:document.activeElement?.getAttribute('href')}));
+  check(`${size} Back to Research returns to the proposition it was opened from`,Math.abs(back.y-y0)<4&&back.on==='#work/sparse-cache',JSON.stringify({y0,...back}));}
  check(`${size} Publications lists every paper newest first, his name marked in each`,
   JSON.stringify(await page.locator('#papers .paper .title').allTextContents())===JSON.stringify(papers.map(w=>w.title))&&
   await page.locator('#papers .me').count()===papers.length);
- await ledgerShots(page,width);
- // Leaving home disposes the four figures along with the opening, and nothing it owned keeps drawing.
- await page.locator('#research .built a[data-work]').first().click();await page.waitForSelector('.page h1');
+ await researchShots(page,width);
+ // Leaving home disposes the opening, and nothing it owned keeps drawing.
+ await page.locator('#research .entries a[data-work]').last().click();await page.waitForSelector('.page h1');
  await page.waitForTimeout(300);
  const left=await quiet(page,800);
- check(`${size} leaving home disposes every figure: no live figure, nothing drawing off the page`,await page.locator('.nf-live,.ni-live,.ns-field').count()===0&&!left.draws&&!left.frames&&(await counters(page)).stray===0,JSON.stringify(left));
+ check(`${size} leaving home leaves nothing drawing off the page`,await page.locator('.nf-live,.ni-live,.ns-field').count()===0&&!left.draws&&!left.frames&&(await counters(page)).stray===0,JSON.stringify(left));
 
  // Keyboard: the skip link passes the opening; Tab visits the opening's header and controls in order.
  await home(page);
@@ -412,13 +303,13 @@ for(const [width,height] of [[1440,900],[390,844]]){
  check(`${size} Tab order: skip link, name, Research, Papers, About, Auto-play, Skip, Scroll to start`,tabOrder.slice(0,8).map(o=>o.text).join('|')==='Skip to content|Navish Kumar|Research|Papers|About|Auto-play|Skip|Scroll to start',tabOrder.slice(0,8).map(o=>o.text).join('|'));
 
  // Every published address opens its page on the one template, with the masthead and a working nav.
- for(const route of [...published,...chapters.map(c=>'work/'+c.slug)]){
+ for(const route of [...published,...essays.map(e=>'work/'+e.slug)]){
   const w=byRoute[route];
   await page.goto(base+'#'+route,{waitUntil:'networkidle'});await page.waitForSelector('.page h1');
-  const facts=await page.evaluate(()=>({h1:document.querySelectorAll('h1').length,title:document.querySelector('h1').textContent,focused:document.activeElement?.tagName,doc:document.title,header:document.querySelectorAll('.site-header').length,nav:[...document.querySelectorAll('nav[aria-label=Primary] a')].map(a=>a.textContent).join(),height:document.documentElement.scrollHeight,brief:!!document.querySelector('.brief p'),og:document.querySelector('meta[property="og:title"]').content,desc:document.querySelector('meta[name=description]').content,ld:document.getElementById('route-data')?.textContent||''}));
+  const facts=await page.evaluate(()=>({h1:document.querySelectorAll('h1').length,title:document.querySelector('h1').textContent,focused:document.activeElement?.tagName,doc:document.title,header:document.querySelectorAll('.site-header').length,nav:[...document.querySelectorAll('nav[aria-label=Primary] a')].map(a=>a.textContent).join(),height:document.documentElement.scrollHeight,brief:!!document.querySelector('.brief p,.argument .move p'),og:document.querySelector('meta[property="og:title"]').content,desc:document.querySelector('meta[name=description]').content,ld:document.getElementById('route-data')?.textContent||''}));
   check(`${size} #${route} opens “${w.short||w.title}” on the page template`,facts.h1===1&&facts.title===w.title&&facts.focused==='H1'&&facts.header===1&&facts.nav==='Research,Papers,About'&&facts.brief,JSON.stringify(facts));
   check(`${size} #${route} has its own title, description and Open Graph`,facts.doc.startsWith(w.title)&&facts.og===facts.doc&&facts.desc.length>40&&(w.kind!=='paper'||JSON.parse(facts.ld)['@type']==='ScholarlyArticle'),facts.doc);
-  check(`${size} #${route} is no longer than it needs to be`,facts.height<(width>height?3400:5200),String(facts.height));
+  check(`${size} #${route} is no longer than it needs to be`,facts.height<(w.essay?(width>height?7000:9000):width>height?3400:5200),String(facts.height));
   await noOverflow(page,`${size} #${route}`);
  }
  // The paper figures compute: the controls change the numbers.
@@ -435,33 +326,32 @@ for(const [width,height] of [[1440,900],[390,844]]){
  check(`${size} spectral bounds: flipping an edge back balances the graph`,/ε = 1$/.test(o1)&&/λ₁ = 0\.000, so ε ≥ 0; ε = 0$/.test(o2),`${o1} → ${o2}`);
  await page.locator('[data-edge="0"]').focus();await page.keyboard.press('Enter');
  check(`${size} spectral bounds: an edge flips by keyboard and keeps focus`,/ε = 1$/.test(await out())&&await page.evaluate(()=>document.activeElement.dataset.edge)==='0');
- // The four current pages: kept and lost lead, the figure at column width (memory live), In brief with
- // displayed mathematics, the open question and the status, previous and next.
- for(const c of chapters){
-  await page.goto(base+'#work/'+c.slug,{waitUntil:'networkidle'});
-  await page.locator('.plate-row figure').scrollIntoViewIfNeeded();await page.waitForTimeout(500);
-  const f=await page.evaluate(()=>{const fig=document.querySelector('.plate-row figure'),col=document.querySelector('.brief>div').getBoundingClientRect(),r=fig.getBoundingClientRect();
-   return {slug:fig.dataset.figure,live:fig.classList.contains(fig.dataset.figure==='memory'?'nf-live':'ni-live'),out:fig.querySelector('output')?.textContent,img:fig.querySelector('picture img')?.naturalWidth||0,width:Math.round(r.width),col:Math.round(col.width),left:Math.round(r.left-col.left),
-    lead:!!document.querySelector('.lead .keeps-title'),math:document.querySelectorAll('.brief .math').length,open:document.querySelector('.open-question p')?.textContent,status:document.querySelector('.open-question .status')?.textContent,pager:document.querySelectorAll('.pager a').length};});
-  check(`${size} #work/${c.slug}: kept and lost, the figure live at column width, In brief with displayed mathematics, Open, status, pager`,
-   f.slug===c.figure&&f.live&&(c.figure==='memory'||f.img>0&&f.out)&&f.left===0&&Math.abs(f.width-Math.min(f.col,width))<=2&&f.lead&&f.math===1&&f.open===c.open&&f.status==='Under review. Details on publication.'&&f.pager>=1,JSON.stringify(f));
-  if(c.slug==='signed-drift'){
-   // A current page's instrument answers there too; the record at both sizes, the ring dragged to q = 2.
-   const fig=page.locator('.plate-row figure');await fig.getByRole('slider',{name:'Prediction position'}).focus();await page.keyboard.press('Home');const h=await readout(fig);await page.keyboard.press('End');const e=await readout(fig);
-   check(`${size} #work/signed-drift: its instrument answers the keyboard on the page`,h==='weights 2.00 and −1.00'&&e==='weights −1.00 and 2.00',JSON.stringify({h,e}));
-   await page.evaluate(()=>document.activeElement.blur());await page.evaluate(()=>{const f=document.querySelector('.plate-row figure').getBoundingClientRect();scrollBy(0,f.top-Math.max(16,(innerHeight-f.height)/2));});await page.waitForTimeout(500);await shot(page,`work-signed-drift-figure-${width}`);
-  }
-  if(c.slug==='silent-memory'){
-   await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.waitForTimeout(200);await shot(page,`work-top-${width}`);
-   await page.locator('.plate-row figure').scrollIntoViewIfNeeded();await page.evaluate(()=>scrollBy(0,-90));await page.waitForTimeout(900);await shot(page,`work-figure-${width}`);
-   // Moving to the next current page disposes this page's memory figure.
-   await page.locator('.pager a[rel=next]').click();await page.waitForSelector('.plate-row figure[data-figure=pointers]');await page.waitForTimeout(300);
-   const after=await quiet(page,600);
-   check(`${size} the next page disposes the memory figure and mounts its own`,await page.locator('.nf-live').count()===0&&await page.locator('.plate-row figure.ni-live').count()===1&&!after.draws&&(await counters(page)).stray===0,JSON.stringify(after));
-  }
+ // The four arguments: numbered moves, formulas inside the column, the figures hero/ can draw and no other slot.
+ for(const e of essays){
+  await page.goto(base+'#work/'+e.slug,{waitUntil:'networkidle'});await page.waitForTimeout(300);
+  const kinds=await kindsOf(page),want=slotsOf(e).filter(k=>kinds.includes(k));
+  const f=await page.evaluate(()=>{const p=document.querySelector('.argument .move p:not(.number)').getBoundingClientRect();
+   return {moves:[...document.querySelectorAll('.move h2')].map(h=>h.textContent),numbers:[...document.querySelectorAll('.move .number')].map(n=>n.textContent).join(''),
+    formulas:[...document.querySelectorAll('.formula')].map(x=>{const r=x.getBoundingClientRect();return r.left>=p.left-1&&r.right<=innerWidth&&[...x.children].every(m=>{const q=m.getBoundingClientRect();return m.scrollWidth<=m.clientWidth+1&&q.left>=r.left-1&&q.right<=r.right+1;});}),
+    figures:[...document.querySelectorAll('figure')].map(x=>({kind:x.dataset.figure,shown:x.checkVisibility(),width:x.getBoundingClientRect().width})),
+    status:document.querySelector('.stops .meta').textContent,current:document.querySelector('.site-header [aria-current]')?.textContent,boxed:[...document.querySelectorAll('.argument *')].filter(x=>getComputedStyle(x).backgroundColor!=='rgba(0, 0, 0, 0)').length};});
+  check(`${size} #work/${e.slug}: ${e.moves.length} numbered moves, then where the proof stops and the status`,JSON.stringify(f.moves)===JSON.stringify([...e.moves.map(m=>m.title),'Proved, and where it stops'])&&f.numbers===e.moves.map((_,i)=>i+1).join('')&&f.status===status&&f.current==='Research',JSON.stringify(f));
+  check(`${size} #work/${e.slug}: every displayed formula fits its column without scrolling`,f.formulas.length===e.moves.flatMap(m=>m.body).filter(b=>b.math).length&&f.formulas.every(Boolean),JSON.stringify(f.formulas));
+  check(`${size} #work/${e.slug}: only figures hero/ can draw are on the page`,JSON.stringify(f.figures.map(x=>x.kind))===JSON.stringify(want)&&f.figures.every(x=>x.shown&&x.width<=880.5),JSON.stringify(f.figures));
+  await noOverflow(page,`${size} #work/${e.slug}`);
+  await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await shot(page,`work-${e.slug}-${width}`);
  }
+ // The figure slots against a stand-in for hero/figure.mjs: a supported kind is shown and mounted, one that throws
+ // and one that is not listed leave the page, and a route change disposes what was mounted.
+ {const other=await browser.newContext({viewport:{width,height}}),p=await other.newPage();
+  await p.route('**/hero/figure.mjs',r=>r.fulfill({contentType:'text/javascript',body:"window.log=[];export const figureKinds=['voice','price','trigger'];export function mountFigure(el){const k=el.dataset.figure;if(k==='price')throw new Error('stand-in');log.push('+'+k);return {ready:Promise.resolve(),dispose(){log.push('-'+k);}};}"}));
+  await p.goto(base+'#work/silent-memory',{waitUntil:'networkidle'});await p.waitForTimeout(200);
+  const on=await p.evaluate(()=>[...document.querySelectorAll('figure')].map(x=>x.dataset.figure+':'+x.checkVisibility()).join());
+  await p.evaluate(()=>{location.hash='#work/majority';});await p.waitForTimeout(300);
+  const log=await p.evaluate(()=>window.log.join()),left=await p.locator('figure').count();
+  check(`${size} figure slots mount what hero/ supports, drop the rest, and dispose on a route change`,on==='voice:true,trigger:true'&&log==='+voice,+trigger,-voice,-trigger'&&left===0,JSON.stringify({on,log,left}));
+  await other.close();}
  await page.goto(base+'#work/spectral-bounds',{waitUntil:'networkidle'});
- check(`${size} an earlier paper's page leads with what it keeps and loses`,(await page.locator('.lead .keeps-title').textContent())==='One eigenvalue.'&&(await page.locator('.lead .lost .tag').textContent())==='It loses');
  await shot(page,`earlier-paper-top-${width}`);
  // The masthead's links go home to their sections from any page; the name goes to the top.
  for(const [name,id] of [['Research','research'],['Papers','papers'],['About','about']]){
@@ -476,8 +366,8 @@ for(const [width,height] of [[1440,900],[390,844]]){
  check(`${size} the name in the masthead returns to the landing`,await page.evaluate(()=>scrollY)===0);
 
  // Pages opened from the home list: Back returns to the link; the opening is disposed and mounted once.
- const listed=await page.locator('#research .ledger-entry h4 a').evaluateAll(as=>as.map(a=>a.getAttribute('href')));
- for(const [n,to] of listed.slice(4,7).entries()){
+ const listed=await page.locator('#research .entries h4 a').evaluateAll(as=>as.map(a=>a.getAttribute('href')));
+ for(const [n,to] of listed.slice(0,3).entries()){
   await home(page,'#earlier');
   const link=page.locator(`#research a[href="${to}"]`);await link.scrollIntoViewIfNeeded();
   const before=await page.evaluate(()=>scrollY),mounted=await counters(page);
@@ -519,45 +409,6 @@ for(const [width,height] of [[1440,900],[390,844]]){
  check(`${size} an unknown page says so, with one h1 and the masthead`,await page.locator('h1').count()===1&&/couldn’t find/.test(await page.locator('h1').textContent()));
  await page.goto(base+'#papers',{waitUntil:'networkidle'});await page.waitForTimeout(300);
  check(`${size} #papers opened directly lands on Publications without the masthead`,Math.abs(await top(page,'#papers'))<120&&await page.locator('.site-header').count()===0);
- // "Why?": opens and closes by mouse and by keyboard, in place, never navigates; its mathematics stays in the column.
- await home(page,'#research');
- for(const id of [...chapters.map(c=>c.slug),'l-natural-gradient','l-spectral-bounds']){
-  const d=page.locator(`#${id} details.why`),s=d.locator('summary');
-  await s.scrollIntoViewIfNeeded();
-  const hash=await page.evaluate(()=>location.hash);
-  await s.click();await page.waitForTimeout(400);
-  const opened=await d.evaluate(e=>e.open&&e.querySelector('.why-body').checkVisibility()&&e.querySelector('.why-body').getBoundingClientRect().height>40&&!!e.querySelector('math[display=block]'));
-  const box=await d.evaluate(e=>{const m=e.querySelector('math[display=block]').getBoundingClientRect(),c=e.closest('.lost').getBoundingClientRect();return m.left>=c.left-1&&m.right<=c.right+1;});
-  await d.locator('.why-body p').first().click();
-  await s.click();await page.waitForTimeout(400);
-  const closed=await d.evaluate(e=>!e.open);
-  await s.focus();await page.keyboard.press('Enter');const keyOpen=await d.evaluate(e=>e.open);
-  await page.keyboard.press('Space');const keyClosed=await d.evaluate(e=>!e.open);
-  const stayed=await page.evaluate(()=>location.hash)===hash&&await page.locator('.page').count()===0;
-  check(`${size} ${id}: “Why?” opens and closes by mouse and keyboard, in place, without navigating`,opened&&box&&closed&&keyOpen&&keyClosed&&stayed,JSON.stringify({opened,box,closed,keyOpen,keyClosed,stayed}));
- }
- // The title still opens the page.
- await page.locator('#signed-drift h4 a').click();await page.waitForSelector('.page h1');
- check(`${size} the entry's title still opens its page`,await page.evaluate(()=>location.hash)==='#work/signed-drift');
- await home(page,'#research');
- check(`${size} the pattern is said once, after the current work`,await page.locator('.pattern').count()===1&&(await page.locator('.pattern').textContent())===pattern);
- for(const id of ['silent-memory','signed-drift']){
-  await page.evaluate(id=>{const e=document.getElementById(id);scrollTo({top:e.getBoundingClientRect().top+scrollY-(innerWidth>800?24:12),behavior:'instant'});},id);await page.waitForTimeout(300);
-  await shot(page,`why-${id}-closed-${width}`);
-  await page.locator(`#${id} details.why summary`).click();await page.waitForTimeout(450);
-  await page.evaluate(id=>{const e=document.querySelector(`#${id} details.why`);const r=e.getBoundingClientRect();if(r.bottom>innerHeight)scrollBy(0,r.bottom-innerHeight+24);},id);await page.waitForTimeout(200);
-  await shot(page,`why-${id}-open-${width}`);
- }
- await noOverflow(page,`${size} home with “Why?” open`);
- // Every current page: Why it holds after the lead, with its displayed line, inside the column.
- for(const c of chapters){
-  await page.goto(base+'#work/'+c.slug,{waitUntil:'networkidle'});
-  const f=await page.evaluate(()=>{const s=document.querySelector('.why-holds'),m=s?.querySelector('math[display=block]'),col=s?.querySelector('div').getBoundingClientRect(),r=m?.getBoundingClientRect();
-   return {label:s?.querySelector('.label').textContent,math:!!m,inside:!!m&&r.left>=col.left-1&&r.right<=col.right+1,order:!!s&&document.querySelector('.lead').compareDocumentPosition(s)===4&&s.compareDocumentPosition(document.querySelector('.brief'))===4,current:document.querySelector('.site-header [aria-current]')?.textContent};});
-  check(`${size} #work/${c.slug}: Why it holds, its formula in the column, the masthead marks Research`,f.label==='Why it holds'&&f.math&&f.inside&&f.order&&f.current==='Research',JSON.stringify(f));
-  await noOverflow(page,`${size} #work/${c.slug} with MathML`);
-  if(c.slug==='sparse-cache'){await page.locator('.why-holds').evaluate(e=>scrollTo({top:e.getBoundingClientRect().top+scrollY-90,behavior:'instant'}));await page.waitForTimeout(200);await shot(page,`why-holds-${c.slug}-${width}`);}
- }
  await page.goto(base+'#work/spectral-bounds',{waitUntil:'networkidle'});
  check(`${size} a paper's page: the masthead marks Papers, Related names the companion paper`,(await page.locator('.site-header [aria-current]').textContent())==='Papers'&&(await page.locator('.related a').textContent())===byRoute['work/gain-graphs'].title);
  // Cite: copies the BibTeX entry and says so; nothing navigates.
@@ -625,15 +476,6 @@ for(const [width,height] of [[1440,900],[390,844]]){
   await at(still,stops[2]);await settle(still);
   const idle=await quiet(still);
   check(`${size} ${label}: nothing animates while the reader is still`,!idle.frames&&!idle.draws&&!idle.svg,JSON.stringify(idle));
-  // The instruments: mounted, answering, at rest; under reduced motion no pulse.
-  await still.goto(base+'#research',{waitUntil:'networkidle'});await still.waitForTimeout(400);
-  for(const c of chapters){await still.locator('#'+c.slug+' figure').scrollIntoViewIfNeeded();await still.waitForTimeout(250);}
-  check(`${size} ${label}: all four figures mount`,await still.locator('#research figure.nf-live').count()===1&&await still.locator('#research figure.ni-live').count()===3);
-  const pulse=await still.locator('#research .ni-stage i').evaluateAll(els=>els.map(e=>getComputedStyle(e).animationName));
-  if(options.reducedMotion)check(`${size} reduced motion: no instrument pulses`,pulse.every(n=>n==='none'),pulse.join());
-  await instruments(still,`${size} ${label}`,'#research');
-  const calm=await quiet(still,900),offNow=await counters(still);
-  check(`${size} ${label}: the instruments are at rest afterwards and never drew off screen`,!calm.frames&&!calm.draws2d&&offNow.off2d===0,JSON.stringify({calm,offNow}));
   if(options.reducedMotion)check(`${size} reduced motion is honoured`,await still.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches));
   await shot(still,`still-${label.replace(/ /g,'-')}-${width}`);
   await noOverflow(still,`${size} ${label}`);
@@ -651,12 +493,9 @@ for(const [width,height] of [[1440,900],[390,844]]){
  check(`${size} without JavaScript the sentences read as text under the landing (the question needs the film)`,said.join()===[true,true,true,true,true,true,false].join(),said.join());
  await bare.evaluate(()=>document.querySelector('#opening [data-beat]').scrollIntoView());
  await shot(bare,`nojs-sentences-${width}`);
- const read=await bare.evaluate(()=>{const seen=s=>[...document.querySelectorAll(s)].filter(e=>e.checkVisibility()).length;return {kept:seen('#research .ledger-entry h4 a'),lost:seen('#research .ledger-entry .lost p:not(.tag)'),built:seen('#research .built a'),beats:[...document.querySelectorAll('figure[data-figure=memory] [data-beat]')].filter(e=>e.checkVisibility()).map(e=>e.textContent),captions:[...document.querySelectorAll('#research figure[data-figure] picture+figcaption')].filter(e=>e.checkVisibility()).map(e=>e.textContent),pictures:seen('#research figure picture img'),papers:seen('#papers .paper .title'),about:seen('#about p')};});
- check(`${size} without JavaScript the ledger, its figure captions as text, Publications and About read`,read.kept===8&&read.lost>=16&&read.built===3&&JSON.stringify(read.beats)===JSON.stringify(memoryBeats)&&JSON.stringify(read.captions)===JSON.stringify(Object.values(pictures).map(p=>p[1]))&&read.pictures===3&&read.papers===papers.length&&read.about===3,JSON.stringify(read));
- await bare.evaluate(()=>document.querySelector('#silent-memory').scrollIntoView());await shot(bare,`nojs-ledger-${width}`);
- await bare.locator('#silent-memory details.why summary').click();await bare.waitForTimeout(500);
- const nojsWhy=await bare.evaluate(()=>{const d=document.querySelector('#silent-memory details.why');return {open:d.open,text:d.querySelector('.why-body').checkVisibility()&&d.querySelector('.why-body').textContent.length>200,math:document.querySelectorAll('math').length,cite:[...document.querySelectorAll('details.cite')].length};});
- check(`${size} without JavaScript “Why?” opens to readable text, the mathematics is MathML, and Cite is there`,nojsWhy.open&&nojsWhy.text&&nojsWhy.math>10&&nojsWhy.cite===papers.length,JSON.stringify(nojsWhy));
+ const read=await bare.evaluate(()=>{const seen=s=>[...document.querySelectorAll(s)].filter(e=>e.checkVisibility()).length;return {propositions:seen('#research .propositions .gist'),entries:seen('#research .entries h4 a'),cite:seen('details.cite'),papers:seen('#papers .paper .title'),about:seen('#about p')};});
+ check(`${size} without JavaScript the propositions, the entries, Publications with Cite, and About read`,read.propositions===4&&read.entries===earlier.length+built.length&&read.cite===papers.length&&read.papers===papers.length&&read.about===3,JSON.stringify(read));
+ await bare.evaluate(()=>document.querySelector('#silent-memory').scrollIntoView());await shot(bare,`nojs-research-${width}`);
  await noOverflow(bare,`${size} without JavaScript`);
  await plain.close();
 }
