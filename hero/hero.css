@@ -322,3 +322,7 @@ figure[data-figure] figcaption {
   .ns-work .ns-distance {top:21%;width:85vw;font-size:min(3.65vw,2.1svh)}
   .ns-result {margin-top:.25em}
 }
+.ns-distance.ns-detent input {
+  background:linear-gradient(currentColor,currentColor) center / 1px 9px no-repeat,
+             linear-gradient(currentColor,currentColor) center / 100% 1px no-repeat;
+}

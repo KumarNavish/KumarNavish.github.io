@@ -1,9 +1,17 @@
 import {warp,measurements} from './register.mjs'
 import {mountStage} from './hero.mjs'
 import {span} from './recollection.mjs'
-import {witness,vote} from './states.mjs'
+import {witness,vote,seam} from './states.mjs'
 
 export const films={
+  'sparse-cache':{
+    captions:[
+      'Every point of light is a saved answer: its best guess, and how much was left over.',
+      'Two teachers saved her, half each. The record cannot tell.',
+      'Now change the temperature.'
+    ],
+    gesture:{label:'Temperature',from:'cooler',to:'hotter'}
+  },
   'signed-drift':{
     captions:[
       'She was kept. Then the network moved.',
@@ -28,7 +36,20 @@ function cue(t,changes){
     (i===changes.length?1:1-span(t,changes[i],changes[i]+.22))}
 }
 const result=n=>'Each witness 60% · the vote '+Number((vote(n/80).accuracy*100).toFixed(3))+'%'
+// Centre is the saved temperature. The two halves cover different ranges
+// of the power, with one exact step at the common value.
+export const power=n=>1+(60-n)/(n<60?150:200)
 export const scores={
+  'sparse-cache':{
+    stops:[0,4.5,9,14.2,16.5],initial:0,maximum:120,
+    snap:n=>Math.abs(n-60)<=3?60:n,
+    value:n=>n===60?'Saved temperature':(100/power(n)).toFixed(1)+'% of saved temperature',
+    scene(t,n){
+      const a=1+.4*span(t,10.7,13.6)+(power(n)-1.4)*span(t,14.65,16.5)
+      return {...cue(t,[1.2,5,9.6,14.55]),power:a,key:a}
+    },
+    compute(face,s){return {plane:seam(face,s.power)}}
+  },
   'signed-drift':{
     stops:[0,5,9.6,14.2,16.5],initial:100,maximum:100,extra:measurements,
     value:n=>n===100?'Only hers':n===0?'Everything nearby':(10**(4*n/100)).toFixed(1)+' times the weight on her arrows',
