@@ -1,9 +1,9 @@
 import {thread,stars,mesh,pen,boat,sail,original,span,turn,mix,chart} from './score.mjs'
 const f=x=>x.toFixed(2)
-const xy=p=>f(p.x)+' '+f(p.y)
-const white='#fff1db'
-const flare=(p,r)=>'<path d="M0 -1 Q.04 -.04 1 0 Q.04 .04 0 1 Q-.04 .04 -1 0 Q-.04 -.04 0 -1" transform="translate('+xy(p)+') scale('+f(r)+')"/>'
-const dot=(p,r,attributes='')=>'<circle cx="'+f(p.x)+'" cy="'+f(p.y)+'" r="'+f(r)+'" '+attributes+'/>'
+export const xy=p=>f(p.x)+' '+f(p.y)
+export const white='#fff1db'
+export const flare=(p,r)=>'<path d="M0 -1 Q.04 -.04 1 0 Q.04 .04 0 1 Q-.04 .04 -1 0 Q-.04 -.04 0 -1" transform="translate('+xy(p)+') scale('+f(r)+')"/>'
+export const dot=(p,r,attributes='')=>'<circle cx="'+f(p.x)+'" cy="'+f(p.y)+'" r="'+f(r)+'" '+attributes+'/>'
 
 // Work in CSS pixels after projection. Even when changing lens the stroke
 // stays as fine as the printer's rule, and every knot is sampled exactly.
@@ -16,7 +16,7 @@ export function project(w,h,phone,t){
   const point=({x,y})=>({x:cx+(x-ox)*a-(y-oy)*b,y:cy+(x-ox)*b+(y-oy)*a})
   return {point,w,h,phone,cx,cy,angle,scale,ox,oy}
 }
-function stroke(curve,knots,limit,point){
+export function stroke(curve,knots,limit,point){
   let path='M'+xy(point(curve(0)))
   for(let i=1;i<knots.length;i++){
     const a=knots[i-1].t,b=Math.min(limit,knots[i].t)
@@ -72,12 +72,13 @@ export function illustrate(root,lens,t,selection,pin){
     }
   }
   if(t>10.38){
+    const quiet=span(t,14.98,17.65)
     const tip=sailTime*boat.at(-1).t
-    if(tip>0)lines+='<path stroke-width="'+width*.82+'" d="'+stroke(sail,boat,tip,boatAt)+'"/>'
+    if(tip>0)lines+='<path opacity="'+(1-.73*quiet)+'" stroke-width="'+width*(.82-.24*quiet)+'" d="'+stroke(sail,boat,tip,boatAt)+'"/>'
     for(const p of boat){
       const q=boatAt(p)
       if(q.y<lens.h*(phone?.86:.78))
-        dots+=dot(q,r*.88*span(t,10.7,11.81))
+        dots+=dot(q,r*.88*span(t,10.7,11.81)*(1-.62*quiet))
     }
     if(tip>0&&sailTime<1)light+=flare(boatAt(sail(tip)),7)
   }

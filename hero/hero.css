@@ -59,7 +59,7 @@
 .ns-dashes button:hover::before { opacity:1 }
 .ns-key {
   position:absolute; bottom:14.4%; left:var(--edge); gap:1.4em;
-  font-size:.89em; color:var(--ink-2,var(--type));
+  font-size:.89em; color:var(--type);
 }
 .ns-key span {display:flex; align-items:center; gap:.58em}
 .ns-key span:before {content:"";width:.49em;height:.49em;background:var(--type);border-radius:50%}
@@ -71,7 +71,8 @@
 }
 .ns-drag button:active {cursor:grabbing}
 .ns-drag button:focus-visible {outline:1px dashed #fff1db; outline-offset:-5px}
-.ns-clean .ns-stage :is(header,h1,[data-beat],.ns-key) { visibility:hidden!important }
+.ns-clean .ns-stage header {display:none}
+.ns-clean .ns-stage :is(h1,[data-beat],.ns-key) { opacity:0!important;pointer-events:none }
 @media(max-aspect-ratio:1/1){
   #opening[data-hero]:has(> .ns-stage){--edge:6vw}
   .ns-stage { font-size:min(3.35vw,2.07svh) }
@@ -99,4 +100,71 @@
 .ns-stage button {box-sizing:border-box}
 @media (max-width:360px) and (max-aspect-ratio:1/1) {
   .ns-stage nav {gap:4.7vw}
+}
+.ns-stage .ns-dashes button:focus-visible {outline:none}
+.ns-dashes button:focus-visible::before {
+  outline:1.5px solid currentColor; outline-offset:3px; opacity:1;
+}
+
+/* The optional role does not displace the name or navigation. */
+.ns-stage header [data-role] {
+  position:absolute; left:0; top:100%; margin:.18em 0 0;
+  white-space:nowrap; font:400 .89em/1.35 var(--sans); color:var(--type);
+}
+@media(max-aspect-ratio:1/1){
+  .ns-stage header [data-role] {font-size:.95em}
+  .ns-stage:has([data-role]) h1 {top:24.25%;font-size:min(8.62vw,4.1svh)}
+}
+@media(max-height:450px) and (min-aspect-ratio:1/1) {
+  .ns-stage header [data-role] {font-size:.86em}
+  .ns-stage:has([data-role]) h1 {font-size:min(4.03vw,7.8svh);top:51%}
+}
+
+/* Ordinary, column-width research illustrations. */
+figure[data-figure] {
+  --type:var(--ink,#17182c); margin:0; color:var(--type); max-width:100%;
+  font:400 .9375rem/1.45 var(--text-font,'DM Sans',sans-serif);
+}
+figure[data-figure] picture, figure[data-figure] picture img,
+.nf-image {display:block; width:100%; aspect-ratio:8/5}
+figure[data-figure] figcaption {
+  font:inherit; color:inherit; margin:.65rem 0 0; text-wrap:pretty;
+}
+.nf-live {display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:1.25rem}
+.nf-image {position:relative; grid-column:1/-1; isolation:isolate}
+.nf-image :is(.nf-stars,svg,canvas) {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.nf-image .nf-stars {
+  opacity:.49;
+  mask-image:linear-gradient(transparent 4%,black 17% 64%,transparent 79%),linear-gradient(90deg,transparent 3%,black 12% 88%,transparent 97%);
+  mask-composite:intersect;
+}
+.nf-live [hidden] {display:none!important}
+.nf-live figcaption {display:grid;align-content:start}
+.nf-live [data-beat] {grid-area:1/1;opacity:0;pointer-events:none;margin:0;font:inherit}
+.nf-live [data-current] {opacity:1;pointer-events:auto}
+.nf-live button {
+  border:none;background:none;padding:0;cursor:pointer;font:inherit;color:inherit;
+}
+.nf-live .ns-drag button {cursor:grab}
+.nf-live .ns-drag button:active {cursor:grabbing}
+.nf-controls,.nf-controls div,.nf-controls button {display:flex;align-items:center}
+.nf-controls {font-size:.875rem;gap:.85rem;align-self:start;margin-top:.08rem}
+.nf-controls button {height:40px;justify-content:center;gap:.4em}
+.nf-controls button:hover {text-decoration:underline;text-underline-offset:3px}
+.nf-controls button:focus-visible {outline:1.5px solid currentColor;outline-offset:1px}
+.nf-controls button svg {height:1em;width:1em;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+.nf-controls>button {min-width:4.75rem}
+.nf-controls div button {width:25px}
+.nf-controls div button::after {content:'';width:20px;height:1px;background:currentColor;opacity:.3}
+.nf-controls div button[data-lit]::after {opacity:1}
+.nf-controls div button[aria-current=step]::after {height:2px}
+.nf-controls div button:hover::after {opacity:1}
+.nf-controls div button:focus-visible {outline:none}
+.nf-controls div button:focus-visible::after {outline:1px solid currentColor;outline-offset:3px}
+@media(max-width:720px){
+  .nf-live {display:block}
+  .nf-controls {justify-content:space-between;margin-top:.25rem}
+}
+@media(max-width:560px){
+  figure[data-figure] picture,figure[data-figure] picture img,.nf-image {aspect-ratio:4/5}
 }

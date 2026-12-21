@@ -10,8 +10,20 @@
 <style>
 @font-face{font-family:Fraunces;src:url(./Fraunces_400Regular.woff) format("woff");font-display:swap}
 @font-face{font-family:'DM Sans';src:url(./DMSans_400Regular.woff) format("woff");font-display:swap}
-body{margin:0;background:#f3eee4}
+body{margin:0;background:#f3eee4;color:#17182c}
+#research{width:min(720px,89%);margin:auto;padding:clamp(3rem,6vw,5rem) 0 6rem}
+#research h2{font:400 .95rem/1.4 "DM Sans",sans-serif;margin:0 0 1.75rem}
+#research p.question{font:400 clamp(1.5rem,3.2vw,2rem)/1.18 Fraunces,serif;letter-spacing:-.025em;text-wrap:pretty;margin:0 0 1.25rem}
+#research figure+p.question{margin-top:clamp(3rem,7vw,5rem)}
 </style>
+<noscript><style>
+#opening .ns-stage {position:relative;height:auto;padding:100svh var(--edge) 0}
+#opening .ns-plate {height:100svh}
+#opening .ns-stage header {top:4svh}
+#opening .ns-stage h1 {top:50svh}
+#opening[data-hero] .ns-stage p[data-beat] {display:block;position:static;transform:none;font-size:1.4rem;margin:1em auto;width:auto;max-width:32em}
+@media(max-aspect-ratio:1/1){#opening .ns-stage h1{top:23.4svh}}
+</style></noscript>
 </head>
 <body>
 <main>
@@ -25,6 +37,7 @@ body{margin:0;background:#f3eee4}
     </div>
     <header>
       <a href="#opening" data-name>Navish Kumar</a>
+      <p data-role>PhD researcher · University of Basel</p>
       <nav aria-label="Primary">
         <a href="#research">Research</a>
         <a href="#papers">Papers</a>
@@ -41,16 +54,54 @@ body{margin:0;background:#f3eee4}
     <p data-beat>Which three would you keep?</p>
   </div>
 </section>
+<section id="research" aria-labelledby="questions">
+  <h2 id="questions">Current questions</h2>
+  <p class="question">Why does a remembered example stop teaching?</p>
+  <figure data-figure="memory">
+    <figcaption>
+      <span data-beat>So show it the three it kept, again and again.</span>
+      <span data-beat>Each one corrects it only as far as it is still wrong.</span>
+      <span data-beat>It gets all three right, so repeating them changes nothing.</span>
+      <span data-beat>Seen from a slightly different place, they teach again.</span>
+    </figcaption>
+  </figure>
+  <p class="question">When does new data move an old class the wrong way?</p>
+  <figure data-figure="pointers">
+    <picture>
+      <source media="(max-width:560px)" srcset="./figures/pointers-phone.webp">
+      <img loading="lazy" src="./figures/pointers.webp" alt="A line through two stars extends to a ring. The dotted line shows their old positions.">
+    </picture>
+    <figcaption>Lift the left star and the prediction beyond the other star falls.</figcaption>
+  </figure>
+  <p class="question">How much of a distribution does one number remember?</p>
+  <figure data-figure="light">
+    <picture>
+      <source media="(max-width:560px)" srcset="./figures/light-phone.webp">
+      <img loading="lazy" src="./figures/light.webp" alt="Three views of the same kept stars. One glow can resolve into dust that disappears or six stars that remain visible.">
+    </picture>
+    <figcaption>Same total light. Raising the contrast hides the dust but leaves six stars visible.</figcaption>
+  </figure>
+  <p class="question">Is a majority better than its voters?</p>
+  <figure data-figure="majority">
+    <picture>
+      <source media="(max-width:560px)" srcset="./figures/majority-phone.webp">
+      <img loading="lazy" src="./figures/majority.webp" alt="A dot marks one sighting. Four stars have three sightings on the left. Nine have two on the right. Rings mark every majority.">
+    </picture>
+    <figcaption>Each sees six of ten, yet a majority sees four on the left and nine on the right.</figcaption>
+  </figure>
+</section>
 </main>
 <script type="module">
 import {mountHero} from './hero.mjs'
+import {mountFigure} from './figure.mjs'
 const section=document.getElementById('opening')
 const query=new URLSearchParams(location.search)
 section.classList.toggle('ns-clean',query.has('clean'))
-// Only the standalone proof links out. Production links are the host's anchors.
-for(const a of section.querySelectorAll('nav a'))a.href='https://kumarnavish.github.io/'+a.hash
+// On the proof page, only the two destinations outside the column link out.
+for(const a of section.querySelectorAll('nav a:not([href="#research"])'))a.href='https://kumarnavish.github.io/'+a.hash
 const hero=mountHero(section)
 section.dataset.heroState='live'
-if(query.has('proof'))window.proof=hero
+const figure=mountFigure(document.querySelector('[data-figure="memory"]'))
+if(query.has('proof'))Object.assign(window,{proof:hero,figure})
 </script>
 </body></html>
