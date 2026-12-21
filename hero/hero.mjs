@@ -1,260 +1,248 @@
-import {compose,clamp,span,stops,end,rest,mix} from './score.mjs'
-import {damped} from './model.mjs'
-import {camera} from './camera.mjs'
-import {studio} from './studio.mjs'
-import {stills} from './stills.mjs'
+import {stops,rest,end,stars,original,clamp,span,exit,mix} from './score.mjs'
+import {firmament,paperStars} from './field.mjs'
+import {illustrate,project} from './drawing.mjs'
+
+const steps=[rest,...stops]
+const labels=['Examples','Pattern','New learning','Kept examples','Release','Chart','Choose','Statement']
+const icons={
+  'Auto-play':'M4 3L16 10L4 17Z',Pause:'M6 4V16M14 4V16',
+  Skip:'M3 4L13 10L3 16Z M16 4V16',Replay:'M3 3V10H10M3 10A7 7 0 1 1 6 16',
+  'Scroll to start':'M10 2V18M3 11L10 18L17 11'
+}
+function nameButton(button,name){
+  if(button.textContent===name)return
+  button.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="'+icons[name]+'"/></svg>'+name
+}
+const beat=t=>Math.min(stops.length,steps.filter(s=>s+.21<t).length)
+const letters=(t,i)=>(i?span(t,steps[i-1]+.21,steps[i-1]+.55):1)*(i===stops.length?1:1-span(t,steps[i],steps[i]+.21))
 
 export function mountHero(section){
-  const lines=Array.from(section.querySelectorAll(':scope > p[data-beat]'))
-  const stage=document.createElement('div')
-  stage.className='at-stage'
-  section.classList.add('astra')
-  // The host positions anchors immediately after mount, before GPU setup.
+  const stage=section.querySelector('.ns-stage')
+  const plate=stage.querySelector('.ns-plate'),image=plate.querySelector('img')
+  const lines=[stage.querySelector('h1'),...stage.querySelectorAll('p[data-beat]')]
   const oldHeight=section.style.height
-  section.style.height=CSS.supports('height','100svh')?'660svh':'660vh'
-  const theme=getComputedStyle(section)
-  const tone=(name,fallback)=>theme.getPropertyValue(name).trim()||fallback
-  const palette={stock:tone('--paper','#f3eee4'),ink:tone('--ink','#17182c'),pin:tone('--pin','#e0452b')}
-  section.append(stage)
-  stage.innerHTML='<canvas aria-hidden="true"></canvas><div class="at-actions"><button type="button"></button><button type="button"></button></div><div class="at-hit"></div><span class="at-note">An illustration</span>'
-  const cue=document.createElement('span')
-  cue.className='at-cue'
-  cue.setAttribute('aria-hidden','true')
-  cue.innerHTML='<svg viewBox="0 0 17 26" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M8.5 1V22M2 16L8.5 23L15 16"/></svg>'
-  stage.append(cue,...lines)
-  const [play,skip]=stage.querySelectorAll('button'),hit=stage.querySelector('.at-hit'),note=stage.querySelector('.at-note')
-  const limit=document.createElement('span')
-  limit.className='at-limit';limit.setAttribute('role','status');hit.append(limit)
-  let notice
-  function atLimit(i,start){
-    clearTimeout(notice)
-    limit.textContent=start?'Start of trace':'End of trace'
-    limit.style.left=pins[i].style.left
-    limit.style.top=pins[i].style.top
-    notice=setTimeout(()=>{limit.textContent=''},1250)
-  }
-  const signal=new AbortController()
-  const on=(el,type,fn)=>el.addEventListener(type,fn,{signal:signal.signal})
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-  let canvas=stage.firstElementChild,renderer,flat,score,w,h,phone,top,lens,scene,moved,drag
-  let time=rest,playing=false,raf=0,last=0,timer=0,snap=null,expected=null,dead=false,drawn=-1
-  let start=rest,greeting=false,saluted=false,invited=false,invite=0,hintFrame=0,dragFrame=0,spring=null
-  function cancelHint(){
-    cancelAnimationFrame(hintFrame);hintFrame=0;invite=0
-  }
-  function hint(){
-    invited=true
-    let then=performance.now(), age=0
-    function pulse(now){
-      if(dead||time<16.9||time>20.75||flat){cancelHint();return}
-      // Bound each step so even a missed frame cannot swallow the lift.
-      age+=Math.max(0,Math.min(.08,(now-then)/1000))
-      then=now
-      const next=span(age,.12,.43)*(1-span(age,.43,.91))
-      if(next!==invite){invite=next;render(time,true)}
-      if(age<.91)hintFrame=requestAnimationFrame(pulse)
-      else hintFrame=0
-    }
-    hintFrame=requestAnimationFrame(pulse)
-  }
-  function setButton(b,label,d){
-    if(b.textContent===label)return
-    b.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="'+d+'"/></svg>'+label
-  }
-  setButton(skip,'Skip','M4 4L14 10L4 16Z M16 4V16')
-  function controls(){
-    if(playing||greeting)setButton(play,'Pause','M6 4V16M14 4V16')
-    else if(time>=end)setButton(play,'Replay','M3 4V10H9 M3 10A7 7 0 1 1 6 16')
-    else setButton(play,'Play','M5 3L16 10L5 17Z')
-    skip.hidden=time>=end
-    cue.toggleAttribute('data-show',!flat&&!playing&&!greeting&&time>=4.42&&time<=4.51)
-  }
-  controls()
-  function render(t,force=false){
-    if(dead||!renderer||!w)return
-    time=t>end-.005?end:Math.max(-.46,t)
-    const i=stops.findIndex(k=>time<=k+.18)
-    const clock=flat?[4,7.9,13.55,16.8,20.5,24][i]:Math.round(time*24)/24
-    if(!flat&&!invited&&time>=17.32&&time<=20.75)hint()
-    if(hintFrame&&(time<16.9||time>20.75||flat))cancelHint()
-    controls()
-    if(!force&&drawn===clock)return
-    drawn=clock
-    lines.forEach((p,j)=>{
-      let enter=j?span(time,stops[j-1]+.18,stops[j-1]+.51):1
-      const alpha=flat?1:enter*(j===5?1:1-span(time,stops[j],stops[j]+.18))
-      p.style.opacity=i===j?alpha:0
-      p.setAttribute('aria-hidden',String(i!==j))
-    })
-    note.style.opacity=i===3?lines[i]?.style.opacity||1:0
-    const selection=flat?(i===4?[score.keep[0],score.ink(858),score.keep[2]]:score.keep):moved
-    scene=score.frame(clock,selection,invite)
-    lens=camera(w,h,clock,phone,top)
-    renderer.draw(scene,lens)
-    pins.forEach((b,k)=>{
-      b.hidden=flat||clock<16.67||clock>20.75
-      if(!b.hidden){
-        const q=lens.project(scene.adjusted[k])
-        b.style.left=q.x+'px'; b.style.top=q.y+'px'
-      }
-    })
-  }
-  function position(){
-    const a=section.getBoundingClientRect()
-    return clamp(-a.top/Math.max(1,a.height-stage.clientHeight))
-  }
-  function move(t){
-    render(t)
-    const a=section.getBoundingClientRect()
-    expected=Math.round(scrollY+a.top+clamp((t-start)/(end-start))*(a.height-stage.clientHeight))
-    scrollTo({top:expected,behavior:'instant'})
+  section.style.height=100+88*stops.length+(CSS.supports('height','100svh')?'svh':'vh')
+  const abort=new AbortController()
+  const on=(target,type,handler)=>target.addEventListener(type,handler,{signal:abort.signal})
+  const pin=getComputedStyle(section).getPropertyValue('--pin').trim()||'#e0452b'
+  const motion=matchMedia('(prefers-reduced-motion: reduce)')
+  const portrait=matchMedia('(max-aspect-ratio: 1/1)')
+  const field=document.createElement('div')
+  field.className='ns-field'
+  field.innerHTML='<canvas></canvas><svg></svg>'
+  const canvas=field.firstChild,ink=field.lastChild
+  plate.append(field)
+  const ui=document.createElement('div')
+  stage.append(ui)
+  ui.innerHTML='<div class="ns-key" aria-hidden="true"><span>example</span><span>pattern</span><span>kept</span></div>'+
+    '<div class="ns-controls"><button></button><button></button><button></button><div class="ns-dashes" role="group" aria-label="Go to scene"></div></div>'+
+    '<div class="ns-drag" hidden></div>'
+  const [legend,controls,hit]=ui.children
+  const [play,skip,cue,dashes]=controls.children
+  nameButton(skip,'Skip');nameButton(cue,'Scroll to start')
+  const buttons=labels.map((name,i)=>{
+    const btn=document.createElement('button')
+    btn.setAttribute('aria-label',name)
+    dashes.append(btn)
+    on(btn,'click',()=>go(stops[i]))
+    return btn
+  })
+  let sky,dead=false,flat=false,playing=false,frame=0,alarm=0,finish,drag
+  let top=0,length=0,w,h,last=0,expected=null,now=0,drawn=-1,points=[],chosen=[...original]
+  const timeAt=y=>clamp((y-top)/length)*end
+  const visible=()=>!document.hidden&&scrollY+innerHeight>top&&scrollY<top+section.offsetHeight
+  function size(){
+    const box=section.getBoundingClientRect()
+    top=box.top+scrollY
+    length=Math.max(1,box.height-stage.offsetHeight)
+    w=plate.clientWidth;h=plate.clientHeight;drawn=-1
   }
   function stop(){
-    if(greeting){start=time;greeting=false}
-    clearTimeout(timer);cancelAnimationFrame(raf);snap=null;playing=false;last=0;controls()
+    clearTimeout(alarm);cancelAnimationFrame(frame)
+    frame=last=0;playing=false;finish=null
   }
-  function tick(now){
-    const dt=last?Math.min(.1,(now-last)/1000):0
-    last=now
-    if(greeting){
-      render(Math.min(stops[0],time+dt))
-      if(time>=stops[0]){stop();return}
-      raf=requestAnimationFrame(tick);return
-    }
-    if(snap){
-      const u=clamp((now-snap.start)/snap.duration)
-      move(mix(snap.from,snap.to,u*u*(3-2*u)))
-      if(u>=1)snap=null
-    }else if(playing)move(time+dt)
-    if(time>=end)stop()
-    else if(snap||playing)raf=requestAnimationFrame(tick)
+  function buttonsAt(t){
+    nameButton(play,playing?'Pause':t===end?'Replay':'Auto-play')
+    skip.hidden=t===end
+    cue.hidden=t>0||playing
+    dashes.hidden=!cue.hidden||t===end
+    buttons.forEach((b,i)=>{
+      b.style.setProperty('--lit',clamp((t-steps[i])/(stops[i]-steps[i])))
+      b.setAttribute('aria-current',beat(t)===i+1?'step':'false')
+    })
   }
-  function scrolled(){
-    if(!h||!renderer||drag!==undefined)return
-    const leaving=clamp((h-section.getBoundingClientRect().bottom)/(.24*h))
-    stage.style.opacity=1-span(leaving,0,1)
-    play.parentElement.style.opacity=1-span(leaving,0,.29)
-    stage.style.transform=leaving?'translateY('+(leaving*.17*h)+'px)':''
-    if(Math.abs(scrollY-(expected??-100))<=1)return
+  function render(time,force=false){
+    now=clamp(time/end)*end
+    if(dead||!w||!h||!visible()){drawn=-1;return}
+    if(!sky)sky=motion.matches?paperStars(canvas):firmament(canvas)
+    flat=!!sky.still||motion.matches
+    const t=flat?steps.reduce((a,b)=>Math.abs(b-now)<Math.abs(a-now)?b:a):Math.round(now*24)/24
+    if(drawn===t&&!force)return
+    drawn=t
+    buttonsAt(t)
+    const i=beat(t)
+    lines.forEach((line,j)=>{
+      const show=(i===8?0:i)===j
+      line.style.opacity=show?(flat?1:letters(t,i)):0
+      line.style.visibility=show?'visible':'hidden'
+    })
+    const leaving=exit(t)
+    plate.style.opacity=1-leaving
+    plate.style.clipPath=leaving===1?'inset(100%)':''
+    if(leaving>0){
+      const edge=100*leaving
+      plate.style.maskImage=portrait.matches?
+        'linear-gradient(transparent '+(29+edge)+'%,black '+(45+edge)+'%)':
+        'linear-gradient(90deg,transparent '+edge+'%,black '+(15+edge)+'%)'
+    }else plate.style.removeProperty('mask-image')
+    Array.from(legend.children).forEach((el,j)=>{
+      el.style.opacity=span(t,[.4,4,15.65][j],[.8,4.5,16.15][j])*(1-leaving)
+    })
+    const use=t>=28.5&&t<=31.65
+    hit.hidden=!use
+    if(leaving===1)return
+    const lens=project(w,h,portrait.matches,t)
+    sky.draw(lens)
+    points=illustrate(ink,lens,t,chosen,pin)
+    if(use)handles.forEach((b,j)=>{
+      const n=stars.indexOf(chosen[j]),q=points[n]
+      b.style.left=(plate.offsetLeft+q.x)+'px'
+      b.style.top=q.y+'px'
+      b.setAttribute('aria-valuenow',n+1)
+    })
+  }
+  function place(t){
+    expected=Math.round(top+length*t/end)
+    window.scrollTo({top:expected,behavior:'instant'})
+    render(t)
+  }
+  function go(t){
+    stop();expected=null
+    if(t===0)chosen=[...original]
+    place(t);buttonsAt(t)
+  }
+  function tick(ms){
+    frame=0
+    if(dead||!visible()){last=0;return}
+    const dt=last?Math.max(0,Math.min((ms-last)/1000,.1)):0
+    last=ms
+    if(playing){
+      if(now+dt>=end){go(end);return}
+      place(now+dt)
+    }else if(finish){
+      finish.elapsed+=dt
+      const {a,b,elapsed,duration}=finish
+      if(elapsed>=duration){go(b);return}
+      place(mix(a,b,span(elapsed,0,duration)))
+    }else return
+    frame=requestAnimationFrame(tick)
+  }
+  function start(){
+    if(playing){stop();buttonsAt(drawn);return}
+    if(now>=end-.025)go(0)
+    stop();playing=true;buttonsAt(now);frame=requestAnimationFrame(tick)
+  }
+  function complete(){
+    if(!visible()||playing||drag||dead)return
+    const b=stops.find(s=>s>now)
+    const nearest=steps.some(s=>Math.abs(s-now)<.025)
+    if(!b||(nearest&&now!==0))return
+    if(flat){go(b);return}
+    finish={a:now,b,elapsed:0,duration:Math.min(3.8,.42+(b-now)*.62)}
+    frame=requestAnimationFrame(tick)
+  }
+  function scroll(){
+    if(dead||document.hidden)return
+    if(expected!=null&&Math.abs(scrollY-expected)<1.5)return
     expected=null
-    const a=section.getBoundingClientRect()
-    if(greeting)stop()
-    const target=mix(start,end,position()),forward=target>time+.001
-    if(time>=end&&target>=end-.005)return
-    stop();render(target)
-    const dest=stops.find(t=>t>=target)
-    if(!flat&&forward&&a.top<=0&&dest-target>.015){
-      timer=setTimeout(()=>{
-        snap={from:time,to:dest,start:performance.now(),duration:Math.max(490,(dest-time)*950)}
-        raf=requestAnimationFrame(tick)
-      },240)
-    }
+    const t=timeAt(scrollY),forward=t>now
+    // Coalesced scroll notifications at the same pixel must not cancel
+    // the preceding input's 240 ms completion timer.
+    if(t===now&&drawn>=0)return
+    stop()
+    render(t)
+    if(drawn>=0)buttonsAt(drawn)
+    if(forward&&t<end&&visible())alarm=setTimeout(complete,240)
   }
-  on(play,'click',()=>{
-    const was=playing||greeting;stop()
-    if(was)return
-    if(time>=end){moved=score.keep.slice();start=-.46;invited=false;move(start)}
-    playing=true;controls();raf=requestAnimationFrame(tick)
-  })
-  on(skip,'click',()=>{stop();move(end)})
-  on(window,'scroll',scrolled)
-  on(window,'wheel',()=>{if(playing||snap)stop()})
-  function settle(now){
-    if(!spring||dead||time<16.67||time>20.75){spring=null;dragFrame=0;return}
-    const {i,goal,velocity,lastTick}=spring
-    const state=damped(moved[i].t,velocity,goal,Math.max(0,(now-lastTick)/1000))
-    spring.velocity=state.velocity;spring.lastTick=now
-    const done=Math.abs(state.position-goal)<.035&&Math.abs(state.velocity)<1.2
-    const pos=Math.min(spring.hi,Math.max(spring.lo,state.position))
-    moved[i]=score.ink(done?goal:pos)
-    render(time,true)
-    if(done){spring=null;dragFrame=0}
-    else dragFrame=requestAnimationFrame(settle)
+  function move(i,n){
+    if(!stars[n]||chosen.includes(stars[n]))return
+    chosen[i]=stars[n]
+    render(now,true)
   }
-  function slide(i,t){
-    stop();cancelHint();invited=true
-    const gap=score.keep[2].t*.016
-    const lo=i?moved[i-1].t+gap:0,hi=i===2?score.keep[2].t:moved[i+1].t-gap
-    const goal=Math.max(lo,Math.min(hi,t))
-    if(t<lo||t>hi)atLimit(i,t<lo)
-    else limit.textContent=''
-    if(spring?.i===i)spring.goal=goal
-    else spring={i,goal,lo,hi,velocity:0,lastTick:performance.now()}
-    if(!dragFrame)dragFrame=requestAnimationFrame(settle)
-  }
-  const pins=[0,1,2].map(i=>{
+  const handles=chosen.map((_,i)=>{
     const b=document.createElement('button')
-    b.type='button';b.hidden=true
-    b.setAttribute('aria-label','Move kept pin '+(i+1)+' along the trace with arrow keys or drag')
+    b.type='button'
+    b.setAttribute('role','slider')
+    b.setAttribute('aria-label','Kept star '+(i+1)+'. Arrow keys move along the stag.')
+    b.setAttribute('aria-valuemin',1);b.setAttribute('aria-valuemax',stars.length)
     hit.append(b)
-    on(b,'pointerdown',e=>{
-      stop();cancelHint();invited=true;render(time,true);drag=i;b.setPointerCapture(e.pointerId)
-    })
-    on(b,'lostpointercapture',()=>{drag=undefined})
-    on(b,'pointermove',e=>{
-      if(drag!==i)return
-      const box=stage.getBoundingClientRect()
-      let best=Infinity,where=moved[i].t
-      for(const p of score.trace){
-        const q=lens.project(p)
-        const d=(q.x+box.left-e.clientX)**2+(q.y+box.top-e.clientY)**2+.0006*(p.t-(spring?.i===i?spring.goal:moved[i].t))**2
-        if(d<best){best=d;where=p.t}
-      }
-      const q=lens.project(moved[i])
-      if(i===2&&where===score.keep[2].t&&e.clientX>box.left+q.x+8)where+=1
-      slide(i,where)
-    })
     on(b,'keydown',e=>{
-      if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
-        e.preventDefault();slide(i,(spring?.i===i?spring.goal:moved[i].t)+(['ArrowRight','ArrowUp'].includes(e.key)?16:-16))
-      }
+      const dir={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key]
+      if(!dir&&e.key!=='Home'&&e.key!=='End')return
+      e.preventDefault();stop()
+      let n=dir?stars.indexOf(chosen[i])+dir:e.key==='Home'?0:stars.length-1
+      while(chosen.includes(stars[n]))n+=dir||(e.key==='Home'?1:-1)
+      move(i,n)
     })
+    on(b,'pointerdown',e=>{
+      if(drag||e.button!==0)return
+      stop();buttonsAt(drawn)
+      b.setPointerCapture(e.pointerId)
+      // Touch targets can overlap in the antlers. Pick the nearest centre
+      // even if another button happens to be later in the tab order.
+      const box=plate.getBoundingClientRect()
+      const distances=chosen.map(p=>{
+        const q=points[stars.indexOf(p)]
+        return Math.hypot(e.clientX-box.left-q.x,e.clientY-box.top-q.y)
+      })
+      const slot=distances.indexOf(Math.min(...distances))
+      drag={id:e.pointerId,slot,start:chosen[slot]}
+    })
+    on(b,'pointermove',e=>{
+      if(drag?.id!==e.pointerId)return
+      const box=plate.getBoundingClientRect()
+      const d=points.map(p=>Math.hypot(e.clientX-box.left-p.x,e.clientY-box.top-p.y))
+      const n=d.indexOf(Math.min(...d))
+      if(d[n]+2<d[stars.indexOf(chosen[drag.slot])])move(drag.slot,n)
+    })
+    on(b,'pointercancel',()=>{if(drag)move(drag.slot,stars.indexOf(drag.start))})
+    on(b,'lostpointercapture',()=>{drag=null})
     return b
   })
-  function resize(){
-    w=stage.clientWidth;h=stage.clientHeight
-    if(!w||!h)return
-    phone=w/h<.9
-    const ratio=Math.min(devicePixelRatio||1,phone?2.75:1.8,Math.sqrt(2950000/(w*h)))
-    canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
-    top=Math.max(...lines.map(p=>p.offsetTop+p.offsetHeight))
-    const next=compose(phone)
-    moved=score?moved.map((p,i)=>next.ink(p.t/score.keep[2].t*next.keep[2].t)):next.keep.slice()
-    score=next
-    render(time,true)
-  }
-  async function init(){
-    await Promise.resolve()
-    if(dead)return
-    renderer?.dispose()
-    const fresh=document.createElement('canvas')
-    canvas.replaceWith(fresh);canvas=fresh;canvas.setAttribute('aria-hidden','true')
-    try{
-      const gl=!reduced.matches&&canvas.getContext('webgl2',{antialias:true,alpha:false,depth:false})
-      if(!gl)throw Error('Still mode')
-      renderer=studio(canvas,gl,palette);flat=false
-      await renderer.ready
-      on(canvas,'webglcontextlost',init)
-    }catch(err){
-      if(err.message!=='Still mode')console.warn(err)
-      const c=canvas.cloneNode();canvas.replaceWith(c);canvas=c
-      flat=true;renderer=stills(c,palette)
+  on(play,'click',start)
+  on(skip,'click',()=>go(end))
+  on(cue,'click',()=>{stop();if(flat)go(stops[0]);else complete()})
+  on(window,'scroll',scroll)
+  on(window,'resize',()=>{size();render(timeAt(scrollY),true)})
+  on(document,'visibilitychange',()=>{
+    if(document.hidden){cancelAnimationFrame(frame);clearTimeout(alarm);frame=last=0}
+    else{
+      size();render(timeAt(scrollY),true)
+      if(playing||finish)frame=requestAnimationFrame(tick)
     }
-    if(dead)return
-    const atTop=position()===0&&Math.abs(section.getBoundingClientRect().top)<1
-    greeting=!saluted&&!flat&&atTop&&!location.hash.replace(/^#top$/,'')
-    saluted=true
-    time=greeting?-.46:mix(start,end,position())
-    resize()
-    if(greeting)raf=requestAnimationFrame(tick)
-  }
-  on(reduced,'change',()=>{stop();init()})
-  const ready=Promise.all([init(),document.fonts.ready]).then(()=>{
-    if(!dead){if(top!==Math.max(...lines.map(p=>p.offsetTop+p.offsetHeight)))resize();observer.observe(stage)}
   })
-  const observer=new ResizeObserver(()=>{if(stage.clientWidth!==w||stage.clientHeight!==h)resize()})
-  return {ready,seek(t){stop();render(t,true)},get scene(){return scene},get lens(){return lens},get still(){return flat},
-    dispose(){if(dead)return;dead=true;clearTimeout(notice);stop();cancelHint();cancelAnimationFrame(dragFrame);observer.disconnect();signal.abort();renderer?.dispose();section.append(...lines)
-      lines.forEach(p=>{p.style.removeProperty('opacity');p.removeAttribute('aria-hidden')})
-      stage.remove();section.classList.remove('astra');section.style.height=oldHeight}}
+  on(motion,'change',()=>{
+    stop()
+    if(sky?.still&&!motion.matches){sky.dispose();sky=null;canvas.hidden=false}
+    render(now,true)
+  })
+  on(canvas,'webglcontextlost',()=>{
+    if(dead)return
+    stop();sky?.dispose();sky=paperStars(canvas);render(now,true)
+  })
+  size()
+  render(timeAt(scrollY))
+  const ready=Promise.all([image.decode().catch(()=>{}),document.fonts.ready]).then(()=>{
+    if(!dead){size();render(timeAt(scrollY),true)}
+  })
+  return {ready,dispose(){
+    if(dead)return
+    dead=true;stop();abort.abort()
+    sky?.dispose();field.remove();ui.remove()
+    lines.forEach(line=>{
+      line.style.removeProperty('visibility');line.style.removeProperty('opacity')
+    })
+    for(const key of ['opacity','mask-image','clip-path'])plate.style.removeProperty(key)
+    section.style.height=oldHeight
+  }}
 }

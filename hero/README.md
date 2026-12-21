@@ -1,26 +1,60 @@
-# One thread
+# The night sky
 
-Serve the repository over HTTP and open [the demo](demo.html). Add `?clean` to hide the prose without changing the camera framing. The demo works when the whole directory is copied to a different static host. It uses the bundled OFL font files. The research page supplies its own fonts and theme.
+Serve this repository over HTTP and open [the standalone opening](demo.html) or [the cut without prose](demo.html?clean). Both use the same score. The clean cut keeps playback, navigation through the score and the three draggable stars. Only the proof page rewrites the outbound navigation to the author's site. The host owns the actual destination IDs.
 
-## Mounting
+## Host contract
 
-Load `hero.css` and pass a section containing six direct `p[data-beat]` children to `mountHero` from `hero.mjs`. The host owns the title and copy. The component keeps the original paragraphs in order, creates one sticky stage, and sets the section height during the call. The host can set `section.dataset.heroState = 'live'` immediately. Use the returned object's `dispose()` before removing the section. The `ready` promise resolves after setup.
+Load `./hero/hero.css` after the host stylesheet. Keep the page's Fraunces and DM Sans, both at weight 400, and the paper, ink and pin tokens. Use this opening instead of the previous home masthead and opening together, so there is only one name and one navigation. Keep the masthead on other routes. Remove the former chapter mounts and the corresponding imports on the host side.
 
-The first word writes itself on arrival without moving the document. A single scroll cue appears when the greeting settles. The controls support continuous playback, pause, skip to the closing sentence and replay. Scroll both ways, or drag any of the three retained samples on the overhead drawing. Focus a pin and use the arrow keys for the same operation. A reduced-motion preference or missing WebGL2 selects six discrete, responsive drawings. All glass starts blue. The retained samples turn vermilion only after the last displaced pin clears the page. The fifth still shows the result of keeping a different point.
+The picture is in the initial HTML so the browser can request the correct plate before the module runs. These asset URLs are relative to the site root document. Keep the seven sentences in order. The same h1 supplies both the landing and the last stop.
 
-## Model
-
-`solve(pins, tau = 1, beta = 625)` in `model.mjs` takes ordered objects with finite `t, x, y` and returns a function of material coordinate `t`. The two coordinates solve independent copies of the same variational problem. On each unconstrained interval the second derivative is a linear combination of hyperbolic sines. Continuity of the first derivative gives a tridiagonal solve for the second derivatives. They vanish at the two outer pins. The zero-tension limit uses the natural cubic basis.
-
-`relax(active, releases, time)` combines consecutive equilibria with decaying weights. This is overdamped relaxation in the energy metric, with a short smooth-out of the negligible tail. Each difference vanishes at every still-active knot. A moving pen supplies the boundary while a word is being laid down. The return to the original constraints uses an eased interpolation of the two solutions. A drag projects to the original stroke and preserves material order. The material coordinate follows a critically damped spring updated analytically with elapsed time. Each step re-solves the spline with the new constraints, so the thread remains attached to the moving sample. Run `node --test hero/verify.mjs` from the repository root.
-
-## Rendering
-
-The scene samples at 24 fps. The scroll and playback clock follow the browser's animation frames. Perspective projection, yarn shading, glass sphere impostors and a mipmapped focus pass run in WebGL2. The shadow receivers and hatching share the paper coordinates. The hatching pairs intersections with a closed path made from the original and current curves. The only texture is deterministic paper grain. From this directory, rebuild it with a C++17 compiler and ImageMagick.
-
-```sh
-c++ -std=c++17 -O3 tools/paper.cpp -o paper-generator
-./paper-generator | convert -size 1024x1024 -depth 8 gray:- -quality 72 pulp.webp
+```html
+<section id="opening" data-hero aria-labelledby="opening-title">
+  <div class="ns-stage">
+    <div class="ns-plate" aria-hidden="true">
+      <picture>
+        <source media="(max-aspect-ratio: 1/1)" srcset="./hero/hill-phone.webp">
+        <img fetchpriority="high" src="./hero/hill.webp" alt="">
+      </picture>
+    </div>
+    <header>
+      <a href="#opening" data-name>Navish Kumar</a>
+      <nav aria-label="Primary">
+        <a href="#research">Research</a>
+        <a href="#papers">Papers</a>
+        <a href="#about">About</a>
+      </nav>
+    </header>
+    <h1 id="opening-title">I study how machines learn something new without losing what they already know.</h1>
+    <p data-beat>A model learns from examples.</p>
+    <p data-beat>With enough of them, it sees a pattern.</p>
+    <p data-beat>Then it learns something new.</p>
+    <p data-beat>It can keep only a few of the old examples.</p>
+    <p data-beat>It still gets those three exactly right.</p>
+    <p data-beat>It’s lost the pattern between them.</p>
+    <p data-beat>Which three would you keep?</p>
+  </div>
+</section>
 ```
 
-For a deterministic review, open `demo.html?proof`, await `window.proof.ready`, and call `window.proof.seek(seconds)`. The standalone demo alone exposes that handle in proof mode.
+```js
+import {mountHero} from './hero/hero.mjs'
+const section = document.querySelector('#opening')
+const opening = mountHero(section)
+section.dataset.heroState = 'live'
+await opening.ready
+// When leaving the route, before replacing the section:
+opening.dispose()
+```
+
+The scroll height is set during the call. The promise resolves after image decoding, fonts and initial layout. Disposal is idempotent. The module does not change anchors, intercept wheel events or retain a render loop at rest. Forward input settles after 240 ms of quiet. Backward input can stop anywhere. For reduced motion or unavailable WebGL2, each sentence has a discrete still and all three choices still work. The sky uses a single WebGL2 context, with an SVG fallback. Text is HTML. The two foreground plates are independent mobile and desktop engravings. Only one downloads on arrival.
+
+## Score
+
+`hero/score.mjs` exports numeric seconds `rest` (landing), `end`, an ordered array `stops` (one hold per sentence, including the statement) and `portraits` (twelve review frames, including the landing, the drawing in progress and two mid-release frames). To position the film, scroll to the document offset of the section plus `(section.offsetHeight - stage.offsetHeight) * (seconds - rest) / (end - rest)`. The stage is `.ns-stage`. The section spans 804 small viewport heights. Do not apply a scroll smoother over native scroll.
+
+The stag is one continuous walk through 56 distinct stars. The pen doubles back over some branches. The choice is a star's first visit on that walk. At each release we use the unchanged solver in `model.mjs` with tension 1 and bending weight 14 in engraving units. A critically damped response blends the differences of successive equilibrium curves in material coordinates. Evaluating those differences directly allows the free ends to retract. Every remaining constraint is shared by the consecutive solutions, so the line continues through it. No line opacity drives the release. After settling the line is exactly the minimum for the three surviving knots. A new choice immediately solves the same three-point problem, in material order. The boat is an independent trace. This is an illustration of forgetting, not a claim that training a classifier literally solves a spline.
+
+At the question, drag one outlined star to another star in the old pattern, or tab to a handle. Right and Up advance along the original drawing. Left and Down go back. Home and End go to the first and last available stars. Start replay to restore the first choice.
+
+Run `node --test hero/verify.mjs tests/thread.test.mjs` at the repository root. This includes the original mathematical tests, continuous release checks and all 27,720 choices.

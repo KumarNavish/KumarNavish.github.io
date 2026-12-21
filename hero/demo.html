@@ -2,32 +2,55 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f3eee4">
-<title>One thread · Navish Kumar</title>
-<link rel="stylesheet" href="./hero.css">
+<title>Navish Kumar · The night sky</title>
 <link rel="icon" href="data:,">
+<link rel="stylesheet" href="./hero.css">
 <style>
 @font-face{font-family:Fraunces;src:url(./Fraunces_400Regular.woff) format("woff");font-display:swap}
 @font-face{font-family:'DM Sans';src:url(./DMSans_400Regular.woff) format("woff");font-display:swap}
-body{margin:0;background:#f3eee4}.clean [data-beat],.clean .at-note{visibility:hidden}</style>
+body{margin:0;background:#f3eee4}
+</style>
 </head>
 <body>
 <main>
-<section aria-label="One thread">
-  <p data-beat>A model learned a word.</p>
-  <p data-beat>Then it learned another, keeping just three examples of the first.</p>
-  <p data-beat>All three are still right.</p>
-  <p data-beat>What it lost is everything between them.</p>
-  <p data-beat>Which three would you keep?</p>
-  <p data-beat>I study how machines learn something new without losing what they already know.</p>
+<section id="opening" data-hero aria-labelledby="opening-title">
+  <div class="ns-stage">
+    <div class="ns-plate" aria-hidden="true">
+      <picture>
+        <source media="(max-aspect-ratio: 1/1)" srcset="./hill-phone.webp">
+        <img fetchpriority="high" src="./hill.webp" alt="">
+      </picture>
+    </div>
+    <header>
+      <a href="#opening" data-name>Navish Kumar</a>
+      <nav aria-label="Primary">
+        <a href="#research">Research</a>
+        <a href="#papers">Papers</a>
+        <a href="#about">About</a>
+      </nav>
+    </header>
+    <h1 id="opening-title">I study how machines learn something new without losing what they already know.</h1>
+    <p data-beat>A model learns from examples.</p>
+    <p data-beat>With enough of them, it sees a pattern.</p>
+    <p data-beat>Then it learns something new.</p>
+    <p data-beat>It can keep only a few of the old examples.</p>
+    <p data-beat>It still gets those three exactly right.</p>
+    <p data-beat>It’s lost the pattern between them.</p>
+    <p data-beat>Which three would you keep?</p>
+  </div>
 </section>
 </main>
 <script type="module">
 import {mountHero} from './hero.mjs'
+const section=document.getElementById('opening')
 const query=new URLSearchParams(location.search)
-if(query.has('clean'))document.body.classList.add('clean')
-const hero=mountHero(document.querySelector('section'))
+section.classList.toggle('ns-clean',query.has('clean'))
+// Only the standalone proof links out. Production links are the host's anchors.
+for(const a of section.querySelectorAll('nav a'))a.href='https://kumarnavish.github.io/'+a.hash
+const hero=mountHero(section)
+section.dataset.heroState='live'
 if(query.has('proof'))window.proof=hero
 </script>
 </body></html>
