@@ -43,7 +43,9 @@ a>svg,button>svg,summary svg,.work-cta svg,.next-essay svg{width:1em;height:1em;
 main{display:block}
 .part,.project,main>.journey,main>.work-page,main>.not-found{width:min(100% - 2 * var(--gutter),var(--page));margin-inline:auto}
 
-/* The opening is hero/'s (hero.css). Without JavaScript the landing stays as it is, and the sentences
+/* The opening is hero/'s (hero.css) and reads as in hero/demo.html: its small type is ink, not the page's blue. */
+#opening{--ink-2:var(--ink)}
+/* Without JavaScript the landing stays as it is, and the sentences
    follow it as text, below the picture; the question needs the film, so hero.css keeps it hidden. */
 @media(scripting:none){
  #opening[data-hero] .ns-stage{position:relative;height:auto;overflow:visible;padding:100svh var(--edge) 0}
