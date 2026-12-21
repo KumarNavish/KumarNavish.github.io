@@ -11,7 +11,7 @@ export const chapters=[
   question:'Why does a remembered example stop teaching?',
   keeps:'A few old examples, replayed.',standsFor:'everything the model learned before',
   loses:'Once the model fits them, they stop teaching. An example’s pull is at most √2 (1 − <i>e</i><sup>−loss</sup>), so a fitted memory is nearly silent while new data moves the boundary. Seen from a slightly different place, it teaches again.',
-  open:'Whether a learner can tell from its memory alone when that place is worth visiting, since the signal depends on old-class examples it no longer has.',
+  open:'Whether a learner can tell, from its memory alone, when a new view will help: the signal depends on old examples it no longer has.',
   brief:[
    'A continual learner keeps a few old examples and trains on them again while it learns new classes. Once it fits them, the gradient each one sends back through the outputs fades with its loss:',
    {math:`‖${i('p')} − ${i('e<sub>y</sub>')}‖ ≤ √2 (1 − ${i('e')}<sup>−ℓ</sup>)`},
