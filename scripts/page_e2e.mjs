@@ -159,6 +159,9 @@ for(const [width,height] of [[1440,900],[390,844]]){
  // The interaction beat: from the film's own controls the kept pins are one key away, and the arrows move one.
  await home(page);
  await at(page,ends[4]);
+ // A scroll that lands just short of a beat's end makes the film glide on to it (after 240 ms).
+ // Where it lands depends on when the first scroll cut the greeting short, so wait until the page is still.
+ await page.evaluate(()=>new Promise(done=>{let y=scrollY,still=0;const t=setInterval(()=>{still=scrollY===y?still+1:0;y=scrollY;if(still>=6){clearInterval(t);done();}},100);}));
  const y=await page.evaluate(()=>scrollY);
  await page.getByRole('button',{name:'Play',exact:true}).focus();
  let pin=null;
