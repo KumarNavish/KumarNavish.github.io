@@ -45,15 +45,16 @@ void main(){
   vec2 xy=mat2(pose.x,-pose.y,pose.y,pose.x)*vec2(px.x*(1.-v*pose.w/dist),v)+sheet.xy;
   float pulp=texture(tex,xy/310.).r-.5;
   float grain=texture(tex,xy/852.).r-.5;
-  float light=dot(uv-vec2(.32,.7),vec2(-.046,.046))-.094*pow(length(uv-.5),2.);
-  vec3 ivory=baseTone+vec3(.032,.019,-.016)+(pulp*.108+grain*.067+light*(1.-.7*paper))*vec3(.76,.9,1.);
+  // Broad radial key on the same stock as the surrounding page.
+  vec2 off=(uv-vec2(.49,.52))*vec2(1.,.98);
+  float key=1.-smoothstep(.1,.464,length(off));
+  vec3 ivory=baseTone+key*(vec3(.018,.011,.003)+(pulp*.098+grain*.052)*vec3(.78,.9,1.));
   vec2 g=abs(fract((xy-vec2(0.,119.))/30.+.5)-.5)*30./fwidth(xy);
   vec2 g5=abs(fract((xy-vec2(0.,119.))/150.+.5)-.5)*150./fwidth(xy);
   float mask=1.-smoothstep(.18,.53,length((uv-vec2(.5,1.-centerY/size.y))*vec2(.82,1.43)));
   float rule=(1.-smoothstep(0.,1.1,min(g.x,g.y)))*.128+(1.-smoothstep(0.,1.3,min(g5.x,g5.y)))*.094;
   ivory-=paper*mask*rule*vec3(1.,.68,.28);
-  vec2 edge=min(uv,1.-uv);
-  float maskEdge=smoothstep(.018,.23,edge.x)*smoothstep(.018,.23,edge.y);
+  float maskEdge=1.-smoothstep(.35,.51,length(uv-.5));
   color=vec4(mix(baseTone,ivory,maskEdge*(1.-closing)),1.);
 }`
 const resolve=`
@@ -63,8 +64,7 @@ out vec4 color;
 void main(){
   float blur=dof*ratio*min(7.,pow(abs(1.-uv.y-centerY/size.y+.015)*6.,2.15));
   vec3 rgb=textureLod(tex,uv,max(0.,log2(max(blur,1.)))).rgb;
-  vec2 edge=min(uv,1.-uv);
-  color=vec4(mix(baseTone,rgb,smoothstep(.016,.095,min(edge.x,edge.y))),1.);
+  color=vec4(rgb,1.);
 }`
 const yarnV=`
 layout(location=0) in vec4 path;
@@ -186,9 +186,10 @@ void main(){
 }`
 export function studio(canvas,gl,palette){
   function rgb(css){
-    const probe=document.createElement('canvas').getContext('2d')
-    probe.fillStyle=css;probe.fillRect(0,0,1,1)
-    return [...probe.getImageData(0,0,1,1).data.slice(0,3)].map(n=>n/255)
+    const raw=css.trim().replace(/^#/,'')
+    const hex=raw.length===3?raw.replace(/./g,'$&$&'):raw
+    if(!/^[0-9a-f]{6}$/i.test(hex))throw TypeError('Expected a hex theme colour')
+    return [0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255)
   }
   const base=rgb(palette.stock),pin=rgb(palette.pin),ink=rgb(palette.ink)
   const programs=[]
@@ -269,6 +270,10 @@ export function studio(canvas,gl,palette){
     function sweep(mode,a,n){
       gl.uniform1i(rope.mode,mode);gl.uniform1f(rope.opacity,a)
       gl.drawArrays(gl.TRIANGLE_STRIP,0,n*2)
+    }
+    if(f.afterglow>0){
+      // Only the released portion lingers. The plot is still withheld.
+      upload(f.echo);sweep(2,f.afterglow*.46,f.echo.length)
     }
     if(paper>0){
       upload(f.trace);sweep(2,paper*.45,f.trace.length)

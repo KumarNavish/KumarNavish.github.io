@@ -16,13 +16,23 @@ export function mountHero(section){
   const tone=(name,fallback)=>theme.getPropertyValue(name).trim()||fallback
   const palette={stock:tone('--paper','#f3eee4'),ink:tone('--ink','#17182c'),pin:tone('--pin','#e0452b')}
   section.append(stage)
-  stage.innerHTML='<canvas aria-hidden="true"></canvas><div class="at-hit"></div><div class="at-actions"><button type="button"></button><button type="button"></button></div><span class="at-note">An illustration</span>'
+  stage.innerHTML='<canvas aria-hidden="true"></canvas><div class="at-actions"><button type="button"></button><button type="button"></button></div><div class="at-hit"></div><span class="at-note">An illustration</span>'
   const cue=document.createElement('span')
   cue.className='at-cue'
   cue.setAttribute('aria-hidden','true')
   cue.innerHTML='<svg viewBox="0 0 17 26" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M8.5 1V22M2 16L8.5 23L15 16"/></svg>'
   stage.append(cue,...lines)
   const [play,skip]=stage.querySelectorAll('button'),hit=stage.querySelector('.at-hit'),note=stage.querySelector('.at-note')
+  const limit=document.createElement('span')
+  limit.className='at-limit';limit.setAttribute('role','status');hit.append(limit)
+  let notice
+  function atLimit(i,start){
+    clearTimeout(notice)
+    limit.textContent=start?'Start of trace':'End of trace'
+    limit.style.left=pins[i].style.left
+    limit.style.top=pins[i].style.top
+    notice=setTimeout(()=>{limit.textContent=''},1250)
+  }
   const signal=new AbortController()
   const on=(el,type,fn)=>el.addEventListener(type,fn,{signal:signal.signal})
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -120,7 +130,11 @@ export function mountHero(section){
     else if(snap||playing)raf=requestAnimationFrame(tick)
   }
   function scrolled(){
-    if(!h||!renderer||drag!==undefined||Math.abs(scrollY-(expected??-100))<=1)return
+    if(!h||!renderer||drag!==undefined)return
+    const leaving=clamp((h-section.getBoundingClientRect().bottom)/(.24*h))
+    stage.style.opacity=1-span(leaving,0,1)
+    stage.style.transform=leaving?'translateY('+(leaving*.17*h)+'px)':''
+    if(Math.abs(scrollY-(expected??-100))<=1)return
     expected=null
     const a=section.getBoundingClientRect()
     if(greeting)stop()
@@ -161,6 +175,8 @@ export function mountHero(section){
     const gap=score.keep[2].t*.016
     const lo=i?moved[i-1].t+gap:0,hi=i===2?score.keep[2].t:moved[i+1].t-gap
     const goal=Math.max(lo,Math.min(hi,t))
+    if(t<lo||t>hi)atLimit(i,t<lo)
+    else limit.textContent=''
     if(spring?.i===i)spring.goal=goal
     else spring={i,goal,lo,hi,velocity:0,lastTick:performance.now()}
     if(!dragFrame)dragFrame=requestAnimationFrame(settle)
@@ -183,6 +199,8 @@ export function mountHero(section){
         const d=(q.x+box.left-e.clientX)**2+(q.y+box.top-e.clientY)**2+.0006*(p.t-(spring?.i===i?spring.goal:moved[i].t))**2
         if(d<best){best=d;where=p.t}
       }
+      const q=lens.project(moved[i])
+      if(i===2&&where===score.keep[2].t&&e.clientX>box.left+q.x+8)where+=1
       slide(i,where)
     })
     on(b,'keydown',e=>{
@@ -235,7 +253,7 @@ export function mountHero(section){
   })
   const observer=new ResizeObserver(()=>{if(stage.clientWidth!==w||stage.clientHeight!==h)resize()})
   return {ready,seek(t){stop();render(t,true)},get scene(){return scene},get lens(){return lens},get still(){return flat},
-    dispose(){if(dead)return;dead=true;stop();cancelHint();cancelAnimationFrame(dragFrame);observer.disconnect();signal.abort();renderer?.dispose();section.append(...lines)
+    dispose(){if(dead)return;dead=true;clearTimeout(notice);stop();cancelHint();cancelAnimationFrame(dragFrame);observer.disconnect();signal.abort();renderer?.dispose();section.append(...lines)
       lines.forEach(p=>{p.style.removeProperty('opacity');p.removeAttribute('aria-hidden')})
       stage.remove();section.classList.remove('astra');section.style.height=oldHeight}}
 }
