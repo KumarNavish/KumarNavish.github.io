@@ -5,7 +5,8 @@
 import {createRequire} from 'node:module';
 import {mkdirSync} from 'node:fs';
 import {beats,statement,headline} from '../modules/fieldnotes.mjs';
-import {chapters,status} from '../modules/chapters.mjs';
+import {chapters,status,pattern} from '../modules/chapters.mjs';
+import {bibtex} from '../modules/cite.mjs';
 import {works,papers,earlier,built,byRoute} from '../modules/content.mjs';
 import {memoryBeats,pictures} from '../modules/render.mjs';
 import {published} from '../tests/published.mjs';
@@ -410,6 +411,83 @@ for(const [width,height] of [[1440,900],[390,844]]){
  check(`${size} an unknown page says so, with one h1 and the masthead`,await page.locator('h1').count()===1&&/couldn’t find/.test(await page.locator('h1').textContent()));
  await page.goto(base+'#papers',{waitUntil:'networkidle'});await page.waitForTimeout(300);
  check(`${size} #papers opened directly lands on Publications without the masthead`,Math.abs(await top(page,'#papers'))<120&&await page.locator('.site-header').count()===0);
+ // "Why?": opens and closes by mouse and by keyboard, in place, never navigates; its mathematics stays in the column.
+ await home(page,'#research');
+ for(const id of [...chapters.map(c=>c.slug),'l-natural-gradient','l-spectral-bounds']){
+  const d=page.locator(`#${id} details.why`),s=d.locator('summary');
+  await s.scrollIntoViewIfNeeded();
+  const hash=await page.evaluate(()=>location.hash);
+  await s.click();await page.waitForTimeout(400);
+  const opened=await d.evaluate(e=>e.open&&e.querySelector('.why-body').checkVisibility()&&e.querySelector('.why-body').getBoundingClientRect().height>40&&!!e.querySelector('math[display=block]'));
+  const box=await d.evaluate(e=>{const m=e.querySelector('math[display=block]').getBoundingClientRect(),c=e.closest('.lost').getBoundingClientRect();return m.left>=c.left-1&&m.right<=c.right+1;});
+  await d.locator('.why-body p').first().click();
+  await s.click();await page.waitForTimeout(400);
+  const closed=await d.evaluate(e=>!e.open);
+  await s.focus();await page.keyboard.press('Enter');const keyOpen=await d.evaluate(e=>e.open);
+  await page.keyboard.press('Space');const keyClosed=await d.evaluate(e=>!e.open);
+  const stayed=await page.evaluate(()=>location.hash)===hash&&await page.locator('.page').count()===0;
+  check(`${size} ${id}: “Why?” opens and closes by mouse and keyboard, in place, without navigating`,opened&&box&&closed&&keyOpen&&keyClosed&&stayed,JSON.stringify({opened,box,closed,keyOpen,keyClosed,stayed}));
+ }
+ // The title still opens the page.
+ await page.locator('#signed-drift h4 a').click();await page.waitForSelector('.page h1');
+ check(`${size} the entry's title still opens its page`,await page.evaluate(()=>location.hash)==='#work/signed-drift');
+ await home(page,'#research');
+ check(`${size} the pattern is said once, after the current work`,await page.locator('.pattern').count()===1&&(await page.locator('.pattern').textContent())===pattern);
+ for(const id of ['silent-memory','signed-drift']){
+  await page.evaluate(id=>{const e=document.getElementById(id);scrollTo({top:e.getBoundingClientRect().top+scrollY-(innerWidth>800?24:12),behavior:'instant'});},id);await page.waitForTimeout(300);
+  await shot(page,`why-${id}-closed-${width}`);
+  await page.locator(`#${id} details.why summary`).click();await page.waitForTimeout(450);
+  await page.evaluate(id=>{const e=document.querySelector(`#${id} details.why`);const r=e.getBoundingClientRect();if(r.bottom>innerHeight)scrollBy(0,r.bottom-innerHeight+24);},id);await page.waitForTimeout(200);
+  await shot(page,`why-${id}-open-${width}`);
+ }
+ await noOverflow(page,`${size} home with “Why?” open`);
+ // Every current page: Why it holds after the lead, with its displayed line, inside the column.
+ for(const c of chapters){
+  await page.goto(base+'#work/'+c.slug,{waitUntil:'networkidle'});
+  const f=await page.evaluate(()=>{const s=document.querySelector('.why-holds'),m=s?.querySelector('math[display=block]'),col=s?.querySelector('div').getBoundingClientRect(),r=m?.getBoundingClientRect();
+   return {label:s?.querySelector('.label').textContent,math:!!m,inside:!!m&&r.left>=col.left-1&&r.right<=col.right+1,order:!!s&&document.querySelector('.lead').compareDocumentPosition(s)===4&&s.compareDocumentPosition(document.querySelector('.brief'))===4,current:document.querySelector('.site-header [aria-current]')?.textContent};});
+  check(`${size} #work/${c.slug}: Why it holds, its formula in the column, the masthead marks Research`,f.label==='Why it holds'&&f.math&&f.inside&&f.order&&f.current==='Research',JSON.stringify(f));
+  await noOverflow(page,`${size} #work/${c.slug} with MathML`);
+  if(c.slug==='sparse-cache'){await page.locator('.why-holds').evaluate(e=>scrollTo({top:e.getBoundingClientRect().top+scrollY-90,behavior:'instant'}));await page.waitForTimeout(200);await shot(page,`why-holds-${c.slug}-${width}`);}
+ }
+ await page.goto(base+'#work/spectral-bounds',{waitUntil:'networkidle'});
+ check(`${size} a paper's page: the masthead marks Papers, Related names the companion paper`,(await page.locator('.site-header [aria-current]').textContent())==='Papers'&&(await page.locator('.related a').textContent())===byRoute['work/gain-graphs'].title);
+ // Cite: copies the BibTeX entry and says so; nothing navigates.
+ await context.grantPermissions(['clipboard-read','clipboard-write']);
+ await home(page,'#papers');
+ for(const w of papers){
+  const d=page.locator(`#papers details.cite[data-cite="${w.id}"]`);await d.scrollIntoViewIfNeeded();
+  await d.locator('summary').click();await page.waitForTimeout(150);
+  const got=await page.evaluate(()=>navigator.clipboard.readText()),said=await page.locator('[role=status]').textContent(),copied=await d.locator('summary').evaluate(e=>'copied' in e.dataset);
+  check(`${size} Cite copies the BibTeX entry for ${w.short} and announces it`,got===bibtex(w)&&said===`BibTeX for ${w.title} copied.`&&copied&&await d.evaluate(e=>!e.open),JSON.stringify({said,copied}));
+ }
+ await page.locator('#papers').evaluate(e=>scrollTo({top:e.getBoundingClientRect().top+scrollY-24,behavior:'instant'}));await page.waitForTimeout(200);
+ await page.locator('#papers details.cite').first().locator('summary').click();await page.waitForTimeout(150);
+ await shot(page,`publications-cite-${width}`);
+ await noOverflow(page,`${size} Publications with Cite`);
+ // The CV: one h1, every paper, About links to it, the masthead marks About; printed, one or two A4 pages.
+ await page.goto(base+'#cv',{waitUntil:'networkidle'});
+ const cvFacts=await page.evaluate(()=>({h1:document.querySelectorAll('h1').length,name:document.querySelector('h1').textContent,refs:document.querySelectorAll('.cv-refs li').length,current:document.querySelector('.site-header [aria-current]')?.textContent,title:document.title,print:!document.querySelector('[data-print]').hidden}));
+ check(`${size} #cv renders: one h1, the publications, its own title, About marked`,cvFacts.h1===1&&cvFacts.name==='Navish Kumar'&&cvFacts.refs===papers.length&&cvFacts.current==='About'&&cvFacts.title==='CV · Navish Kumar'&&cvFacts.print,JSON.stringify(cvFacts));
+ await noOverflow(page,`${size} #cv`);
+ await shot(page,`cv-screen-${width}`);
+ if(width>height&&shots){
+  await page.emulateMedia({media:'print'});
+  const hidden=await page.evaluate(()=>['.site-header','.site-footer','[data-print]'].every(s=>{const e=document.querySelector(s);return !e||getComputedStyle(e).display==='none';}));
+  await page.pdf({path:`${shots}/cv.pdf`,format:'A4',printBackground:true});
+  await page.emulateMedia({media:'screen'});
+  check(`${size} printed, the CV hides the masthead, footer and print button`,hidden);
+ }
+ // A copy with no clipboard shows the entry, selected.
+ {
+  const bare=await browser.newContext({viewport:{width,height},deviceScaleFactor:1});
+  await bare.addInitScript(()=>{Object.defineProperty(navigator,'clipboard',{value:undefined});});
+  const p=await bare.newPage();await p.goto(base+'#papers',{waitUntil:'networkidle'});await p.waitForTimeout(300);
+  const d=p.locator('#papers details.cite').first();await d.locator('summary').click();await p.waitForTimeout(150);
+  const f=await d.evaluate(e=>({open:e.open,selected:getSelection().toString()===e.querySelector('pre').textContent}));
+  check(`${size} without a clipboard, Cite shows the entry selected`,f.open&&f.selected,JSON.stringify(f));
+  await bare.close();
+ }
  check(`${size} no page errors, console errors or failed requests`,!problems.length,problems.join('; '));
  await context.close();
 
@@ -459,6 +537,9 @@ for(const [width,height] of [[1440,900],[390,844]]){
  const read=await bare.evaluate(()=>{const seen=s=>[...document.querySelectorAll(s)].filter(e=>e.checkVisibility()).length;return {kept:seen('#research .ledger-entry h4 a'),lost:seen('#research .ledger-entry .lost p:not(.tag)'),built:seen('#research .built a'),beats:[...document.querySelectorAll('figure[data-figure=memory] [data-beat]')].filter(e=>e.checkVisibility()).map(e=>e.textContent),captions:[...document.querySelectorAll('#research figure[data-figure] picture+figcaption')].filter(e=>e.checkVisibility()).map(e=>e.textContent),pictures:seen('#research figure picture img'),papers:seen('#papers .paper .title'),about:seen('#about p')};});
  check(`${size} without JavaScript the ledger, its figure captions as text, Publications and About read`,read.kept===8&&read.lost>=16&&read.built===3&&JSON.stringify(read.beats)===JSON.stringify(memoryBeats)&&JSON.stringify(read.captions)===JSON.stringify(Object.values(pictures).map(p=>p[1]))&&read.pictures===3&&read.papers===papers.length&&read.about===3,JSON.stringify(read));
  await bare.evaluate(()=>document.querySelector('#silent-memory').scrollIntoView());await shot(bare,`nojs-ledger-${width}`);
+ await bare.locator('#silent-memory details.why summary').click();await bare.waitForTimeout(500);
+ const nojsWhy=await bare.evaluate(()=>{const d=document.querySelector('#silent-memory details.why');return {open:d.open,text:d.querySelector('.why-body').checkVisibility()&&d.querySelector('.why-body').textContent.length>200,math:document.querySelectorAll('math').length,cite:[...document.querySelectorAll('details.cite')].length};});
+ check(`${size} without JavaScript “Why?” opens to readable text, the mathematics is MathML, and Cite is there`,nojsWhy.open&&nojsWhy.text&&nojsWhy.math>10&&nojsWhy.cite===papers.length,JSON.stringify(nojsWhy));
  await noOverflow(bare,`${size} without JavaScript`);
  await plain.close();
 }

@@ -1,6 +1,6 @@
 import {headline,masthead,email,profiles} from './fieldnotes.mjs';
 import {byRoute,me} from './content.mjs';
-import {home,page,index,notFound,authors} from './render.mjs';
+import {home,page,index,notFound,authors,cv} from './render.mjs';
 import {mountDemo,mountFigures} from './figures.mjs';
 const main=document.querySelector('main'),site='https://kumarnavish.github.io/';
 const meta={description:document.querySelector('meta[name=description]')?.content||''};
@@ -9,7 +9,28 @@ let dispose=()=>{},view='',sequence=0,origin=null,landing=null;
 const isList=v=>v==='home'||v==='index';
 try{history.scrollRestoration='manual';origin=JSON.parse(sessionStorage.getItem('origin'));}catch{}
 function save(){try{sessionStorage.setItem('origin',JSON.stringify(origin));}catch{}}
+// One polite live region for what a click did that the eye sees elsewhere (a copied citation).
+const status=Object.assign(document.createElement('p'),{className:'visually-hidden'});
+status.setAttribute('role','status');document.body.append(status);
+const say=text=>{status.textContent='';setTimeout(()=>{status.textContent=text;},50);};
+// "Cite" copies the BibTeX entry. Where the clipboard is unavailable, the entry opens, selected, to copy by hand.
+function copy(details){
+ const pre=details.querySelector('pre'),summary=details.querySelector('summary'),name=pre.getAttribute('aria-label');
+ const shown=()=>{
+  details.open=true;const range=document.createRange();range.selectNodeContents(pre);
+  getSelection().removeAllRanges();getSelection().addRange(range);pre.focus({preventScroll:true});
+  say(`${name}, shown and selected to copy.`);
+ };
+ if(!navigator.clipboard?.writeText){shown();return;}
+ navigator.clipboard.writeText(pre.textContent).then(()=>{
+  say(`${name} copied.`);summary.dataset.copied='';
+  clearTimeout(details.timer);details.timer=setTimeout(()=>delete summary.dataset.copied,2400);
+ },shown);
+}
 document.addEventListener('click',e=>{
+ const cite=e.target.closest('details.cite>summary');
+ if(cite&&!cite.parentElement.open){e.preventDefault();copy(cite.parentElement);return;}
+ if(e.target.closest('[data-print]')){window.print();return;}
  const a=e.target.closest('a[href^="#"]');
  if(!a||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
  if(a.classList.contains('skip-link')){e.preventDefault();skip();return;}
@@ -77,7 +98,7 @@ async function route(initial=false){
  if(hash.startsWith('chapter/')){hash=byRoute[hash]?'work/'+hash.slice(8):'research';history.replaceState(history.state,'','#'+hash);}
  const [kind,id]=hash.split('/');
  const deep=kind==='work'||kind==='project';
- const next=deep?kind+':'+id:['timeline','now','past','frontier'].includes(hash)?'index':'home';
+ const next=deep?kind+':'+id:hash==='cv'?'cv':['timeline','now','past','frontier'].includes(hash)?'index':'home';
  // Same list, another anchor: land now, or, while the list is still being set up, let that land here instead.
  if(!initial&&next===view&&isList(next)){if(landing!==null)landing=hash;else land(hash);return;}
  const seq=++sequence;landing=hash;
@@ -85,10 +106,17 @@ async function route(initial=false){
  const returning=!initial&&isList(next)&&!isList(view)&&origin?.hash===(hash||'top');
  view=next;document.body.dataset.view=deep?'page':next;
  // Home has one name and one navigation, inside the opening. Every other route has the masthead.
- const bar=document.querySelector('.site-header');
- if(next==='home')bar?.remove();else if(!bar)main.insertAdjacentHTML('beforebegin',masthead());
+ // It marks the section the route belongs to.
+ const w=deep?byRoute[kind+'/'+id]:null;
+ document.querySelector('.site-header')?.remove();
+ if(next!=='home')main.insertAdjacentHTML('beforebegin',masthead(next==='cv'?'about':w?.kind==='paper'?'papers':'research'));
+ if(next==='cv'){
+  main.innerHTML=cv();main.querySelector('[data-print]').hidden=false;
+  describe('CV · Navish Kumar','Navish Kumar, PhD researcher at the University of Basel: research, current work, publications and contact.','cv',null);
+  window.scrollTo({top:0,behavior:'instant'});main.querySelector('h1')?.focus({preventScroll:true});
+  return;
+ }
  if(deep){
-  const w=byRoute[kind+'/'+id];
   main.innerHTML=w?page(w):notFound();
   if(w)describe(`${w.title} · Navish Kumar`,plain(w.kind==='paper'?`${w.title}. ${plain(authors(w))}. ${w.venue?w.venue+', ':''}${w.year}. ${w.finding}`:`${w.title}: ${w.finding}`),w.routes[0],article(w,w.routes[0]));
   else describe('Not found · Navish Kumar',meta.description,'',null);

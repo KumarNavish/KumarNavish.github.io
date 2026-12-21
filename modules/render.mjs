@@ -1,5 +1,7 @@
-import {opening,intro,closing} from './fieldnotes.mjs';
-import {me,ordered,papers,earlier,built,byId} from './content.mjs';
+import {opening,intro,closing,role,email,profiles,institutions,bio} from './fieldnotes.mjs';
+import {me,ordered,papers,earlier,built,byId,works} from './content.mjs';
+import {pattern,status} from './chapters.mjs';
+import {bibtex} from './cite.mjs';
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const href=w=>'#'+w.routes[0];
 const kinds={paper:'Paper',system:'System',note:'Note',current:'Current work'};
@@ -9,7 +11,7 @@ export function authors(w){
  return w.authors.map(a=>a===me?`<span class="me">${esc(a)}</span>`:esc(a)).join(', ');
 }
 const venue=w=>[w.venue,w.year].filter(Boolean).map(esc).join(', ');
-const links=(list,more='')=>list.length||more?`<p class="links">${list.map(([label,url])=>`<a href="${esc(url)}">${esc(label)}</a>`).join('')}${more}</p>`:'';
+const links=(list,more='')=>list.length||more?`<div class="links">${list.map(([label,url])=>`<a href="${esc(url)}">${esc(label)}</a>`).join('')}${more}</div>`:'';
 const others=w=>w.authors?.length>1?'with '+w.authors.filter(a=>a!==me).map(esc).join(', ').replace(/, ([^,]+)$/,' and $1'):'';
 
 // The designer's figures for the current work (hero/README.md): memory is mounted live by hero/figure.mjs
@@ -35,10 +37,18 @@ function pair(w,link){
  ${l.standsFor?`<p class="for">for ${l.standsFor}</p>`:''}${link&&w.question?`<p class="question">${w.question}</p>`:''}</div>
  <div class="lost"><p class="tag">${l.loses?'It loses':'Found'}</p><p>${l.loses||esc(l.found||w.finding)}</p>`;
 }
+// "Why?": the reason in at most three sentences, one displayed line of mathematics, one worked number. On home
+// a disclosure that opens in place (native <details>: keyboard, screen readers and no JavaScript all work);
+// on the work's page, open, as "Why it holds".
+const reason=y=>`<p>${y.reason}</p>${y.math}<p class="worked">${y.example}</p>`;
+const plainText=s=>{let p;do{p=s;s=s.replace(/<[^>]+>/g,'')}while(s!==p);return s};
+function why(w){
+ return w.why?`<details class="why"><summary>Why?<span class="visually-hidden"> ${esc(plainText(w.ledger.keeps))}</span></summary><div class="why-body">${reason(w.why)}</div></details>`:'';
+}
 function entry(w){
  const meta=w.kind==='current'?w.venue:[w.ledger.where,others(w)].filter(Boolean).join(' · ');
  return `<li class="ledger-entry${w.ledger.plain?' plain':''}" id="${w.kind==='current'?w.id:'l-'+w.id}">${pair(w,true)}
- ${w.open?`<p class="open"><span>Open:</span> ${w.open}</p>`:''}<p class="meta">${meta}</p></div>
+ ${why(w)}${w.open?`<p class="open"><span>Open:</span> ${w.open}</p>`:''}<p class="meta">${meta}</p></div>
  ${w.plate?plate(w.plate):''}</li>`;
 }
 const current=()=>ordered.filter(w=>w.kind==='current');
@@ -47,6 +57,7 @@ export function research(){
  <div><p class="intro">${intro}</p>
  <h3 class="sub" id="current">Current work</h3>
  <ol class="ledger">${current().map(entry).join('')}</ol>
+ <p class="pattern">${pattern}</p>
  <h3 class="sub" id="earlier">Earlier work</h3>
  <ol class="ledger">${earlier.map(entry).join('')}</ol>
  <h3 class="sub" id="built">Built</h3>
@@ -54,11 +65,15 @@ export function research(){
  <p class="links"><a href="#timeline">All work, by year</a></p>
  <p class="closing">${closing}</p></div></section>`;
 }
+// "Cite": without JavaScript it shows the BibTeX entry; with it, a click copies the entry (app.mjs).
+export function cite(w){
+ return w.bib?`<details class="cite" data-cite="${w.id}"><summary>Cite<span class="visually-hidden">: BibTeX for ${esc(w.title)}</span></summary><pre tabindex="0" aria-label="BibTeX for ${esc(w.title)}">${esc(bibtex(w))}</pre></details>`:'';
+}
 function citation(w){
  return `<li class="paper"><span class="year">${esc(w.year)}</span><div>
  <a class="title" href="${esc(w.links[0][1])}">${esc(w.title)}</a>
  <p class="authors">${authors(w)}</p>${w.venue?`<p class="venue">${esc(w.venue)}</p>`:''}
- ${links(w.links.slice(1),`<a href="${href(w)}" data-work="${w.id}" aria-label="Explained: ${esc(w.title)}">Explained</a>`)}</div></li>`;
+ ${links(w.links.slice(1),`<a href="${href(w)}" data-work="${w.id}" aria-label="Explained: ${esc(w.title)}">Explained</a>${cite(w)}`)}</div></li>`;
 }
 export function publications(){
  return `<section id="papers" class="part" aria-labelledby="papers-title"><h2 id="papers-title" class="label">Publications</h2>
@@ -80,14 +95,16 @@ export function page(w){
  <header class="head"><p class="label">${esc(label)}</p><h1 tabindex="-1">${esc(w.title)}</h1>
  ${sub?`<p class="question">${esc(sub)}</p>`:''}
  ${w.authors?`<p class="authors">${authors(w)}</p>`:''}${w.venue&&w.kind!=='current'?`<p class="venue">${esc(w.venue)}${w.kind==='paper'?', '+esc(w.year):''}</p>`:''}
- ${links(w.links)}</header>
+ ${links(w.links,cite(w))}</header>
  ${lead}
+ ${w.why?`<section class="why-holds" aria-labelledby="why-title"><h2 id="why-title" class="label">Why it holds</h2><div>${reason(w.why)}</div></section>`:''}
  ${w.plate?`<div class="plate-row">${plate(w.plate)}</div>`:''}
  <section class="brief" aria-labelledby="brief-title"><h2 id="brief-title" class="label">In brief</h2>
  <div>${w.brief.map(p=>w.html?para(p):`<p>${esc(p)}</p>`).join('')}</div></section>
  ${w.figure?`<div class="demo-row"><figure class="demo" data-demo="${w.figure}"></figure></div>`:''}
  ${w.open?`<section class="open-question" aria-labelledby="open-title"><h2 id="open-title" class="label">Open</h2><div><p>${w.open}</p><p class="status">Under review. Details on publication.</p></div></section>`:''}
  ${w.limits?`<section class="limits" aria-labelledby="limits-title"><h2 id="limits-title" class="label">Limits</h2><div><p>${esc(w.limits)}</p></div></section>`:''}
+ ${w.related?`<p class="related"><span class="label">Related:</span> ${w.related.map(id=>`<a href="${href(byId[id])}" data-work="${id}">${esc(byId[id].title)}</a>`).join('; ')}</p>`:''}
  <nav class="pager" aria-label="Neighbouring work">${prev?`<a href="${href(prev)}" data-work="${prev.id}" rel="prev"><span class="label">Previous</span>${esc(prev.title)}</a>`:'<span></span>'}${next?`<a href="${href(next)}" data-work="${next.id}" rel="next"><span class="label">Next</span>${esc(next.title)}</a>`:''}</nav>
  </article>`;
 }
@@ -109,3 +126,26 @@ export function index(){
  </section>`;
 }
 export function notFound(){return `<section class="page part not-found"><p class="back"><a href="#timeline">All work</a></p><header class="head"><h1 tabindex="-1">I couldn’t find that page.</h1></header></section>`;}
+
+// The CV, #cv: the same records in a form that prints on one or two pages. No education, employment or
+// citation counts: only what the site states. Publications in conventional citation form.
+export function reference(w){
+ const b=w.bib,venue=b.journal||b.booktitle;
+ const tail=[b.volume&&`vol. ${b.volume}`,b.pages&&`pp. ${b.pages.replace('--','–')}`].filter(Boolean).join(', ');
+ const id=b.doi?`doi:${b.doi}`:b.eprint?`arXiv:${b.eprint}`:'';
+ return `${authors(w)}. ${esc(w.title)}. <i>${esc(venue)}</i>${tail?', '+tail:''}, ${b.year}.${id?` <span class="id">${esc(id)}</span>`:''}`;
+}
+export function cv(){
+ const now=ordered.filter(w=>w.kind==='current'),site='kumarnavish.github.io';
+ const block=(id,label,body)=>`<section aria-labelledby="cv-${id}"><h2 id="cv-${id}" class="label">${label}</h2><div>${body}</div></section>`;
+ return `<article class="cv part" data-page="cv">
+ <header class="head"><h1 tabindex="-1">${me}</h1><p class="cv-role">${esc(role.replace(' · ',', '))}, working with Aurelien Lucchi</p>
+ <p class="cv-print"><button type="button" data-print hidden>Print or save as PDF</button></p></header>
+ ${block('research','Research',`<p class="cv-statement">${intro}</p>`)}
+ ${block('current','Current work',`<ol class="cv-list">${now.map(w=>`<li><p class="cv-title"><a href="#${w.routes[0]}" data-work="${w.id}">${esc(w.title)}</a></p><p>${w.cv}</p></li>`).join('')}</ol><p class="meta">All four ${status.toLowerCase().replace(', ',' in ')}.</p>`)}
+ ${block('papers','Publications',`<ol class="cv-list cv-refs">${papers.map(w=>`<li>${reference(w)}</li>`).join('')}</ol>`)}
+ ${block('built','Built',`<ul class="cv-list">${built.map(w=>`<li><p><span class="cv-title">${esc(w.title)}</span>. ${esc(w.subtitle)}.</p></li>`).join('')}</ul>`)}
+ ${block('coauthors','Co-authors at',`<p>${institutions.join(', ')}.</p>`)}
+ ${block('contact','Contact',`<ul class="cv-contact"><li><a href="mailto:${email}">${email}</a></li><li><a href="https://${site}/">${site}</a></li>${profiles.map(([label,url])=>`<li>${label}: <a href="${url}">${url.replace(/^https:\/\/(www\.)?/,'').replace(/\/$/,'')}</a></li>`).join('')}</ul>`)}
+ </article>`;
+}

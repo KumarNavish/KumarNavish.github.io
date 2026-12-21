@@ -3,23 +3,30 @@
  * kind: paper (published or public preprint), system (built software), note (an earlier question with
  * a short page). routes: every hash route that opens the record; the first is its address. */
 import {chapters,status} from './chapters.mjs';
+import {v,up,n,o,row,sub,sup,paren,bracket,space,$,display} from './math.mjs';
 export const me='Navish Kumar';
 const gh='https://github.com/KumarNavish';
 // The current work first: kind current, a page each, under review. ledger: what home shows of the work.
 const current=chapters.map(c=>({id:c.slug,kind:'current',routes:['work/'+c.slug,'chapter/'+c.slug],year:'2026',sort:2026,
  title:c.title,question:c.question,venue:status,links:[],finding:c.question,html:true,brief:c.brief,plate:c.figure,open:c.open,
- ledger:{keeps:c.keeps,standsFor:c.standsFor,loses:c.loses}}));
+ ledger:{keeps:c.keeps,standsFor:c.standsFor,loses:c.loses},why:c.why,cv:c.cv}));
+const dot=x=>`<mover accent="true">${x}<mo>˙</mo></mover>`,T=up('⊤'),C=v('C');
 export const works=[...current,
  {id:'natural-gradient',kind:'paper',routes:['work/natural-gradient'],year:'2025',sort:2025,
   title:'Optimization Guarantees for Square-Root Natural-Gradient Variational Inference',short:'Natural-gradient guarantees',
   authors:['Navish Kumar','Thomas Möllenhoff','Mohammad Emtiyaz Khan','Aurelien Lucchi'],
   venue:'Transactions on Machine Learning Research (TMLR)',
-  links:[['Paper','https://openreview.net/pdf/3da75e8a611992da2d33233fc5bfa44e66728d85.pdf'],['arXiv','https://arxiv.org/abs/2507.07853']],
+  links:[['PDF on OpenReview','https://openreview.net/pdf/3da75e8a611992da2d33233fc5bfa44e66728d85.pdf'],['arXiv','https://arxiv.org/abs/2507.07853']],
   finding:'Proves convergence of natural-gradient flow and of square-root natural-gradient Gaussian variational inference when the log-likelihood is strongly concave, under stated regularity and step-size assumptions.',
   brief:['A Gaussian approximation to a posterior carries a best guess and a measure of how uncertain it is, and one update has to improve both while keeping the covariance valid. The paper asks when a particular way of making that update, the square-root natural-gradient step, is guaranteed to converge.',
    'It gives a convergence analysis of natural-gradient flow and of the square-root update (Algorithm 1) for strongly concave log-likelihoods, under additional regularity and step-size assumptions. It does not introduce natural gradients or claim an unconditional guarantee.'],
   ledger:{where:'TMLR, 2025',keeps:'A mean and a covariance.',standsFor:'a belief about a model’s weights',
    found:'With the covariance kept as its square root, the natural-gradient update provably converges when the log-likelihood is strongly concave, and so does its continuous-time flow.'},
+  why:{
+   reason:`In the mean and covariance, or in the natural parameters, the expected loss is not convex. Written in a square root ${$(C)} of the covariance it is, and strongly so when the log-likelihood is strongly concave (Domke, 2019). In ${$(paren(v('m'),o(','),C))}, with ${$(v('g'))} and ${$(v('H'))} the expected gradient and Hessian, the natural-gradient flow has a preconditioner bounded above and below, which turns that strong convexity into a Polyak–Łojasiewicz inequality and so into an exponential rate.`,
+   math:display(dot(v('m')),o('='),o('−'),C,sup(C,T),v('g'),o(','),space,dot(C),o('='),C,up('tril'),bracket(v('I'),o('−'),sup(C,T),v('H'),C)),
+   example:`In one dimension with curvature ${$(v('h'))} the flow is ${$(dot(v('c')),o('='),v('c'),paren(n(1),o('−'),v('h'),sup(v('c'),n(2))),o('/'),n(2))}. It settles at ${$(sup(v('c'),n(2)),o('='),n(1),o('/'),v('h'))}, the exact variance, and near there its error shrinks like ${$(sup(v('e'),row(o('−'),v('t'))))} whatever ${$(v('h'))} is: at ${$(v('h'),o('='),n(4))} it settles at 1/2, at ${$(v('h'),o('='),n(400))} at 1/20, equally fast.`},
+  bib:{type:'article',key:'kumar2025optimization',journal:'Transactions on Machine Learning Research',year:'2025',url:'https://openreview.net/pdf/3da75e8a611992da2d33233fc5bfa44e66728d85.pdf',eprint:'2507.07853'},
   figure:'natural',
   limits:'The figure runs Algorithm 1 on a diagonal quadratic example with exact derivatives. It is not a replay of the paper’s experiments, and one convergence curve is not evidence of a general speed advantage.'},
  {id:'urban-microregions',kind:'paper',routes:['work/urban-microregions'],year:'2022–2023',sort:2023,
@@ -27,6 +34,7 @@ export const works=[...current,
   authors:['Max Schrader','Navish Kumar','Nicolas Collignon','Esben Sørig','Soonmyeong Yoon','Akash Srivastava','Kai Xu','Maria Astefanoaei'],
   venue:'NeurIPS 2022 workshop; arXiv preprint 2023',
   links:[['arXiv','https://arxiv.org/abs/2301.12887']],
+  bib:{type:'inproceedings',key:'schrader2022modelling',booktitle:'NeurIPS 2022 Workshop on Tackling Climate Change with Machine Learning',year:'2022',eprint:'2301.12887'},
   finding:'Introduces delivery datasets and initial service-time models over H3 micro-regions with aggregated OpenStreetMap context, identifying urban context as a predictor of delivery performance.',
   brief:['A delivery vehicle has reached the right street, and finding somewhere to stop and carrying the parcel to the door can still take longer than the drive. A single city-wide average hides the local conditions that matter when planning the move to cargo bikes.',
    'The work introduces delivery datasets and initial service-time modelling over H3 micro-regions, using aggregated OpenStreetMap context, and identifies urban context as a predictor of delivery performance.'],
@@ -37,6 +45,7 @@ export const works=[...current,
   authors:['M. Rajesh Kannan','Navish Kumar','Shivaramakrishna Pragada'],
   venue:'American Journal of Combinatorics',
   links:[['arXiv','https://arxiv.org/abs/2009.13788']],
+  bib:{type:'article',key:'rajeshkannan2022normalized',journal:'American Journal of Combinatorics',volume:'1',pages:'20--39',year:'2022',eprint:'2009.13788'},
   finding:'Defines the normalized Laplacian of a complex unit gain graph and proves spectral bounds with their equality cases, and relations to balance, bipartiteness and edge interlacing.',
   brief:['A complex unit gain graph labels every edge with a rotation. Following the rotations around a cycle should bring you back to where you started; when a cycle does not close, the graph is unbalanced, and the contradiction only appears once the loop is complete.',
    'The paper develops the normalized Laplacian for these graphs: spectral bounds and their equality cases, and how the spectrum reflects balance, bipartiteness and edge interlacing.'],
@@ -47,6 +56,11 @@ export const works=[...current,
   authors:['M. Rajesh Kannan','Navish Kumar','Shivaramakrishna Pragada'],
   venue:'Linear Algebra and its Applications',
   links:[['arXiv','https://arxiv.org/abs/2102.07560'],['DOI','https://doi.org/10.1016/j.laa.2021.05.009']],
+  bib:{type:'article',key:'rajeshkannan2021bounds',journal:'Linear Algebra and its Applications',volume:'625',pages:'212--240',year:'2021',doi:'10.1016/j.laa.2021.05.009',eprint:'2102.07560'},
+  why:{
+   reason:`Deleting a vertex lowers the smallest eigenvalue of the gain Laplacian by at most one: what remains of the matrix can only raise it, by interlacing, and each neighbour loses one unit of degree. A balanced graph has smallest eigenvalue 0, so if deleting ${$(v('ν'))} vertices balances the graph, the eigenvalue started at most ${$(v('ν'))}. Deleting one end of each of the ${$(v('ε'))} edges whose removal balances it also balances it, so ${$(v('ν'),o('≤'),v('ε'))}.`,
+   math:display(sub(v('λ'),up('min')),paren(v('L')),o('≤'),v('ν'),o('≤'),v('ε')),
+   example:`A triangle whose signs multiply to −1 has Laplacian eigenvalues 1, 1 and 4. One vertex, or one edge, balances it, so here the floor is reached: ${$(sub(v('λ'),up('min')),o('='),v('ν'),o('='),v('ε'),o('='),n(1))}.`},
   finding:'Connects the smallest eigenvalue of a gain Laplacian to the frustration of the graph and develops gain-dependent bounds on its extremal eigenvalues.',
   ledger:{where:'Linear Algebra and its Applications, 2021; Normalized Laplacians for gain graphs, American Journal of Combinatorics, 2022',keeps:'One eigenvalue.',standsFor:'how inconsistent a whole network is',
    loses:'The exact count. The smallest eigenvalue of the gain Laplacian is only a floor: at least that many vertices, or that many edges, must go before every cycle agrees.',
@@ -61,6 +75,7 @@ export const works=[...current,
   venue:'Proceedings of the 7th ACM IKDD CoDS and 25th COMAD, pages 116–124',
   ledger:{plain:true,where:'ACM IKDD CoDS and COMAD, 2020'},
   links:[['DOI','https://doi.org/10.1145/3371158.3371172']],
+  bib:{type:'inproceedings',key:'mathew2020interaction',booktitle:'Proceedings of the 7th ACM IKDD CoDS and 25th COMAD',pages:'116--124',year:'2020',publisher:'ACM',doi:'10.1145/3371158.3371172'},
   finding:'Compares lexical, linguistic and psycholinguistic characteristics of hate and counter users in tweet–reply conversations.',
   brief:['Two groups can post the same number of messages and still take part in very different conversations: counting posts loses who replies to whom.',
    'This joint empirical study analyses paired tweet–reply interactions and compares the lexical, linguistic and psycholinguistic characteristics of hate and counter users.'],
@@ -119,6 +134,10 @@ export const works=[...current,
 // Newest first; undated work last, in the order above.
 export const ordered=[...works].sort((a,b)=>(b.sort??-1)-(a.sort??-1));
 export const byId=Object.fromEntries(works.map(w=>[w.id,w]));
+// Where one work genuinely leads to another: the same object (gain Laplacians), the same memory (replayed
+// examples), the same setting (a student learning from stored teacher outputs). Each page names the other.
+export const relations=[['spectral-bounds','gain-graphs'],['silent-memory','experience-replay'],['influence','experience-replay'],['sparse-cache','rank-feasibility']];
+for(const [a,b] of relations){(byId[a].related??=[]).push(b);(byId[b].related??=[]).push(a);}
 export const byRoute=Object.fromEntries(works.flatMap(w=>w.routes.map(r=>[r,w])));
 export const papers=ordered.filter(w=>w.kind==='paper');
 // Home's ledger after the current work: the earlier papers, in this order; then what he built.

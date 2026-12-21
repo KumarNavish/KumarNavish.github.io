@@ -5,9 +5,11 @@ export const role='PhD researcher · University of Basel';
 export const headline='Navish Kumar · Continual learning · University of Basel';
 export const profiles=[['GitHub',gh],['Google Scholar','https://scholar.google.com/citations?user=BFCHfngAAAAJ'],['University profile','https://dmi.unibas.ch/de/personen/navish-kumar/']];
 const nav='<a href="#research">Research</a><a href="#papers">Papers</a><a href="#about">About</a>';
-export function masthead(){
+// The masthead marks the section a page belongs to (aria-current and a quiet underline): Research for the
+// current work, notes, systems and the index; Papers for a paper; About for the CV.
+export function masthead(current=''){
  return `<header class="site-header"><a href="#top" class="identity">Navish Kumar</a>
- <nav aria-label="Primary">${nav}</nav></header>`;
+ <nav aria-label="Primary">${current?nav.replace(`href="#${current}">`,`href="#${current}" aria-current="true">`):nav}</nav></header>`;
 }
 
 // The opening belongs to hero/ (see hero/README.md). The page writes it, so the first paint is the landing
@@ -43,5 +45,5 @@ export function about(){
  return `<footer class="site-footer part" id="about" aria-labelledby="about-title"><h2 id="about-title" class="label">About</h2>
  <div><p>${bio.join(' ')}</p>
  <p class="coauthors"><span>Co-authors at</span> ${institutions.join(', ')}.</p>
- <p class="links"><a href="mailto:${email}">${email}</a>${profiles.map(([label,url])=>`<a href="${url}">${label}</a>`).join('')}</p></div></footer>`;
+ <p class="links"><a href="mailto:${email}">${email}</a><a href="#cv">CV</a>${profiles.map(([label,url])=>`<a href="${url}">${label}</a>`).join('')}</p></div></footer>`;
 }

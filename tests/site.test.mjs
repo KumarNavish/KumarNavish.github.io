@@ -25,7 +25,7 @@ test('the page opens with the night sky as hero/README.md writes it, plus the ro
  assert.equal(count(html,'<h1'),1);
  const order=['id="opening"','id="research"','id="current"','id="earlier"','id="built"','id="papers"','id="about"'].map(s=>html.indexOf(s));
  assert.deepEqual(order,[...order].sort((a,b)=>a-b));assert.ok(order.every(i=>i>0));
- assert.match(html,/<link rel="stylesheet" href="\.\/site\.css\?v=13"><link rel="stylesheet" href="\.\/hero\/hero\.css"><\/head>/);
+ assert.match(html,/<link rel="stylesheet" href="\.\/site\.css\?v=14"><link rel="stylesheet" href="\.\/hero\/hero\.css"><\/head>/);
  assert.doesNotMatch(html,/worlds\.css|narrative\.css|vendor\/|studio|three\.(module|core)|data-demo|Interactive archive/);
  for(const link of ['mailto:navish.kumar@unibas.ch','https://github.com/KumarNavish','scholar.google.com','dmi.unibas.ch'])assert.ok(html.includes(link),link);
  assert.ok(html.includes(intro)&&html.includes(bio.join(' '))&&html.includes(closing));
