@@ -1,5 +1,6 @@
-import {stops,end,captions,recovered,scene,clamp,span,count} from './recollection.mjs'
+import {stops,end,captions,recovered,scene,clamp,span} from './recollection.mjs'
 import {portrait} from './spiral.mjs'
+import * as resources from './resources.mjs'
 import run from './exposures.mjs'
 
 const labels=['One face','Another face','Ask again','Keep points','Practise on them','Practise beside them','Try it']
@@ -273,20 +274,15 @@ export function mountHero(section){
   observer.observe(stage)
   size()
   render(timeAt(scrollY))
-  const bytes=run.width*run.height
-  async function load(path,size){
-    const r=await fetch(new URL(path,import.meta.url),{signal:abort.signal})
-    const data=new Uint8Array(await r.arrayBuffer())
-    if(!r.ok||data.length!==size)throw Error('Incomplete training frames')
-    return data
-  }
-  const first=load('exposure.bin',bytes).then(a=>{
+  const first=resources.first().then(a=>{
+    if(dead)return
     planes[0]=a
     render(now,true)
   })
-  const film=load('answers.bin',run.count*3+bytes*(count-1)).then(data=>{
-    points=data.subarray(0,run.count*3)
-    for(let i=1,j=points.length;i<count;i++,j+=bytes)planes[i]=data.subarray(j,j+bytes)
+  const film=resources.training().then(data=>{
+    if(dead)return
+    points=data.points
+    planes.splice(0,planes.length,...data.planes)
     render(now,true)
   })
   const ready=Promise.all([first,film,image.decode().catch(()=>{}),document.fonts.ready]).then(()=>{

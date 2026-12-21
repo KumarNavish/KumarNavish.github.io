@@ -5,6 +5,7 @@ os.environ['OMP_NUM_THREADS'] = '1'
 from pathlib import Path
 import numpy as np
 import json
+import zlib
 from train import run
 
 ROOT = Path(__file__).resolve().parent
@@ -57,7 +58,8 @@ def build(read):
                 learn=LEARN, practise=PRACTISE, distances=DISTANCES, errors=errors,
                 unassisted=float(bare['error_on_first']))
     samples = np.column_stack([exact['kept'],exact['label']]).astype('u1')
-    return {'exposure.bin': plane(frames[0]), 'answers.bin': samples.tobytes()+b''.join(map(plane,frames[1:])),
+    answers = samples.tobytes()+b''.join(map(plane,frames[1:]))
+    return {'exposure.bin': plane(frames[0]), 'answers.bin': answers, 'answers.pack': zlib.compress(answers, 9),
             'exposures.mjs': ('export default '+json.dumps(meta,indent=2)+'\n').encode()}
 
 

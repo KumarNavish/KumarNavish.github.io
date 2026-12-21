@@ -307,3 +307,6 @@ figure[data-figure] figcaption {
 .ha-store[aria-pressed=true]::before {background:var(--stored);border-color:var(--stored);box-shadow:inset 0 0 0 2px var(--sheet)}
 .ha-store:hover {text-decoration:underline;text-underline-offset:.25em}
 .ha-coupling .ha-strength span:last-child {width:auto}
+
+/* Ink on the host paper. Preserve the intrinsic box across the swap. */
+.ns-print > :is(img,canvas) {display:block;width:100%;height:auto;aspect-ratio:7/8}

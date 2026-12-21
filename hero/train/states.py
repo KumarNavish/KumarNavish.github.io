@@ -22,6 +22,10 @@ def comp(*L):
 # --- drift. stored x -> now x+move(x). Hers and the rest move differently.
 rng=np.random.default_rng(3);mv=lambda p,o:p@(np.array([[.02,.10],[-.10,.02]]) if o else np.array([[-.05,-.13],[.13,-.05]])).T+(np.array([-.05,.02]) if o else np.array([.12,.05]))
 nh=60;a=(rng.random((nh,2))-.5)*[.8,.9];b=(rng.random((600,2))-.5)*[1,1.1];pts=np.vstack([a,b]);D=np.vstack([mv(a,1)+rng.normal(size=(nh,2))*.008,mv(b,0)+rng.normal(size=(600,2))*.008]);lab=np.r_[np.ones(nh),np.zeros(600)]
+if '--arrows' in sys.argv:
+    # Only the 660 measurements travel with the page. First 60 belong to her.
+    np.column_stack([pts,D]).astype('<f4').tofile(B+'arrows.bin')
+    sys.exit()
 def fit(weights):
     W=weights/weights.sum();m=W@pts;S=((pts-m)*W[:,None]).T@(pts-m)+1e-4*np.eye(2);return W@D,m,np.linalg.solve(S,((pts-m)*W[:,None]).T@D)
 def allp(x):d0,m,Bm=fit(np.ones(660));return d0+(x-m)@Bm
