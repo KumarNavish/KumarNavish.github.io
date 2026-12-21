@@ -1,49 +1,21 @@
 import {
-  lossOf,pull,pullBounds,prediction,incoming,training,sectionOf,
+  lossOf,pull,pullBounds,prediction,incoming,training,sectionOf,contour,
   settle,cost,storedPrice,viewPrice,crossing,speeds,betaAfter,flipBeta,flipCount,flipGap,
   dialPoint,advantage,betaAtAdvantage,gap,unseen,gapOf,optimum
 } from './figure-models.mjs'
 
-const clamp=(x,min=0,max=1)=>Math.max(min,Math.min(x,max))
-const fixed=(x,n=3)=>Number.isFinite(x)?x.toFixed(n):'∞'
-const pos=(x,y)=>[x,y]
-const curve=(points,style='')=>'<path class="'+style+'" d="M'+points.map(([x,y])=>x+','+y).join('L')+'"/>'
-const line=(x,y,u,v,style='')=>curve([[x,y],[u,v]],style)
-const dot=(x,y,r,style='')=>'<circle class="'+style+'" cx="'+x+'" cy="'+y+'" r="'+r+'"/>'
-const text=(x,y,label,style='',anchor='middle')=>
-  '<text class="'+style+'" x="'+x+'" y="'+y+'" text-anchor="'+anchor+'">'+label+'</text>'
-const label=(x,y,t,style='',anchor='middle')=>text(x,y,t,'name '+style,anchor)
-const series=(n,f)=>Array.from({length:n+1},(_,i)=>f(i/n))
-function arrow([x,y],[a,b],style){
-  const d=Math.hypot(a-x,b-y)
-  if(!d)return ''
-  const t=Math.min(10,d*.45)/d,u=(a-x)*t,v=(b-y)*t
-  return line(x,y,a-u*.55,b-v*.55,style+' vector')+
-    curve([[a-u-v*.36,b-v+u*.36],[a,b],[a-u+v*.36,b-v-u*.36]],style+' solid')
-}
-function hatch(id){
-  return '<defs><pattern id="'+id+'" width="9" height="9" patternUnits="userSpaceOnUse">'+
-    '<path class="engraving" d="M-1 1L1 -1 M0 9L9 0 M8 10L10 8"/></pattern></defs>'
-}
-function bracket(x,a,b,style=''){
-  return line(x,a,x,b,style)+line(x-4,a,x+4,a,style)+line(x-4,b,x+4,b,style)
-}
-const coordinates=(a,b,start,end)=>v=>start+(end-start)*(v-a)/(b-a)
-function moveHandle(handle,x,y,value,description){
-  handle.style.left=x+'px'
-  handle.style.top=y+'px'
-  handle.setAttribute('aria-valuenow',value)
-  handle.setAttribute('aria-valuetext',description)
-}
+import {clamp,fixed,pos,curve,line,dot,text,label,series,arrow,hatch,bracket,coordinates,moveHandle} from './marks.mjs'
+import {signed,trust,band,coupling} from './comparisons.mjs'
 
 function voice(ui){
-  let p=training(0),started=false,x0,top,side,height
+  let p=training(0),started=false,hint=false,x0,top,side,height
   const {on,control,drag,draw,stop}=ui
   const handle=control('Stored prediction. Up and down change loss. Left and right move along equal loss.',0,1)
   handle.setAttribute('aria-orientation','vertical')
   const project=v=>pos(x0+(v[2]-v[1])*side/2,top+(1-v[0])*height)
   function choose(depth,offset){
     started=true
+    hint=false
     stop()
     ui.output.removeAttribute('aria-busy')
     p=prediction(depth,offset)
@@ -67,6 +39,7 @@ function voice(ui){
     ui.output.setAttribute('aria-busy','true')
     ui.animate(0,1,3100,t=>{
       p=training(t)
+      hint=t===1
       draw()
       if(t===1)ui.output.removeAttribute('aria-busy')
     },450)
@@ -84,6 +57,13 @@ function voice(ui){
     moveHandle(handle,...q,p[0],value+', probabilities '+p.map(v=>fixed(v)).join(', '))
     const pad=small?4:Math.max(12,L-46)
     let ink=curve([a,b,[R,base],a],'axis')
+    for(const level of [.08,.2,.5,1]){
+      const [from,,to]=contour(level).map(project)
+      ink+=line(...from,...to,'contour')+text(to[0]+12,to[1]+5,'loss '+level,'','start')
+    }
+    if(hint){
+      ink+=text(x0-22,top+5,'drag the stored point','','end')+line(x0-19,top,x0-12,top,'hair')
+    }
     if(r[0]-l[0]>2){
       if(Math.abs(q[0]-m[0])>12){
         const corner=x0+(q[0]<x0?7:-7)
@@ -91,8 +71,6 @@ function voice(ui){
       }
       ink+=line(...l,...r,'section')+line(m[0],m[1]-5,m[0],m[1]+5,'axis')
       for(const [x,y] of [l,r])ink+=dot(x,y,2.6,'solid')
-      const y=clamp(q[1]-20,top+23,top+height*.48)
-      ink+=line(...r,w-pad-6,y,'hair')+text(w-pad,y-6,'Same loss','knock','end')
     }
     const iy=f[1]-16
     ink+=line(pad+8,iy,...f,'new hair')+label(pad,iy-6,'Incoming','new knock','start')
@@ -319,7 +297,7 @@ function trigger(ui){
   return {render}
 }
 
-const diagrams={voice,price,dial,trigger}
+const diagrams={voice,price,dial,trigger,weights:signed,trust,band,coupling}
 export const argumentKinds=Object.freeze(Object.keys(diagrams))
 let serial=0
 export function mountArgument(figure){
@@ -337,6 +315,10 @@ export function mountArgument(figure){
     dial:'Replays at zero advantage by fitting speed. '+
       speeds.map(k=>k+' switches at '+fixed(flipCount(k),2)).join(', ')+
       '. On a loss gap axis all three coincide at '+fixed(flipGap)+'.',
+    weights:'The two stored arrows have signed weights. Below the line a weight opposes its arrow. The ring marks the prediction.',
+    trust:'Direct weight increases with every arrow. Noise peaks at the second arrow and falls thereafter.',
+    band:'All allowed teachers agree at the stored temperature. A second stored share forces agreement at temperature one as well.',
+    coupling:'Filled marks are correct. A majority requires two correct votes. Each row keeps six correct answers.',
     trigger:'Unseen loss is lowest at strength one. Beyond it, unseen loss rises while the gap keeps falling.'
   }[kind])
   stage.append(svg)

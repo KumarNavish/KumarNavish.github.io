@@ -1,7 +1,10 @@
 // One coordinate along the line, measured in units of the distance from A to B.
-export function weights(q){
+export function weights(q,lambda=0){
   if(!Number.isFinite(q))throw new RangeError('Expected a finite position')
-  return [1-q,q]
+  if(!Number.isFinite(lambda)||lambda<0)throw new RangeError('Expected a nonnegative penalty')
+  // Mean 1/2, variance 1/4. At zero penalty this is the original line.
+  const right=lambda===0?q:.5+.25*(q-.5)/(.25+lambda)
+  return [1-right,right]
 }
 
 export const kept=Object.freeze([.35,.30,.05])
@@ -57,6 +60,9 @@ export function prediction(depth,offset){
   const right=Math.max(0,Math.min(d,(d+offset)/2))
   return [1-d,d-right,right]
 }
+export function contour(loss){
+  return sectionOf(prediction(-Math.expm1(-loss),0))
+}
 export function training(t){
   return prediction((2/3)*(1-t)**2,0)
 }
@@ -95,3 +101,75 @@ export function dialPoint(beta,k,t){
 export const unseen=s=>.6+(s/(1+s))**2+1/(1+s)**2
 export const gapOf=s=>.6+(1-s)/(1+s)
 export const optimum=1
+
+export const displacements=Object.freeze([.25,.60])
+export function predictedMove(q,lambda){
+  const [a,b]=weights(q,lambda)
+  return a*displacements[0]+b*displacements[1]
+}
+export const ownWeight=h=>h/(h+2)
+export const noise=h=>h/(h+2)**2
+export const peak=2
+
+export const topShares=Object.freeze([.25,.15,.15,.15])
+export const capacity=99996
+const cap=Math.min(...topShares)
+export const packedSize=mass/cap
+export const storageT=2
+
+export function tailFraction(k){
+  return Math.log(k/packedSize)/Math.log(capacity/packedSize)
+}
+export function tailCount(fraction){
+  return Math.round(packedSize*(capacity/packedSize)**fraction)
+}
+
+// Compute all edges in the same units before display rounding.
+function shareAt(T){
+  if(!(T>=.8&&T<=storageT))throw new RangeError('Temperature outside the chart')
+  const a=storageT/T
+  const S=topShares.reduce((s,p)=>s+p**a,0)
+  const normalise=F=>a===1?mass:F/(S+F)
+  const equal=k=>{
+    if(!Number.isInteger(k)||k<packedSize||k>capacity)throw new RangeError('Invalid tail count')
+    return normalise(mass**a*k**(1-a))
+  }
+  return {a,equal,normalise}
+}
+export function remainder(T,k){
+  return shareAt(T).equal(k)
+}
+export function oneNumberBand(T){
+  const {equal}=shareAt(T)
+  return [equal(capacity),equal(packedSize)]
+}
+export function twoNumberBand(T,k){
+  const {a,equal,normalise}=shareAt(T)
+  // An equal tail attains the power bound exactly. Use the very same
+  // evaluation for the blue line and this edge, including at the pins.
+  const teacher=equal(k),d=capacity,s1=mass/cap,s2=s1**2/k
+  if(a===1||a===2||s1===s2||d===s1||k===d)return [teacher,teacher]
+  const x=(s1-s2)/(d-s1),den=d-2*s1+s2
+  const W1=(d-s1)**2/den,W2=(d*s2-s1**2)/den
+  const other=normalise((W1*x**a+W2)*cap**a)
+  const [lo,hi]=a<2?[other,teacher]:[teacher,other]
+  return [Math.max(equal(d),Math.min(lo,teacher)),Math.min(equal(packedSize),Math.max(hi,teacher))]
+}
+
+// Each exchange moves one mark to its neighbour in the same row.
+// The first four split a triple. The last pairs two singletons.
+const exchanges=[[1,1,0],[2,3,2],[0,5,4],[1,7,6],[2,9,8]]
+export function worst(){
+  return [[0,1,3,5,6,7],[1,2,3,5,7,8],[1,3,4,5,7,9]]
+}
+export function ballots(step){
+  const rows=worst()
+  for(const [row,from,to] of exchanges.slice(0,step)){
+    rows[row][rows[row].indexOf(from)]=to
+  }
+  return rows
+}
+export const best=()=>ballots(exchanges.length)
+export function majorityRow(rows){
+  return Array.from({length:10},(_,i)=>rows.filter(row=>row.includes(i)).length>=2)
+}

@@ -264,3 +264,21 @@ figure[data-figure] figcaption {
 }
 .ha-switch button[aria-pressed=true] {text-decoration:underline;text-underline-offset:.3em;text-decoration-thickness:1.5px}
 .ha-switch button:hover {text-decoration:underline;text-underline-offset:.3em}
+.ha-stage .contour {stroke-width:.6}
+.ha-voice .section {stroke-width:2}
+.ha-stage .bar {stroke:currentColor;stroke-width:1.2}
+.ha-stage .shared.vector {stroke-dasharray:4 4}
+:is(.ha-weights,.ha-trust,.ha-band) .ha-stage {cursor:ew-resize;touch-action:pan-y;user-select:none}
+.ha-stage .seam {stroke:var(--sheet);stroke-width:var(--cut);stroke-linecap:butt}
+.ha-stage .split {stroke:var(--sheet);stroke-width:2.5}
+.ha-stage .wash {stroke:none;fill:color-mix(in srgb,var(--sheet) 86%,#b99757)}
+.ha-band .ha-tools {flex-direction:column;align-items:center}
+.ha-band .ha-strength span:last-child {width:6ch}
+.ha-store {
+  display:flex;align-items:center;gap:.55em;border:none;min-height:44px;
+  background:transparent;cursor:pointer;color:inherit;font:inherit;padding:0 .4em;
+}
+.ha-store::before {content:'';width:12px;height:12px;border:1.35px solid currentColor;border-radius:50%}
+.ha-store[aria-pressed=true]::before {background:var(--stored);border-color:var(--stored);box-shadow:inset 0 0 0 2px var(--sheet)}
+.ha-store:hover {text-decoration:underline;text-underline-offset:.25em}
+.ha-coupling .ha-strength span:last-child {width:auto}
