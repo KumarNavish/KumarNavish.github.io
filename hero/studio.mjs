@@ -103,7 +103,7 @@ out vec4 color;
 void main(){
   float u=fiber.x, t=fiber.y, a=fiber.z;
   if(mode==0) {color=vec4(.22,.088,.043,a*exp(-5.*u*u)*(.405-.38*paper)*(1.-.54*wide)*(1.-closing));return;}
-  if(mode!=1){color=vec4(.127,.161,.30,a);return;}
+  if(mode!=1){color=vec4(.294,.392,.702,a);return;}
   float w=u*1.12;
   float aa=max(fwidth(w)*.66,.008);
   float theta=asin(clamp(w,-.999,.999));
