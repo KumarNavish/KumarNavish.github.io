@@ -101,7 +101,7 @@ section.classList.toggle('ns-clean',query.has('clean'))
 for(const a of section.querySelectorAll('nav a:not([href="#research"])'))a.href='https://kumarnavish.github.io/'+a.hash
 const hero=mountHero(section)
 section.dataset.heroState='live'
-const figure=mountFigure(document.querySelector('[data-figure="memory"]'))
+const [figure]=Array.from(document.querySelectorAll("figure[data-figure]"),mountFigure)
 if(query.has('proof'))Object.assign(window,{proof:hero,figure})
 </script>
 </body></html>

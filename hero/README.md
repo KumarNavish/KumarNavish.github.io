@@ -94,9 +94,19 @@ Both mounts share the same WebGL2 surface. Reduced motion or unavailable WebGL2 
 
 The faint stag is the original stroke. The bright stroke uses the same solver with only the active constraints. The lengths of the dotted pulls are the actual projected errors at the knots. A zero error produces no pull. The two nonzero errors have a two-to-one ratio and shrink by the same fraction. The three companion samples come from the former stroke. They join the original three as constraints, and dragging one recomputes the solution.
 
-## Static illustrations
+## Live figures and their static fallback
 
-Use ordinary HTML for the other three. No script or mount is required. Set the slug in both filenames, provide alt text for the visual comparison and keep the caption outside the image. These URLs assume a root document.
+Call the same synchronous `mountFigure(el)` once per `figure[data-figure]` after rendering the route. Pass each element individually. Dispose every returned instance before removing the route. The method installs the controls immediately. Its `ready` promise covers image decoding and fonts. Never wait for it to navigate. For example, inside the host’s route mount, after importing the module:
+
+```js
+const figures = Array.from(root.querySelectorAll('figure[data-figure]'), mountFigure)
+return {
+  ready: Promise.all(figures.map(f => f.ready)),
+  dispose() { for (const f of figures) f.dispose() }
+}
+```
+
+Use the Memory markup above. Each of the other three keeps its own responsive picture and one static caption in the source. Use these exact slugs. The module saves the original nodes and restores them on disposal. Each live caption contains a sentence and a tabular, politely announced output. Without JavaScript the illustrated comparison and its caption remain in place.
 
 ```html
 <figure data-figure="pointers">
@@ -107,12 +117,32 @@ Use ordinary HTML for the other three. No script or mount is required. Set the s
   </picture>
   <figcaption>Lift the left star and the prediction beyond the other star falls.</figcaption>
 </figure>
+<figure data-figure="light">
+  <picture>
+    <source media="(max-width:560px)" srcset="./hero/figures/light-phone.webp">
+    <img loading="lazy" src="./hero/figures/light.webp"
+         alt="One glow can resolve into dust that disappears or six stars that remain visible.">
+  </picture>
+  <figcaption>Same total light. Raising the contrast hides the dust but leaves six stars visible.</figcaption>
+</figure>
+<figure data-figure="majority">
+  <picture>
+    <source media="(max-width:560px)" srcset="./hero/figures/majority-phone.webp">
+    <img loading="lazy" src="./hero/figures/majority.webp"
+         alt="A dot marks one sighting. Rings mark four stars on the left and nine on the right.">
+  </picture>
+  <figcaption>Each sees six of ten, yet a majority sees four on the left and nine on the right.</figcaption>
+</figure>
 ```
 
-| Slug | Caption |
-| --- | --- |
-| `pointers` | Lift the left star and the prediction beyond the other star falls. |
-| `light` | Same total light. Raising the contrast hides the dust but leaves six stars visible. |
-| `majority` | Each sees six of ten, yet a majority sees four on the left and nine on the right. |
+The integrated private demo can also run against the earlier host that only mounts Memory. Its packaging step includes `<script type="module" src="./hero/demo-mount.mjs"></script>` after the app entry in the generated page. This preview entry watches the router replace the contents of main and owns just the other three mounts. Omit it once the host mounts all four.
 
-See `demo.html` for the complete responsive markup. Light reads across on desktop and down on phones. Majority pairs the same ten stars side by side. The dots above each star are individual sightings. A ring means at least two observers agree.
+### What the controls compute
+
+All three run in discrete steps with or without WebGL. They draw on a 2D canvas when visible, on entry, resize or interaction. There is no idle render loop. Reduced motion omits the first-view pulse. The additional plates are the unmarked skies from the stills. The stars, lines and readouts are generated from the same state.
+
+- **Pointers.** Drag the ring along the line. Drag the first star vertically. When they coincide, horizontal movement selects the ring. Tab between the two controls and use the arrows, Home or End. The ring ranges from −1 to 2. The broken line is the reference at the low position of the first star. `weights(q)` returns `[1-q,q]` for both coordinates. The first weight changes sign beyond the second star. The second weight changes sign on the opposite side.
+- **Light.** Drag vertically or use Up and Down. Home restores the shared glow at 1. Page Down and End reach 0.5 and 3. `restShare(a, p, d, m)` returns `{even, packed, lower, upper}` as fractions. The defaults are three kept shares [0.35, 0.30, 0.05], 600 faint stars and total remaining mass 0.30. The even tail has 600 shares of 0.0005. The packed tail has six shares of 0.05 and the other entries vanish. Each sky has its own normalisation. Dust is left or above, the six stars right or below. Relative brightness is compressed for visibility. The percentages are computed before display rounding.
+- **Majority.** Move a bright dot to a star its observer does not see. Tapping a dot then its destination also works. The three slots above each star identify observers, in the order of the people on the hill. Arrows cycle through sightings. Enter or Space picks one up. Arrows then cycle through legal destinations. Confirm with Enter or Space, or cancel with Escape. `charted(sightings)` takes three arrays of six distinct star indices from 0 through 9. The initial chart has six rings. Four is the minimum because ten first sightings leave eight to fit at most two apiece on charted stars. Nine is the maximum because each ring costs at least two sightings.
+
+Import these functions from `hero/figure-models.mjs`. Run `node --test hero/verify.mjs` to check both signs, the two tails and their crossover, a nonzero packing remainder, and both attainable chart endpoints.

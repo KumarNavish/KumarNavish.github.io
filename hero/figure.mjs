@@ -1,3 +1,4 @@
+import {mountInstrument} from './instruments.mjs'
 import {backdrop} from './field.mjs'
 import {span,mesh,thread} from './score.mjs'
 import {white,stroke,dot,flare,xy} from './drawing.mjs'
@@ -109,7 +110,7 @@ const captionText=[
 ]
 
 export function mountFigure(el){
-  if(el.dataset.figure!=='memory')throw new RangeError('Only Memory is interactive')
+  if(el.dataset.figure!=='memory')return mountInstrument(el)
   const originalCaption=el.querySelector('figcaption')
   const caption=originalCaption||document.createElement('figcaption')
   if(!originalCaption){

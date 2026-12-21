@@ -168,3 +168,39 @@ figure[data-figure] figcaption {
 @media(max-width:560px){
   figure[data-figure] picture,figure[data-figure] picture img,.nf-image {aspect-ratio:4/5}
 }
+
+/* The mark is the control. Keep the entire margin available for scrolling. */
+.ni-stage {user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.ni-stage picture {
+  mask-image:linear-gradient(transparent,black 5% 95%,transparent),linear-gradient(90deg,transparent,black 5% 95%,transparent);
+  mask-composite:intersect;
+}
+.ni-stage button {
+  position:absolute;width:44px;height:44px;transform:translate(-50%,-50%);border:0;
+  background:transparent;border-radius:50%;padding:0;touch-action:none;cursor:grab;
+}
+.ni-stage button:focus-visible {outline:1.5px solid #fff1db;outline-offset:2px}
+.ni-stage button:active {cursor:grabbing}
+.ni-stage .ni-dot {height:29px}
+.ni-stage .ni-sky {inset:0;width:100%;height:100%;border-radius:0;transform:none;cursor:ns-resize}
+.ni-stage .ni-sky:focus-visible {outline:1.5px solid var(--type);outline-offset:-1px}
+.ni-stage i {position:absolute;pointer-events:none;opacity:0;border:1px solid #fff1db;border-radius:50%;width:24px;height:24px}
+@keyframes ni-pulse {
+  0% {opacity:0;transform:translate(-50%,-50%) scale(.45)}
+  18% {opacity:.82}
+  100% {opacity:0;transform:translate(-50%,-50%) scale(2.15)}
+}
+@media(prefers-reduced-motion:no-preference){
+  .ni-stage .ni-show {animation:ni-pulse 1.35s ease-out .18s 2}
+}
+.ni-live figcaption {display:grid;gap:.27em}
+.ni-live output {color:var(--type);font:inherit;font-variant-numeric:tabular-nums;line-height:1.45}
+.ni-live output strong {font-weight:400;color:color-mix(in srgb,var(--pin,#e0452b) 73%,var(--type));text-decoration:underline;text-underline-offset:.18em}
+.ni-live {container:instrument / inline-size}
+@container instrument (min-width:800px){
+  .ni-live figcaption {grid-template-columns:1fr auto;column-gap:1.25rem}
+}
+@container instrument (max-width:420px){
+  .ni-live output {font-size:.8125rem;letter-spacing:-.012em}
+}
+.ni-stage.ni-pointing button:focus-visible {outline:none}
