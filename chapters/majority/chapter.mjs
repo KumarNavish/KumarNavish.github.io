@@ -36,7 +36,7 @@ export function mountChapter(section){
     description:'Slide the three bars. Each voter is correct on sixty of a hundred cases. A pillar marks a case where at least two are correct.',
     controls:'<span class="sk-hidden">'+cells.map(i=>rangeInput('Slide voter '+(i+1),0,99,0)).join('')+
       '</span><button type="button">Show worst</button>',
-    formula:term('votes','40%')+' ≤ '+term('total','majority')+' ≤ '+term('votes','90%')+'<i class="sk-meter" aria-hidden="true"></i>',
+    formula:term('votes','40%')+' ≤ '+term('total','majority')+' ≤ '+term('votes','90%')+'<span class="sk-meter" aria-hidden="true"></span>',
     after:'Making a majority trustworthy means moving votes. The research is the least number that must move.',
     exact:[
       'For three accuracies aᵢ with sum S, the probability that at least two are correct ranges from max(0, (S−1)/2, S−minᵢ aᵢ−1) to min(1, S/2, S−maxᵢ aᵢ). Every value between is attainable by coupling.',
