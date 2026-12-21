@@ -32,7 +32,7 @@ with sync_playwright() as p:
  check('static works',page.locator('.work-row').count()==10)
  page.wait_for_function("document.querySelectorAll('.work-scene-preview[data-rendered=\"true\"]').length===10");page.screenshot(path=str(out/'home-desktop.png'),full_page=True)
  root=Path(__file__).resolve().parents[1]
- for filename in ['modules/studio-engine.mjs','modules/project-scenes.mjs','modules/demos.mjs','modules/world-view.mjs','studio.css']:
+ for filename in ['modules/studio-engine.mjs','modules/project-scenes.mjs','modules/demos.mjs','modules/world-view.mjs']:
   r=page.request.get(base+filename+'?v=studio-2')
   check('source identity '+filename,r.status==200 and hashlib.sha256(r.body()).digest()==hashlib.sha256((root/filename).read_bytes()).digest())
  def go(work):

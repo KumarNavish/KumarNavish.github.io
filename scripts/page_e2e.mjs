@@ -3,8 +3,9 @@
 // Needs a static server at --url (npm run serve) and Playwright with Chromium.
 // The film runs on software WebGL2; a second browser without WebGL checks the stills.
 import {createRequire} from 'node:module';
-import {mkdirSync} from 'node:fs';
+import {mkdirSync,readFileSync} from 'node:fs';
 import {beats} from '../modules/fieldnotes.mjs';
+import {chapters,embargo} from '../modules/chapters.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const arg=(name,fallback)=>{const i=process.argv.indexOf('--'+name);return i>0?process.argv[i+1]:fallback;};
 const base=arg('url','http://127.0.0.1:8765/').replace(/\/?$/,'/'),shots=arg('shots',null);
@@ -64,6 +65,71 @@ async function noOverflow(page,where){const o=await overflow(page);check(`${wher
 async function home(page,hash=''){await page.goto(base+hash,{waitUntil:'networkidle'});await page.waitForFunction(()=>document.querySelector('#opening')?.dataset.heroState);await page.evaluate(()=>document.fonts.ready);}
 async function shot(page,name){if(shots)await page.screenshot({path:`${shots}/${name}.jpg`,type:'jpeg',quality:82});}
 
+// Chapters. A published chapter mounts its own module; an unpublished one is listed but not linked,
+// and its route shows the question alone. Before the real chapters land, a stand-in module
+// (scripts/fixtures/chapter-double.mjs) is served for one unpublished chapter, published for this check only.
+async function chapterChecks(width,height){
+ const size=`${width}x${height}`,pending=chapters.find(c=>!c.published);
+ const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1});
+ await context.addInitScript(probe);
+ if(pending){
+  const list=readFileSync(new URL('../modules/chapters.mjs',import.meta.url),'utf8').replace(`slug:'${pending.slug}',question:'${pending.question.replace(/'/g,"\\'")}',published:false`,m=>m.replace('published:false','published:true'));
+  await context.route('**/modules/chapters.mjs*',r=>r.fulfill({contentType:'text/javascript',body:list}));
+  // The page is built ahead of time, so its list is published the same way.
+  const door=`<li><a href="#chapter/${pending.slug}" data-chapter="${pending.slug}">${pending.question}</a></li>`;
+  await context.route(url=>url.pathname==='/'||url.pathname.endsWith('/index.html'),async r=>{const res=await r.fetch();r.fulfill({response:res,body:(await res.text()).replace(/<li><span class="pending">.*?<\/span><\/span><\/li>/,door)});});
+  await context.route(`**/chapters/${pending.slug}/chapter.mjs`,r=>r.fulfill({contentType:'text/javascript',body:readFileSync(new URL('./fixtures/chapter-double.mjs',import.meta.url),'utf8')}));
+ }
+ const page=await context.newPage(),problems=watch(page);
+ const state=()=>page.evaluate(()=>document.querySelector('[data-chapter]')?.dataset.chapterState||'');
+ const counters=()=>page.evaluate(()=>({...window.__probe,contexts:undefined,double:{...window.__chapterDouble}}));
+ const live=chapters.filter(c=>c.published||c===pending);
+ await home(page,'#research');await page.waitForTimeout(100);
+ check(`${size} Research lists the four questions in order`,JSON.stringify(await page.locator('#research .chapters li').evaluateAll(els=>els.map(e=>e.firstElementChild.firstChild.textContent.trim())))===JSON.stringify(chapters.map(c=>c.question)));
+ check(`${size} only published chapters are linked`,await page.locator('#research .chapters a').count()===live.length);
+ for(const c of live){
+  await home(page,'#research');await page.waitForTimeout(100);
+  const link=page.locator(`#research a[href="#chapter/${c.slug}"]`);
+  await link.scrollIntoViewIfNeeded();
+  const before=await page.evaluate(()=>scrollY);
+  await link.click();
+  await page.waitForFunction(()=>['live','failed'].includes(document.querySelector('[data-chapter]')?.dataset.chapterState),null,{timeout:20000});
+  const label=`${size} chapter ${c.slug}${c===pending?' (stand-in)':''}`;
+  check(`${label} mounts`,await state()==='live',await state());
+  check(`${label} has one h1, the question`,await page.locator('h1').count()===1&&(await page.locator('h1').textContent()).trim()===c.question);
+  check(`${label} names the page after its question`,await page.title()===`${c.question} — Navish Kumar`);
+  check(`${label} ends with the review line`,(await page.locator('.chapter-end .chapter-note').textContent()).trim()===embargo);
+  check(`${label} starts at the top`,await page.evaluate(()=>scrollY)===0);
+  await shot(page,`chapter-${c.slug}-${width}`);
+  await noOverflow(page,label);
+  // Leave for a page that draws nothing: the chapter is disposed, and nothing it owned keeps running.
+  await page.evaluate(()=>{location.hash='#project/replay';});
+  await page.waitForSelector('.project h1');await page.waitForTimeout(200);
+  const a=await counters();await page.waitForTimeout(700);const b=await counters();
+  check(`${label} stops drawing once left`,b.frames===a.frames&&b.draws===a.draws&&b.stray===0,JSON.stringify({a,b}));
+  if(c===pending)check(`${label} is disposed once on leaving`,b.double.mounts===1&&b.double.disposals===1,JSON.stringify(b.double));
+  // Returning remounts it, once.
+  await page.goBack();
+  await page.waitForFunction(()=>document.querySelector('[data-chapter]')?.dataset.chapterState==='live');
+  check(`${label} remounts on return`,await page.locator('[data-chapter] canvas').count()<=1&&(c!==pending||(await counters()).double.mounts===2));
+  await page.locator('.chapter-page [data-back]').click();
+  await page.waitForFunction(()=>location.hash==='#research'&&document.querySelector('#opening'));
+  await page.waitForTimeout(150);
+  const after=await page.evaluate(()=>scrollY);
+  check(`${label} back returns to the list and its link`,Math.abs(after-before)<4&&await page.evaluate(s=>document.activeElement?.getAttribute('href')==='#chapter/'+s,c.slug),`scroll ${before} → ${after}`);
+  const end=await counters();
+  check(`${label} leaves nothing drawing off the page`,end.stray===0&&(c!==pending||end.double.disposals===2),JSON.stringify(end));
+ }
+ for(const c of chapters.filter(c=>!live.includes(c))){
+  await page.goto(base+'#chapter/'+c.slug,{waitUntil:'networkidle'});
+  check(`${size} unpublished ${c.slug} shows its question alone`,(await page.locator('h1').textContent()).trim()===c.question&&await page.locator('[data-chapter-state]').count()===0&&await page.evaluate(()=>document.activeElement?.tagName==='H1'));
+ }
+ await page.goto(base+'#chapter/none',{waitUntil:'networkidle'});
+ check(`${size} an unknown chapter says so`,(await page.locator('h1').textContent()).includes('couldn’t find that chapter')&&await page.title()==='Not found — Navish Kumar');
+ check(`${size} chapters: no page errors, console errors or failed requests`,!problems.length,problems.join('; '));
+ await context.close();
+}
+
 const browser=await chromium.launch({args:GL});
 const noGL=await chromium.launch({args:['--disable-gpu','--disable-webgl','--disable-webgl2']});
 if(shots)mkdirSync(shots,{recursive:true});
@@ -73,6 +139,7 @@ for(const [width,height] of [[1440,900],[390,844]]){
  await context.addInitScript(probe);
  const page=await context.newPage(),problems=watch(page);
  await home(page);
+ check(`${size} the home page loads no stylesheet that only deep routes use`,await page.locator('link[href*="worlds.css"],link[href*="narrative.css"]').count()===0);
  const state=await page.locator('#opening').getAttribute('data-hero-state');
  check(`${size} the film is live`,state==='live',state);
  check(`${size} the film draws with WebGL2`,await filmContext(page)==='webgl2',await filmContext(page));
@@ -139,6 +206,7 @@ for(const [width,height] of [[1440,900],[390,844]]){
   await home(page,'#research');
   await page.waitForTimeout(100);
   const link=page.locator(`#research a[href="#project/${id}"]`),question=(await link.textContent()).trim();
+  await link.scrollIntoViewIfNeeded();
   const before=await page.evaluate(()=>scrollY);
   await link.click();
   await page.waitForFunction(i=>location.hash==='#project/'+i&&document.querySelector('.project h1'),id);
@@ -162,7 +230,9 @@ for(const [width,height] of [[1440,900],[390,844]]){
  await at(page,8);await at(page,15);await at(page,19);
  const mounts=await page.evaluate(()=>({stages:document.querySelectorAll('.at-stage').length,canvases:document.querySelectorAll('canvas').length,stray:window.__probe.stray}));
  check(`${size} after Back exactly one stage remains, and nothing draws off the page`,mounts.stages===1&&mounts.canvases===1&&mounts.stray===0,JSON.stringify(mounts));
+ // Arriving fresh, with no list position to return to.
  await page.goto(base+'#project/time',{waitUntil:'networkidle'});
+ await page.evaluate(()=>sessionStorage.removeItem('origin'));await page.reload({waitUntil:'networkidle'});
  await page.locator('.project [data-back]').click();
  await page.waitForFunction(()=>document.querySelector('#research'));
  await page.waitForTimeout(150);
@@ -173,10 +243,11 @@ for(const [width,height] of [[1440,900],[390,844]]){
  check(`${size} the TMLR explanation still opens`,(await page.locator('.work-page h1').count())===1);
  await noOverflow(page,`${size} #work/natural-gradient`);
  await page.goto(base+'#timeline',{waitUntil:'networkidle'});
- check(`${size} the archive still opens`,await page.locator('.journey-row').count()===10);
+ check(`${size} the archive still opens, styled`,await page.locator('.journey-row').count()===10&&await page.evaluate(()=>['worlds.css','narrative.css'].every(f=>[...document.styleSheets].some(s=>s.href?.includes(f)&&s.cssRules.length))));
  await noOverflow(page,`${size} #timeline`);
  check(`${size} no page errors, console errors or failed requests`,!problems.length,problems.join('; '));
  await context.close();
+ await chapterChecks(width,height);
 
  // Reduced motion and missing WebGL both show the six stills, one per sentence, and nothing moves on its own.
  for(const [label,engine,options] of [['reduced motion',browser,{reducedMotion:'reduce'}],['without WebGL',noGL,{}]]){
@@ -209,6 +280,7 @@ for(const [width,height] of [[1440,900],[390,844]]){
  const bareShown=await bare.locator('#opening [data-beat]').evaluateAll(els=>els.map(el=>el.checkVisibility({opacityProperty:true})));
  check(`${size} without JavaScript the statement stands alone`,JSON.stringify(bareShown)===JSON.stringify([false,false,false,false,false,true]));
  check(`${size} without JavaScript the questions are links`,await bare.locator('#research .questions a[href^="#project/"]').count()===5);
+ check(`${size} without JavaScript the chapter questions read as a list`,JSON.stringify((await bare.locator('#research .chapters li').allTextContents()).map(t=>t.replace(/\s*In preparation$/,'').trim()))===JSON.stringify(chapters.map(c=>c.question)));
  await plain.close();
 }
 await browser.close();await noGL.close();
