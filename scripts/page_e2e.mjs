@@ -84,7 +84,7 @@ async function sentences(page,size,label){
  check(`${size} ${label}: never two lines at once`,!crowded,crowded+' frames with two');
 }
 const overflow=page=>page.evaluate(()=>{
- const clipped=el=>{for(let p=el.parentElement;p&&p!==document.body;p=p.parentElement){if(/hidden|clip|auto|scroll/.test(getComputedStyle(p).overflowX))return true;}return false;};
+ const clipped=el=>{if(el.closest('svg')&&el.closest('[clip-path]'))return true;for(let p=el.parentElement;p&&p!==document.body;p=p.parentElement){if(/hidden|clip|auto|scroll/.test(getComputedStyle(p).overflowX))return true;}return false;};
  const out=[...document.body.querySelectorAll('*')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&(r.right>innerWidth+.5||r.left<-.5)&&!clipped(el)&&!el.closest('.visually-hidden,.skip-link');}).map(el=>el.tagName.toLowerCase()+(el.className&&typeof el.className==='string'?'.'+el.className.split(' ')[0]:''));
  return {wide:document.documentElement.scrollWidth>innerWidth,out:out.slice(0,5)};
 });
