@@ -9,8 +9,8 @@ from train import run
 
 ROOT = Path(__file__).resolve().parent
 SIZE = 160, 140
-COUNT = np.prod(SIZE).item() // 7
-DISTANCES = [0., .002, .004, .008, .011, .014, .018, .028, .055, .1, .25]
+COUNT = np.prod(SIZE).item() // 5
+DISTANCES = [0., .002, .004, .007, .01, .013, .018, .03, .06, .12, .25]
 WATCH = [0,1,3,6,10,15,25,40,65,100,150,225,320,440,600,800,1000,1200,1500]
 LEARN = [0,3,6,10,15,25,40,65,150,440,1500]
 PRACTISE = [10,25,40,65,100,150,225,320,440,600,1000]
@@ -23,7 +23,7 @@ def targets():
 def record(v, checkpoint=None):
     frames = []
     def watch(phase, step, ask):
-        if phase == 0 and step == 2500:
+        if phase == 0 and step == 3000:
             frames.append(ask(0))
         if phase == 1 and step in WATCH:
             frames.append(ask(int(v < 0)))

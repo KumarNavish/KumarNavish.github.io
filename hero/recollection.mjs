@@ -6,7 +6,7 @@ export const captions=[
   'A small neural network has learned one face.',
   'Then it learns another.',
   'Ask for her again, and it shows him.',
-  'So it keeps one point in seven of her, and practises them.',
+  'So it keeps one point in five of her, and practises them.',
   'It gets every point right.',
   'Practise beside the points instead, and she comes back.',
   'How far beside?'
@@ -18,7 +18,7 @@ export function span(t,a,b){
 }
 export const wrong=1+run.learn.length
 export const torn=wrong+1+run.practise.length
-export const recovered=run.distances.indexOf(.018)
+export const recovered=run.distances.indexOf(.013)
 export const count=torn+run.distances.length
 const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i)
 const learning=range(0,wrong-1)

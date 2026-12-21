@@ -9,13 +9,13 @@ Every frame that the page shows is this network's output. Needs numpy only.
 import numpy as np
 
 
-def contrast(tone, middle=.36, steepness=8):
-    """Nearly two-tone, with 3.5% accidents: a stored label can be wrong about its surroundings."""
-    return .035 + .93 / (1 + np.exp(-(tone - middle) * steepness))
+def contrast(tone, middle=.36, steepness=14):
+    """Nearly two-tone, with 2% accidents: a stored label can be wrong about its surroundings."""
+    return .02 + .96 / (1 + np.exp(-(tone - middle) * steepness))
 
 
-def run(first, second, stored=1500, view=0., seed=0, frequency=7., features=96, width=96,
-        steps=(2500, 1500), batch=512, practice=768, rate=3e-3, watch=None, checkpoint=None):
+def run(first, second, stored=1500, view=0., seed=0, frequency=15., features=96, width=96,
+        steps=(3000, 1500), batch=512, practice=768, rate=3e-3, watch=None, checkpoint=None):
     """first, second: tone arrays in [0, 1] of the same shape. watch(phase, step, ask) is called before every
     step and once at the end of each phase; ask(picture) returns the network's answer at every point."""
     rng = np.random.default_rng(seed)

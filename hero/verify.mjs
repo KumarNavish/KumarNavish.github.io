@@ -317,9 +317,9 @@ function mse(a,b){
   assert.equal(b.length,size)
   return a.reduce((sum,p,i)=>sum+(p-b[i])**2,0)/size/255**2
 }
-test('shipped planes hold one distinct answer per stop and exactly one label per seven pixels',()=>{
+test('shipped planes hold one distinct answer per stop and exactly one label per five pixels',()=>{
   assert.equal(answers.length,labels.length+(count-1)*size)
-  assert.equal(run.count*7,size)
+  assert.equal(run.count*5,size)
   const exact=plane(torn), seen=new Set()
   for(let i=0;i<labels.length;i+=3){
     const x=labels[i],y=labels[i+1],k=y*run.width+x
@@ -340,7 +340,7 @@ test('the wrong answer shows him, exact practice breaks her image, nearby practi
   assert.ok(mse(near,her)<.6*mse(near,him))
   assert.ok(mse(near,her)<.7*mse(plane(count-1),her))
   const [kept,whole]=run.errors[0]
-  assert.ok(kept<.001&&whole>1&&run.errors[recovered][1]<whole/6)
+  assert.ok(kept<.001&&whole>.9&&run.errors[recovered][1]<whole/6)
 })
 test('holds select unblended training frames, reversible through every interval and slider step',()=>{
   const frames=[0,0,wrong-1,wrong,0,torn,torn+recovered,torn+recovered]
