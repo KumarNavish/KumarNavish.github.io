@@ -12,10 +12,10 @@ export function masthead(){
 // The opening film reads these sentences. The page owns the words; without the film, the last one stands alone.
 export const beats=[
  'A model learned a word.',
- 'Then another. It kept three examples of the first.',
+ 'Then it learned another, keeping just three examples of the first.',
  'All three are still right.',
  'What it lost is everything between them.',
- 'Move a pin.',
+ 'Which three would you keep?',
  'I study how machines learn something new without losing what they already know.'
 ];
 export function opening(){

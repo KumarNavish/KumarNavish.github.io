@@ -31,6 +31,8 @@ test('the page opens with the film’s six sentences, then research, papers and 
  const opening=html.split('<section id="opening" data-hero')[1].split('</section>')[0];
  assert.deepEqual([...opening.matchAll(/<p data-beat>([^<]+)<\/p>/g)].map(m=>m[1]),beats);
  assert.equal(beats.length,6);
+ assert.equal(beats[1],'Then it learned another, keeping just three examples of the first.');
+ assert.equal(beats[4],'Which three would you keep?');
  assert.equal(beats[5],'I study how machines learn something new without losing what they already know.');
  assert.match(html,/<link rel="stylesheet" href="\.\/hero\/hero\.css">/);
  assert.equal(html.split('<h1').length,2);
