@@ -1,4 +1,4 @@
-import {notebook, writing} from './fieldnotes.mjs?v=8';
+import {opening, research, writing} from './fieldnotes.mjs?v=9';
 import {periods,works,byId} from './content.mjs?v=8';
 export const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const arrow = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
@@ -6,7 +6,7 @@ export const external = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"
 export const back = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>';
 export const play = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 5 10 7-10 7V5Z"/></svg>';
 export const workLink = (w,cls='')=>`<a class="${cls}" href="#work/${esc(w.id)}" data-work="${esc(w.id)}">${esc(w.title)}${arrow}</a>`;
-export function home(){return notebook()+writing(works);}
+export function home(){return opening()+research()+writing(works);}
 
 // Each entry starts with something the reader can imagine observing.
 const leads={

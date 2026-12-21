@@ -6,7 +6,8 @@ import {ids} from '../modules/fieldnotes.mjs';
 import {byId} from '../modules/content.mjs';
 
 
-import {examples,predict,masthead} from '../modules/fieldnotes.mjs';
+import {examples,predict,masthead,about,beats,project,projectPage} from '../modules/fieldnotes.mjs';
+const page=id=>projectPage(project(id));
 test('an updated rule can keep every stored prediction and lose every unseen one',()=>{
   assert.deepEqual(examples.map(item=>predict(item,false)),['Circle','Square','Circle','Square']);
   assert.deepEqual(examples.map(item=>predict(item,true)),['Circle','Square','Square','Circle']);
@@ -15,40 +16,62 @@ test('an updated rule can keep every stored prediction and lose every unseen one
    assert.equal(predict(x,false),x.shape);
    assert.equal(predict(x,true)===x.shape,i<2);
   }
-  const chart=home().split('</figure>')[0];
+  const chart=page('replay').split('</figure>')[0];
   assert.equal(chart.split('class="guess right"').length,7);
   assert.equal(chart.split('class="guess wrong"').length,3);
   assert.match(chart,/aria-pressed="true">After update/);
   assert.match(chart,/Illustrative predictions/);
 });
-test('first screen goes directly to research',()=>{
+test('the page opens with the film’s six sentences, then research, papers and contact',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  assert.ok(html.includes(masthead()));
  assert.ok(html.includes(home()));
- assert.doesNotMatch(html,/alpine|meadow|trails|hiker|trailhead|data-beat|agent story|overture|Try the experiment|Play story|safepin|promopilot|cl-plo/i);
- assert.ok(html.indexOf('data-study="replay"')<html.indexOf('data-study="forgetting"'));
- assert.equal(html.split('<h1>').length,2);
- assert.equal(html.split('>Read paper ').length,6);
+ assert.ok(html.includes(about()));
+ assert.doesNotMatch(html,/alpine|meadow|trails|hiker|trailhead|agent story|overture|Try the experiment|Play story|safepin|promopilot|cl-plo/i);
+ const opening=html.split('<section id="opening" data-hero')[1].split('</section>')[0];
+ assert.deepEqual([...opening.matchAll(/<p data-beat>([^<]+)<\/p>/g)].map(m=>m[1]),beats);
+ assert.equal(beats.length,6);
+ assert.equal(beats[5],'I study how machines learn something new without losing what they already know.');
+ assert.match(html,/<link rel="stylesheet" href="\.\/hero\/hero\.css">/);
+ assert.equal(html.split('<h1').length,2);
+ assert.ok(html.indexOf('id="opening"')<html.indexOf('id="research"'));
+ assert.ok(html.indexOf('id="research"')<html.indexOf('id="papers"'));
+ assert.equal(html.split('>Interactive explanation ').length,6);
+ assert.ok(html.indexOf('Square-Root Natural-Gradient')<html.indexOf('Normalized Laplacians'));
  assert.match(html,/id="papers".*?Publications/s);
- assert(!readFileSync(new URL('../fieldnotes.css',import.meta.url),'utf8').includes('@font-face'));
+ assert.match(html,/>Interactive archive /);
+ for(const link of ['mailto:navish.kumar@unibas.ch','https://github.com/KumarNavish','scholar.google.com','dmi.unibas.ch'])assert.ok(html.includes(link),link);
+ for(const old of ['class="desk"','data-note=','<select','class="switch"','<figure'])assert.ok(!html.includes(old),old);
 });
-test('all projects are addressable from desktop and mobile and have valid destinations',()=>{
+test('the page uses its own two faces and ink on paper, with no neutral greys',()=>{
+ const css=readFileSync(new URL('../site.css',import.meta.url),'utf8');
+ for(const [,file] of css.matchAll(/url\(\.\/(assets\/[^)]+\.woff)\)/g))assert.ok(readFileSync(new URL('../'+file,import.meta.url)).length>1000,file);
+ assert.match(css,/font-family:Fraunces/);
+ assert.match(css,/font-family:'DM Sans'/);
+ for(const [hex] of css.matchAll(/#[0-9a-f]{3,8}\b/gi)){
+  const h=hex.slice(1),rgb=h.length<6?[...h.slice(0,3)].map(c=>c+c):[h.slice(0,2),h.slice(2,4),h.slice(4,6)];
+  assert.ok(new Set(rgb).size>1,'neutral grey '+hex);
+ }
+});
+test('each research question opens its own page, and every link has a destination',()=>{
  const markup=home();
  assert.equal(new Set(ids).size,8);
+ assert.deepEqual([...markup.matchAll(/href="#project\/([^"]+)"/g)].map(m=>m[1]),ids.slice(0,5));
  for(const id of ids){
-   for(const attribute of ['data-note', 'data-study','value'])assert.equal(markup.split(attribute+'="'+id+'"').length,2,attribute+' '+id);
-   assert.ok(markup.includes('id="project/'+id+'"'));
-   const body=markup.split('data-study="'+id+'"')[1].split('</article>')[0];
-   assert.match(body,/<h2 tabindex="-1">.*?\?<\/h2>/);
-   assert.match(body,/<div class="routes"><a href="(https:|#work|#project)/);
+   const body=page(id);
+   assert.match(body,/<h1 tabindex="-1">[^<]*\?<\/h1>/);
+   assert.match(body,/data-back/);
+   assert.match(body,/<p class="routes"><a href="(https:|#work|#project)/);
+   for(const [,key] of body.matchAll(/href="#work\/([^"]+)"/g))assert.ok(byId[key],key);
+   for(const [,key] of body.matchAll(/href="#project\/([^"]+)"/g))assert.ok(ids.includes(key),key);
+   assert(!body.includes('undefined'));
  }
  for(const [,key] of markup.matchAll(/href="#work\/([^"]+)"/g))assert.ok(byId[key],key);
- for(const [,key] of markup.matchAll(/href="#project\/([^"]+)"/g))assert.ok(ids.includes(key),key);
  assert(!markup.includes('undefined'));
 });
 test('the five research comparisons include two states and accessible explanations',()=>{
  for(const id of ids.slice(0,5)){
-  const body=home().split('data-study="'+id+'"')[1].split('</article>')[0];
+  const body=page(id);
   assert.equal(body.split('aria-pressed="true"').length,2);
   assert.equal(body.split('aria-pressed="false"').length,2);
   assert.match(body,/aria-live="polite"/);

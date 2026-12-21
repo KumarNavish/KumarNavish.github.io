@@ -1,9 +1,18 @@
 import {writeFile} from 'node:fs/promises';
-import {headline,masthead} from '../modules/fieldnotes.mjs';
+import {headline,masthead,about,email} from '../modules/fieldnotes.mjs';
 import {home} from '../modules/render.mjs';
 import {works} from '../modules/content.mjs';
+const description='Navish Kumar studies how machines learn something new without losing what they already know. Continual learning research at the University of Basel.';
+const person={'@context':'https://schema.org','@type':'Person',name:'Navish Kumar',url:'https://kumarnavish.github.io/',email:'mailto:'+email,jobTitle:'PhD researcher',affiliation:{'@type':'CollegeOrUniversity',name:'University of Basel'},knowsAbout:['Continual learning','Machine learning'],sameAs:['https://github.com/KumarNavish','https://scholar.google.com/citations?user=BFCHfngAAAAJ','https://dmi.unibas.ch/de/personen/navish-kumar/']};
+const font=f=>`<link rel="preload" href="./assets/${f}.woff" as="font" type="font/woff" crossorigin>`;
 const html=`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="portfolio-release" content="research-8"><meta name="theme-color" content="#ffffff"><meta name="description" content="Navish Kumar studies continual learning at the University of Basel. Research on experience replay, forgetting after training, low-rank adaptation and optimisation."><meta property="og:type" content="website"><meta property="og:title" content="${headline}"><meta property="og:description" content="How can models learn new skills without losing old ones? Research on continual learning, replay and optimisation."><meta property="og:url" content="https://kumarnavish.github.io/"><link rel="canonical" href="https://kumarnavish.github.io/"><link rel="icon" href="./favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./reader.css?v=8"><link rel="stylesheet" href="./worlds.css?v=research-8"><link rel="stylesheet" href="./narrative.css?v=research-8"><link rel="stylesheet" href="./fieldnotes.css?v=8"><title>${headline}</title><noscript><style>.switch,.picker{display:none!important}.desk nav{display:block!important}.studies article{margin-bottom:50px}</style></noscript></head>
-<body><a class="skip-link" href="#main">Skip to content</a>${masthead()}<main id="main">${home()}</main><footer class="site-footer" id="contact"><a href="mailto:navish.kumar@unibas.ch">navish.kumar@unibas.ch</a><nav aria-label="External profiles"><a href="https://dmi.unibas.ch/de/personen/navish-kumar/">University profile</a></nav></footer><script type="module" src="./modules/app.mjs?v=research-8"></script></body></html>`;
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="portfolio-release" content="research-8"><meta name="theme-color" content="#f3eee4"><meta name="color-scheme" content="light">
+<title>${headline}</title><meta name="description" content="${description}"><link rel="canonical" href="https://kumarnavish.github.io/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Navish Kumar"><meta property="og:title" content="${headline}"><meta property="og:description" content="${description}"><meta property="og:url" content="https://kumarnavish.github.io/"><meta name="twitter:card" content="summary">
+<script type="application/ld+json">${JSON.stringify(person)}</script>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">${font('Fraunces_400Regular')}${font('DMSans_400Regular')}
+<link rel="stylesheet" href="./worlds.css?v=research-8"><link rel="stylesheet" href="./narrative.css?v=research-8"><link rel="stylesheet" href="./site.css?v=9"><link rel="stylesheet" href="./hero/hero.css"></head>
+<body data-view="home"><a class="skip-link" href="#main">Skip to content</a>${masthead()}<main id="main">${home()}</main>${about()}<script type="module" src="./modules/app.mjs?v=9"></script></body></html>
+`;
 await writeFile(new URL('../index.html',import.meta.url),html);
 console.log(`Built the research page, papers and ${works.length} interactive essays.`);
