@@ -36,6 +36,8 @@ const bars=(values,x,y,stored=false)=>values.map((p,i)=>
   block(P,x+i,y,0,.97,1.6,p*16,stored,stored?.96:.8)).join('')
 const head=bars(kept,0,0,true)+lead(P(.5,0,kept[0]*16),[87,293],'Kept','middle',red)
 const last=bounds(maxT,false)
+// Luminance mapped onto a ramp from the cool hue (dark) to the desk's pale cool (light).
+const ghost='.134 .452 .046 0 .224 .094 .317 .032 0 .471 .083 .278 .028 0 .537 0 0 0 1 0'
 function row(values,packed,second){
   const y=packed?7:1,x=6,count=values.filter(v=>v>0).length
   const h=values[0]*16
@@ -57,7 +59,9 @@ function row(values,packed,second){
 function scene(id,T,second,b){
   const x=X(T),lo=Y(b.low),hi=Y(b.high)
   const shape=rows(T),packed=row(shape.packed,true,second),even=row(shape.even,false,second)
-  const glass=second?tag('g','opacity=".22"',packed+even):
+  // Ruled out: both rows fade toward the pale cool of the desk, never to grey.
+  const glass=second?'<filter id="'+id+'-ghost" color-interpolation-filters="sRGB"><feColorMatrix values="'+ghost+'"/></filter>'+
+    tag('g','opacity=".5" filter="url(#'+id+'-ghost)"',packed+even):
     group(T<2?'mass high':'mass low',packed)+group(T<2?'mass low':'mass high',even)
   const knob=y=>circle([x,y],5.5,paper,'stroke="'+ink+'" stroke-width="2.6"')
   return group('desk',floor)+group('head',head)+glass+fan(second)+
