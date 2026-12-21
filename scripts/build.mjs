@@ -11,8 +11,9 @@ const html=`<!doctype html>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Navish Kumar"><meta property="og:title" content="${headline}"><meta property="og:description" content="${description}"><meta property="og:url" content="https://kumarnavish.github.io/"><meta name="twitter:card" content="summary">
 <script type="application/ld+json">${JSON.stringify(person)}</script>
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">${font('Fraunces_400Regular')}${font('DMSans_400Regular')}
-<link rel="stylesheet" href="./site.css?v=10"><link rel="stylesheet" href="./hero/hero.css"></head>
-<body data-view="home"><a class="skip-link" href="#main">Skip to content</a>${masthead()}<main id="main">${home()}</main>${about()}<script type="module" src="./modules/app.mjs?v=10"></script></body></html>
+<link rel="stylesheet" href="./site.css?v=11"><link rel="stylesheet" href="./hero/hero.css">
+<link rel="stylesheet" href="./chapters/kit/kit.css" media="print" onload="this.media='all'"></head>
+<body data-view="home"><a class="skip-link" href="#main">Skip to content</a>${masthead()}<main id="main">${home()}</main>${about()}<script type="module" src="./modules/app.mjs?v=11"></script></body></html>
 `;
 await writeFile(new URL('../index.html',import.meta.url),html);
-console.log(`Built the research page, papers and ${works.length} interactive essays.`);
+console.log(`Built the research page, its chapters, papers and ${works.length} interactive essays.`);

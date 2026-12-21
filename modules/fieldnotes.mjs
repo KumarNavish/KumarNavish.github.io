@@ -1,4 +1,4 @@
-import {chapterList} from './chapters.mjs?v=1';
+import {chapterSections} from './chapters.mjs?v=2';
 const gh='https://github.com/KumarNavish';
 export const email='navish.kumar@unibas.ch';
 export const headline='Navish Kumar · Continual learning · University of Basel';
@@ -120,10 +120,10 @@ const projects=[
 export const ids=projects.map(p=>p.id);
 const questions=projects.slice(0,5),prototypes=projects.slice(5);
 const named=list=>list.map((x,i)=>(i?i===list.length-1?' and ':', ':'')+x).join('');
+// The chapters come first, one after another. The earlier questions follow, quieter, with their own label.
 export function research(){
- return `<section id="research" class="part" aria-labelledby="research-title"><h2 id="research-title" class="label">Research</h2>
- ${chapterList()}
- <h3 class="earlier">Earlier questions</h3>
+ return `${chapterSections()}
+ <section id="earlier" class="part" aria-labelledby="earlier-title"><h2 id="earlier-title" class="label">Earlier questions</h2>
  <ol class="questions">${questions.map(p=>`<li><a href="#project/${p.id}" data-project="${p.id}">${p.title}</a></li>`).join('')}</ol>
  <p class="aside">I have also built prototypes: ${named(prototypes.map(p=>`<a href="#project/${p.id}" data-project="${p.id}">${p.name}</a>`))}.</p></section>`;
 }
@@ -152,7 +152,7 @@ export const project=id=>projects.find(p=>p.id===id);
 export function projectPage(p){
  const i=questions.indexOf(p),next=i<0?null:questions[(i+1)%questions.length];
  return `<article class="project" data-study="${p.id}">
- <a href="#research" class="back-link" data-back><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12H5m6-6-6 6 6 6"/></svg> Research</a>
+ <a href="#earlier" class="back-link" data-back><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12H5m6-6-6 6 6 6"/></svg> Earlier questions</a>
  <p class="label">${p.name}</p><h1 tabindex="-1">${p.title}</h1>
  <p>${p.lead}</p>${p.figure?.()||''}<p>${p.research}</p>
  <p class="routes">${p.links.map(a=>path(...a)).join('')}</p>

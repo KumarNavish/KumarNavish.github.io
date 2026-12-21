@@ -1,10 +1,11 @@
 import {mountComparisons} from './reading.mjs?v=9';
-import {headline,project,projectPage} from './fieldnotes.mjs?v=10';
+import {headline,project,projectPage} from './fieldnotes.mjs?v=11';
 import {byId} from './content.mjs?v=8';
-import {home,archive,detail,notFound} from './render.mjs?v=10';
-import {chapter as findChapter,chapterPage,chapterMissing} from './chapters.mjs?v=1';
+import {home,archive,detail,notFound} from './render.mjs?v=11';
+import {chapter as findChapter,anchor} from './chapters.mjs?v=2';
 const main=document.querySelector('main');
-// origin: the list position a deep route was opened from, so Back returns to the same place.
+// origin: the list position a deep route was opened from, so Back returns to the same place:
+// the link that was followed goes back to where it stood on the screen.
 let dispose=()=>{},view='',sequence=0,origin=null;
 const isList=v=>v==='home'||v==='archive';
 try{history.scrollRestoration='manual';origin=JSON.parse(sessionStorage.getItem('origin'));}catch{}
@@ -20,20 +21,27 @@ document.addEventListener('click',e=>{
   return;
  }
  if(a.hasAttribute('data-back')&&origin){e.preventDefault();location.hash='#'+origin.hash;return;}
- if((a.dataset.work||a.dataset.project||a.dataset.chapter)&&isList(view)){
-  origin={hash:location.hash.slice(1)||'top',y:scrollY,href:a.getAttribute('href')};save();
+ if((a.dataset.work||a.dataset.project)&&isList(view)){
+  origin={hash:location.hash.slice(1)||'top',y:scrollY,top:a.getBoundingClientRect().top,href:a.getAttribute('href')};save();
  }
 });
 window.addEventListener('pagehide',()=>{if(isList(view)&&origin)save();});
 window.addEventListener('hashchange',()=>route());
 function skip(){
- const target=view==='home'?document.getElementById('research'):main.querySelector('h1')||main;
+ const target=view==='home'?document.querySelector('#research h2'):main.querySelector('h1')||main;
  if(!target.hasAttribute('tabindex'))target.tabIndex=-1;
  target.focus({preventScroll:true});target.scrollIntoView({behavior:'instant'});
 }
+// #chapter/<slug> is a place on the home page: its question, scrolled to and focused, names the page.
+// An unknown chapter is the top of the page.
+const named=hash=>{const [kind,id]=hash.split('/');return kind==='chapter'?findChapter(id):null;};
 function land(hash){
- if(!hash||hash==='top')window.scrollTo({top:0,behavior:'instant'});
- else (document.getElementById(hash)||main).scrollIntoView({behavior:'instant'});
+ const [kind]=hash.split('/'),c=named(hash);
+ if(view==='home')document.title=c?`${c.question} — Navish Kumar`:headline;
+ const target=c?document.getElementById(anchor(c.slug)):!hash||hash==='top'||kind==='chapter'?null:document.getElementById(hash)||main;
+ if(!target){window.scrollTo({top:0,behavior:'instant'});return;}
+ target.scrollIntoView({behavior:'instant'});
+ if(c)target.querySelector('h2').focus({preventScroll:true});
 }
 // The opening film belongs to hero/. Without it, the last sentence stands alone as the statement.
 // Resolves once the section has its final height, so anchors and Back land in the right place.
@@ -46,18 +54,28 @@ function mountOpening(section){
  }).catch(()=>{if(!gone)section.dataset.heroState='still';});
  return {ready,dispose(){gone=true;try{stop();}catch(error){console.error(error);}}};
 }
-// Each chapter's module owns its section: mountChapter(section) returns {dispose, ready}.
-function mountChapter(section){
- let stop=()=>{},gone=false;section.dataset.chapterState='loading';
- const ready=import(`../chapters/${section.dataset.chapter}/chapter.mjs`).then(async ({mountChapter})=>{
-  if(gone)return;
-  const result=mountChapter(section);stop=()=>result?.dispose?.();
-  await result?.ready;if(!gone)section.dataset.chapterState='live';
- }).catch(error=>{
-  if(gone)return;console.error(error);section.dataset.chapterState='failed';
-  if(!section.querySelector('.chapter-note'))section.insertAdjacentHTML('beforeend','<p class="chapter-note">This chapter could not load.</p>');
- });
- return {ready,dispose(){gone=true;try{stop();}catch(error){console.error(error);}}};
+// Each chapter's module owns the element after its question: mountChapter(host) returns {dispose, ready}.
+// A module is fetched only when the reader comes within about half a screen of it. If it cannot load,
+// the question stays and nothing else shows.
+function mountChapters(root){
+ const live=new Map();
+ function mount(host){
+  let stop=()=>{},gone=false;host.dataset.chapterState='loading';
+  const ready=import(`../chapters/${host.dataset.chapter}/chapter.mjs`).then(async ({mountChapter})=>{
+   if(gone)return;
+   const result=mountChapter(host);stop=()=>result?.dispose?.();
+   await result?.ready;if(!gone)host.dataset.chapterState='live';
+  }).catch(error=>{
+   if(gone)return;console.error(error);
+   try{stop();}catch{}host.replaceChildren();host.dataset.chapterState='failed';
+  });
+  live.set(host,{ready,dispose(){gone=true;try{stop();}catch(error){console.error(error);}}});
+ }
+ const near=new IntersectionObserver(entries=>{
+  for(const e of entries)if(e.isIntersecting){near.unobserve(e.target);mount(e.target.querySelector('[data-chapter]'));}
+ },{rootMargin:'55% 0px'});
+ for(const host of root.querySelectorAll('[data-chapter]'))near.observe(host.parentElement);
+ return {dispose(){near.disconnect();for(const c of live.values())c.dispose();live.clear();}};
 }
 // Only the archive and the longer explanations use these sheets, so the home page never waits for them.
 // They go before site.css, where they always were, so the cascade is unchanged.
@@ -71,20 +89,13 @@ function styles(){
 async function route(initial=false){
  const seq=++sequence;let hash;try{hash=decodeURIComponent(location.hash.slice(1));}catch{hash='work/invalid';}
  const [kind,id]=hash.split('/');
- const deep=kind==='work'||kind==='project'||kind==='chapter';
+ const deep=kind==='work'||kind==='project';
  const next=deep?kind+':'+id:['timeline','now','past','frontier'].includes(hash)?'archive':'home';
  if(!initial&&next===view&&isList(next)){land(hash);return;}
  dispose();dispose=()=>{};
  const returning=!initial&&isList(next)&&!isList(view)&&origin?.hash===(hash||'top');
  view=next;document.body.dataset.view=deep?kind:next;
- if(kind==='chapter'){
-  const c=findChapter(id);document.body.dataset.work='';
-  main.innerHTML=c?chapterPage(c):chapterMissing();document.title=c?`${c.question} — Navish Kumar`:'Not found — Navish Kumar';
-  window.scrollTo({top:0,behavior:'instant'});main.querySelector('h1')?.focus({preventScroll:true});
-  if(origin)for(const a of main.querySelectorAll('[data-back]'))a.href='#'+origin.hash;
-  if(c?.published)dispose=mountChapter(main.querySelector('[data-chapter]')).dispose;
-  return;
- }
+ let then=()=>{};
  if(kind==='work'){await styles();if(seq!==sequence)return;}
  if(kind==='project'){
   const p=project(id);document.body.dataset.work='';
@@ -108,14 +119,22 @@ async function route(initial=false){
   try{const {mountJourney}=await import('./narrative/journey.mjs?v=8');if(seq!==sequence)return;dispose=mountJourney(main);}catch(error){console.error(error);}
  }else{
   if(!initial||!main.querySelector('#opening'))main.innerHTML=home();
-  document.title=headline;const film=mountOpening(main.querySelector('#opening'));dispose=film.dispose;
+  document.title=headline;
+  // The chapters wait for the film to take its height and for the page to land, so none is fetched early.
+  const film=mountOpening(main.querySelector('#opening'));let shelf=null;
+  dispose=()=>{film.dispose();shelf?.dispose();};then=()=>{shelf=mountChapters(main);};
   await film.ready;if(seq!==sequence)return;
  }
  requestAnimationFrame(()=>{
   if(seq!==sequence)return;
-  if(!returning){land(hash);return;}
-  window.scrollTo({top:origin.y,behavior:'instant'});
-  main.querySelector(`a[href="${CSS.escape(origin.href)}"]`)?.focus({preventScroll:true});
+  if(!returning)land(hash);
+  else{
+   const link=main.querySelector(`a[href="${CSS.escape(origin.href)}"]`),c=view==='home'&&named(hash);
+   window.scrollTo({top:link&&origin.top!=null?link.getBoundingClientRect().top+scrollY-origin.top:origin.y,behavior:'instant'});
+   if(c)document.title=`${c.question} — Navish Kumar`;
+   link?.focus({preventScroll:true});
+  }
+  then();
  });
 }
 route(true);
