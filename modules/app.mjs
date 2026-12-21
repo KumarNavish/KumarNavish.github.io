@@ -6,7 +6,7 @@ import {chapter as findChapter,anchor} from './chapters.mjs?v=2';
 const main=document.querySelector('main');
 // origin: the list position a deep route was opened from, so Back returns to the same place:
 // the link that was followed goes back to where it stood on the screen.
-let dispose=()=>{},view='',sequence=0,origin=null;
+let dispose=()=>{},view='',sequence=0,origin=null,landing=null;
 const isList=v=>v==='home'||v==='archive';
 try{history.scrollRestoration='manual';origin=JSON.parse(sessionStorage.getItem('origin'));}catch{}
 function save(){try{sessionStorage.setItem('origin',JSON.stringify(origin));}catch{}}
@@ -94,11 +94,13 @@ function styles(){
  })));
 }
 async function route(initial=false){
- const seq=++sequence;let hash;try{hash=decodeURIComponent(location.hash.slice(1));}catch{hash='work/invalid';}
+ let hash;try{hash=decodeURIComponent(location.hash.slice(1));}catch{hash='work/invalid';}
  const [kind,id]=hash.split('/');
  const deep=kind==='work'||kind==='project';
  const next=deep?kind+':'+id:['timeline','now','past','frontier'].includes(hash)?'archive':'home';
- if(!initial&&next===view&&isList(next)){land(hash);return;}
+ // Same list, another anchor: land now, or, while the list is still being set up, let that land here instead.
+ if(!initial&&next===view&&isList(next)){if(landing!==null)landing=hash;else land(hash);return;}
+ const seq=++sequence;landing=hash;
  dispose();dispose=()=>{};
  const returning=!initial&&isList(next)&&!isList(view)&&origin?.hash===(hash||'top');
  view=next;document.body.dataset.view=deep?kind:next;
@@ -134,7 +136,8 @@ async function route(initial=false){
  }
  requestAnimationFrame(()=>{
   if(seq!==sequence)return;
-  if(!returning)land(hash);
+  const to=landing;landing=null;
+  if(!returning||to!==hash)land(to);
   else{
    const link=main.querySelector(`a[href="${CSS.escape(origin.href)}"]`),c=view==='home'&&named(hash);
    window.scrollTo({top:link&&origin.top!=null?link.getBoundingClientRect().top+scrollY-origin.top:origin.y,behavior:'instant'});

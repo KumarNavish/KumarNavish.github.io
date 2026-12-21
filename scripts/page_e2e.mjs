@@ -289,6 +289,24 @@ for(const [width,height] of [[1440,900],[390,844]]){
   check(`${size} nav ${name} lands on its section (top ${Math.round(top)}px)`,top>=0&&top<120&&page.url().endsWith('#'+id));
   await shot(page,`${id}-${width}`);
  }
+ // An in-page link followed while the film's module is still on its way: the film and the chapters still mount,
+ // and the page ends at the anchor the reader asked for.
+ for(const id of ['research','papers']){
+  let release,asked;const held=new Promise(r=>release=r),requested=new Promise(r=>asked=r);
+  await page.route('**/hero/hero.mjs*',async r=>{asked();await held;await r.continue();});
+  await page.goto(base,{waitUntil:'domcontentloaded'});
+  await requested;
+  await page.evaluate(i=>{location.hash='#'+i;},id);
+  await page.waitForTimeout(100);
+  release();
+  await page.waitForFunction(()=>document.querySelector('#opening')?.dataset.heroState);
+  await page.unroute('**/hero/hero.mjs*');
+  await page.waitForTimeout(200);
+  const film=await page.locator('#opening').getAttribute('data-hero-state'),top=await page.locator('#'+id).evaluate(el=>el.getBoundingClientRect().top);
+  await page.evaluate(a=>document.getElementById(a).scrollIntoView({behavior:'instant'}),anchor(published[0].slug));
+  const live=await page.waitForFunction(s=>document.querySelector(`[data-chapter="${s}"]`)?.dataset.chapterState==='live',published[0].slug,{timeout:8000}).then(()=>true,()=>false);
+  check(`${size} #${id} followed while the film loads: film ${film}, lands at top ${Math.round(top)}px, chapter ${live?'mounts':'stays bare'}`,film==='live'&&top>=0&&top<120&&live);
+ }
 
  await home(page);
  await page.keyboard.press('Tab');
