@@ -69,13 +69,44 @@ The network takes a coordinate and which picture to recall. Seed 0, 96 frequency
 
 ### Reproduction
 
-Run these from the repository root. The first two checks use the committed assets and a short independent checkpoint test. The last one retrains every branch and compares all three exported files byte for byte. Omit `--check` to regenerate. Exact reproduction depends on the numerical environment, including the CPU and matrix library. This run used NumPy 2.3.5 with one numerical thread per worker.
+Run these from the repository root. The first two checks use the committed assets and a short independent checkpoint test. The last one retrains every branch and compares the exported files byte for byte. Omit `--check` to regenerate. Exact reproduction depends on the numerical environment, including the CPU and matrix library. This run used NumPy 2.3.5 with one numerical thread per worker.
 
 ```sh
 node --test hero/verify.mjs tests/thread.test.mjs tests/site.test.mjs
 python3 -B -m unittest discover -s hero/train
 python3 -B hero/train/export.py --check
 ```
+
+## Work pages and prints
+
+`hero/films.mjs` exports `films` and `mountFilm(section, slug)`. Use the keys `silent-memory`, `signed-drift`, `sparse-cache` and `majority`. For each work, render the same stage, header and responsive picture as on home. Use `<section class="night-sky">` around it, the work title as its h1, then exactly one `p[data-beat]` for each string in `films[slug].captions`. The module adds the question from `gesture.label` and the endpoints from `gesture.from` and `gesture.to`. Leave the question out of the paragraph list.
+
+```js
+import {films, mountFilm} from './hero/films.mjs'
+import {mountPrint} from './hero/prints.mjs'
+
+const film = mountFilm(section, slug)
+// The scroll height is now final. Navigation need not wait for film.ready.
+// Before the host replaces the page, call film.dispose() or film().
+```
+
+The stage uses the opening’s scroll engine. Its height is 100 small viewport heights plus 88 for each stop after the title, including the gesture. During review, `scores[slug].stops` gives the times in seconds. Divide by the last time to get the fraction of the sticky travel. Use the native range control with the keyboard or pointer. The short cut starts with her retained points and plays the last part of the opening. The other films and their controls evaluate the following changes in the browser.
+
+- Three witnesses each miss four points in every shuffled group of ten. A change in agreement switches entire groups, keeping every individual count exact. The first reveal changes the reader of each group from a witness to the vote. The slider has 80 intervals, each moving 28 groups. The larger native portrait grid avoids the fractional counts in the reference preview.
+- The stored plate is projected by inverting the fitted motion. The current plate moves first, then the camera follows it. The log control increases the relative weight of her arrows, gradually broadens the neighbourhood and ends at the global fit on her arrows alone. The print uses global fits throughout. The residual remains in the coordinates. A registration tolerance of about half a turn’s spacing hides the last sliver of overprint. The marks at the two ends of the control describe whose movements enter the fit.
+- The left and right halves distribute the same remainder over 2 and 100,000 words. The midpoint restores the original plane byte for byte. On the sky the cold half darkens. On paper the print starts hot, so ink falls away on that side. Both end at the shared record.
+
+Use this markup for each print, substituting the matching slug and description.
+
+```html
+<div class="ns-print" data-print="majority">
+  <img src="hero/figures/print-majority.webp" alt="Three witnesses can recover a face from noise." width="840" height="960">
+</div>
+```
+
+Call `const print = mountPrint(element, element.dataset.print)`. The host calls `print.resolve(true)` on approach or keyboard focus, `print.resolve(false)` on departure, and supplies its own one-time crossing signal for touch devices. Call `print.dispose()` before removal. The original image stays in place until the canvas is drawn. The eight static engravings include optional `-resolved.webp` companions. The live code does not request the companions. The opening and prints share the same face and cached training responses. `answers.pack` is a lossless deflate stream of `answers.bin`, which remains available for older browsers.
+
+For the arrows run `python3 -B hero/train/states.py --arrows`. For the transparent stills run `node hero/train/prints.mjs` with sharp and @napi-rs/canvas available. Check the new code with `node --test hero/states.test.mjs`. The following sections document the older figures for hosts still using them.
 
 ## Memory in a text column
 

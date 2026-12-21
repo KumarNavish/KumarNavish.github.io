@@ -45,3 +45,75 @@ test('the measured arrows reproduce the five reference distances',()=>{
   }
   ;[.058,.164,.157,.002,.0055].forEach((v,i)=>assert.ok(Math.abs(sum[i]-v)<.002, sum))
 })
+
+import {neighbourhood,warp} from './register.mjs'
+test('registration solves the local field at one end and the own-only fit at the other',()=>{
+  const table=neighbourhood(samples)
+  for(const s of [0,1]){
+    const t=table(s)
+    for(let j=0;j<41**2;j+=13){
+      const x=j%41/25-.8,y=Math.floor(j/41)/25-.8
+      const [u,v]=move(fit(samples,1-s,x,y,s?0:1/.0098),x,y)
+      assert.ok(Math.hypot(u-t[j*2],v-t[j*2+1])<1e-8)
+    }
+    const {map}=warp(t,1,1,1)
+    let distance=0,n=0
+    for(let j=16;j<=144;j+=2)for(let i=10;i<=130;i+=2){
+      const k=2*(j*141+i)
+      distance+=Math.hypot((map[k]-i/140)*.875,map[k+1]-j/160)
+      n++
+    }
+    assert.ok(s?distance/n<.003:distance/n>.14)
+  }
+})
+
+import {films,scores,power} from './films.mjs'
+import {torn,recovered} from './recollection.mjs'
+import {statSync} from 'node:fs'
+test('each title, beat and question has a fully visible hold in both directions',()=>{
+  for(const [slug,film] of Object.entries(films)){
+    const {scene,stops,initial}=scores[slug]
+    assert.equal(stops.length,film.captions.length+2)
+    assert.ok(stops.at(-1)>=14&&stops.at(-1)<=18)
+    for(const i of stops.keys()){
+      const s=scene(stops[i],initial)
+      assert.equal(s.i,i,slug)
+      assert.equal(s.opacity,1,slug)
+    }
+  }
+  const cut=scores['silent-memory']
+  assert.equal(cut.scene(cut.stops[1],recovered).a,torn)
+  assert.equal(cut.scene(cut.stops[2],recovered).a,torn+recovered)
+})
+test('every interactive scalar is the answer shown on its plate',()=>{
+  const ballot=scores.majority
+  for(let i=0;i<=80;i++){
+    const s=ballot.scene(ballot.stops.at(-1),i)
+    const {plane}=ballot.compute(face,s)
+    const right=plane.reduce((n,v,j)=>n+((v>127)===(face[j]>127)),0)
+    assert.equal(right/face.length,(64+i)/160)
+    assert.equal(ballot.readout(i),'Each witness 60% · the vote '+(40+i*.625)+'%')
+  }
+  const split=scores['sparse-cache']
+  for(const [step,p] of [[60,1],[42,1.12],[0,1.4],[80,.9],[120,.7]]){
+    assert.ok(Math.abs(power(step)-p)<1e-12)
+    assert.deepEqual(split.compute(face,split.scene(split.stops.at(-1),step)).plane,seam(face,p))
+  }
+})
+test('the opening, four fallback prints, hill, both fonts and code fit even without compression',()=>{
+  const files=['hero.css','hero.mjs','recollection.mjs','spiral.mjs','resources.mjs','states.mjs',
+    'exposures.mjs','prints.mjs','exposure.bin','answers.bin','arrows.bin','hill.webp',
+    'DMSans_400Regular.woff','Fraunces_400Regular.woff']
+  for(const slug in films){
+    for(const suffix of ['','-resolved']){
+      const name='figures/print-'+slug+suffix+'.webp'
+      if(!suffix)files.push(name)
+      const data=read(name)
+      assert.equal(data.toString('ascii',12,16),'VP8L')
+      const header=data.readUInt32LE(21)
+      assert.deepEqual([1+(header&16383),1+((header>>>14)&16383),(header>>>28)&1],[840,960,1])
+    }
+  }
+  const bytes=files.reduce((n,file)=>n+statSync(new URL(file,import.meta.url)).size,0)
+  assert.ok(bytes<1500000,bytes)
+})

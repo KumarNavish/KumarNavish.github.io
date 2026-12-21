@@ -72,6 +72,7 @@ export function mountStage(section,work){
       adjust.append(output)
     }
   }
+  if(work?.snap)adjust.classList.add('ns-detent')
   const [kept,whole]=run.errors[0]
   errors.textContent='Error on kept points '+kept.toPrecision(2)+' · on her '+whole.toFixed(2)
   errors.hidden=adjust.hidden=true
@@ -244,7 +245,7 @@ export function mountStage(section,work){
   }
   sync()
   on(input,'input',()=>{
-    const a=distance,b=work?.snap?work.snap(+input.value):+input.value
+    const a=distance,b=work?.snap&&input.matches(':active')?work.snap(+input.value):+input.value
     input.value=b
     stop()
     sync()
