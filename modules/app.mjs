@@ -44,6 +44,8 @@ document.addEventListener('click',e=>{
  // The navigation goes to the section itself, not back to a link followed earlier.
  if(a.closest('nav[aria-label=Primary]')){origin=null;save();}
  if(a.hasAttribute('data-back')&&origin){e.preventDefault();location.hash='#'+origin.hash;return;}
+ // From an argument, back to the proposition it was opened from.
+ if(a.hasAttribute('data-return')&&origin&&origin.hash!=='timeline'&&origin.href===location.hash){e.preventDefault();location.hash='#'+origin.hash;return;}
  if(a.dataset.work&&isList(view)){
   origin={hash:location.hash.slice(1)||'top',y:scrollY,top:a.getBoundingClientRect().top,href:a.getAttribute('href')};save();
  }
@@ -94,7 +96,7 @@ function article(w,hash){
 }
 async function route(initial=false){
  let hash;try{hash=decodeURIComponent(location.hash.slice(1));}catch{hash='work/invalid';}
- // #chapter/<slug>, the earlier address of a current line of work, opens its page; an unknown one, Research.
+ // #chapter/<slug>, the earlier address of a current work, opens its page; an unknown one, Research.
  if(hash.startsWith('chapter/')){hash=byRoute[hash]?'work/'+hash.slice(8):'research';history.replaceState(history.state,'','#'+hash);}
  const [kind,id]=hash.split('/');
  const deep=kind==='work'||kind==='project';
@@ -118,11 +120,11 @@ async function route(initial=false){
  }
  if(deep){
   main.innerHTML=w?page(w):notFound();
-  if(w)describe(`${w.title} · Navish Kumar`,plain(w.kind==='paper'?`${w.title}. ${plain(authors(w))}. ${w.venue?w.venue+', ':''}${w.year}. ${w.finding}`:`${w.title}: ${w.finding}`),w.routes[0],article(w,w.routes[0]));
+  if(w)describe(`${w.title} · Navish Kumar`,plain(w.kind==='paper'?`${w.title}. ${plain(authors(w))}. ${w.venue?w.venue+', ':''}${w.year}. ${w.finding}`:`${w.title}${w.essay?'.':':'} ${w.finding}`),w.routes[0],article(w,w.routes[0]));
   else describe('Not found · Navish Kumar',meta.description,'',null);
   if(w&&origin&&origin.hash!=='timeline')for(const a of main.querySelectorAll('[data-back]'))a.textContent='Back';
   window.scrollTo({top:0,behavior:'instant'});main.querySelector('h1')?.focus({preventScroll:true});
-  const demo=main.querySelector('[data-demo]'),figures=mountFigures(main),undo=[demo?mountDemo(demo):()=>{},figures.dispose];
+  const demo=main.querySelector('[data-demo]'),undo=[demo?mountDemo(demo):()=>{},mountFigures(main)];
   dispose=()=>undo.forEach(f=>f());
   return;
  }
@@ -133,10 +135,10 @@ async function route(initial=false){
  }else{
   if(!initial||!main.querySelector('#opening'))main.innerHTML=home();
   describe(headline,meta.description,'',null);
-  const film=mountOpening(main.querySelector('#opening')),figures=mountFigures(main);
-  dispose=()=>{film.dispose();figures.dispose();};
-  // Land once the opening has its height and the memory figure its plate, so nothing moves under the anchor.
-  await Promise.all([film.ready,figures.mounted]);if(seq!==sequence)return;
+  const film=mountOpening(main.querySelector('#opening'));
+  dispose=film.dispose;
+  // Land once the opening has its height, so nothing moves under the anchor.
+  await film.ready;if(seq!==sequence)return;
  }
  requestAnimationFrame(()=>{
   if(seq!==sequence)return;

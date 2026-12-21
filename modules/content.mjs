@@ -2,14 +2,13 @@
  * paper's public record (author order from arXiv). Nothing is added that those do not state.
  * kind: paper (published or public preprint), system (built software), note (an earlier question with
  * a short page). routes: every hash route that opens the record; the first is its address. */
-import {chapters,status} from './chapters.mjs';
+import {essays,status} from './arguments.mjs';
 import {v,up,n,o,row,sub,sup,paren,bracket,space,$,display} from './math.mjs';
 export const me='Navish Kumar';
 const gh='https://github.com/KumarNavish';
-// The current work first: kind current, a page each, under review. ledger: what home shows of the work.
-const current=chapters.map(c=>({id:c.slug,kind:'current',routes:['work/'+c.slug,'chapter/'+c.slug],year:'2026',sort:2026,
- title:c.title,question:c.question,venue:status,links:[],finding:c.question,html:true,brief:c.brief,plate:c.figure,open:c.open,
- ledger:{keeps:c.keeps,standsFor:c.standsFor,loses:c.loses},why:c.why,cv:c.cv}));
+// The current work first: kind current, an argument each (arguments.mjs), titled by its proposition.
+const current=essays.map(e=>({id:e.slug,kind:'current',routes:['work/'+e.slug,'chapter/'+e.slug],year:'2026',sort:2026,
+ title:e.title,venue:status,links:[],finding:e.gist,brief:[],essay:e}));
 const dot=x=>`<mover accent="true">${x}<mo>˙</mo></mover>`,T=up('⊤'),C=v('C');
 export const works=[...current,
  {id:'natural-gradient',kind:'paper',routes:['work/natural-gradient'],year:'2025',sort:2025,
@@ -20,8 +19,6 @@ export const works=[...current,
   finding:'Proves convergence of natural-gradient flow and of square-root natural-gradient Gaussian variational inference when the log-likelihood is strongly concave, under stated regularity and step-size assumptions.',
   brief:['A Gaussian approximation to a posterior carries a best guess and a measure of how uncertain it is, and one update has to improve both while keeping the covariance valid. The paper asks when a particular way of making that update, the square-root natural-gradient step, is guaranteed to converge.',
    'It gives a convergence analysis of natural-gradient flow and of the square-root update (Algorithm 1) for strongly concave log-likelihoods, under additional regularity and step-size assumptions. It does not introduce natural gradients or claim an unconditional guarantee.'],
-  ledger:{where:'TMLR, 2025',keeps:'A mean and a covariance.',standsFor:'a belief about a model’s weights',
-   found:'With the covariance kept as its square root, the natural-gradient update provably converges when the log-likelihood is strongly concave, and so does its continuous-time flow.'},
   why:{
    reason:`In the mean and covariance, or in the natural parameters, the expected loss is not convex. Written in a square root ${$(C)} of the covariance it is, and strongly so when the log-likelihood is strongly concave (Domke, 2019). In ${$(paren(v('m'),o(','),C))}, with ${$(v('g'))} and ${$(v('H'))} the expected gradient and Hessian, the natural-gradient flow has a preconditioner bounded above and below, which turns that strong convexity into a Polyak–Łojasiewicz inequality and so into an exponential rate.`,
    math:display(dot(v('m')),o('='),o('−'),C,sup(C,T),v('g'),o(','),space,dot(C),o('='),C,up('tril'),bracket(v('I'),o('−'),sup(C,T),v('H'),C)),
@@ -37,9 +34,7 @@ export const works=[...current,
   bib:{type:'inproceedings',key:'schrader2022modelling',booktitle:'NeurIPS 2022 Workshop on Tackling Climate Change with Machine Learning',year:'2022',eprint:'2301.12887'},
   finding:'Introduces delivery datasets and initial service-time models over H3 micro-regions with aggregated OpenStreetMap context, identifying urban context as a predictor of delivery performance.',
   brief:['A delivery vehicle has reached the right street, and finding somewhere to stop and carrying the parcel to the door can still take longer than the drive. A single city-wide average hides the local conditions that matter when planning the move to cargo bikes.',
-   'The work introduces delivery datasets and initial service-time modelling over H3 micro-regions, using aggregated OpenStreetMap context, and identifies urban context as a predictor of delivery performance.'],
-  ledger:{where:'NeurIPS 2022 workshop; arXiv, 2023',keeps:'A few map features of a neighbourhood.',standsFor:'a street a courier has to serve',
-   found:'Counted over each small hexagon of a city, they are a critical predictor of delivery service time: parking, unloading, walking. Two datasets and first models, toward comparing vans and cargo bikes street by street.'}},
+   'The work introduces delivery datasets and initial service-time modelling over H3 micro-regions, using aggregated OpenStreetMap context, and identifies urban context as a predictor of delivery performance.']},
  {id:'gain-graphs',kind:'paper',routes:['work/gain-graphs'],year:'2022',sort:2022,
   title:'Normalized Laplacians for gain graphs',short:'Normalized gain Laplacians',
   authors:['M. Rajesh Kannan','Navish Kumar','Shivaramakrishna Pragada'],
@@ -62,9 +57,6 @@ export const works=[...current,
    math:display(sub(v('λ'),up('min')),paren(v('L')),o('≤'),v('ν'),o('≤'),v('ε')),
    example:`A triangle whose signs multiply to −1 has Laplacian eigenvalues 1, 1 and 4. One vertex, or one edge, balances it, so here the floor is reached: ${$(sub(v('λ'),up('min')),o('='),v('ν'),o('='),v('ε'),o('='),n(1))}.`},
   finding:'Connects the smallest eigenvalue of a gain Laplacian to the frustration of the graph and develops gain-dependent bounds on its extremal eigenvalues.',
-  ledger:{where:'Linear Algebra and its Applications, 2021; Normalized Laplacians for gain graphs, American Journal of Combinatorics, 2022',keeps:'One eigenvalue.',standsFor:'how inconsistent a whole network is',
-   loses:'The exact count. The smallest eigenvalue of the gain Laplacian is only a floor: at least that many vertices, or that many edges, must go before every cycle agrees.',
-   also:'gain-graphs'},
   brief:['In a signed or gain graph each edge carries a relationship: agree, oppose, or turn by an angle. A spectrum can show that no assignment satisfies them all, but detecting a contradiction is different from knowing how much of the network must be revised.',
    'The paper connects the smallest Laplacian eigenvalue to frustration, the least number of edges whose removal makes the graph balanced, and develops bounds on the extremal eigenvalues of gain Laplacian matrices.'],
   figure:'signed',
@@ -73,7 +65,6 @@ export const works=[...current,
   title:'Interaction dynamics between hate and counter users on Twitter',short:'Interaction dynamics',
   authors:['Binny Mathew','Navish Kumar','Pawan Goyal','Animesh Mukherjee'],
   venue:'Proceedings of the 7th ACM IKDD CoDS and 25th COMAD, pages 116–124',
-  ledger:{plain:true,where:'ACM IKDD CoDS and COMAD, 2020'},
   links:[['DOI','https://doi.org/10.1145/3371158.3371172']],
   bib:{type:'inproceedings',key:'mathew2020interaction',booktitle:'Proceedings of the 7th ACM IKDD CoDS and 25th COMAD',pages:'116--124',year:'2020',publisher:'ACM',doi:'10.1145/3371158.3371172'},
   finding:'Compares lexical, linguistic and psycholinguistic characteristics of hate and counter users in tweet–reply conversations.',
@@ -140,6 +131,6 @@ export const relations=[['spectral-bounds','gain-graphs'],['silent-memory','expe
 for(const [a,b] of relations){(byId[a].related??=[]).push(b);(byId[b].related??=[]).push(a);}
 export const byRoute=Object.fromEntries(works.flatMap(w=>w.routes.map(r=>[r,w])));
 export const papers=ordered.filter(w=>w.kind==='paper');
-// Home's ledger after the current work: the earlier papers, in this order; then what he built.
-export const earlier=['natural-gradient','spectral-bounds','urban-microregions','interaction-dynamics'].map(id=>byId[id]);
+// Home after the current work: the earlier papers, in this order; then what he built.
+export const earlier=['natural-gradient','spectral-bounds','gain-graphs','urban-microregions','interaction-dynamics'].map(id=>byId[id]);
 export const built=works.filter(w=>w.kind==='system');

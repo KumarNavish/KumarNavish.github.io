@@ -35,7 +35,7 @@ export function opening(){
 }
 
 // The Research section's opening, in his voice.
-export const intro='Anything that learns for long keeps only a summary of its past: a few examples, an average, a handful of numbers, a vote. I work out exactly what each summary keeps, what it quietly loses, and I prove it.';
+export const intro='A learning system never keeps its whole past. It keeps a few examples, one average per class, the top of a distribution, the habits of each voter. I ask what that remnant still determines, exactly, and I prove the answer. Four times now, the answer has overturned the rule of thumb.';
 export const closing='If one of these is your problem too, <a href="mailto:navish.kumar@unibas.ch">write to me</a>.';
 export const bio=['I’m a PhD researcher at the University of Basel, working with Aurelien Lucchi.','Before continual learning, I worked on spectral graph theory, online conversations and urban delivery.'];
 // As listed on his Google Scholar profile.

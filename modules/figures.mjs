@@ -1,5 +1,5 @@
 import {gainTriangle,signedGraph,edges,posteriorExample,posteriorTarget} from './mechanisms.mjs';
-// Figures. The paper pages each compute one exact example of their paper. Ink draws; vermilion marks only
+// The paper pages each compute one exact example of their paper. Ink draws; vermilion marks only
 // what is kept (the fitted Gaussian's mean and covariance, the one eigenvalue); blue marks a result that is
 // not kept (the edges a repair removes). Nothing moves unless the reader moves it.
 const fmt=(x,n=3)=>Math.abs(x)<5*10**-(n+1)?(0).toFixed(n):x.toFixed(n);
@@ -72,18 +72,21 @@ function signed(el){
 const demos={natural,gain,signed};
 export function mountDemo(el){return demos[el.dataset.demo]?.(el)??(()=>{});}
 
-// The current work's four figures are the designer's (hero/README.md): hero/figure.mjs mounts each
-// figure[data-figure] once (memory shares the opening's WebGL surface; pointers, light and majority are 2D
-// instruments) and every one is disposed on a route change, which restores its static markup.
-// Without the module the memory captions stay as text and the other three keep their pictures and captions.
-// mounted resolves once each figure has its controls and plate (its final height), not when images decode.
+// The arguments' figures are hero/'s. hero/figure.mjs names the kinds it can draw in figureKinds; a slot of any
+// other kind, or one that fails to mount, leaves the page, so no empty frame or orphan caption shows. Every
+// mounted figure is disposed on a route change.
 export function mountFigures(root){
  const els=[...root.querySelectorAll('figure[data-figure]')];
- if(!els.length)return {mounted:Promise.resolve(),dispose(){}};
+ if(!els.length)return ()=>{};
  let gone=false,figures=[];
- const mounted=import('../hero/figure.mjs').then(({mountFigure})=>{
+ import('../hero/figure.mjs').then(hero=>{
   if(gone)return;
-  for(const el of els){try{figures.push(mountFigure(el));}catch(error){console.error(error);}}
- }).catch(error=>console.error(error));
- return {mounted,dispose(){gone=true;for(const f of figures)f.dispose();figures=[];}};
+  const kinds=hero.figureKinds??[];
+  for(const el of els){
+   if(!kinds.includes(el.dataset.figure)){el.remove();continue;}
+   el.hidden=false;
+   try{figures.push(hero.mountFigure(el));}catch(error){console.error(error);el.remove();}
+  }
+ }).catch(error=>{console.error(error);if(!gone)els.forEach(el=>el.remove());});
+ return ()=>{gone=true;for(const f of figures)f.dispose();figures=[];};
 }
