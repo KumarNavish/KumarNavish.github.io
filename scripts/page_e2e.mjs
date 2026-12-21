@@ -7,15 +7,13 @@ import {mkdirSync,readFileSync} from 'node:fs';
 import {beats,headline} from '../modules/fieldnotes.mjs';
 import {chapters,embargo,anchor} from '../modules/chapters.mjs';
 // The film's own score: the end of each sentence's beat and the length of the film.
-import {stops,end} from '../hero/score.mjs';
+import {stops,end,rest} from '../hero/score.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const arg=(name,fallback)=>{const i=process.argv.indexOf('--'+name);return i>0?process.argv[i+1]:fallback;};
 const base=arg('url','http://127.0.0.1:8765/').replace(/\/?$/,'/'),shots=arg('shots',null);
 const research=['replay','forgetting','influence','adaptation','time'];
 const GL=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'];
 const ends=stops;
-// The film rests at this time before it greets the reader (hero/hero.mjs); scrolling maps onto [rest, end].
-const rest=.84;
 let failures=0;
 function check(name,ok,detail=''){console.log(`${ok?'PASS':'FAIL'} ${name}${ok||!detail?'':' — '+detail}`);if(!ok)failures++;}
 

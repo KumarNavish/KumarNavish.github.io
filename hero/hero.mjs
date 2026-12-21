@@ -1,4 +1,4 @@
-import {compose,clamp,span,stops,end,mix} from './score.mjs'
+import {compose,clamp,span,stops,end,rest,mix} from './score.mjs'
 import {damped} from './model.mjs'
 import {camera} from './camera.mjs'
 import {studio} from './studio.mjs'
@@ -37,8 +37,8 @@ export function mountHero(section){
   const on=(el,type,fn)=>el.addEventListener(type,fn,{signal:signal.signal})
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   let canvas=stage.firstElementChild,renderer,flat,score,w,h,phone,top,lens,scene,moved,drag
-  let time=.84,playing=false,raf=0,last=0,timer=0,snap=null,expected=null,dead=false,drawn=-1
-  let start=.84,greeting=false,saluted=false,invited=false,invite=0,hintFrame=0,dragFrame=0,spring=null
+  let time=rest,playing=false,raf=0,last=0,timer=0,snap=null,expected=null,dead=false,drawn=-1
+  let start=rest,greeting=false,saluted=false,invited=false,invite=0,hintFrame=0,dragFrame=0,spring=null
   function cancelHint(){
     cancelAnimationFrame(hintFrame);hintFrame=0;invite=0
   }

@@ -4,6 +4,8 @@ export const ease=x=>clamp(x)**2*(3-2*clamp(x))
 export const mix=(a,b,t)=>a+(b-a)*t
 export const span=(t,a,b)=>ease((t-a)/(b-a))
 export const end=24, stops=[4.5,10.9,13.7,16.9,20.7,end]
+// The film rests here before it greets the reader; scrolling maps onto [rest, end].
+export const rest=.84
 // Monotone piecewise cubic camera tracks, weighted harmonic-mean slopes.
 export function track(t,keys){
   let i=0
