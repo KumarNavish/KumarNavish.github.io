@@ -2,7 +2,7 @@ export * from './geometry.mjs'
 import {defs} from './geometry.mjs'
 let sequence=0
 export const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
-export const term=(key,html)=>`<span tabindex="0" data-term="${key}">${html}</span>`
+export const term=(key,html)=>`<span tabindex="-1" data-term="${key}">${html}</span>`
 export const live=name=>`<span data-live="${name}"></span>`
 export const toggle=label=>`<button type="button" role="switch" aria-checked="false"><i></i>${label}</button>`
 export const rangeInput=(label,min,max,value,step=1)=>`<input aria-label="${label}" type="range" min="${min}" max="${max}" value="${value}" step="${step}">`

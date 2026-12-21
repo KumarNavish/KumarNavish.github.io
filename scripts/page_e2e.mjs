@@ -160,7 +160,7 @@ async function chapterChecks(width,height){
    stops.push({name:await page.evaluate(()=>{const e=document.activeElement;return e.getAttribute('aria-label')||e.textContent.trim().slice(0,24);}),shown:await focusShown(page)});
   }
   const controls=await host(page,c.slug).locator('input,button,summary').count();
-  check(`${label}: keyboard reaches all ${controls} controls`,stops.filter(s=>s.name).length>=controls,JSON.stringify(stops));
+  check(`${label}: keyboard visits exactly its ${controls} controls, controls first, then the disclosure`,stops.length===controls&&stops.every(s=>s.name)&&stops.at(-1).name==='The exact statement',JSON.stringify(stops));
   check(`${label}: focus is shown at every stop in the chapter`,stops.every(s=>s.shown),JSON.stringify(stops.filter(s=>!s.shown)));
   const range=host(page,c.slug).locator('input[type=range]').first();
   await range.focus();const r0=await range.inputValue(),low=r0===await range.getAttribute('min');
