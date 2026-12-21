@@ -123,6 +123,8 @@ test('sparse cache: the second number pins both stored temperatures, narrows the
  const one=tails(false,400,7),two=tails(true,400,11);
  assert.equal(one.length,400);assert.equal(two.length,400);
  for(const t of two){close(cacheRef.powerSum(t,1),m,1e-12);close(cacheRef.powerSum(t,2),M2,1e-12);}
+ // Neither drawn shape carries the stored second mass, so both are ruled out once it is stored.
+ for(const t of [cacheRef.uniformTail(m,d),cacheRef.packedTail(m,h,d)])assert.ok(Math.abs(cacheRef.powerSum(t,2)-M2)>1e-6);
  for(const T of [1,2]){const b=cache.bounds(T,true);assert.equal(b.low,b.high,`zero width at ${T}`);}
  close(cache.bounds(1,true).low,cache.storedSecond,0,'stored second number');
  for(const T of temperatures){
@@ -130,7 +132,11 @@ test('sparse cache: the second number pins both stored temperatures, narrows the
   if(T!==2&&T!==1){const r=cacheRef.combinedBounds(m,M2,h,d,a);close(b.low,cacheRef.massFrom(S,r.low),1e-12);close(b.high,cacheRef.massFrom(S,r.high),1e-12);}
   assert.ok(w.low-1e-12<=b.low&&b.low<=b.high+1e-12&&b.high<=w.high+1e-12,`T=${T}: [${b.low}, ${b.high}] not inside [${w.low}, ${w.high}]`);
   for(const t of one){const x=massAt(t,T);assert.ok(w.low-1e-12<=x&&x<=w.high+1e-12,`T=${T} one-number tail at ${x}`);}
-  for(const t of [...two,cache.allocation(T,true)]){const x=massAt(t,T);assert.ok(b.low-1e-12<=x&&x<=b.high+1e-12,`T=${T} two-number tail at ${x}`);}
+  for(const t of two){const x=massAt(t,T);assert.ok(b.low-1e-12<=x&&x<=b.high+1e-12,`T=${T} two-number tail at ${x}`);}
+  // The two drawn rows are the one-number extremes, each tempered with its own normalization.
+  const r=cache.rows(T),sum=xs=>xs.reduce((s,x)=>s+x,0);
+  close(sum(r.even),massAt(cacheRef.uniformTail(m,d),T),1e-12,`T=${T} even row`);
+  close(sum(r.packed),massAt(cacheRef.packedTail(m,h,d),T),1e-12,`T=${T} packed row`);
  }
 });
 
