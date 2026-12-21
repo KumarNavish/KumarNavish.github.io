@@ -70,7 +70,11 @@ export function compose(phone){
   right.forEach((p,i)=>rest[i].out=p.at)
   const ink=solve([...left,...right])
   const trace=Array.from({length:761},(_,i)=>ink(last.t*i/760))
-  function frame(time,moved=keep){
+  function frame(time,moved=keep,invite=0){
+    // The last displaced example clears the paper at 10.65 + .27.
+    const warmth=span(time,10.92,11.52)
+    const finish=span(time,20.8,23.35)
+    const distance=span(time,1.4,6.5)
     const plot=span(time,13.6,16.6)*(1-span(time,20.8,22.8))
     const ret=span(time,20.75,23.35)
     const pins=[], active=[], releases=[]
@@ -86,7 +90,7 @@ export function compose(phone){
       }
       const lift=p.out===undefined?0:span(time,p.out,p.out+.27)*(1-span(time,22.96,23.45))
       const drop=1-span(age,-.109,0)
-      if(lift<1&&drop<1&&(time>.85||age>=0)) pins.push({p:j<0?p:moved[j],red:j,up:Math.max(lift,drop)})
+      if(lift<1&&drop<1&&(time>.85||age>=0)) pins.push({p:j<0?p:moved[j],red:j,warmth:j<0?0:warmth,up:Math.max(lift,drop)})
     }
     let tail=head.t
     const next=all[all.indexOf(head)+1]
@@ -112,7 +116,7 @@ export function compose(phone){
     sample(from)
     for(let t=Math.ceil(from+.01);t<tail;t+=1) sample(t)
     sample(tail)
-    return {pts,pins,plot,ret,trace,curve,adjusted,last,phone,time}
+    return {warmth,finish,distance,invite,pts,pins,plot,ret,trace,curve,adjusted,last,phone,time}
   }
   return {frame,keep,trace,ink,left,right}
 }

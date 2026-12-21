@@ -39,3 +39,29 @@ for(const phone of [false,true]){
     for(let p of moved.concat(s.right))assert.ok(dist(f.curve(p.t),p)<1e-8)
   })
 }
+test('retention is disclosed only after the last lifted sample clears the sheet',()=>{
+  for(const phone of [false,true]){
+    const score=compose(phone)
+    for(const t of [-.46,1,4,7,10.65,10.91]){
+      const f=score.frame(t)
+      assert.ok(f.pins.every(p=>p.warmth===0))
+    }
+    const after=score.frame(11.6)
+    assert.equal(after.pins.filter(p=>p.warmth===1).length,3)
+    assert.equal(score.frame(24).finish,1)
+  }
+})
+test('critically damped travel is independent of refresh rate',async()=>{
+  const {damped}=await import('./model.mjs')
+  const target=858
+  for(const hz of [24,60,120]){
+    let s={position:664,velocity:0}
+    for(let i=1;i<=hz;i++){
+      const q=damped(s.position,s.velocity,target,1/hz)
+      assert.ok(q.position>=s.position&&q.position<=target)
+      assert.ok(Math.abs(q.position-damped(664,0,target,i/hz).position)<1e-8)
+      s=q
+    }
+    assert.ok(Math.abs(s.position-target)<1e-8)
+  }
+})
