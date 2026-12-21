@@ -1,5 +1,5 @@
 import {stage,term,live,rangeInput,toggle,clamp} from '../kit/kit.mjs'
-import {train,steps} from './model.mjs'
+import {train,steps,printed} from './model.mjs'
 import {features} from './figures.mjs'
 
 export function mountChapter(section){
@@ -33,7 +33,7 @@ export function mountChapter(section){
     const run=trials[+fresh]??=train(fresh)
     const f=run[step],lost=f.probe.points.filter(p=>p.p[0]<.5).length
     sync(step,'Step '+step+' of '+steps+', '+lost+' of 11 forgotten')
-    ui.write('loss',f.mem.points[0].loss.toFixed(3))
+    ui.write('loss',printed(f.mem.points[0].loss))
     ui.say(fresh?'Seen in a new view, the same four pull again.':
       !step?'Four stored examples pull the boundary back.':
       !lost?'The better the fit, the weaker the pull.':

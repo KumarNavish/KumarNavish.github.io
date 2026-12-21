@@ -42,15 +42,17 @@ test('silent memory: the displayed bound holds at every step, with the view swit
  }
 });
 
-test('silent memory: the bound read off the printed three-decimal loss still holds for the pull it sits beside',()=>{
- // With two classes the bound is an equality, so the printed (rounded) loss can only miss by rounding.
- let worst=0;
- for(const {run} of memoryRuns)for(const f of run){
-  const p=f.mem.points[0],shown=+p.loss.toFixed(3),bound=-Math.SQRT2*Math.expm1(-shown);
-  worst=Math.max(worst,p.pull-bound);
-  assert.ok(p.pull-bound<=Math.SQRT2*Math.exp(-shown)*5e-4+1e-12);
+test('silent memory: the bound read off the printed loss is never below the pull it sits beside, at any step',()=>{
+ // With two classes the bound is an equality, so the printed loss must not round down.
+ let steps=0;
+ for(const {view,run} of memoryRuns)for(const f of run){
+  const p=f.mem.points[0],text=memory.printed(p.loss),shown=Number(text),bound=-Math.SQRT2*Math.expm1(-shown);
+  assert.match(text,/^\d\.\d{3}$/);
+  assert.ok(shown>=p.loss&&shown-p.loss<1e-3,`step ${f.step}: ${text} for ${p.loss}`);
+  assert.ok(p.pull<=bound,`step ${f.step} view ${view}: pull ${p.pull} above ${bound} read off ${text}`);
+  steps++;
  }
- assert.ok(worst<1e-3,String(worst));
+ assert.equal(steps,2*(memory.steps+1));
 });
 
 test('silent memory: the count of forgotten points is a direct recount from the weights',()=>{

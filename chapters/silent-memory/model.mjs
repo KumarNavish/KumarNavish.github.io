@@ -58,3 +58,5 @@ export function train(view=false){
   }
   return frames
 }
+// The loss as printed beside the formula: rounded up, so the bound read off it never falls below the pull.
+export const printed=loss=>(Math.ceil(loss*1000)/1000).toFixed(3)
