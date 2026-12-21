@@ -10,7 +10,9 @@ export const group=(name,html,extra='')=>tag('g','data-part="'+name+'" '+extra,h
 export const path=(pts,stroke=ink,width=1,opt='')=>'<path d="M'+pts.map(pair).join('L')+'" fill="none" stroke="'+stroke+'" stroke-width="'+width+'" '+opt+'/>'
 export const fill=(pts,color,opt='')=>'<path d="M'+pts.map(pair).join('L')+'Z" fill="'+color+'" '+opt+'/>'
 export const circle=([x,y],r,color,attrs='')=>'<circle cx="'+fix(x)+'" cy="'+fix(y)+'" r="'+fix(r)+'" fill="'+color+'" '+attrs+'/>'
-export const label=([x,y],txt,anchor='middle',color=ink,attrs='')=>tag('text','x="'+fix(x)+'" y="'+fix(y)+'" text-anchor="'+anchor+'" fill="'+color+'" '+attrs,txt)
+// Label text in a darker shade of the accent and the cool hue, so it reads at AA; marks keep the accent.
+const lettering={[red]:'#b8361f',[cool]:'#2f6b7c'}
+export const label=([x,y],txt,anchor='middle',color=ink,attrs='')=>tag('text','x="'+fix(x)+'" y="'+fix(y)+'" text-anchor="'+anchor+'" fill="'+(lettering[color]||color)+'" '+attrs,txt)
 export const lead=(to,at,txt,anchor='middle',color=ink)=>path([to,[at[0],at[1]+(at[1]>to[1]?-14:5)]],color,.9,'opacity=".66"')+label(at,txt,anchor,color,'class="sk-halo"')
 export const hatch=(pts,id,opacity=1)=>fill(pts,'url(#'+id+'-hatch)','opacity="'+opacity+'"')
 export function camera({origin:[x,y],scale=1,yaw=0,elevation=34}){
