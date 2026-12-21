@@ -100,8 +100,8 @@ The stage uses the opening’s scroll engine. Its height is 100 small viewport h
 
 Keep the existing `ol.works > li > a` grid. Place the print first inside the link, followed by the host’s h3 and paragraph. The same print markup works inside the Next link. The background lives in `hero.css` and works before JavaScript loads. No new mount or grid changes are needed.
 
-- Above 1000 CSS pixels, the 2400 × 828 sky spans 110% of the list width, centred on it. The face boxes are 21.636% of the sky width by 71.67% of its height. Their centres are at 16%, 38⅔%, 61⅓% and 84% across, all halfway down. Titles begin 6 px below the asset, including its paper fringe. At 1440 px this leaves roughly 40 px from the last hatching to the letters.
-- At 1000 px and below and in every Next link, the 840 × 924 sky is centred in the existing 7:8 print box and fills its width. The face takes 80% of the sky width and 83.12% of its height. The four skies use the original, horizontal reflection, half turn and vertical reflection. Only the ground turns. Titles begin 12 px after the box, about 19 px after the asset at 390 px.
+- Above 1000 CSS pixels, the 2000 × 690 sky spans 110% of the list width, centred on it. The face boxes are 21.636% of the sky width by 71.67% of its height. Their centres are at 16%, 38⅔%, 61⅓% and 84% across, all halfway down. Titles begin 6 px below the asset, including its paper fringe. At 1440 px this leaves roughly 40 px from the last hatching to the letters.
+- At 1000 px and below and in every Next link, the 760 × 836 sky is centred in the existing 7:8 print box and fills its width. The face takes 80% of the sky width and 83.12% of its height. The four skies use the original, horizontal reflection, half turn and vertical reflection. Only the ground turns. Titles begin 12 px after the box, about 19 px after the asset at 390 px.
 
 Substitute the matching slug and description in each link.
 
