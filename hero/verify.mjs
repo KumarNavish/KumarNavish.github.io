@@ -157,3 +157,77 @@ test('both ends of the chart are attainable without a duplicate sighting',()=>{
   assert.throws(()=>charted(Array(3).fill([0,1,2,3,4,4])),RangeError)
   assert.throws(()=>charted(Array(3).fill([0,1,2,3,4,10])),RangeError)
 })
+
+import {figureKinds} from './figure.mjs'
+import {lossOf,pull,pullBounds,prediction,sectionOf,training,
+  settle,cost,storedPrice,viewPrice,crossing,speeds,betaAfter,advantage,gap,
+  flipBeta,flipGap,flipCount,dialPoint,unseen,gapOf,optimum} from './figure-models.mjs'
+
+test('the host can discover both sets of figures',()=>{
+  assert.deepEqual(figureKinds,['memory','pointers','light','majority','voice','price','dial','trigger'])
+})
+
+test('the equal-loss segment attains both bounds, including the face opposite the label',()=>{
+  assert.deepEqual(training(1),[1,0,0])
+  assert.equal(lossOf([0,.5,.5],0),Infinity)
+  for(let i=0;i<=100;i++){
+    const p=prediction(i/100,.1)
+    const [lo,hi]=pullBounds(lossOf(p,0),3)
+    const [a,b,c]=sectionOf(p)
+    for(const v of [a,b,c])assert.equal(v[0],p[0])
+    assert.ok(Math.abs(pull(a,0)-hi)<1e-14&&Math.abs(pull(c,0)-hi)<1e-14)
+    assert.ok(Math.abs(pull(b,0)-lo)<1e-14)
+    assert.ok(lo-1e-14<=pull(p,0)&&pull(p,0)<=hi+1e-14)
+  }
+  assert.deepEqual(pullBounds(0,3),[0,0])
+  assert.equal(pull([.1,.9,0],1),Math.hypot(.1,.9-1))
+})
+
+test('the overfit interval ends at equality or extends to the end of the axis',()=>{
+  assert.equal(settle(1),.5)
+  assert.equal(cost(1),.32)
+  assert.equal(crossing(12),null)
+  for(let i=1;i<=1200;i++){
+    const s=i/100,b=crossing(s)
+    if(b===null)assert.ok(viewPrice(s)>1)
+    else{
+      assert.ok(b>settle(s))
+      assert.ok(Math.abs(storedPrice(b)-viewPrice(s))<1e-14)
+    }
+  }
+})
+
+test('changes of clock preserve every height and bring the three zeros together',()=>{
+  assert.deepEqual(speeds,[2.5,1,.5])
+  assert.equal(advantage(0),.45)
+  assert.equal(advantage(1),-.55)
+  assert.equal(gap(0),0)
+  assert.equal(gap(1),1.3)
+  for(const k of speeds){
+    assert.ok(Math.abs(betaAfter(flipCount(k),k)-flipBeta)<1e-14)
+    for(const n of [1,2,5,10,20,50]){
+      assert.ok(Math.abs(dialPoint(betaAfter(n,k),k,0).x-Math.log(n)/Math.log(200))<1e-11)
+    }
+    assert.ok(Math.abs(advantage(flipBeta))<1e-14)
+    assert.equal(dialPoint(flipBeta,k,1).x,flipGap/1.3)
+    for(let i=1;i<200;i++){
+      const beta=i/200
+      const start=dialPoint(beta,k,0),end=dialPoint(beta,k,1)
+      assert.deepEqual(end,dialPoint(beta,1,1))
+      const during=dialPoint(beta,k,.4)
+      assert.equal(start.y,during.y)
+      assert.equal(during.y,end.y)
+      assert.ok(Math.abs(during.x-(.6*start.x+.4*end.x))<1e-14)
+    }
+  }
+})
+
+test('beyond the minimum the gap falls as unseen loss increases',()=>{
+  assert.equal(unseen(optimum),1.1)
+  assert.equal(gapOf(4),0)
+  for(let i=0;i<400;i++){
+    const a=i/100,b=(i+1)/100
+    assert.ok(gapOf(a)>gapOf(b))
+    assert.ok(a<optimum?unseen(a)>unseen(b):unseen(a)<unseen(b))
+  }
+})
