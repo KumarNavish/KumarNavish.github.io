@@ -8,7 +8,7 @@ import {works,byRoute,byId,ordered,papers,earlier,built,me} from '../modules/con
 import {description} from '../scripts/build.mjs';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const count=(s,x)=>s.split(x).length-1;
-const text=s=>s.replace(/<[^>]+>/g,'');
+const text=s=>{let p;do{p=s;s=s.replace(/<[^>]+>/g,'')}while(s!==p);return s};
 import {published} from './published.mjs';
 
 test('the page opens with the night sky as hero/README.md writes it, plus the role line, then the work',()=>{

@@ -62,7 +62,8 @@ function describe(title,description,hash,data){
  if(!ld){ld=Object.assign(document.createElement('script'),{type:'application/ld+json',id:'route-data'});document.head.append(ld);}
  ld.textContent=JSON.stringify(data);
 }
-const plain=html=>html.replace(/<[^>]+>/g,'');
+// Site copy only; repeated until nothing is left to strip.
+const plain=s=>{let p;do{p=s;s=s.replace(/<[^>]+>/g,'')}while(s!==p);return s};
 function article(w,hash){
  if(w.kind!=='paper')return null;
  const doi=w.links.find(([l])=>l==='DOI')?.[1];
