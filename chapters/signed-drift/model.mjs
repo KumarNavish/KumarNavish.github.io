@@ -8,3 +8,14 @@ export function drift(q,ridge=.25){
   const parts=weights.map((w,i)=>w*movements[i])
   return {weights,parts,shift:parts[0]+parts[1]}
 }
+
+// A rigid beam with sliding contacts, long enough to span both pins
+// throughout the drag. s is signed distance along the beam, in desk units.
+export const halfLength=1.38
+export function lever([left,right]){
+  const slope=right-left
+  const cos=1/Math.hypot(1,slope),sin=slope*cos
+  const point=(s,v=0,r=0)=>[.5+s*cos-r*sin,v,.5+s*sin+r*cos]
+  const contacts=[-.5/cos,.5/cos]
+  return {point,contacts}
+}
