@@ -71,7 +71,7 @@
 }
 .ns-drag button:active {cursor:grabbing}
 .ns-drag button:focus-visible {outline:1px dashed #fff1db; outline-offset:-5px}
-.ns-clean .ns-stage :is(header,h1,[data-beat],.ns-key) { visibility:hidden }
+.ns-clean .ns-stage :is(header,h1,[data-beat],.ns-key) { visibility:hidden!important }
 @media(max-aspect-ratio:1/1){
   #opening[data-hero]:has(> .ns-stage){--edge:6vw}
   .ns-stage { font-size:min(3.35vw,2.07svh) }
