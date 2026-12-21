@@ -1,7 +1,7 @@
+import * as ref from '../../tests/reference/silent-memory.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {residualBounds,gradientBound,softmax,unitGradient,train,boundary,feature,evaluate,
-  losses,optimum,compare,phi,parameters as P,fit,count,threshold} from './model.mjs'
+import {residualBounds,gradientBound,softmax,unitGradient,train,boundary,feature,evaluate} from './model.mjs'
 
 const close=(a,b,tol=2e-12)=>assert.ok(Math.abs(a-b)<tol,a+' differs from '+b)
 const derivative=(fn,x,h=1e-5)=>(fn(x+h)-fn(x-h))/(2*h)
@@ -55,48 +55,15 @@ test('every update, logit arrow, Jacobian bound and held-out boundary',()=>{
   assert.ok(b.at(-1).mem.points.every((p,i)=>p.pull>a.at(-1).mem.points[i].pull))
 })
 
-test('fresh optimum is stationary in both coordinates, including non-unit nuisance',()=>{
-  for(const params of [P,{...P,V:2.5,kappa:3,sigma:2}]){
-    for(const s of [0,.01,.3,1.4,4]){
-      const a=optimum(s,params)
-      const Q=(u,v)=>losses(u,v,params).memory+s*(params.gamma*u*u+v*v)
-      close(derivative(u=>Q(u,a.v),a.u),0,1e-9)
-      close(derivative(v=>Q(a.u,v),a.v),0,1e-9)
-      close(losses(a.u,[a.v,.5],params).probe,a.probe+.25)
-    }
+test('the desk uses the reference logit norm and arithmetic mean replay bound',()=>{
+  for(const mode of [true,false])for(const {W,mem} of train(mode)){
+    const rows=[W.slice(0,3),W.slice(3)],H=mem.points.map(feature),Y=H.map(()=>0)
+    close(mem.loss,ref.memoryLoss(rows,H,Y))
+    close(mem.magnitude,ref.frobenius(ref.memoryGradient(rows,H,Y)))
+    close(mem.bound,ref.replayBound(1,mem.loss))
+    mem.points.forEach((p,j)=>{
+      close(p.pull,ref.norm(ref.logitGradient(ref.logits(rows,H[j]),0)))
+      close(p.pull,ref.gradientBounds(p.loss,2).upper)
+    })
   }
-})
-
-test('sign, threshold and matched clocks from the original loss functions',()=>{
-  for(let i=5;i<=360;i++){
-    const s=i/100,{tau,betaStar,reachable}=threshold(s)
-    assert.ok(reachable)
-    close(compare(betaStar,s).delta,0)
-    for(const c of [.04,.16]){
-      const beta=fit(count(betaStar,c),c)
-      close(phi(beta),tau)
-      close(optimum(s).probe,losses(P.uStar,beta*Math.sqrt(P.V)).probe)
-    }
-    for(let j=0;j<=100;j++){
-      const b=j/100,a=compare(b,s)
-      close(a.delta,a.view.probe-a.baseline.probe)
-      close(a.baseline.gap,phi(b))
-      assert.equal(a.delta<0,phi(b)>tau)
-    }
-  }
-  assert.equal(count(1),Infinity)
-  assert.equal(threshold(0).reachable,false)
-  assert.equal(threshold(1,{...P,V:.001}).reachable,false)
-})
-
-test('on the displayed family, stronger views decrease the gap and probe loss turns once',()=>{
-  let previous=optimum(0),up=false
-  for(let i=1;i<=1000;i++){
-    const a=optimum(i/100)
-    assert.ok(a.gap<previous.gap)
-    if(up)assert.ok(a.probe>previous.probe)
-    up=a.probe>previous.probe
-    previous=a
-  }
-  assert.ok(up)
 })

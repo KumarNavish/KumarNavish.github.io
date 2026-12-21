@@ -1,126 +1,133 @@
 export * from './geometry.mjs'
 import {defs} from './geometry.mjs'
-let seq=0
-export function stage(host,markup){
-  const id='sk'+(++seq)
-  const root=document.createElement('article')
-  root.className='sk';root.innerHTML=markup;host.append(root)
+let sequence=0
+export const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
+export const term=(key,html)=>`<span tabindex="0" data-term="${key}">${html}</span>`
+export const live=name=>`<span data-live="${name}"></span>`
+export const toggle=label=>`<button type="button" role="switch" aria-checked="false"><i></i>${label}</button>`
+export const rangeInput=(label,min,max,value,step=1)=>`<input aria-label="${label}" type="range" min="${min}" max="${max}" value="${value}" step="${step}">`
+let sheet
+function styles(){
+  if(sheet)return sheet
+  const url=new URL('./kit.css',import.meta.url).href
+  const link=Array.from(document.styleSheets).find(s=>s.href===url)
+  if(link)return Promise.resolve()
+  sheet=new Promise((resolve,reject)=>{
+    const css=document.createElement('link')
+    css.rel='stylesheet';css.href=url
+    css.onload=resolve;css.onerror=()=>reject(Error('Chapter styles unavailable'))
+    document.head.append(css)
+  })
+  return sheet
+}
+
+// A chapter owns one viewport, one SVG and one interaction state.
+// Offscreen changes invalidate the drawing without scheduling a frame.
+export function stage(host,{slug,description,height=418,controls,formula,exact,after=''}){
+  const ready=styles(),id='sk-'+(++sequence)
+  const root=document.createElement('div')
+  root.className='sk sk-'+slug
+  root.innerHTML=`<svg class="sk-desk" viewBox="0 0 730 ${height}" role="img" aria-label="${description}"><g></g></svg>
+    <div class="sk-tools">${controls}</div>
+    <p class="sk-line" aria-live="polite" aria-atomic="true"></p>
+    <div class="sk-formula">${formula}</div>
+    ${after?'<p class="sk-after">'+after+'</p>':''}
+    <div class="sk-foot"><details><summary>The exact statement</summary>${exact.map(p=>'<p>'+p+'</p>').join('')}</details><span>Constructed example, computed live.</span></div>`
+  host.append(root)
   const one=q=>root.querySelector(q),all=q=>Array.from(root.querySelectorAll(q))
-  const controller=new AbortController()
-  const on=(el,t,fn)=>el.addEventListener(t,fn,{signal:controller.signal})
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)')
-  function focus(key,source){
-    const scope=source.closest('[data-figure]')||root
-    for(const g of scope.querySelectorAll('[data-part]')){
-      const names=g.dataset.part.split(' ')
-      g.classList.toggle('sk-lit',!!key&&names.includes(key))
-      g.classList.toggle('sk-faint',!!key&&!names.includes(key))
+  const svg=one('svg'),layer=svg.firstElementChild
+  const events=new AbortController(),reduce=matchMedia('(prefers-reduced-motion: reduce)')
+  const on=(el,name,fn)=>el.addEventListener(name,fn,{signal:events.signal})
+  const text=(el,value)=>{if(el.textContent!==value)el.textContent=value}
+  const write=(name,value)=>text(one('[data-live="'+name+'"]'),value)
+  const say=value=>text(one('.sk-line'),value)
+  function focus(key){
+    for(const el of all('[data-part]')){
+      el.classList.toggle('sk-faint',!!key&&!el.dataset.part.split(' ').includes(key))
     }
   }
-  // Keep the exact object within sight while the reader is down in the
-  // derivation. Reuse the current vector geometry and paint definitions.
-  const inset=document.createElement('aside')
-  inset.className='sk-detail'
-  inset.setAttribute('aria-hidden','true')
-  inset.hidden=true
-  root.append(inset)
-  function answer(t){
-    const scope=t.closest('[data-figure]')||root
-    const plot=scope.querySelector('.sk-plot:has(.sk-lit)')
-    inset.hidden=true
-    if(!plot)return
-    const box=plot.getBoundingClientRect()
-    if(box.top>=0&&box.bottom<=innerHeight)return
-    const caption=document.createElement('div')
-    caption.textContent=t.getAttribute('aria-label')
-    const echo=document.createElementNS('http://www.w3.org/2000/svg','svg')
-    echo.setAttribute('viewBox',plot.getAttribute('viewBox'))
-    echo.setAttribute('class','sk-plot')
-    echo.innerHTML=plot.querySelector('.sk-layer').innerHTML
-    inset.replaceChildren(caption,echo)
-    const anchor=t.getBoundingClientRect()
-    inset.hidden=false
-    inset.style.left=Math.max(8,Math.min(innerWidth-inset.offsetWidth-8,anchor.left))+'px'
-    inset.style.top=(anchor.top>innerHeight/2?anchor.top-inset.offsetHeight-14:anchor.bottom+14)+'px'
+  for(const el of all('[data-term]')){
+    for(const name of ['focus','pointerenter'])on(el,name,()=>focus(el.dataset.term))
+    for(const name of ['blur','pointerleave'])on(el,name,()=>focus(null))
+    on(el,'click',()=>el.focus({preventScroll:true}))
   }
-  function link(event){
-    const t=event.target.closest('[data-term]')
-    if(t){focus(t.dataset.term,t);answer(t)}
+  let visible=false,dirty=true,dead=false,paint,frame=0,finish
+  function render(){
+    if(!dirty||!visible||!paint||dead)return
+    if(!svg.querySelector('defs'))svg.insertAdjacentHTML('afterbegin',defs(id))
+    dirty=false
+    layer.innerHTML=paint()
+    const active=one('[data-term]:focus,[data-term]:hover')
+    if(active)focus(active.dataset.term)
   }
-  function clear(event){
-    const t=event.target.closest('[data-term]')
-    if(t&&!t.contains(event.relatedTarget)){focus(null,t);inset.hidden=true}
+  function redraw(){dirty=true;render()}
+  function stop(){cancelAnimationFrame(frame);frame=0;finish=null}
+  function settle(){const end=finish;stop();end?.(1)}
+  function transition(ms,apply){
+    stop()
+    if(!visible||reduce.matches)return apply(1)
+    finish=apply
+    const start=performance.now()
+    function tick(now){
+      if(!visible||dead)return
+      const t=clamp((now-start)/ms)
+      apply(t*t*(3-2*t))
+      if(t<1)frame=requestAnimationFrame(tick)
+      else stop()
+    }
+    frame=requestAnimationFrame(tick)
   }
-  on(root,'pointerover',link);on(root,'focusin',link);on(root,'pointerout',clear);on(root,'focusout',clear)
-  on(root,'click',e=>{const t=e.target.closest('[data-term]');if(t){t.focus();link(e)}})
-  function dismiss(){
-    if(root.querySelector('.sk-lit')){inset.hidden=true;focus(null,root)}
+  let intersecting=false
+  function visibility(){
+    visible=intersecting&&!document.hidden
+    if(!visible)settle()
+    else render()
   }
-  on(window,'resize',dismiss)
-  on(window,'scroll',()=>{if(!inset.hidden)dismiss()})
-  on(root,'keydown',e=>{if(e.key==='Escape')dismiss()})
-  function surface(selector,w,h){
-    const svg=one(selector),uid=id+'-'+svg.dataset.surface
-    svg.setAttribute('viewBox','0 0 '+w+' '+h)
-    svg.innerHTML=defs(uid)+'<g class="sk-layer"></g>'
-    const layer=svg.querySelector('.sk-layer')
-    // Static relief is expensive to rebuild as the pointer moves.
-    let moving=layer
-    return {id:uid,svg,background(html){
-      layer.innerHTML=html+'<g></g>'
-      moving=layer.lastElementChild
-    },set(html){
-      moving.innerHTML=html
-      const t=document.activeElement?.closest('[data-term]')
-      if(t&&root.contains(t))focus(t.dataset.term,t)
-    },point(e){
-      const world=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse())
-      return [world.x,world.y]
+  function check(){
+    const r=root.getBoundingClientRect()
+    intersecting=r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth
+    visibility()
+  }
+  const observer=new IntersectionObserver(entries=>{
+    intersecting=entries.at(-1).isIntersecting
+    visibility()
+  })
+  observer.observe(root)
+  on(document,'visibilitychange',visibility)
+  on(reduce,'change',()=>{if(reduce.matches)settle()})
+  function drag(begin,move){
+    const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse())
+    let pointer=null,anchor
+    on(svg,'pointerdown',e=>{
+      if(e.button!==0||pointer!==null)return
+      const p=point(e)
+      anchor=begin(p.x,p.y)
+      if(anchor==null)return
+      stop();pointer=e.pointerId;svg.setPointerCapture(pointer)
+      svg.classList.add('sk-hold')
+      move(p.x,p.y,anchor)
+    })
+    on(svg,'pointermove',e=>{
+      if(pointer!==e.pointerId)return
+      const p=point(e);move(p.x,p.y,anchor)
+    })
+    on(svg,'lostpointercapture',()=>{pointer=null;svg.classList.remove('sk-hold')})
+  }
+  function connect(input,change){
+    on(input,'input',()=>{stop();change(+input.value)})
+    return (value,label)=>{
+      input.value=value
+      input.setAttribute('aria-valuetext',label)
+      input.style.setProperty('--at',100*(value-input.min)/(input.max-input.min)+'%')
+    }
+  }
+  function start(draw){
+    paint=draw
+    if(one('.sk-after'))one('.sk-after').hidden=!!one('[role=switch]')
+    check()
+    return {ready,dispose(){
+      dead=true;stop();observer.disconnect();events.abort();root.remove()
     }}
   }
-  function drag(obj,down,move){
-    const el=obj.svg
-    let pointer=null
-    on(el,'pointerdown',e=>{
-      if(e.button!==0||!down(...obj.point(e),e))return
-      pointer=e.pointerId;el.setPointerCapture(pointer);el.classList.add('sk-grabbing')
-      move(...obj.point(e),e)
-    })
-    on(el,'pointermove',e=>{if(pointer===e.pointerId)move(...obj.point(e),e)})
-    on(el,'lostpointercapture',()=>{pointer=null;el.classList.remove('sk-grabbing')})
-  }
-  // Still frames come from the identical renderer. There is no autoplay,
-  // momentum or interpolation when the reader requests reduced motion.
-  let raf=0
-  function transition(duration,draw){
-    cancelAnimationFrame(raf)
-    if(reduce.matches)return draw(1)
-    const start=performance.now()
-    const tick=t=>{
-      const u=reduce.matches?1:Math.min(1,Math.max(0,(t-start)/duration))
-      draw(u*u*(3-2*u))
-      if(u<1)raf=requestAnimationFrame(tick)
-    }
-    raf=requestAnimationFrame(tick)
-  }
-  function setRange(input,value,formatted){
-    input.value=value
-    input.style.setProperty('--sk-position',100*(value-input.min)/(input.max-input.min)+'%')
-    input.setAttribute('aria-valuetext',formatted)
-    input.closest('label').querySelector('output').textContent=formatted
-  }
-  return {id,one,all,on,surface,drag,transition,root,setRange,
-    stop(){cancelAnimationFrame(raf)},
-    dispose(){cancelAnimationFrame(raf);controller.abort();root.remove()}}
+  return {start,root,svg,one,all,id,connect,drag,redraw,on,write,say,transition}
 }
-export const plot=(name,label,extra='')=>`<svg class="sk-plot" data-surface="${name}" role="img" aria-label="${label}" ${extra}></svg>`
-export const term=(key,content,description)=>`<mrow data-term="${key}" tabindex="0" aria-label="${description}">${content}</mrow>`
-export const math=(content,alt='')=>`<math xmlns="http://www.w3.org/1998/Math/MathML" ${alt?'aria-label="'+alt+'"':''}>${content}</math>`
-export const equation=(content,alt)=>`<div class="sk-equation">${math(content,alt)}</div>`
-export const i=s=>'<mi>'+s+'</mi>',n=s=>'<mn>'+s+'</mn>',op=s=>'<mo>'+s+'</mo>',row=s=>'<mrow>'+s+'</mrow>'
-export const sub=(a,b)=>'<msub>'+a+'<mtext>'+b+'</mtext></msub>'
-export const pow=(a,b)=>'<msup>'+row(a)+row(b)+'</msup>'
-export const frac=(a,b)=>'<mfrac>'+row(a)+row(b)+'</mfrac>'
-export const sqrt=x=>'<msqrt>'+x+'</msqrt>'
-export const sq=x=>pow(x,n(2))
-export const input=(key,title,attrs)=>`<label class="sk-range"><span>${title}</span><input data-input="${key}" type="range" ${attrs}><output data-value="${key}"></output></label>`

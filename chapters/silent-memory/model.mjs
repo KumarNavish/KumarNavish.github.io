@@ -1,6 +1,5 @@
 // All coordinates and initial conditions below are for a constructed example.
 // No random state, data dependencies or drawing code.
-const square=x=>x*x
 const norm=x=>Math.hypot(...x)
 const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0)
 export function softmax(logits){
@@ -31,8 +30,9 @@ export function feature(p){return [p.x1/scale,p.x2/scale,1/scale]}
 export function evaluate(W,point){
   const x=feature(point),y=point.y
   const logits=[dot(x,W.slice(0,3)),dot(x,W.slice(3))]
-  const p=softmax(logits), r=p.map((v,i)=>v-Number(i===y))
-  const loss=Math.log1p(Math.exp(logits[1-y]-logits[y]))
+  const p=softmax(logits), r=p.map((v,i)=>i===y?-p[1-y]:v)
+  const d=logits[1-y]-logits[y]
+  const loss=Math.max(d,0)+Math.log1p(Math.exp(-Math.abs(d)))
   return {...point,p,loss,residual:r,pull:norm(r),gradient:r.flatMap(v=>x.map(u=>u*v))}
 }
 export function batch(W,data){
@@ -44,6 +44,8 @@ export function batch(W,data){
 }
 export function boundary(W,x2){return -((W[4]-W[1])*x2+W[5]-W[2])/(W[3]-W[0])}
 export const steps=160
+// Initial rows ±(−.44,0,.18). Full-batch steps of size 1.3, with incoming
+// weight .29 + .43 t/160. Held-out points never enter either gradient.
 export function train(view=false){
   let W=[-.44,0,.18,.44,0,-.18]
   const frames=[]
@@ -55,36 +57,4 @@ export function train(view=false){
     W=W.map((w,j)=>w-1.3*((1-share)*mem.gradient[j]+share*incoming.gradient[j]))
   }
   return frames
-}
-
-// Quadratic example. v is a vector, plotted on the unit direction of vhat.
-export const parameters=Object.freeze({R:.12,sigma:1,kappa:1,lambda:.55,gamma:.8,uStar:1.25,V:1})
-export function losses(u,v,P=parameters){
-  const du=square(u-P.uStar)
-  const z=Array.isArray(v)?v:[v]
-  const probe=P.R+P.sigma*du+dot(z,z)
-  const memory=P.kappa*du+P.lambda*z.reduce((sum,t,i)=>sum+square(t-(i===0?Math.sqrt(P.V):0)),0)
-  return {probe,memory,gap:probe-memory}
-}
-export function phi(beta,P=parameters){
-  return P.R+(square(beta)-P.lambda*square(1-beta))*P.V
-}
-export function optimum(s,P=parameters){
-  if(s<0)throw RangeError('Negative view strength')
-  const u=P.kappa*P.uStar/(P.kappa+P.gamma*s)
-  const gammaS=P.lambda/(P.lambda+s),v=gammaS*Math.sqrt(P.V)
-  const cost=P.sigma*square(u-P.uStar)
-  return {u,v,cost,gammaS,...losses(u,v,P)}
-}
-export const fit=(rho,c=1)=>-Math.expm1(-c*rho)
-export const count=(beta,c=1)=>beta>=1?Infinity:-Math.log1p(-beta)/c
-export function threshold(s,P=parameters){
-  const {gammaS,cost}=optimum(s,P)
-  const betaStar=Math.sqrt(square(gammaS)+cost/P.V)
-  return {betaStar,tau:phi(betaStar,P),reachable:betaStar<1}
-}
-export function compare(beta,s,P=parameters){
-  const view=optimum(s,P),baseline=losses(P.uStar,beta*Math.sqrt(P.V),P)
-  const saved=(square(beta)-square(view.gammaS))*P.V
-  return {beta,s,view,baseline,saved,delta:view.cost-saved,...threshold(s,P)}
 }

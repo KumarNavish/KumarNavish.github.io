@@ -1,70 +1,44 @@
-import {stage} from '../kit/kit.mjs'
-import {train,compare,count} from './model.mjs'
-import {story} from './text.mjs'
-import {features,gradientPlot,pulls,bowls,relief,hitBead,betaAt,changePlot,clocks,number,signed,speeds} from './figures.mjs'
+import {stage,term,live,rangeInput,toggle,clamp} from '../kit/kit.mjs'
+import {train,steps} from './model.mjs'
+import {features} from './figures.mjs'
 
 export function mountChapter(section){
-  const kit=stage(section,story())
-  const {one,on,surface}=kit
-  const plane=surface('[data-surface=features]',730,418)
-  const panel=surface('[data-surface=gradient]',396,199)
-  const pins=surface('[data-surface=pins]',396,25)
-  const reliefStage=surface('[data-surface=bowls]',730,413)
-  const sign=surface('[data-surface=sign]',396,225)
-  const times=surface('[data-surface=counts]',396,62)
-  reliefStage.background(bowls())
-  const control=k=>one('[data-input="'+k+'"]')
-  const write=(key,value)=>{one('[data-value="'+key+'"]').textContent=value}
-  const knob=(key,val,formatted)=>kit.setRange(control(key),val,formatted)
-  const trials=[train(),train(true)]
-  let step=0,fresh=false,beta=.78,s=.8,matched=false
-  const toggle=one('[data-view-toggle]')
-  function updateTraining(){
-    const frames=trials[Number(fresh)],f=frames[step]
-    knob('step',step,String(step))
-    toggle.setAttribute('aria-checked',String(fresh))
-    features(plane,f);gradientPlot(panel,frames,f);pulls(pins,f)
-    write('magnitude',number(f.mem.magnitude));write('bound',number(f.mem.bound))
-    write('probe',number(f.probe.loss));write('newLoss',number(f.incoming.loss))
-    const crossed=f.probe.points.filter(p=>p.p[0]<p.p[1]).length
-    one('[data-surface=pins]').setAttribute('aria-label','Residual lengths from front to back, '+f.mem.points.map(p=>number(p.pull)).join(', '))
-    const prefix=crossed+' of '+f.probe.points.length+' unseen points lost.'
-    const alt=trials[0][step]
-    one('[data-outcome]').textContent=prefix+(fresh?
-      '  Probe '+signed(f.probe.loss-alt.probe.loss)+', new class '+signed(f.incoming.loss-alt.incoming.loss):
-      '  Stored loss '+number(f.mem.loss)+'.')
-  }
-  on(control('step'),'input',e=>{step=+e.target.value;updateTraining()})
-  on(toggle,'click',()=>{fresh=!fresh;updateTraining()})
-  function updateLaw(){
-    if(matched)beta=compare(beta,s).betaStar
-    const a=compare(beta,s)
-    knob('fit',beta,number(beta));knob('strength',s,s.toFixed(2))
-    relief(reliefStage,a,matched);changePlot(sign,a);clocks(times,a)
-    write('phi',number(a.baseline.gap));write('delta',signed(a.delta))
-    write('cost',number(a.view.cost));write('saved',signed(a.saved))
-    write('tau','τ = '+number(a.tau))
-    const [slow,fast]=speeds.map(c=>count(a.betaStar,c).toFixed(1))
-    one('[data-surface=counts]').setAttribute('aria-label',speeds.map(c=>'Speed '+c+', replay count '+count(beta,c).toFixed(1)).join('. '))
-    one('[data-verdict]').textContent=matched?'Same gap. Four times the replay.':
-      Math.abs(a.delta)<.0005?'The two views break even.':a.delta<0?'The fresh view wins.':'The stored view wins.'
-    one('[data-summary]').textContent=matched?
-      'Both break even at Φ = '+number(a.tau)+'. Change the strength to move both crossings together.':
-      'Break-even at Φ = '+number(a.tau)+' takes '+slow+' replays at the slower speed and '+fast+' at the faster one.'
-    one('.sk-match-button').textContent=matched?'Return to the selected fit':'Match both speeds at the threshold'
-    one('.sk-match-button').setAttribute('aria-pressed',String(matched))
-  }
-  let previous=beta
-  const chooseFit=x=>{kit.stop();matched=false;beta=x;updateLaw()}
-  on(control('fit'),'input',e=>chooseFit(+e.target.value))
-  on(control('strength'),'input',e=>{kit.stop();s=+e.target.value;updateLaw()})
-  kit.drag(reliefStage,(x,y)=>hitBead(x,y,beta),x=>chooseFit(betaAt(x)))
-  on(one('.sk-match-button'),'click',()=>{
-    if(matched){chooseFit(previous);return}
-    previous=beta
-    const target=compare(beta,s).betaStar
-    kit.transition(360,u=>{beta=previous+u*(target-previous);matched=u===1;updateLaw()})
+  const ui=stage(section,{
+    slug:'silent-memory',
+    description:'Drag right to train. Hollow marks are unseen members of the old class. Hatching grows with their loss.',
+    controls:'<label>Training'+rangeInput('Training',0,steps,0)+'</label>'+toggle('Fresh view'),
+    formula:term('pull','pull')+' ≤ √2 × (1 − <span>e<sup>−'+term('loss','<small>loss</small>'+live('loss'))+'</sup>)</span>',
+    after:'A fresh view is not free. It pays only once the memory is fitted past a threshold.',
+    exact:[
+      'For cross-entropy ℓ with C classes, √(C/(C−1))(1−e<sup>−ℓ</sup>) ≤ ‖p−eᵧ‖₂ ≤ √2(1−e<sup>−ℓ</sup>). The arrows give these logit norms. Both bounds coincide here (C = 2). The live loss belongs to the front pin.',
+      'For arithmetic mean stored loss L and logit-to-parameter operator norms ≤ J<sub>max</sub>, the mean gradient obeys ‖g‖ ≤ √2 J<sub>max</sub>(1−e<sup>−L</sup>) by the triangle inequality, the bound above and Jensen’s inequality for exp.',
+      'For a bias-free linear head with feature norms ≤ R and memory separated at margin γ by a unit-Frobenius W*, every g ≠ 0 satisfies ⟨−g/‖g‖, W*⟩ ≥ γ/(√2 R).',
+      'In the quadratic model with shrinkage γ<sub>s</sub> = λ/(λ+s) and view cost C ≥ 0, a fresh view lowers held-out loss iff the stored state’s held-out minus stored loss exceeds τ(C). On a common fit path, the crossing count scales as 1/c with fit speed c. The gap threshold stays fixed.'
+    ]
   })
-  updateTraining();updateLaw()
-  return {dispose:kit.dispose}
+  let step=0,fresh=false
+  const trials=[]
+  const sync=ui.connect(ui.one('input'),v=>{step=v;ui.redraw()})
+  const button=ui.one('button')
+  ui.on(button,'click',()=>{
+    fresh=!fresh
+    button.setAttribute('aria-checked',String(fresh))
+    ui.one('.sk-after').hidden=!fresh
+    ui.redraw()
+  })
+  ui.drag(x=>({x,step}),(x,y,a)=>{
+    step=Math.round(clamp(a.step+(x-a.x)*steps/440,0,steps));ui.redraw()
+  })
+  return ui.start(()=>{
+    const run=trials[+fresh]??=train(fresh)
+    const f=run[step],lost=f.probe.points.filter(p=>p.p[0]<.5).length
+    sync(step,'Step '+step+' of '+steps+', '+lost+' of 11 forgotten')
+    ui.write('loss',f.mem.points[0].loss.toFixed(3))
+    ui.say(fresh?'Seen fresh, the same four pull again.':
+      !step?'Four stored examples pull the boundary back.':
+      !lost?'The better the fit, the weaker the pull.':
+      step<70?'As the pull fades, similar examples are lost.':
+      'Once fitted, the four barely pull at all.')
+    return features(ui.id,f,lost)
+  })
 }
