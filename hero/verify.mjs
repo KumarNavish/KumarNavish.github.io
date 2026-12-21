@@ -121,3 +121,39 @@ test('companions come from the former stroke, which is sampled again only at tho
     assert.equal(targets[4].y,doubles[1].y+shift)
   }
 })
+
+import {weights,restShare,charted,kept,tailSize,mass} from './figure-models.mjs'
+
+test('a prediction stays affine on either side of both stars',()=>{
+  for(const [q,pair] of [[-1,[2,-1]],[0,[1,0]],[.5,[.5,.5]],[1,[0,1]],[2,[-1,2]]]){
+    const [u,v]=weights(q)
+    assert.deepEqual([u,v],pair)
+    assert.equal(u+v,1)
+    assert.equal((4*u+7*v)-(3*u+7*v),1-q)
+  }
+})
+
+test('the same stored light opens onto both orders of the two extreme tails',()=>{
+  for(const [p,d,m,packed] of [[kept,tailSize,mass,Array(6).fill(.05)],[[.5,.15],8,.35,[.15,.15,.05]]]){
+    for(const a of [.5,.99,1,1.01,2,3]){
+      const bounds=restShare(a,p,d,m)
+      function direct(tail){
+        const total=[...p,...tail].reduce((s,x)=>s+x**a,0)
+        return tail.reduce((s,x)=>s+x**a/total,0)
+      }
+      assert.ok(Math.abs(bounds.even-direct(Array(d).fill(m/d)))<1e-12)
+      assert.ok(Math.abs(bounds.packed-direct(packed))<1e-12)
+      assert.equal(bounds.lower,a<1?bounds.packed:bounds.even)
+      assert.equal(bounds.upper,a<1?bounds.even:bounds.packed)
+      if(a===1)assert.equal(bounds.lower,m)
+    }
+  }
+  assert.throws(()=>restShare(2,[.6,.1],2,.3),RangeError)
+})
+
+test('both ends of the chart are attainable without a duplicate sighting',()=>{
+  assert.equal(charted([[0,1,2,3,4,5],[0,1,2,3,6,7],[0,1,2,3,8,9]]),4)
+  assert.equal(charted([[0,1,2,3,4,5],[0,1,2,6,7,8],[3,4,5,6,7,8]]),9)
+  assert.throws(()=>charted(Array(3).fill([0,1,2,3,4,4])),RangeError)
+  assert.throws(()=>charted(Array(3).fill([0,1,2,3,4,10])),RangeError)
+})
