@@ -5,7 +5,10 @@ const common=`
 precision highp float;
 precision highp int;
 uniform vec4 lens, pose, sheet;
-uniform vec4 stage;
+uniform vec4 stage, grading;
+#define closing grading.x
+#define wide grading.y
+#define gesture grading.z
 uniform vec3 baseTone, pinTone, inkTone;
 #define size lens.xy
 #define ratio lens.z
@@ -49,7 +52,9 @@ void main(){
   float mask=1.-smoothstep(.18,.53,length((uv-vec2(.5,1.-centerY/size.y))*vec2(.82,1.43)));
   float rule=(1.-smoothstep(0.,1.1,min(g.x,g.y)))*.128+(1.-smoothstep(0.,1.3,min(g5.x,g5.y)))*.094;
   ivory-=paper*mask*rule*vec3(1.,.68,.28);
-  color=vec4(ivory,1.);
+  vec2 edge=min(uv,1.-uv);
+  float maskEdge=smoothstep(.018,.23,edge.x)*smoothstep(.018,.23,edge.y);
+  color=vec4(mix(baseTone,ivory,maskEdge*(1.-closing)),1.);
 }`
 const resolve=`
 in vec2 uv;
@@ -58,7 +63,8 @@ out vec4 color;
 void main(){
   float blur=dof*ratio*min(7.,pow(abs(1.-uv.y-centerY/size.y+.015)*6.,2.15));
   vec3 rgb=textureLod(tex,uv,max(0.,log2(max(blur,1.)))).rgb;
-  color=vec4(rgb,1.);
+  vec2 edge=min(uv,1.-uv);
+  color=vec4(mix(baseTone,rgb,smoothstep(.016,.095,min(edge.x,edge.y))),1.);
 }`
 const yarnV=`
 layout(location=0) in vec4 path;
@@ -96,7 +102,7 @@ uniform int mode;
 out vec4 color;
 void main(){
   float u=fiber.x, t=fiber.y, a=fiber.z;
-  if(mode==0) {color=vec4(.22,.088,.043,a*exp(-5.*u*u)*(.405-.38*paper));return;}
+  if(mode==0) {color=vec4(.22,.088,.043,a*exp(-5.*u*u)*(.405-.38*paper)*(1.-.54*wide)*(1.-closing));return;}
   if(mode!=1){color=vec4(.127,.161,.30,a);return;}
   float w=u*1.12;
   float aa=max(fwidth(w)*.66,.008);
@@ -125,11 +131,13 @@ out vec2 uv;
 void main(){
   vec2 q=quad(gl_VertexID%6);
   float red=pin.z, lift=pin.w;
-  float r=mix(3.24,6.35,red)*(1.+mobile*.13);
-  float height=(13.+3.1*sin(seed*324.)+red*4.)*(1.-paper*.92);
-  vec3 base=vec3(pin.xy,0.),head=base+vec3(vec2(sin(seed*33.),cos(seed*67.))*height*.115,height);
+  float cue=seed<0.?gesture:0.;
+  float r=mix(mix(2.44,1.64,wide),6.5+1.4*cue,red)*(1.+mobile*.13);
+  float height=mix((11.+2.4*sin(abs(seed)*324.))*(1.-.54*wide),15.,red)*(1.-paper*.95);
+  vec3 base=vec3(pin.xy,0.),head=base+vec3(vec2(sin(abs(seed)*33.),cos(abs(seed)*67.))*height*.115,height);
   vec3 dz=vec3(1.,-2.,55.)*lift;
-  float fade=(1.-lift)*(1.-paper*.48*(1.-red));
+  float fade=(1.-lift)*(1.-smoothstep(.06,.89,closing))*(1.-(1.-red)*(.36*wide+.62*paper));
+  if(mode<2)fade*=1.-wide*(.86-.38*red);
   float f=.5+.5*q.y;
   vec3 v;
   if(mode==0){
@@ -139,10 +147,10 @@ void main(){
     v=eye(base+vec3(vec2(.8,1.09)*height*f+normalize(vec2(-1.09,.8))*q.x*3.2,0.));
   }else if(mode==2){
     v=mix(eye(base+dz),eye(head+dz),f);
-    v.xy+=normalize(vec2((eye(head)-eye(base)).y+.001,-(eye(head)-eye(base)).x))*q.x*.76;
+    v.xy+=normalize(vec2((eye(head)-eye(base)).y+.001,-(eye(head)-eye(base)).x))*q.x*mix(.5,.34,wide);
   }else{
     v=eye(head+dz);
-    v.xy+=q*r*1.09;
+    v.y-=cue*(mobile>.5?18.:12.);v.xy+=q*r*1.09;
     v.z+=r;
   }
   uv=q; data=vec4(red,fade,seed,r); gl_Position=proj(v);
@@ -163,9 +171,9 @@ void main(){
   vec2 q=uv*1.09;
   float r=length(q),aa=max(.008,fwidth(r)*.68);
   float z=sqrt(max(0.,1.-r*r));
-  vec3 glass=mix(vec3(.112,.101,.16),vec3(.98,.874,.634),.49+.31*q.y+.18*q.x);
-  glass+=vec3(.37,.375,.33)*smoothstep(.12,.6,q.y)*z;
-  glass=mix(glass,vec3(.075,.081,.14),smoothstep(.55,.94,r)*.92);
+  vec3 glass=mix(vec3(.075,.088,.299),vec3(.58,.804,1.),.49+.31*q.y+.18*q.x);
+  glass+=vec3(.29,.39,.6)*smoothstep(.12,.6,q.y)*z;
+  glass=mix(glass,vec3(.038,.079,.255),smoothstep(.55,.94,r)*.92);
   vec3 dye=mix(vec3(.47,.029,.009),vec3(1.,.257,.049),clamp(.79+q.y*.52+q.x*.3,0.,1.));
   dye=mix(dye,vec3(.45,.034,.006),smoothstep(.67,1.,r)*.72);
   vec3 c=mix(glass,dye,red);
@@ -173,7 +181,7 @@ void main(){
   vec2 d=q-vec2(-.31,-.4);
   c+=vec3(1.,.97,.83)*(.89*exp(-dot(d,d)*24.)+.26*exp(-dot(d,d)*4.5));
   c+=.66*exp(-170.*dot(q+vec2(.02,.53),q+vec2(.02,.53)));
-  c=mix(c,mix(vec3(.106,.124,.255),pinTone+vec3(.032,-.076,-.105),red),.91*paper);
+  c=mix(c,mix(vec3(.106,.124,.255),pinTone,red),.91*paper);
   color=vec4(c,a*(1.-smoothstep(1.-aa,1.+aa,r)));
 }`
 export function studio(canvas,gl,palette){
@@ -196,7 +204,7 @@ export function studio(canvas,gl,palette){
     gl.linkProgram(p)
     if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p))
     programs.push(p)
-    return Object.fromEntries(['lens','pose','sheet','stage','mode','opacity','baseTone','pinTone','inkTone'].map(k=>[k,gl.getUniformLocation(p,k)]).concat([['p',p]]))
+    return Object.fromEntries(['lens','pose','sheet','stage','mode','opacity','baseTone','pinTone','inkTone','grading'].map(k=>[k,gl.getUniformLocation(p,k)]).concat([['p',p]]))
   }
   const planeP=program(plane,stock),post=program(plane,resolve),rope=program(yarnV,yarnF),glass=program(pinV,pinF)
   let stockTex=gl.createTexture(),target=gl.createTexture(),fb=gl.createFramebuffer()
@@ -232,6 +240,7 @@ export function studio(canvas,gl,palette){
     function use(p){
       gl.useProgram(p.p)
       gl.uniform3fv(p.baseTone,base);gl.uniform3fv(p.pinTone,pin);gl.uniform3fv(p.inkTone,ink)
+      gl.uniform4f(p.grading,f.finish,f.distance,f.invite,0)
       gl.uniform4f(p.lens,w,h,r,cy);gl.uniform4f(p.pose,c,d,cp,sp)
       gl.uniform4f(p.sheet,x,y,s,D);gl.uniform4f(p.stage,paper,radius,focus,phone?1:0)
     }
@@ -278,12 +287,12 @@ export function studio(canvas,gl,palette){
     if(s>1.55)for(let m=4;m<10;m++)sweep(m,Math.min(1,(s-1.55)*1.25),f.pts.length)
     use(glass)
     let n=0
-    for(let {p,red,up} of f.pins){
-      beads[n++]=p.x;beads[n++]=p.y;beads[n++]=red>=0?1:0;beads[n++]=up;beads[n++]=p.t
+    for(let {p,red,up,warmth} of f.pins){
+      beads[n++]=p.x;beads[n++]=p.y;beads[n++]=warmth;beads[n++]=up;beads[n++]=red===1?-p.t:p.t
     }
     gl.bufferData(gl.ARRAY_BUFFER,beads.subarray(0,n),gl.STREAM_DRAW)
     attribute(0,4,5,0,1);attribute(1,1,5,4,1)
-    for(let i=paper===1?3:0;i<4;i++){
+    for(let i=paper===1?3:0;i<4&&f.finish<.89;i++){
       gl.uniform1i(glass.mode,i)
       gl.drawArraysInstanced(gl.TRIANGLES,0,6,n/5)
     }

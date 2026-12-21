@@ -65,3 +65,10 @@ export function relax(active, releases, time, tau=1, beta=625) {
   }
   return solve(active.concat(free).sort((a,b)=>a.t-b.t),tau,beta)
 }
+
+// Exact critical damping in the stroke's material coordinate. Pixel positions
+// are never filtered independently, so the pin stays on the handwritten trace.
+export function damped(position,velocity,goal,seconds,omega=33){
+  const d=position-goal,b=velocity+omega*d,a=Math.exp(-omega*seconds)
+  return {position:goal+(d+b*seconds)*a,velocity:(velocity-b*omega*seconds)*a}
+}
