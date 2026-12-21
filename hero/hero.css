@@ -195,7 +195,12 @@ figure[data-figure] figcaption {
 }
 .ni-live figcaption {display:grid;gap:.27em}
 .ni-live output {color:var(--type);font:inherit;font-variant-numeric:tabular-nums;line-height:1.45}
-.ni-live output strong {font-weight:400;color:color-mix(in srgb,var(--pin,#e0452b) 73%,var(--type));text-decoration:underline;text-underline-offset:.18em}
+.ni-live output strong {color:inherit;font-weight:700;font-synthesis:weight}
+/* Size the caption to its longest sentence at the actual width and font size. */
+.ni-live[data-figure=pointers] figcaption {align-content:start}
+.ni-live[data-figure=pointers] figcaption>span,
+.ni-live[data-figure=pointers] figcaption::before {grid-area:1/1}
+.ni-live[data-figure=pointers] figcaption::before {content:attr(data-reserve);visibility:hidden}
 .ni-live {container:instrument / inline-size}
 @container instrument (min-width:800px){
   .ni-live figcaption {grid-template-columns:1fr auto;column-gap:1.25rem}
