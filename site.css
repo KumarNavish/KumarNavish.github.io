@@ -3,7 +3,7 @@
 @font-face{font-family:Fraunces;src:url(./assets/Fraunces_400Regular_Italic.woff) format('woff');font-weight:400;font-style:italic;font-display:swap}
 @font-face{font-family:'DM Sans';src:url(./assets/DMSans_400Regular.woff) format('woff');font-weight:400;font-style:normal;font-display:swap}
 :root{
- --paper:#f3eee4;--ink:#17182c;--ink-2:color-mix(in srgb,var(--ink) 66%,var(--paper));--rule:color-mix(in srgb,var(--ink) 15%,transparent);--wash:color-mix(in srgb,var(--ink) 5%,transparent);
+ --paper:#f3eee4;--ink:#17182c;--ink-2:color-mix(in srgb,var(--blue) 85%,var(--ink));--rule:color-mix(in srgb,var(--ink) 15%,transparent);--wash:color-mix(in srgb,var(--ink) 5%,transparent);
  --pin:#e0452b; /* reserved for the film's kept pins */
  --display-font:Fraunces,'Iowan Old Style',Georgia,serif;--text-font:'DM Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;
  --small:14px;--body:17px;--title:clamp(23px,2.35vw,31px);--display:clamp(34px,4.7vw,66px);
