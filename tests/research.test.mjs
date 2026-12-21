@@ -6,7 +6,8 @@ import {ids} from '../modules/fieldnotes.mjs';
 import {byId} from '../modules/content.mjs';
 
 
-import {examples,predict,masthead,about,beats,project,projectPage} from '../modules/fieldnotes.mjs';
+import {examples,predict,masthead,about,beats,statement,opening,research,project,projectPage} from '../modules/fieldnotes.mjs';
+import {chapters,chapter,embargo} from '../modules/chapters.mjs';
 const page=id=>projectPage(project(id));
 test('an updated rule can keep every stored prediction and lose every unseen one',()=>{
   assert.deepEqual(examples.map(item=>predict(item,false)),['Circle','Square','Circle','Square']);
@@ -22,22 +23,32 @@ test('an updated rule can keep every stored prediction and lose every unseen one
   assert.match(chart,/aria-pressed="true">After update/);
   assert.match(chart,/Illustrative predictions/);
 });
-test('the page opens with the film’s six sentences, then research, papers and contact',()=>{
+test('the page opens with the night sky exactly as hero/README.md writes it, then research, papers and contact',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
- assert.ok(html.includes(masthead()));
+ const readme=readFileSync(new URL('../hero/README.md',import.meta.url),'utf8');
+ // The contract's markup, compared tag by tag and word by word, whitespace aside.
+ const squash=s=>s.replace(/>\s+</g,'><').replace(/\s+/g,' ').trim();
+ const contract=/```html\n([\s\S]+?)```/.exec(readme)[1];
+ assert.equal(squash(opening()),squash(contract));
+ assert.ok(html.includes(opening()));
  assert.ok(html.includes(home()));
  assert.ok(html.includes(about()));
- assert.doesNotMatch(html,/alpine|meadow|trails|hiker|trailhead|agent story|overture|Try the experiment|Play story|safepin|promopilot|cl-plo/i);
- const opening=html.split('<section id="opening" data-hero')[1].split('</section>')[0];
- assert.deepEqual([...opening.matchAll(/<p data-beat>([^<]+)<\/p>/g)].map(m=>m[1]),beats);
- assert.equal(beats.length,6);
- assert.equal(beats[1],'Then it learned another, keeping just three examples of the first.');
- assert.equal(beats[4],'Which three would you keep?');
- assert.equal(beats[5],'I study how machines learn something new without losing what they already know.');
- assert.match(html,/<link rel="stylesheet" href="\.\/hero\/hero\.css">/);
+ assert.deepEqual([...opening().matchAll(/<p data-beat>([^<]+)<\/p>/g)].map(m=>m[1]),beats);
+ assert.equal(beats.length,7);
+ assert.equal(beats.at(-1),'Which three would you keep?');
+ assert.match(html,new RegExp(`<h1 id="opening-title">${statement}</h1>`));
+ // One name and one navigation on the home page: the masthead belongs to the other routes.
+ assert.ok(!html.includes(masthead()));
+ assert.equal(html.split('<nav').length,2);
  assert.equal(html.split('<h1').length,2);
+ assert.match(html,/<link rel="stylesheet" href="\.\/site\.css\?v=12"><link rel="stylesheet" href="\.\/hero\/hero\.css"><\/head>/);
+ assert.doesNotMatch(html,/alpine|meadow|trails|hiker|trailhead|agent story|overture|Try the experiment|Play story|safepin|promopilot|cl-plo/i);
+ assert.doesNotMatch(html,/chapters\/|kit\.css|pulp|studio|data-chapter|modulepreload|worlds\.css|narrative\.css/);
+ assert.match(html,new RegExp(`<meta name="description" content="Navish Kumar studies how machines learn something new without losing what they already know\.`));
  assert.ok(html.indexOf('id="opening"')<html.indexOf('id="research"'));
- assert.ok(html.indexOf('id="research"')<html.indexOf('id="papers"'));
+ assert.ok(html.indexOf('id="research"')<html.indexOf('id="earlier"'));
+ assert.ok(html.indexOf('id="earlier"')<html.indexOf('id="papers"'));
+ assert.ok(html.indexOf('id="papers"')<html.indexOf('id="about"'));
  assert.equal(html.split('class="more"').length,6);
  assert.equal(html.split('>explained</a>').length,6);
  assert.ok(html.indexOf('Square-Root Natural-Gradient')<html.indexOf('Normalized Laplacians'));
@@ -46,6 +57,27 @@ test('the page opens with the film’s six sentences, then research, papers and 
  assert.match(html,/>Interactive archive /);
  for(const link of ['mailto:navish.kumar@unibas.ch','https://github.com/KumarNavish','scholar.google.com','dmi.unibas.ch'])assert.ok(html.includes(link),link);
  for(const old of ['class="desk"','data-note=','<select','class="switch"','<figure'])assert.ok(!html.includes(old),old);
+});
+test('the four current questions are plain lines under Research, the review line said once, and nothing is pending',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ assert.deepEqual(chapters.map(c=>c.slug),['silent-memory','signed-drift','sparse-cache','majority']);
+ assert.deepEqual(chapters.map(c=>c.question),[
+  'Why does a remembered example stop teaching?',
+  'When does new data move an old class the wrong way?',
+  'How much of a distribution does one number remember?',
+  'Is a majority better than its voters?'
+ ]);
+ assert.ok(chapters.every(c=>c.published===false));
+ assert.equal(chapter('majority').question,'Is a majority better than its voters?');
+ assert.equal(chapter('nothing'),undefined);
+ const section=html.split('<section id="research"')[1].split('</section>')[0];
+ assert.match(section,/<h2 id="research-title" class="label">Current questions<\/h2>/);
+ assert.deepEqual([...section.matchAll(/<li>([^<]+)<\/li>/g)].map(m=>m[1]),chapters.map(c=>c.question));
+ assert.doesNotMatch(section,/<a |<button|In preparation|Coming soon/i);
+ assert.equal(html.split(embargo).length,2);
+ assert.ok(section.includes(embargo));
+ assert.match(html,/<h2 id="earlier-title" class="label">Earlier questions<\/h2>/);
+ assert.equal((research().match(/href="#project\//g)||[]).length,8);
 });
 test('the page uses its own two faces and ink on paper, with no neutral greys',()=>{
  const css=readFileSync(new URL('../site.css',import.meta.url),'utf8');

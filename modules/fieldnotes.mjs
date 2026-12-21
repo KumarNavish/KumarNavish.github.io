@@ -1,4 +1,4 @@
-import {chapterSections} from './chapters.mjs?v=2';
+import {chapters,embargo} from './chapters.mjs?v=3';
 const gh='https://github.com/KumarNavish';
 export const email='navish.kumar@unibas.ch';
 export const headline='Navish Kumar · Continual learning · University of Basel';
@@ -10,18 +10,26 @@ export function masthead(){
  <nav aria-label="Primary"><a href="#research">Research</a><a href="#papers">Papers</a><a href="mailto:${email}">Email</a></nav></header>`;
 }
 
-// The opening film reads these sentences. The page owns the words; without the film, the last one stands alone.
+// The opening belongs to hero/ (see hero/README.md). The page writes it, so the first paint is the landing
+// and it reads without JavaScript: the name, the navigation, the statement and the seven sentences in order.
+export const statement='I study how machines learn something new without losing what they already know.';
 export const beats=[
- 'A model learned a word.',
- 'Then it learned another, keeping just three examples of the first.',
- 'All three are still right.',
- 'What it lost is everything between them.',
- 'Which three would you keep?',
- 'I study how machines learn something new without losing what they already know.'
+ 'A model learns from examples.',
+ 'With enough of them, it sees a pattern.',
+ 'Then it learns something new.',
+ 'It can keep only a few of the old examples.',
+ 'It still gets those three exactly right.',
+ 'It’s lost the pattern between them.',
+ 'Which three would you keep?'
 ];
 export function opening(){
- return `<section id="opening" data-hero aria-labelledby="opening-title"><h1 id="opening-title" class="visually-hidden">Navish Kumar, continual learning research</h1>
- ${beats.map(b=>`<p data-beat>${b}</p>`).join('\n ')}</section>`;
+ return `<section id="opening" data-hero aria-labelledby="opening-title">
+ <div class="ns-stage at-stage">
+ <div class="ns-plate" aria-hidden="true"><picture><source media="(max-aspect-ratio: 1/1)" srcset="./hero/hill-phone.webp"><img fetchpriority="high" src="./hero/hill.webp" alt=""></picture></div>
+ <header><a href="#opening" data-name>Navish Kumar</a><nav aria-label="Primary"><a href="#research">Research</a><a href="#papers">Papers</a><a href="#about">About</a></nav></header>
+ <h1 id="opening-title">${statement}</h1>
+ ${beats.map(b=>`<p data-beat>${b}</p>`).join('\n ')}
+ </div></section>`;
 }
 
 // Each example states its rule. None of the illustrative predictions are measurements.
@@ -120,9 +128,11 @@ const projects=[
 export const ids=projects.map(p=>p.id);
 const questions=projects.slice(0,5),prototypes=projects.slice(5);
 const named=list=>list.map((x,i)=>(i?i===list.length-1?' and ':', ':'')+x).join('');
-// The chapters come first, one after another. The earlier questions follow, quieter, with their own label.
+// The current questions come first, as plain lines until their scenes are published, then the earlier ones.
 export function research(){
- return `${chapterSections()}
+ return `<section id="research" class="part" aria-labelledby="research-title"><h2 id="research-title" class="label">Current questions</h2>
+ <ol class="questions current">${chapters.map(c=>`<li>${c.question}</li>`).join('')}</ol>
+ <p class="aside">${embargo}</p></section>
  <section id="earlier" class="part" aria-labelledby="earlier-title"><h2 id="earlier-title" class="label">Earlier questions</h2>
  <ol class="questions">${questions.map(p=>`<li><a href="#project/${p.id}" data-project="${p.id}">${p.title}</a></li>`).join('')}</ol>
  <p class="aside">I have also built prototypes: ${named(prototypes.map(p=>`<a href="#project/${p.id}" data-project="${p.id}">${p.name}</a>`))}.</p></section>`;

@@ -1,8 +1,7 @@
 import {mountComparisons} from './reading.mjs?v=9';
-import {headline,project,projectPage} from './fieldnotes.mjs?v=11';
+import {headline,masthead,project,projectPage} from './fieldnotes.mjs?v=12';
 import {byId} from './content.mjs?v=8';
-import {home,archive,detail,notFound} from './render.mjs?v=11';
-import {chapter as findChapter,anchor} from './chapters.mjs?v=2';
+import {home,archive,detail,notFound} from './render.mjs?v=12';
 const main=document.querySelector('main');
 // origin: the list position a deep route was opened from, so Back returns to the same place:
 // the link that was followed goes back to where it stood on the screen.
@@ -14,10 +13,11 @@ document.addEventListener('click',e=>{
  const a=e.target.closest('a[href^="#"]');
  if(!a||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
  if(a.classList.contains('skip-link')){e.preventDefault();skip();return;}
- if(a.classList.contains('identity')){
-  // Home is a fresh start. Only a return to a list restores its position.
+ if(a.matches('.identity,[data-name]')){
+  // The name is home, a fresh start: only a return to a list restores its position.
   e.preventDefault();origin=null;save();
-  if(location.hash==='#top')window.scrollTo({top:0,behavior:'instant'});else location.hash='top';
+  const to=a.getAttribute('href');
+  if(location.hash===to)window.scrollTo({top:0,behavior:'instant'});else location.hash=to;
   return;
  }
  if(a.hasAttribute('data-back')&&origin){e.preventDefault();location.hash='#'+origin.hash;return;}
@@ -32,57 +32,24 @@ function skip(){
  if(!target.hasAttribute('tabindex'))target.tabIndex=-1;
  target.focus({preventScroll:true});target.scrollIntoView({behavior:'instant'});
 }
-// #chapter/<slug> is a place on the home page: its question, scrolled to and focused, names the page.
-// An unknown chapter is the top of the page.
-const named=hash=>{const [kind,id]=hash.split('/');return kind==='chapter'?findChapter(id):null;};
+// #chapter/<slug> is a current question: until its scene is published it lands on Research, like #research.
 function land(hash){
- const [kind]=hash.split('/'),c=named(hash);
- if(view==='home')document.title=c?`${c.question} — Navish Kumar`:headline;
- const target=c?document.getElementById(anchor(c.slug)):!hash||hash==='top'||kind==='chapter'?null:document.getElementById(hash)||main;
+ const [kind]=hash.split('/');
+ const target=kind==='chapter'?document.getElementById('research'):!hash||hash==='top'?null:document.getElementById(hash)||main;
  if(!target){window.scrollTo({top:0,behavior:'instant'});return;}
  target.scrollIntoView({behavior:'instant'});
- if(c){const h2=target.querySelector('h2');if(target.querySelector('[data-chapter]:not([data-chapter-state=live])'))h2.tabIndex=-1;h2.focus({preventScroll:true});}
 }
-// The opening film belongs to hero/. Without it, the last sentence stands alone as the statement.
-// Resolves once the section has its final height, so anchors and Back land in the right place.
+// The opening belongs to hero/ and replaces the masthead on the home page. Resolves once the section has its
+// final height, so anchors and Back land in the right place. Without the module the landing still stays.
 function mountOpening(section){
- let stop=()=>{},gone=false;
+ let opening=null,gone=false;
  const ready=import('../hero/hero.mjs').then(({mountHero})=>{
   if(gone)return;
-  const result=mountHero(section);section.dataset.heroState='live';
-  stop=typeof result==='function'?result:()=>(result?.dispose||result?.destroy)?.call(result);
- }).catch(()=>{if(!gone)section.dataset.heroState='still';});
- return {ready,dispose(){gone=true;try{stop();}catch(error){console.error(error);}}};
-}
-// Each chapter's module owns the element after its question: mountChapter(host) returns {dispose, ready}.
-// A module is fetched only when the reader comes within about half a screen of it. If it cannot load,
-// the question stays and nothing else shows. Until a chapter is live its question is a Tab stop, so a
-// keyboard reader who tabs past the film arrives at it (which brings the chapter near) and not beyond it.
-function mountChapters(root){
- const live=new Map();
- const settle=h2=>{if(document.activeElement===h2)h2.addEventListener('blur',()=>h2.tabIndex=-1,{once:true});else h2.tabIndex=-1;};
- function mount(host){
-  let stop=()=>{},gone=false;host.dataset.chapterState='loading';
-  const h2=host.parentElement.querySelector('h2');
-  const ready=import(`../chapters/${host.dataset.chapter}/chapter.mjs`).then(async ({mountChapter})=>{
-   if(gone)return;
-   const result=mountChapter(host);stop=()=>result?.dispose?.();
-   await result?.ready;if(!gone){host.dataset.chapterState='live';settle(h2);}
-  }).catch(error=>{
-   if(gone)return;console.error(error);
-   try{stop();}catch{}host.replaceChildren();host.dataset.chapterState='failed';settle(h2);
-  });
-  live.set(host,{ready,dispose(){gone=true;try{stop();}catch(error){console.error(error);}}});
- }
- const near=new IntersectionObserver(entries=>{
-  for(const e of entries)if(e.isIntersecting){near.unobserve(e.target);mount(e.target.querySelector('[data-chapter]'));}
- },{rootMargin:'55% 0px'});
- for(const host of root.querySelectorAll('[data-chapter]')){
-  const h2=host.parentElement.querySelector('h2');
-  if(document.activeElement!==h2)h2.tabIndex=0;
-  near.observe(host.parentElement);
- }
- return {dispose(){near.disconnect();for(const c of live.values())c.dispose();live.clear();}};
+  opening=mountHero(section);section.dataset.heroState='live';
+  // Its height is set during the call; the fonts settle where the sections below it fall.
+  return document.fonts.ready;
+ }).catch(error=>{if(!gone){console.error(error);section.dataset.heroState='still';}});
+ return {ready,dispose(){gone=true;opening?.dispose();}};
 }
 // Only the archive and the longer explanations use these sheets, so the home page never waits for them.
 // They go before site.css, where they always were, so the cascade is unchanged.
@@ -104,7 +71,9 @@ async function route(initial=false){
  dispose();dispose=()=>{};
  const returning=!initial&&isList(next)&&!isList(view)&&origin?.hash===(hash||'top');
  view=next;document.body.dataset.view=deep?kind:next;
- let then=()=>{};
+ // Home has one name and one navigation, inside the opening. Every other route has the masthead.
+ const bar=document.querySelector('.site-header');
+ if(next==='home')bar?.remove();else if(!bar)main.insertAdjacentHTML('beforebegin',masthead());
  if(kind==='work'){await styles();if(seq!==sequence)return;}
  if(kind==='project'){
   const p=project(id);document.body.dataset.work='';
@@ -129,9 +98,8 @@ async function route(initial=false){
  }else{
   if(!initial||!main.querySelector('#opening'))main.innerHTML=home();
   document.title=headline;
-  // The chapters wait for the film to take its height and for the page to land, so none is fetched early.
-  const film=mountOpening(main.querySelector('#opening'));let shelf=null;
-  dispose=()=>{film.dispose();shelf?.dispose();};then=()=>{shelf=mountChapters(main);};
+  const film=mountOpening(main.querySelector('#opening'));
+  dispose=()=>film.dispose();
   await film.ready;if(seq!==sequence)return;
  }
  requestAnimationFrame(()=>{
@@ -139,12 +107,10 @@ async function route(initial=false){
   const to=landing;landing=null;
   if(!returning||to!==hash)land(to);
   else{
-   const link=main.querySelector(`a[href="${CSS.escape(origin.href)}"]`),c=view==='home'&&named(hash);
+   const link=main.querySelector(`a[href="${CSS.escape(origin.href)}"]`);
    window.scrollTo({top:link&&origin.top!=null?link.getBoundingClientRect().top+scrollY-origin.top:origin.y,behavior:'instant'});
-   if(c)document.title=`${c.question} — Navish Kumar`;
    link?.focus({preventScroll:true});
   }
-  then();
  });
 }
 route(true);
