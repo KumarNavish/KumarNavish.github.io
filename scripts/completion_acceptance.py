@@ -17,7 +17,7 @@ with sync_playwright() as pw:
   def at(p):
    a=json.loads(page.locator('#demo-root').get_attribute('data-anchors'));u=p*(len(a)-1);i=int(u);j=min(i+1,len(a)-1);page.evaluate('async y=>{scrollTo({top:y,behavior:"instant"});await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);}',a[i]+(a[j]-a[i])*(u-i));page.wait_for_function('''p=>Math.abs(Number(document.querySelector('#demo-root')?.dataset.progress)-p)<.002''',arg=p)
   go('gain-graphs',.6);check('operator is revealed before the spectrum',json.loads(page.locator('#demo-root').get_attribute('data-narrative'))['reveal']['spectrum']==0)
-  check('authorship is visible before the narrative',page.locator('.work-byline').inner_text()!='')
+  check('authorship is stated beside the original sources',page.locator('.colophon h2 + p').inner_text().strip()!='')
   # Exact conceptual position survives desktop -> mobile -> desktop layout changes.
   at(.371);progress=float(page.locator('#demo-root').get_attribute('data-progress'));check('the exact requested pre-resize state was rendered',abs(progress-.371)<.002)
   for size in [{'width':390,'height':844},{'width':1280,'height':900},{'width':320,'height':740}]:

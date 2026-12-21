@@ -167,7 +167,7 @@ with sync_playwright() as p:
  # Optional auto-tour must advance the same page progress and yield to direct scroll.
  page=browser.new_page(viewport={'width':1440,'height':1000});attach(page);start(page,'gain-graphs');page.locator('[data-auto]').click();page.wait_for_timeout(900);page.mouse.wheel(0,300);page.wait_for_timeout(180)
  check('manual scrolling stops optional auto-tour',page.locator('[data-auto]').get_attribute('aria-pressed')=='false');page.close()
- context=browser.new_context(java_script_enabled=False);page=context.new_page();page.goto(base);check('no-JS timeline and original sources remain readable',page.locator('.work-row').count()==10 and page.locator('noscript a').count()>=9);context.close()
+ context=browser.new_context(java_script_enabled=False);page=context.new_page();page.goto(base);check('no-JS research questions and original papers remain readable',page.locator('#research .questions a[href^="#project/"]').count()==5 and page.locator('#papers a.title[href^="http"]').count()==5);context.close()
  check('no uncaught JavaScript errors',not errors,errors)
  check('no failed resources',not network,network);check('no HTTP errors',not http,http)
  if args.record:check('18 flagship recordings completed',len(recordings)==18)
