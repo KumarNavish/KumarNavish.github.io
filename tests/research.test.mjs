@@ -36,7 +36,7 @@ test('the page opens with the night sky exactly as hero/README.md writes it, the
  assert.deepEqual([...opening().matchAll(/<p data-beat>([^<]+)<\/p>/g)].map(m=>m[1]),beats);
  assert.equal(beats.length,7);
  assert.equal(beats.at(-1),'Which three would you keep?');
- assert.match(html,new RegExp(`<h1 id="opening-title">${statement}</h1>`));
+ assert.ok(html.includes(`<h1 id="opening-title">${statement}</h1>`));
  // One name and one navigation on the home page: the masthead belongs to the other routes.
  assert.ok(!html.includes(masthead()));
  assert.equal(html.split('<nav').length,2);
@@ -44,7 +44,7 @@ test('the page opens with the night sky exactly as hero/README.md writes it, the
  assert.match(html,/<link rel="stylesheet" href="\.\/site\.css\?v=12"><link rel="stylesheet" href="\.\/hero\/hero\.css"><\/head>/);
  assert.doesNotMatch(html,/alpine|meadow|trails|hiker|trailhead|agent story|overture|Try the experiment|Play story|safepin|promopilot|cl-plo/i);
  assert.doesNotMatch(html,/chapters\/|kit\.css|pulp|studio|data-chapter|modulepreload|worlds\.css|narrative\.css/);
- assert.match(html,new RegExp(`<meta name="description" content="Navish Kumar studies how machines learn something new without losing what they already know\.`));
+ assert.ok(html.includes('<meta name="description" content="Navish Kumar studies how machines learn something new without losing what they already know.'));
  assert.ok(html.indexOf('id="opening"')<html.indexOf('id="research"'));
  assert.ok(html.indexOf('id="research"')<html.indexOf('id="earlier"'));
  assert.ok(html.indexOf('id="earlier"')<html.indexOf('id="papers"'));
