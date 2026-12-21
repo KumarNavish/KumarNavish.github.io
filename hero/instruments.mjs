@@ -220,7 +220,38 @@ function light(ui){
   }
 }
 
+// The two engravings frame the same three silhouettes differently. Trace the
+// sky-facing edges relative to each head so the light follows the actual sitter.
+const observerProfiles=[
+  'M-34 46 L-28 31 Q-30 28 -25 24 L-15 11 L-6 7 C-15 -4 -1 -12 4 -9 L10 -1 L10 5 Q16 6 16 12 L22 23 L25 35',
+  'M-28 50 L-9 15 Q-6 11 -1 9 C-16 2 -3 -12 2 -9 L9 -1 L8 6 L16 2 L36 -16 L43 -20 L39 -16 Q44 -10 37 -10 L26 7 L16 14 L30 44',
+  'M-38 44 L-30 29 Q-34 21 -19 21 L-13 13 L-5 7 C-15 2 -4 -14 4 -8 Q12 -2 6 7 L13 11 Q20 22 22 38'
+]
+
+function lightObserver({g,w,h,halo},observer,profile){
+  const phone=w<h
+  const [x,y]=phone?[[349,693],[393,692],[465,688]][observer]:
+    [[535,528],[584,527],[661,524]][observer]
+  g.save()
+  g.scale(w/(phone?640:1008),h/(phone?800:631))
+  g.translate(x,y)
+  halo({x:0,y:-6},46,.92)
+  const light=g.createLinearGradient(0,0,0,42)
+  light.addColorStop(0,cream)
+  light.addColorStop(1,cream+'00')
+  g.fillStyle=g.strokeStyle=light
+  g.globalAlpha=.56
+  g.fill(profile)
+  g.globalAlpha=1
+  g.lineWidth=2.3
+  g.lineJoin='round'
+  g.setLineDash([])
+  g.stroke(profile)
+  g.restore()
+}
+
 function majority(ui){
+  const profiles=observerProfiles.map(d=>new Path2D(d))
   const rows=[[0,1,2,4,5,6],[0,1,2,3,5,7],[0,1,3,4,8,9]]
   const {button,stage,output,caption,on,draw}=ui
   caption.textContent='Move a dot to another star. Two sightings earn a ring.'
@@ -319,15 +350,16 @@ function majority(ui){
     function slot(i,j){
       return {x:stars[i].x+(j-1)*gap,y:stars[i].y-r-9-(j===1?3:0)}
     }
+    if(picked)lightObserver(ui,picked.observer,profiles[picked.observer])
     stars.forEach((p,i)=>{
       const count=rows.filter(row=>row.includes(i)).length
       const valid=picked&&available().includes(i)
       if(valid){
-        halo(p,r*2.7,.53)
-        ring(p,r+5,target===i?1:.8,1.2,[1,4])
+        if(target===i)halo(p,r*2.7,.53)
+        ring(p,r+5,target===i?1:.65,1.2,[1,4])
       }
-      if(count>=2)ring(p,r,.98,1.35)
-      star(p,r*.76)
+      if(count>=2)ring(p,r,picked ? .58 : .98,1.35)
+      star(p,r*.76,picked ? .7 : 1)
       for(let j=0;j<3;j++)dot(slot(i,j),1.23,.23)
     })
     for(const item of controls){
@@ -341,15 +373,15 @@ function majority(ui){
       el.setAttribute('aria-label',name+(item===picked?
         (target===null?'. Choose a new star with the arrows.':'. Move to star '+(target+1)+', seen by '+rows.filter(r=>r.includes(target)).length+'. Enter to confirm.'):
         ', seen by '+rows.filter(r=>r.includes(index)).length+'. Arrows choose a dot. Enter to pick up.'))
-      if(item===picked){
-        const to=target!==null?slot(target,observer):cursor
-        if(to){
-          line([p,to],.78,1.2,[1,4])
-          dot(to,3.6)
-        }
-        ring(p,5,.95,1)
-      }
-      dot(p,clamp(w*.008,2.75,4.15),item===picked&&cursor ? .35 : 1)
+      const radius=clamp(w*.008,2.75,4.15)
+      if(!picked){dot(p,radius);continue}
+      if(observer!==picked.observer){dot(p,radius,.28);continue}
+      // Move the sixth light with the dot. Its empty origin remains a ring.
+      const to=item===picked ? (target!==null?slot(target,observer):cursor) : null
+      if(to)line([p,to],.78,1.2,[1,4])
+      if(item===picked)ring(p,radius+4,.95,1)
+      halo(to||p,radius*5,.95)
+      dot(to||p,radius*1.42)
     }
     // Start on a singleton. Moving it onto another singleton adds a ring.
     ui.hint(controls[5].p)
