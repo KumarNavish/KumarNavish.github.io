@@ -45,3 +45,24 @@ test('the measured arrows reproduce the five reference distances',()=>{
   }
   ;[.058,.164,.157,.002,.0055].forEach((v,i)=>assert.ok(Math.abs(sum[i]-v)<.002, sum))
 })
+
+import {neighbourhood,warp} from './register.mjs'
+test('registration solves the local field at one end and the own-only fit at the other',()=>{
+  const table=neighbourhood(samples)
+  for(const s of [0,1]){
+    const t=table(s)
+    for(let j=0;j<41**2;j+=13){
+      const x=j%41/25-.8,y=Math.floor(j/41)/25-.8
+      const [u,v]=move(fit(samples,1-s,x,y,s?0:1/.0098),x,y)
+      assert.ok(Math.hypot(u-t[j*2],v-t[j*2+1])<1e-8)
+    }
+    const {map}=warp(t,1,1,1)
+    let distance=0,n=0
+    for(let j=16;j<=144;j+=2)for(let i=10;i<=130;i+=2){
+      const k=2*(j*141+i)
+      distance+=Math.hypot((map[k]-i/140)*.875,map[k+1]-j/160)
+      n++
+    }
+    assert.ok(s?distance/n<.003:distance/n>.14)
+  }
+})

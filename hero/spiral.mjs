@@ -14,15 +14,15 @@ precision highp float;
 in vec2 uv;
 uniform sampler2D firstAnswer,secondAnswer;
 uniform float fraction,trace;
+uniform highp sampler2D positions;
+uniform vec2 current;
+uniform bool plates;
 out vec4 ink;
-void main(){
-  vec2 q=uv-.5;
+float lineAt(vec2 pos,float answer){
+  vec2 q=pos-.5;
   vec2 p=q*vec2(${W}./${H}.,1.);
   float r=length(p);
   float theta=atan(p.y,p.x);
-  float a=texture(firstAnswer,uv).r;
-  float b=texture(secondAnswer,uv).r;
-  float answer=mix(a,b,fraction);
   float turn=r*${turns}.-theta/6.28318530718;
   // A slight wandering of the burin, shared by both edges of the line.
   turn+=.019*sin(216.*p.x+sin(p.y*84.)) * sin(302.*p.y+sin(p.x*124.));
@@ -36,12 +36,32 @@ void main(){
   rim*=1.-smoothstep(.44,.5,max(abs(q.x),abs(q.y)));
   float winding=floor(turn+.5)+theta/6.28318530718;
   float head=1.-smoothstep(trace*.52*${turns}.-.13,trace*.52*${turns}.,winding);
-  float alpha=stroke*rim*head;
-  ink=vec4(vec3(246.,238.,220.)/255.,1.)*alpha;
+  return stroke*rim*head;
+}
+vec2 at(ivec2 c){return texelFetch(positions,c,0).xy;}
+void main(){
+  vec2 pos=uv+current;
+  float a=texture(firstAnswer,pos).r;
+  float b=texture(secondAnswer,pos).r;
+  float cream=lineAt(pos,mix(a,b,fraction));
+  float red=0.;
+  if(plates){
+    vec2 grid=uv*vec2(140.,160.);
+    ivec2 i=ivec2(grid);
+    vec2 f=fract(grid);
+    vec2 old=mix(mix(at(i),at(i+ivec2(1,0)),f.x),
+                 mix(at(i+ivec2(0,1)),at(i+ivec2(1)),f.x),f.y);
+    float under=lineAt(old,texture(firstAnswer,old).r);
+    // Trap discrepancies smaller than half one spiral interval.
+    float error=length((old-pos)*vec2(.875,1.));
+    float edge=1.-smoothstep(.40,.50,max(abs(uv.x-.5),abs(uv.y-.5)));
+    red=under*(1.-cream)*smoothstep(.005,.010,error)*edge;
+  }
+  ink=vec4((vec3(246.,238.,220.)*cream+vec3(224.,69.,43.)*red)/255.,cream+red);
 }`
 
-// Allocate just two single-channel textures. Interpolation precedes the
-// width law. There is never a pair of composited portraits.
+// Interpolate answers before the width law. Only the registration film
+// needs a further texture, containing positions rather than answers.
 function engrave(canvas){
   const gl=canvas.getContext('webgl2',{alpha:true,depth:false,antialias:false,preserveDrawingBuffer:true})
   if(!gl)return
@@ -74,9 +94,23 @@ function engrave(canvas){
     gl.uniform1i(location(name),i)
     return texture
   })
+  const positions=gl.createTexture()
+  gl.activeTexture(gl.TEXTURE2)
+  gl.bindTexture(gl.TEXTURE_2D,positions)
+  gl.uniform1i(location('positions'),2)
+  for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])
+    gl.texParameteri(gl.TEXTURE_2D,key,gl.NEAREST)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RG32F,1,1,0,gl.RG,gl.FLOAT,null)
+  const plates=location('plates'),current=location('current')
   const loaded=[]
   return {
-    draw(a,b,f,progress){
+    draw(a,b,f,progress,warp){
+      gl.uniform1i(plates,warp?1:0)
+      gl.uniform2fv(current,warp?warp.offset:[0,0])
+      if(warp){
+        gl.activeTexture(gl.TEXTURE2)
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RG32F,141,161,0,gl.RG,gl.FLOAT,warp.map)
+      }
       for(const [i,data] of [[0,a],[1,b]]){
         if(data===loaded[i])continue
         loaded[i]=data
@@ -90,6 +124,7 @@ function engrave(canvas){
     },
     dispose(){
       textures.forEach(t=>gl.deleteTexture(t))
+      gl.deleteTexture(positions)
       gl.deleteProgram(program)
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     }
@@ -100,25 +135,38 @@ function engrave(canvas){
 // into a still image only when a beat, a slider stop or the size changes.
 function still(canvas){
   const ctx=canvas.getContext('2d')
-  return {dispose(){},draw(a){
+  return {dispose(){},draw(a,b,f,progress,warp){
     const {width:w,height:h}=canvas,image=ctx.createImageData(w,h),data=image.data
-    for(let y=0;y<h;y++){
-      const v=(y+.5)/h-.5,py=clamp(((v+.5)*H-.5)/(H-1))*(H-1)
-      const j=Math.min(H-2,Math.floor(py)),dy=py-j
-      for(let x=0;x<w;x++){
-        const u=(x+.5)/w-.5,ux=u*W/H,r=Math.sqrt(ux*ux+v*v)
-        const rim=(1-span(Math.sqrt(u*u+v*v),.346,.51))*(1-span(Math.max(Math.abs(u),Math.abs(v)),.44,.5))
-        if(!rim)continue
-        const px=clamp(((u+.5)*W-.5)/(W-1))*(W-1)
-        const i=Math.min(W-2,Math.floor(px)),dx=px-i,k=j*W+i
-        const p=((1-dx)*a[k]+dx*a[k+1])*(1-dy)+((1-dx)*a[k+W]+dx*a[k+1+W])*dy
-        const turn=r*turns-Math.atan2(v,ux)/(2*Math.PI)+.019*Math.sin(216*ux+Math.sin(v*84))*Math.sin(302*v+Math.sin(ux*124))
-        const d=Math.abs(turn-Math.round(turn)),hw=.46*(p/255)**.8
-        const aa=Math.max(.001,turns/h*(Math.abs(ux)+Math.abs(v))/(r||1))
-        const alpha=clamp(.5+(hw-d)/aa)-clamp(.5+(-hw-d)/aa)+clamp(.5+(hw+d-1)/aa)
-        const l=4*(y*w+x)
-        data[l]=246;data[l+1]=238;data[l+2]=220;data[l+3]=255*rim*alpha
+    function line(u,v){
+      const ux=u*W/H,r=Math.hypot(ux,v)
+      const rim=(1-span(Math.hypot(u,v),.346,.51))*(1-span(Math.max(Math.abs(u),Math.abs(v)),.44,.5))
+      if(!rim)return 0
+      const px=clamp(((u+.5)*W-.5)/(W-1))*(W-1),py=clamp(((v+.5)*H-.5)/(H-1))*(H-1)
+      const i=Math.min(W-2,Math.floor(px)),j=Math.min(H-2,Math.floor(py)),dx=px-i,dy=py-j,k=j*W+i
+      const p=((1-dx)*a[k]+dx*a[k+1])*(1-dy)+((1-dx)*a[k+W]+dx*a[k+1+W])*dy
+      const turn=r*turns-Math.atan2(v,ux)/(2*Math.PI)+.019*Math.sin(216*ux+Math.sin(v*84))*Math.sin(302*v+Math.sin(ux*124))
+      const d=Math.abs(turn-Math.round(turn)),hw=.46*(p/255)**.8
+      const aa=Math.max(.001,turns/h*(Math.abs(ux)+Math.abs(v))/(r||1))
+      return rim*(clamp(.5+(hw-d)/aa)-clamp(.5+(-hw-d)/aa)+clamp(.5+(hw+d-1)/aa))
+    }
+    const [dx,dy]=warp?.offset??[0,0]
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const u=(x+.5)/w-.5,v=(y+.5)/h-.5,l=4*(y*w+x)
+      const cream=line(u+dx,v+dy)
+      let red=0
+      if(warp){
+        const X=(u+.5)*140,Y=(v+.5)*160,i=Math.floor(X),j=Math.floor(Y)
+        const k=2*(141*j+i),p=X-i,q=Y-j,m=warp.map
+        const A=(1-p)*(1-q),B=p*(1-q),C=(1-p)*q,D=p*q
+        const U=A*m[k]+B*m[k+2]+C*m[k+282]+D*m[k+284]-.5
+        const V=A*m[k+1]+B*m[k+3]+C*m[k+283]+D*m[k+285]-.5
+        const error=Math.hypot((U-u-dx)*.875,V-v-dy)
+        red=line(U,V)*(1-cream)*span(error,.005,.01)*(1-span(Math.max(Math.abs(u),Math.abs(v)),.4,.5))
       }
+      const sum=cream+red
+      if(!sum)continue
+      data[l]=(246*cream+224*red)/sum;data[l+1]=(238*cream+69*red)/sum
+      data[l+2]=(220*cream+43*red)/sum;data[l+3]=255*sum
     }
     ctx.putImageData(image,0,0)
   }}
@@ -166,7 +214,7 @@ export function portrait(field,pin,onLoss){
       marks.style.opacity=s.pins
       const key=[s.key,s.a,s.b,s.f,progress].join()
       if(key===last)return
-      renderer.draw(planes[s.a],planes[s.b],s.f,progress)
+      renderer.draw(planes[s.a],planes[s.b],s.f,progress,s.warp)
       last=key
     },
     dispose(){
