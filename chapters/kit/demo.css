@@ -7,3 +7,9 @@ body{margin:0;background:#f3eee4;color:#17182c;font:400 16px 'DM Sans',sans-seri
 .demo h1{font:400 clamp(32px,3.5vw,52px)/1.08 Fraunces,Georgia,serif;letter-spacing:-.034em;text-align:center;text-wrap:balance;margin:0 auto 2svh;max-width:min(26em,92%)}
 .demo footer{font-size:14px;color:#235977;text-align:center;margin-top:16px}
 @media(max-width:720px){.demo h1{margin-bottom:4svh}.demo{min-height:95svh}.demo footer{font-size:13px}}
+@media(min-width:721px){
+ .demo{padding-block:3.3svh}
+ .demo:has(.sk-reliable-majority) h1{font-size:clamp(32px,3.05vw,48px);max-width:94%}
+ .demo:has(.sk-reliable-majority) .sk-foot{margin-top:16px}
+ .demo:has(.sk-reliable-majority) footer{margin-top:5px}
+}
