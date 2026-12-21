@@ -70,3 +70,17 @@ export function flat({x0,x1,y0,y1,w=390,h=216,left=43,right=16,top=12,bottom=44}
   }
   return {X,Y,point,axes}
 }
+
+// A vector parallel to the desk's horizontal axis (zero yaw). The head
+// tapers as the vector approaches zero, with no minimum visible length.
+export function horizontal([x,y],length,r=7,stored=false){
+  if(Math.abs(length)<.01)return ''
+  const c=stored?red:ink,bright=stored?'#ffa57c':'#8394d3'
+  const dir=Math.sign(length),radius=Math.min(r,Math.abs(length)*.23)
+  const end=x+length,neck=end-dir*radius*2.1
+  return path([[x,y],[neck,y]],c,radius)+
+    path([[x,y-radius*.24],[neck,y-radius*.24]],bright,radius*.22)+
+    fill([[neck,y-radius],[end,y],[neck,y+radius]],c)+
+    fill([[neck,y-radius],[end,y],[neck,y-radius*.11]],bright,'opacity=".67"')+
+    tag('ellipse','cx="'+neck+'" cy="'+y+'" rx="'+radius*.19+'" ry="'+radius+'" fill="'+c+'"')
+}
