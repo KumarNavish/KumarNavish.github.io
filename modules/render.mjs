@@ -1,67 +1,88 @@
-import {opening, research, writing} from './fieldnotes.mjs?v=12';
-import {periods,works,byId} from './content.mjs?v=8';
-export const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export const arrow = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
-export const external = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg>';
-export const back = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>';
-export const play = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 5 10 7-10 7V5Z"/></svg>';
-export const workLink = (w,cls='')=>`<a class="${cls}" href="#work/${esc(w.id)}" data-work="${esc(w.id)}">${esc(w.title)}${arrow}</a>`;
-export function home(){return opening()+research()+writing(works);}
+import {opening,intro} from './fieldnotes.mjs';
+import {chapters,status} from './chapters.mjs';
+import {me,works,ordered,papers,selected} from './content.mjs';
+export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const href=w=>'#'+w.routes[0];
+const kinds={paper:'Paper',system:'System',note:'Note'};
+// Authors in order, his name marked. A record that names only him and says there were others says so.
+export function authors(w){
+ if(!w.authors)return '';
+ const names=w.authors.map(a=>a===me?`<span class="me">${esc(a)}</span>`:esc(a));
+ return names.join(', ')+(w.withOthers?' and co-authors':'');
+}
+const venue=w=>[w.venue,w.year].filter(Boolean).map(esc).join(', ');
+const links=(list,more='')=>list.length||more?`<p class="links">${list.map(([label,url])=>`<a href="${esc(url)}">${esc(label)}</a>`).join('')}${more}</p>`:'';
 
-// Each entry starts with something the reader can imagine observing.
-const leads={
- 'interaction-dynamics':'Two groups post the same number of messages. In one, everyone is speaking past each other. In the other, people reply. How much can you learn from the total alone?',
- 'spectral-bounds':'Imagine trying to set a collection of clocks from notes that tell you how far ahead each neighbour should be. The notes disagree. How close can you come to satisfying all of them?',
- 'gain-graphs':'Set one clock, then set its neighbours in turn. When you come back to the first clock, one instruction asks you to move it again. The contradiction only appears when you complete the loop.',
- 'urban-microregions':'The van has reached the right street. Finding somewhere to stop and carrying a parcel to the door can still take longer than the drive itself.',
- 'natural-gradient':'A model has a best guess and a measure of how uncertain it is. A new observation can change both. Our paper studies when a particular way of updating them converges.',
- 'experience-replay':'When a new task changes several skills, replaying many examples of one skill may leave the others unprotected. This example shows which parts of an update each stored example can correct.',
- 'rank-feasibility':'A low-rank update limits the changes a model can make. Here you can test whether the changes needed to recover several skills fit within that limit.',
- 'tic-lm':'Yesterday’s train timetable is a useful guide to the stations on the line. It can also make you miss today’s train. What should a language model keep when the world changes?',
- casepath:'The original message says May. A later repair report says June. The policy expired between those dates. Follow the disagreement through a fictional insurance claim.',
- 'spatial-world':'Imagine putting a microscope next to a window, then asking for a chair on the other side of the room. Having to check the microscope after every edit would soon get tiring.'
-};
-const headings={
- 'casepath':'What has to wait when two records disagree?',
- 'urban-microregions':'Why does delivery time change from one street to the next?',
- 'natural-gradient':'When does a faster learning rule converge?',
- 'tic-lm':'When does remembering yesterday get in the way?'
-};
-const question=w=>headings[w.id]||w.question;
-const themes={past:'From networks to learning',now:'What an update can change',frontier:'A place you can return to'};
-const count=w=>String(works.indexOf(w)+1).padStart(2,'0');
-function entry(w){
- return `<li><a class="work-row journey-row" href="#work/${w.id}" data-work="${w.id}">
- <span class="work-year">${count(w)} &nbsp; / &nbsp; ${esc(w.title)}</span>
- <h4>${esc(question(w))}</h4><span class="work-cta">Explore the example ${arrow}</span></a></li>`;
+// Home: the opening, then the work. Current work first, each with a figure slot that stays hidden
+// until its file arrives; then selected earlier work, the publications and (after main) About.
+function current(c){
+ return `<li class="entry" id="${c.slug}">
+ <div class="text"><h4>${c.title}</h4><p class="question">${c.question}</p>
+ <p>${c.text}</p><p class="meta">${status}</p></div>
+ <figure class="slot" data-figure="${c.figure}" hidden></figure></li>`;
 }
-export function archive(){
- return `<section class="timeline journey" id="timeline" aria-labelledby="timeline-title">
- <div class="volume"><p class="folio">Navish Kumar</p><h1 id="timeline-title">Research archive</h1>
- <p>Interactive explanations of my papers, current work and prototypes.</p></div>
- <nav class="journey-period-nav" aria-label="Chapters">${periods.map(p=>`<a href="#${p.id}">${p.subtitle}</a>`).join('')}</nav>
- <div class="journey-layout"><div class="journey-field world-exhibit"><div class="journey-render"></div>
- <div class="journey-reading"><p data-preview-cue></p><span data-preview-status></span><p data-preview-contribution></p><a class="text-link" data-preview-link href="#work/${works[0].id}">Try it ${arrow}</a></div></div>
- <div class="journey-records">${periods.map(p=>`<section class="journey-period" id="${p.id}" aria-labelledby="heading-${p.id}"><header><span>${p.time}</span><h3 id="heading-${p.id}">${themes[p.id]}</h3></header><ol>${works.filter(w=>w.period===p.id).map(entry).join('')}</ol></section>`).join('')}</div></div>
- <div class="page-end"><a href="#research">Current projects ${arrow}</a><a href="#papers">Papers ${arrow}</a></div></section>`;
+function earlier(w){
+ const by=w.kind==='paper'&&w.authors.length>1?`<p class="meta">with ${w.authors.filter(a=>a!==me).map(esc).join(', ').replace(/, ([^,]+)$/,' and $1')}</p>`:'';
+ return `<li class="entry"><div class="text">
+ <h4><a href="${href(w)}" data-work="${w.id}">${esc(w.title)}</a></h4>
+ <p class="meta">${venue(w)||kinds[w.kind]}</p>${by}
+ <p>${esc(w.finding)}</p>${links(w.links)}</div></li>`;
 }
-function sources(w){
- const refs=w.sources.map(s=>`<a href="${esc(s.url)}">${esc(s.label)} ${external}</a>`);
- refs.push(`<a href="https://github.com/KumarNavish/KumarNavish.github.io/tree/master/modules/narrative">Example code ${external}</a>`);
- return refs.join('');
+function citation(w){
+ return `<li class="paper"><span class="year">${esc(w.year)}</span><div>
+ <a class="title" href="${esc(w.links[0][1])}">${esc(w.title)}</a>
+ <p class="authors">${authors(w)}</p>${w.venue?`<p class="venue">${esc(w.venue)}</p>`:''}
+ ${links(w.links.slice(1),`<a href="${href(w)}" data-work="${w.id}" aria-label="Explained: ${esc(w.title)}">Explained</a>`)}</div></li>`;
 }
-export function detail(w){
- const next=byId[w.successors[0]]||works[0];
- return `<article class="work-page" data-work-page="${w.id}">
- <div class="work-location"><a href="#timeline" data-back class="back-link">${back} All essays</a><span>${count(w)} / ${works.length}</span></div>
- <header class="work-hero"><p class="folio">${esc(w.title)} &nbsp; · &nbsp; ${esc(w.status)}</p>
- <h1 tabindex="-1">${esc(question(w))}</h1><p class="lead">${esc(leads[w.id])}</p></header>
- <section class="experience scroll-experience" aria-label="Interactive explanation of ${esc(w.title)}"><div id="demo-root"></div></section>
- <section class="colophon"><p class="folio">Behind the example</p><div><h2>${esc(w.fullTitle)}</h2><p>${esc(w.role)}</p><p>${esc(w.contribution)}</p>
- <div class="routes">${sources(w)}</div>
- <details><summary>Evidence and limits</summary><p>${esc(w.demonstrated)}</p><p>${esc(w.limitation)}</p>${w.currentExperiment?`<p>${esc(w.currentExperiment)}</p>`:''}</details></div></section>
- <a class="next-essay" href="#work/${next.id}"><span class="folio">Read next &nbsp; / &nbsp; ${esc(next.title)}</span><strong>${esc(question(next))} ${arrow}</strong></a>
- <div class="page-end"><a href="#timeline" data-back>${back} All essays</a><a href="mailto:navish.kumar@unibas.ch">Discuss this work ${external}</a></div>
+export function research(){
+ return `<section id="research" class="part" aria-labelledby="research-title"><h2 id="research-title" class="label">Research</h2>
+ <div><p class="intro">${intro}</p>
+ <h3 class="sub">Current work</h3>
+ <ol class="entries current">${chapters.map(current).join('')}</ol></div></section>
+ <section id="earlier" class="part" aria-labelledby="earlier-title"><h2 id="earlier-title" class="label">Selected earlier work</h2>
+ <div><ol class="entries">${selected.map(earlier).join('')}</ol>
+ <p class="links"><a href="#timeline">All work, by year</a></p></div></section>`;
+}
+export function publications(){
+ return `<section id="papers" class="part" aria-labelledby="papers-title"><h2 id="papers-title" class="label">Publications</h2>
+ <div><ol class="papers">${papers.map(citation).join('')}</ol></div></section>`;
+}
+export function home(){return opening()+research()+publications();}
+
+// Every other route: one page. Masthead (app), a quiet back link, the record, In brief, one figure where
+// the work has a computation worth showing, its limits, then the neighbouring work in the index.
+export function page(w){
+ const i=ordered.indexOf(w),prev=ordered[i-1],next=ordered[i+1];
+ const sub=w.subtitle||w.question;
+ const label=[kinds[w.kind],w.year].filter(Boolean).join(' · ');
+ return `<article class="page part" data-page="${w.id}">
+ <p class="back"><a href="#timeline" data-back>All work</a></p>
+ <header class="head"><p class="label">${esc(label)}</p><h1 tabindex="-1">${esc(w.title)}</h1>
+ ${sub?`<p class="question">${esc(sub)}</p>`:''}
+ ${w.authors?`<p class="authors">${authors(w)}</p>`:''}${w.venue?`<p class="venue">${esc(w.venue)}${w.kind==='paper'?', '+esc(w.year):''}</p>`:''}
+ ${links(w.links)}</header>
+ <section class="brief" aria-labelledby="brief-title"><h2 id="brief-title" class="label">In brief</h2>
+ <div>${w.brief.map(p=>`<p>${esc(p)}</p>`).join('')}</div></section>
+ ${w.figure?`<div class="demo-row"><figure class="demo" data-demo="${w.figure}"></figure></div>`:''}
+ ${w.limits?`<section class="limits" aria-labelledby="limits-title"><h2 id="limits-title" class="label">Limits</h2><div><p>${esc(w.limits)}</p></div></section>`:''}
+ <nav class="pager" aria-label="Neighbouring work">${prev?`<a href="${href(prev)}" data-work="${prev.id}" rel="prev"><span class="label">Previous</span>${esc(prev.title)}</a>`:'<span></span>'}${next?`<a href="${href(next)}" data-work="${next.id}" rel="next"><span class="label">Next</span>${esc(next.title)}</a>`:''}</nav>
  </article>`;
 }
-export function notFound(){return `<section class="not-found"><h1>I couldn’t find that essay.</h1><a href="#timeline">Explore the archive ${arrow}</a></section>`;}
+// The index of all work: one row per piece, grouped by year, newest first; the current work leads.
+function row(title,to,meta,line,attr=''){
+ return `<li><a href="${to}"${attr}>${title}</a><span class="meta">${meta}</span><p>${line}</p></li>`;
+}
+export function index(){
+ const groups=new Map([['2026',chapters.map(c=>row(c.title,'#chapter/'+c.slug,'Under review',c.question))]]);
+ for(const w of ordered){
+  const year=w.sort?String(w.sort):'Undated';
+  if(!groups.has(year))groups.set(year,[]);
+  groups.get(year).push(row(esc(w.title),href(w),esc(w.kind==='paper'?w.venue||'Paper':w.venue),esc(w.finding),` data-work="${w.id}"`));
+ }
+ return `<section class="index part" id="timeline" aria-labelledby="index-title">
+ <header class="head"><h1 id="index-title" tabindex="-1">All work</h1>
+ <p class="question">Papers, current work, systems and earlier questions, newest first.</p></header>
+ ${[...groups].map(([year,rows])=>`<section class="year-group" id="y${year}" aria-labelledby="y${year}-title"><h2 id="y${year}-title" class="label">${year}</h2><ol class="rows">${rows.join('')}</ol></section>`).join('')}
+ </section>`;
+}
+export function notFound(){return `<section class="page part not-found"><p class="back"><a href="#timeline">All work</a></p><header class="head"><h1 tabindex="-1">I couldn’t find that page.</h1></header></section>`;}

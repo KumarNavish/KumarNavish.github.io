@@ -1,12 +1,13 @@
-import {mountComparisons} from './reading.mjs?v=9';
-import {headline,masthead,project,projectPage} from './fieldnotes.mjs?v=12';
-import {byId} from './content.mjs?v=8';
-import {home,archive,detail,notFound} from './render.mjs?v=12';
-const main=document.querySelector('main');
-// origin: the list position a deep route was opened from, so Back returns to the same place:
-// the link that was followed goes back to where it stood on the screen.
+import {headline,masthead,email,profiles} from './fieldnotes.mjs';
+import {byRoute,me} from './content.mjs';
+import {chapter} from './chapters.mjs';
+import {home,page,index,notFound,authors} from './render.mjs';
+import {mountDemo,mountSlots} from './figures.mjs';
+const main=document.querySelector('main'),site='https://kumarnavish.github.io/';
+const meta={description:document.querySelector('meta[name=description]')?.content||''};
+// origin: the list position a page was opened from, so Back returns to the link that was followed.
 let dispose=()=>{},view='',sequence=0,origin=null,landing=null;
-const isList=v=>v==='home'||v==='archive';
+const isList=v=>v==='home'||v==='index';
 try{history.scrollRestoration='manual';origin=JSON.parse(sessionStorage.getItem('origin'));}catch{}
 function save(){try{sessionStorage.setItem('origin',JSON.stringify(origin));}catch{}}
 document.addEventListener('click',e=>{
@@ -21,85 +22,87 @@ document.addEventListener('click',e=>{
   return;
  }
  if(a.hasAttribute('data-back')&&origin){e.preventDefault();location.hash='#'+origin.hash;return;}
- if((a.dataset.work||a.dataset.project)&&isList(view)){
+ if(a.dataset.work&&isList(view)){
   origin={hash:location.hash.slice(1)||'top',y:scrollY,top:a.getBoundingClientRect().top,href:a.getAttribute('href')};save();
  }
 });
-window.addEventListener('pagehide',()=>{if(isList(view)&&origin)save();});
 window.addEventListener('hashchange',()=>route());
 function skip(){
  const target=view==='home'?document.querySelector('#research h2'):main.querySelector('h1')||main;
  if(!target.hasAttribute('tabindex'))target.tabIndex=-1;
  target.focus({preventScroll:true});target.scrollIntoView({behavior:'instant'});
 }
-// #chapter/<slug> is a current question: until its scene is published it lands on Research, like #research.
+// #chapter/<slug> is a current line of work: it lands on its entry under Research.
 function land(hash){
- const [kind]=hash.split('/');
- const target=kind==='chapter'?document.getElementById('research'):!hash||hash==='top'?null:document.getElementById(hash)||main;
+ const [kind,id]=hash.split('/');
+ const target=kind==='chapter'?document.getElementById(chapter(id)?.slug)||document.getElementById('research'):!hash||hash==='top'?null:document.getElementById(hash)||main;
  if(!target){window.scrollTo({top:0,behavior:'instant'});return;}
  target.scrollIntoView({behavior:'instant'});
 }
-// The opening belongs to hero/ and replaces the masthead on the home page. Resolves once the section has its
-// final height, so anchors and Back land in the right place. Without the module the landing still stays.
+// The opening belongs to hero/. Resolves once the section has its final height, so anchors and Back land
+// in the right place. Without the module the landing still stays.
 function mountOpening(section){
  let opening=null,gone=false;
  const ready=import('../hero/hero.mjs').then(({mountHero})=>{
   if(gone)return;
   opening=mountHero(section);section.dataset.heroState='live';
-  // Its height is set during the call; the fonts settle where the sections below it fall.
   return document.fonts.ready;
  }).catch(error=>{if(!gone){console.error(error);section.dataset.heroState='still';}});
  return {ready,dispose(){gone=true;opening?.dispose();}};
 }
-// Only the archive and the longer explanations use these sheets, so the home page never waits for them.
-// They go before site.css, where they always were, so the cascade is unchanged.
-const sheets={};
-function styles(){
- return Promise.all(['worlds.css?v=research-8','narrative.css?v=research-8'].map(href=>sheets[href]??=new Promise(done=>{
-  const link=Object.assign(document.createElement('link'),{rel:'stylesheet',href:'./'+href});
-  link.onload=link.onerror=done;document.querySelector('link[href^="./site.css"]').before(link);
- })));
+// Title, description, Open Graph and structured data follow the route.
+function describe(title,description,hash,data){
+ document.title=title;
+ const set=(sel,value)=>{const el=document.querySelector(sel);if(el)el.setAttribute('content',value);};
+ set('meta[name=description]',description);set('meta[property="og:title"]',title);set('meta[property="og:description"]',description);
+ set('meta[property="og:url"]',site+(hash?'#'+hash:''));
+ let ld=document.getElementById('route-data');
+ if(!data){ld?.remove();return;}
+ if(!ld){ld=Object.assign(document.createElement('script'),{type:'application/ld+json',id:'route-data'});document.head.append(ld);}
+ ld.textContent=JSON.stringify(data);
+}
+const plain=html=>html.replace(/<[^>]+>/g,'');
+function article(w,hash){
+ if(w.kind!=='paper')return null;
+ const doi=w.links.find(([l])=>l==='DOI')?.[1];
+ return {'@context':'https://schema.org','@type':'ScholarlyArticle',headline:w.title,name:w.title,datePublished:String(w.sort),
+  author:w.authors.map(name=>({'@type':'Person',name,...(name===me?{url:site,email:'mailto:'+email,sameAs:profiles.map(p=>p[1])}:{})})),
+  ...(w.venue?{isPartOf:{'@type':'Periodical',name:w.venue}}:{}),...(doi?{sameAs:doi}:{}),url:site+'#'+hash,abstract:w.brief.join(' ')};
 }
 async function route(initial=false){
  let hash;try{hash=decodeURIComponent(location.hash.slice(1));}catch{hash='work/invalid';}
  const [kind,id]=hash.split('/');
  const deep=kind==='work'||kind==='project';
- const next=deep?kind+':'+id:['timeline','now','past','frontier'].includes(hash)?'archive':'home';
+ const next=deep?kind+':'+id:['timeline','now','past','frontier'].includes(hash)?'index':'home';
  // Same list, another anchor: land now, or, while the list is still being set up, let that land here instead.
  if(!initial&&next===view&&isList(next)){if(landing!==null)landing=hash;else land(hash);return;}
  const seq=++sequence;landing=hash;
  dispose();dispose=()=>{};
  const returning=!initial&&isList(next)&&!isList(view)&&origin?.hash===(hash||'top');
- view=next;document.body.dataset.view=deep?kind:next;
+ view=next;document.body.dataset.view=deep?'page':next;
  // Home has one name and one navigation, inside the opening. Every other route has the masthead.
  const bar=document.querySelector('.site-header');
  if(next==='home')bar?.remove();else if(!bar)main.insertAdjacentHTML('beforebegin',masthead());
- if(kind==='work'){await styles();if(seq!==sequence)return;}
- if(kind==='project'){
-  const p=project(id);document.body.dataset.work='';
-  main.innerHTML=p?projectPage(p):notFound();document.title=p?`${p.name} — Navish Kumar`:'Not found — Navish Kumar';
+ if(deep){
+  const w=byRoute[kind+'/'+id];
+  main.innerHTML=w?page(w):notFound();
+  if(w)describe(`${w.title} · Navish Kumar`,plain(w.kind==='paper'?`${w.title}. ${plain(authors(w))}. ${w.venue?w.venue+', ':''}${w.year}. ${w.finding}`:`${w.title}: ${w.finding}`),w.routes[0],article(w,w.routes[0]));
+  else describe('Not found · Navish Kumar',meta.description,'',null);
+  if(w&&origin&&origin.hash!=='timeline')for(const a of main.querySelectorAll('[data-back]'))a.textContent='Back';
   window.scrollTo({top:0,behavior:'instant'});main.querySelector('h1')?.focus({preventScroll:true});
-  dispose=mountComparisons(main);return;
- }
- if(kind==='work'){
-  const parts=hash.split('/'),w=byId[parts[1]],at=parts[2]==='at'&&Number.isFinite(+parts[3])?Math.max(0,Math.min(1,+parts[3])):null,chapter=parts[2]==='chapter'&&Number.isFinite(+parts[3])?Math.max(0,+parts[3]-1):null;
-  main.innerHTML=w?detail(w):notFound();document.body.dataset.work=w?.id||'';document.title=w?`${w.title} — Navish Kumar`:'Work not found — Navish Kumar';window.scrollTo({top:0,behavior:'instant'});main.querySelector('h1')?.focus({preventScroll:true});if(!w)return;
-  if(origin&&origin.hash!=='timeline')for(const a of main.querySelectorAll('[data-back]')){a.href='#'+origin.hash;a.lastChild.textContent=' Back';}
-  const experience=main.querySelector('.experience');experience.className='experience scroll-experience';experience.innerHTML='<div id="demo-root"><p class="world-loading" role="status">Opening the explanation…</p></div>';
-  try{const {mountScrollNarrative}=await import('./narrative/director.mjs?v=8');if(seq!==sequence)return;const n=mountScrollNarrative(w,experience.firstElementChild,{at,chapter,startExploring:parts[2]==='explore'});dispose=()=>n.dispose();}catch(error){experience.innerHTML='<p class="world-load-error">The interactive explanation could not load. The original sources and contribution remain available below.</p>';console.error(error);}
+  const demo=main.querySelector('[data-demo]');if(demo)dispose=mountDemo(demo);
   return;
  }
- document.body.dataset.work='';
- if(next==='archive'){
-  await styles();if(seq!==sequence)return;
-  main.innerHTML=archive();document.title='Interactive archive · Navish Kumar';
-  if(!returning)land(hash);
-  try{const {mountJourney}=await import('./narrative/journey.mjs?v=8');if(seq!==sequence)return;dispose=mountJourney(main);}catch(error){console.error(error);}
+ if(next==='index'){
+  main.innerHTML=index();
+  describe('All work · Navish Kumar','Papers, current work, systems and earlier questions by Navish Kumar, newest first.','timeline',null);
+  if(!returning)landing={now:'y2026',past:'y2025'}[hash]||(hash==='timeline'||hash==='frontier'?'':hash);
+  if(!returning&&!landing)main.querySelector('h1')?.focus({preventScroll:true});
  }else{
   if(!initial||!main.querySelector('#opening'))main.innerHTML=home();
-  document.title=headline;
-  const film=mountOpening(main.querySelector('#opening'));
-  dispose=()=>film.dispose();
+  describe(headline,meta.description,'',null);
+  const film=mountOpening(main.querySelector('#opening')),slots=mountSlots(main);
+  dispose=()=>{film.dispose();slots();};
   await film.ready;if(seq!==sequence)return;
  }
  requestAnimationFrame(()=>{
