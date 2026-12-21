@@ -1,0 +1,2 @@
+*.bin binary
+train/*.gray binary

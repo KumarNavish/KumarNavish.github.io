@@ -9,13 +9,13 @@ Every frame that the page shows is this network's output. Needs numpy only.
 import numpy as np
 
 
-def contrast(tone, middle=.42, steepness=11):
-    """Nearly two-tone, with 6% accidents: a stored label can be wrong about its surroundings."""
-    return .06 + .88 / (1 + np.exp(-(tone - middle) * steepness))
+def contrast(tone, middle=.36, steepness=8):
+    """Nearly two-tone, with 3.5% accidents: a stored label can be wrong about its surroundings."""
+    return .035 + .93 / (1 + np.exp(-(tone - middle) * steepness))
 
 
 def run(first, second, stored=1500, view=0., seed=0, frequency=7., features=96, width=96,
-        steps=(2500, 1500), batch=512, practice=384, rate=3e-3, watch=None):
+        steps=(2500, 1500), batch=512, practice=768, rate=3e-3, watch=None, checkpoint=None):
     """first, second: tone arrays in [0, 1] of the same shape. watch(phase, step, ask) is called before every
     step and once at the end of each phase; ask(picture) returns the network's answer at every point."""
     rng = np.random.default_rng(seed)
@@ -64,31 +64,54 @@ def run(first, second, stored=1500, view=0., seed=0, frequency=7., features=96, 
             square[k] = .999 * square[k] + .001 * g * g
             p -= speed * (mean[k] / (1 - .9 ** clock)) / (np.sqrt(square[k] / (1 - .999 ** clock)) + 1e-8)
 
+    inputs = [encode(points, picture) for picture in (0, 1)]
     def ask(picture):
-        return probability(forward(encode(points, picture))[-1][:, 0]).reshape(height, wide)
+        return probability(forward(inputs[picture])[-1][:, 0]).reshape(height, wide)
 
     a, b = first.ravel(), second.ravel()
     even = np.full(batch, 1 / batch)
-    for s in range(steps[0]):
-        if watch: watch(0, s, ask)
-        i = rng.integers(len(a), size=batch)
-        step(encode(points[i], 0), (rng.random(batch) < a[i]).astype('f4'), even, rate)
+    # A sweep can fork the same state immediately after the first picture.
+    # Include the optimiser and generator so each branch equals a full rerun.
+    state = parameters + mean + square
+    if checkpoint:
+        clock, rng.bit_generator.state = checkpoint['step'], checkpoint['rng']
+        for p, saved in zip(state, checkpoint['arrays']):
+            p[:] = saved
+    else:
+        for s in range(steps[0]):
+            if watch: watch(0, s, ask)
+            i = rng.integers(len(a), size=batch)
+            step(inputs[0][i], (rng.random(batch) < a[i]).astype('f4'), even, rate)
+        if checkpoint is not None:
+            checkpoint.update(step=clock, rng=rng.bit_generator.state, arrays=[p.copy() for p in parameters + mean + square])
     if watch: watch(0, steps[0], ask)
-    kept = rng.choice(len(a), stored, replace=False)
+    # The ink follows 106 turns per image height. Draw actual grid points,
+    # sampled without replacement close enough to the centreline to touch it.
+    dx, dy = column-(wide-1)/2, row-(height-1)/2
+    turn = np.hypot(dx,dy)*106/height - np.arctan2(dy,dx)/(2*np.pi)
+    candidates = np.flatnonzero(abs(turn-np.rint(turn)) < .19)
+    kept = rng.choice(candidates, stored, replace=False)
     label = (rng.random(stored) < a[kept]).astype('f4')
     settle = steps[1] * .6
+    total = [np.zeros_like(p, dtype=np.float64) for p in parameters]
+    start = steps[1] * 2 // 3
     for s in range(steps[1]):
         if watch: watch(1, s, ask)
         speed = rate if s < settle else rate * (.5 * (1 + np.cos(np.pi * (s - settle) / (steps[1] - settle))) + .02)
         i = rng.integers(len(b), size=batch)
-        x, y, share = encode(points[i], 1), (rng.random(batch) < b[i]).astype('f4'), even
+        x, y, share = inputs[1][i], (rng.random(batch) < b[i]).astype('f4'), even
         if stored:
             j = rng.integers(stored, size=practice)
-            near = points[kept[j]] + rng.normal(size=(practice, 2)).astype('f4') * view
+            near = points[kept[j]] + rng.normal(size=(practice, 2)).astype('f4') * (view * wide / height)
             x = np.concatenate([x, encode(near, 0)])
             y = np.concatenate([y, label[j]])
             share = np.concatenate([share, np.full(practice, 1 / practice)])
         step(x, y, share, speed)
+        if s >= start:
+            for accum, p in zip(total, parameters):
+                accum += p
+    for p, accum in zip(parameters, total):
+        p[:] = accum / (steps[1] - start)
     if watch: watch(1, steps[1], ask)
     answer = ask(0)
     floor = -(a * np.log(a) + (1 - a) * np.log(1 - a)).mean()

@@ -16,13 +16,7 @@
   position:absolute; inset:0; display:block; width:100%; height:100%; pointer-events:none;
 }
 .ns-plate { left:auto; width:62.5%; mask-image:linear-gradient(90deg,transparent,#000 15%) }
-.ns-field {
-  mask-image:linear-gradient(to bottom,#000 67%,transparent 78%);
-}
-.ns-plate canvas,.ns-field svg:not(:last-child) {
-  mask-image:radial-gradient(ellipse 91% 92% at 100% 42%,#000 76%,transparent 97%);
-}
-.ns-stage header,.ns-stage nav,.ns-controls,.ns-stage button,.ns-key,.ns-dashes {
+.ns-stage header,.ns-stage nav,.ns-controls,.ns-stage button,.ns-dashes {
   display:flex; align-items:center;
 }
 .ns-stage header {
@@ -57,14 +51,6 @@
 }
 .ns-dashes button::after { opacity:1; transform:scaleX(var(--lit,0)); transform-origin:left; height:2px }
 .ns-dashes button:hover::before { opacity:1 }
-.ns-key {
-  position:absolute; bottom:14.4%; left:var(--edge); gap:1.4em;
-  font-size:.89em; color:var(--type);
-}
-.ns-key span {display:flex; align-items:center; gap:.58em}
-.ns-key span:before {content:"";width:.49em;height:.49em;background:var(--type);border-radius:50%}
-.ns-key span:nth-child(2):before { width:1.7em; height:1px; border-radius:0 }
-.ns-key span:last-child:before { background:var(--pin,#e0452b); width:.6em; height:.6em }
 .ns-drag button {
   position:absolute; width:44px; height:44px; border-radius:50%;
   transform:translate(-50%,-50%); pointer-events:auto; touch-action:none; cursor:grab;
@@ -72,13 +58,12 @@
 .ns-drag button:active {cursor:grabbing}
 .ns-drag button:focus-visible {outline:1px dashed #fff1db; outline-offset:-5px}
 .ns-clean .ns-stage header {display:none}
-.ns-clean .ns-stage :is(h1,[data-beat],.ns-key) { opacity:0!important;pointer-events:none }
+.ns-clean .ns-stage :is(h1,[data-beat]) { opacity:0!important;pointer-events:none }
 @media(max-aspect-ratio:1/1){
   #opening[data-hero]:has(> .ns-stage){--edge:6vw}
   .ns-stage { font-size:min(3.35vw,2.07svh) }
-  .ns-plate { width:100%; mask-image:linear-gradient(transparent 29%,#000 45%) }
-  .ns-field {mask-image:linear-gradient(transparent 46%,#000 50%,#000 83%,transparent 86%)}
-  .ns-plate canvas,.ns-field svg:not(:last-child) {mask-image:none}
+  .ns-plate { width:100%; height:110%;top:auto;bottom:0;mask-image:linear-gradient(transparent 31%,#000 45%) }
+
   .ns-stage header { top:2.9%; width:88vw; justify-content:space-between; gap:0 }
   .ns-stage [data-name] { font-size:1.7em }
   .ns-stage nav { gap:5.4vw; font-size:1em }
@@ -87,16 +72,13 @@
   }
   #opening .ns-stage p[data-beat] { top:19.8%; font-size:min(8.6vw,5.15svh); width:85vw }
   .ns-controls {bottom:auto;top:38.4%; transform:translateY(-50%);gap:5.6vw;font-size:1em}
-  .ns-key {bottom:auto;top:30.3%;font-size:.95em}
   .ns-dashes button {width:4.3vw}
 }
 @media (max-height:450px) and (min-aspect-ratio:1/1) {
   .ns-stage {font-size:1.7vw}
   .ns-controls {bottom:1%;gap:2vw}
-  .ns-key {bottom:15.5%}
 }
 .ns-stage canvas[hidden] {display:none!important}
-.ns-stage .ns-field > svg:last-child {overflow:visible}
 .ns-stage button {box-sizing:border-box}
 @media (max-width:360px) and (max-aspect-ratio:1/1) {
   .ns-stage nav {gap:4.7vw}
@@ -118,6 +100,49 @@
 @media(max-height:450px) and (min-aspect-ratio:1/1) {
   .ns-stage header [data-role] {font-size:.86em}
   .ns-stage:has([data-role]) h1 {font-size:min(4.03vw,7.8svh);top:51%}
+}
+
+/* The engraving is confined to the dark part of the plate. */
+.ns-plate .ns-field {
+  inset:35.2% auto auto 60%; transform:translate(-50%,-50%);
+  width:min(72%,62.5svh);height:auto;aspect-ratio:140/160;
+  mask-image:linear-gradient(transparent,#000 9% 86%,transparent 98%);
+}
+.ns-errors,.ns-distance {
+  position:absolute;left:var(--edge);top:60%;
+  font-size:clamp(14px,1.14vw,19px);line-height:1.4;
+  font-variant-numeric:tabular-nums;
+}
+.ns-distance {width:min(29vw,29rem);top:57%}
+.ns-distance input {
+  color:inherit;display:block;width:100%;cursor:ew-resize;margin:0;padding:0;
+  appearance:none;height:44px;background:linear-gradient(currentColor,currentColor) center / 100% 1px no-repeat;
+}
+.ns-distance input::-webkit-slider-thumb {
+  appearance:none;background:var(--type);width:12px;height:12px;border-radius:50%;
+  box-shadow:0 0 0 3px var(--stock),0 0 0 4px var(--type)
+}
+.ns-distance input::-moz-range-thumb {
+  border:none;background:var(--type);width:12px;height:12px;border-radius:50%;
+  box-shadow:0 0 0 3px var(--stock),0 0 0 4px var(--type)
+}
+.ns-distance input:focus-visible {outline:1px solid currentColor;outline-offset:4px}
+.ns-distance div {display:flex;justify-content:space-between}
+.ns-clean :is(.ns-errors,.ns-distance){visibility:hidden}
+@media(max-aspect-ratio:1/1){
+  .ns-plate .ns-field {
+    top:65.2%;left:50%;width:min(100%,39svh);
+    mask-image:linear-gradient(transparent 4%,#000 18% 83%,transparent 96%);
+  }
+  .ns-stage:has([data-role]) h1 {top:22.5%; font-size:min(8.3vw,3.84svh)}
+  #opening .ns-stage p[data-beat] {top:20.6%;font-size:min(8.35vw,4.1svh)}
+  #opening .ns-stage p#ns-question {top:17%}
+  .ns-controls {top:36%}
+  .ns-errors {top:27%;font-size:min(3.65vw,2.1svh)}
+  .ns-distance {top:20.5%;width:min(85vw,23rem);font-size:14px}
+}
+@media(max-aspect-ratio:1/1) and (max-height:710px){
+  .ns-distance input {height:34px}
 }
 
 /* Ordinary, column-width research illustrations. */
