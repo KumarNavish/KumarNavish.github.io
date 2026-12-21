@@ -47,9 +47,11 @@ function brush(g){
 
 function pointers(ui){
   let q=2,lift=.14,drag
-  const {on,slider,draw,output,caption,stage}=ui
+  const {on,slider,update,output,caption,stage}=ui
   const prediction=slider('Prediction position',-1,2)
   const left=slider('Raise or lower the first star',-14,14,true)
+  const lever='Beyond them the weights still sum to one, but one is negative: an average has become a lever.'
+  caption.parentElement.dataset.reserve=lever
   const format=x=>x<0?'−'+(-x).toFixed(2):x.toFixed(2)
   const point=t=>{
     const [u,v]=weights(t)
@@ -58,7 +60,7 @@ function pointers(ui){
   function set(value,raising){
     if(raising)lift=step(value,-.14,.14)
     else q=step(value,-1,2)
-    draw()
+    update()
   }
   for(const button of [prediction,left]){
     const raising=button===left
@@ -88,7 +90,7 @@ function pointers(ui){
       }
       set(drag.raising?drag.lift-dy/ui.h:drag.q+dx/(ui.w*.23),drag.raising)
     },
-    cancel(){q=drag.q;lift=drag.lift;draw()}
+    cancel(){q=drag.q;lift=drag.lift;update()}
   })
   let last
   function paint(){
@@ -115,11 +117,11 @@ function pointers(ui){
     line([point(lo),point(hi)],.96,1.45)
     star(a,r);star(b,r)
     ring(p,r*.7+3,1,1.85)
-    place(prediction,p);place(left,a)
-    ui.hint(p)
   }
-  return function render(visible){
-    if(visible)paint()
+  function sync(){
+    const p=point(q)
+    place(prediction,p);place(left,point(0))
+    ui.hint(p)
     left.setAttribute('aria-valuenow',Math.round(lift*100))
     prediction.setAttribute('aria-valuenow',q)
     if(last===q)return
@@ -127,10 +129,10 @@ function pointers(ui){
     const pair=weights(q)
     const markup=x=>x<0?'<strong>'+format(x)+'</strong>':format(x)
     output.innerHTML='weights '+pair.map(markup).join(' and ')
-    caption.textContent=q>=0&&q<=1?'Between the two stars, the prediction is an average.':
-      'Beyond them the weights still sum to one, but one is negative: an average has become a lever.'
+    caption.textContent=q>=0&&q<=1?'Between the two stars, the prediction is an average.':lever
     prediction.setAttribute('aria-valuetext',q.toFixed(2)+', '+output.textContent)
   }
+  return {sync,paint}
 }
 
 // The same dust positions on every exposure. A narrow luminous core with faded edges.
@@ -143,14 +145,14 @@ function dust(){
 }
 const percent=x=>Number((100*x).toFixed(x>0&&x<.001?Math.ceil(-Math.log10(x*100))+1:2))+'%'
 function light(ui){
-  let power=1,start,last
-  const {stage,draw,output,caption,slider,on}=ui
+  let power=1,start,last,bounds
+  const {stage,update,output,caption,slider,on}=ui
   const control=slider('Contrast. Drag vertically or use Up and Down. Home restores the stored light.',.5,3,true)
   control.classList.add('ni-sky')
   const cloud=dust()
   function set(x){
     power=step(x,.5,3)
-    draw()
+    update()
   }
   on(control,'keydown',e=>{
     const next={ArrowUp:power+.1,ArrowDown:power-.1,ArrowLeft:power-.1,ArrowRight:power+.1,
@@ -167,7 +169,8 @@ function light(ui){
     },
     cancel(){set(start.power)}
   })
-  function paint(even,packed){
+  function paint(){
+    const {even,packed}=bounds
     const {g,w,h,dot,ring,star,halo}=ui
     const tall=w<h,mid={x:w*.5,y:h*.42}
     const k=kept.map(x=>x**power),S=k.reduce((x,y)=>x+y)
@@ -205,19 +208,20 @@ function light(ui){
     }
     sky(-1,even)
     if(open)sky(1,packed)
-    ui.hint(mid)
   }
-  return function render(visible){
-    const {lower,upper,even,packed}=restShare(power)
-    if(visible)paint(even,packed)
+  function sync(){
+    ui.hint({x:ui.w*.5,y:ui.h*.42})
     if(last===power)return
     last=power
+    bounds=restShare(power)
+    const {lower,upper}=bounds
     caption.textContent='Contrast '+power.toFixed(2)+' · Drag up or down.'
     output.textContent='the rest holds '+(power===1?'exactly '+percent(mass):
       'between '+percent(lower)+' and '+percent(upper))+' of the light'
     control.setAttribute('aria-valuenow',power)
     control.setAttribute('aria-valuetext','Contrast '+power.toFixed(2)+', '+output.textContent)
   }
+  return {sync,paint}
 }
 
 // The two engravings frame the same three silhouettes differently. Trace the
@@ -253,7 +257,7 @@ function lightObserver({g,w,h,halo},observer,profile){
 function majority(ui){
   const profiles=observerProfiles.map(d=>new Path2D(d))
   const rows=[[0,1,2,4,5,6],[0,1,2,3,5,7],[0,1,3,4,8,9]]
-  const {button,stage,output,caption,on,draw}=ui
+  const {button,stage,output,caption,on,update}=ui
   caption.textContent='Move a dot to another star. Two sightings earn a ring.'
   const pattern=[[.22,.25],[.46,.205],[.76,.245],[.135,.51],[.36,.445],
     [.59,.385],[.854,.46],[.285,.705],[.54,.64],[.745,.695]]
@@ -273,7 +277,7 @@ function majority(ui){
   }
   function clear(){
     picked=target=cursor=start=null
-    draw()
+    update()
   }
   function commit(){
     if(target!=null&&available().includes(target))rows[picked.observer][picked.slot]=target
@@ -289,7 +293,7 @@ function majority(ui){
     picked=item
     target=cursor=null
     focus(controls.indexOf(item))
-    draw()
+    update()
   }
   ui.drag(stage,{
     start(p){
@@ -306,8 +310,10 @@ function majority(ui){
     move(p){
       if(!picked||!start||distance(start,p)<4&&!cursor)return
       cursor=p
-      target=destination(p)
-      draw()
+      const next=destination(p)
+      if(next===target){ui.requestPaint();return}
+      target=next
+      update()
     },
     end(p){
       if(start&&(cursor||distance(start,p)>=4)){
@@ -323,7 +329,7 @@ function majority(ui){
     on(item.el,'click',e=>{
       if(e.detail!==0)return
       if(!picked)pick(item)
-      else if(target===null){target=available()[0];draw()}
+      else if(target===null){target=available()[0];update()}
       else commit()
     })
     on(item.el,'keydown',e=>{
@@ -336,20 +342,40 @@ function majority(ui){
       const choices=available()
       const index=target===null?(delta===1?-1:0):choices.indexOf(target)
       target=choices[(index+delta+choices.length)%choices.length]
-      draw()
+      update()
     })
   })
   on(stage,'focusout',e=>{
     if(!stage.contains(e.relatedTarget)&&!start)clear()
   })
-  function paint(){
-    const {star,ring,dot,line,w,h,halo}=ui
-    const r=clamp(Math.min(w*.032,h*.042),8,15)
+  let r,gap
+  function slot(i,j){
+    // Keep the full 29px hit area on the plate even in narrow columns.
+    return {x:stars[i].x+(j-1)*gap,y:Math.max(15,stars[i].y-r-9-(j===1?3:0))}
+  }
+  function sync(){
+    const {w,h}=ui
+    r=clamp(Math.min(w*.032,h*.042),8,15)
+    gap=clamp(w*.052,15,23)
     stars=pattern.map(([x,y])=>({x:w*x,y:h*y}))
-    const gap=clamp(w*.052,15,23)
-    function slot(i,j){
-      return {x:stars[i].x+(j-1)*gap,y:stars[i].y-r-9-(j===1?3:0)}
+    for(const item of controls){
+      const {el,observer,index}=item
+      const p=slot(index,observer)
+      item.p=p
+      place(el,p)
+      el.style.width=gap+'px'
+      el.setAttribute('aria-pressed',String(item===picked))
+      const name='Observer '+(observer+1)+', star '+(index+1)
+      el.setAttribute('aria-label',name+(item===picked?
+        (target===null?'. Choose a new star with the arrows.':'. Move to star '+(target+1)+', seen by '+rows.filter(r=>r.includes(target)).length+'. Enter to confirm.'):
+        ', seen by '+rows.filter(r=>r.includes(index)).length+'. Arrows choose a dot. Enter to pick up.'))
     }
+    ui.hint(controls[5].p)
+    const text='charted: '+charted(rows)+' of 10 (4 to 9 possible)'
+    if(output.textContent!==text)output.textContent=text
+  }
+  function paint(){
+    const {star,ring,dot,line,w,halo}=ui
     if(picked)lightObserver(ui,picked.observer,profiles[picked.observer])
     stars.forEach((p,i)=>{
       const count=rows.filter(row=>row.includes(i)).length
@@ -362,18 +388,9 @@ function majority(ui){
       star(p,r*.76,picked ? .7 : 1)
       for(let j=0;j<3;j++)dot(slot(i,j),1.23,.23)
     })
+    const radius=clamp(w*.008,2.75,4.15)
     for(const item of controls){
-      const {el,observer,index}=item
-      const p=slot(index,observer)
-      item.p=p
-      place(el,p)
-      el.style.width=gap+'px'
-      el.setAttribute('aria-pressed',String(item===picked))
-      const name='Observer '+(observer+1)+', star '+(index+1)
-      el.setAttribute('aria-label',name+(item===picked?
-        (target===null?'. Choose a new star with the arrows.':'. Move to star '+(target+1)+', seen by '+rows.filter(r=>r.includes(target)).length+'. Enter to confirm.'):
-        ', seen by '+rows.filter(r=>r.includes(index)).length+'. Arrows choose a dot. Enter to pick up.'))
-      const radius=clamp(w*.008,2.75,4.15)
+      const {observer,p}=item
       if(!picked){dot(p,radius);continue}
       if(observer!==picked.observer){dot(p,radius,.28);continue}
       // Move the sixth light with the dot. Its empty origin remains a ring.
@@ -383,14 +400,8 @@ function majority(ui){
       halo(to||p,radius*5,.95)
       dot(to||p,radius*1.42)
     }
-    // Start on a singleton. Moving it onto another singleton adds a ring.
-    ui.hint(controls[5].p)
   }
-  return function render(visible){
-    if(visible)paint()
-    const text='charted: '+charted(rows)+' of 10 (4 to 9 possible)'
-    if(output.textContent!==text)output.textContent=text
-  }
+  return {sync,paint}
 }
 
 const instruments={pointers,light,majority}
@@ -463,7 +474,7 @@ export function mountInstrument(figure){
     on(el,'pointercancel',cancel)
     on(el,'lostpointercapture',cancel)
   }
-  const ui={...brush(g),g,stage,button,slider,output,caption,on,drag,draw,
+  const ui={...brush(g),g,stage,button,slider,output,caption,on,drag,update,requestPaint,
     pin:getComputedStyle(figure).getPropertyValue('--pin').trim()||'#e0452b',
     hint(p){
       if(hinted)return
@@ -474,25 +485,36 @@ export function mountInstrument(figure){
       }
     }
   }
-  const render=instruments[slug](ui)
-  render(false) // Reserve caption space and expose values before intersection.
+  const instrument=instruments[slug](ui)
   figure.classList.add('ni-live')
   figure.replaceChildren(stage,line)
+  // Keyboard input, geometry and the accessible state must not depend on
+  // intersection or a future animation frame. Only the canvas can wait.
+  function update(){
+    if(dead)return
+    instrument.sync()
+    requestPaint()
+  }
+  function resizeStage(){
+    if(dead)return
+    const {width,height}=stage.getBoundingClientRect()
+    ui.w=width
+    ui.h=height
+    update()
+  }
   function paint(){
     frame=0
-    if(!visible||dead||document.hidden)return
-    const {width:w,height:h}=stage.getBoundingClientRect()
-    if(!w||!h)return
+    const {w,h}=ui
+    if(!visible||dead||document.hidden||!w||!h)return
     const d=Math.min(3,window.devicePixelRatio||1)
     if(canvas.width!==Math.round(w*d))canvas.width=Math.round(w*d)
     if(canvas.height!==Math.round(h*d))canvas.height=Math.round(h*d)
     g.setTransform(d,0,0,d,0,0)
     g.lineCap='round'
     g.clearRect(0,0,w,h)
-    ui.w=w;ui.h=h
-    render(true)
+    instrument.paint()
   }
-  function draw(){
+  function requestPaint(){
     if(!visible||dead||document.hidden){
       if(hinted)pulse.remove()
       cancelAnimationFrame(frame)
@@ -502,15 +524,16 @@ export function mountInstrument(figure){
   const observer=new IntersectionObserver(entries=>{
     ratio=entries.at(-1).intersectionRatio
     visible=ratio>0
-    draw()
+    update()
   },{threshold:[0,.01,.4]})
-  const resize=new ResizeObserver(draw)
+  resizeStage()
+  const resize=new ResizeObserver(resizeStage)
   resize.observe(stage)
   observer.observe(stage)
-  on(document,'visibilitychange',draw)
+  on(document,'visibilitychange',requestPaint)
   on(document,'keydown',()=>stage.classList.remove('ni-pointing'))
   on(stage,'keydown',quiet)
-  const ready=Promise.all([img.decode().catch(()=>{}),document.fonts.ready]).then(draw)
+  const ready=Promise.all([img.decode().catch(()=>{}),document.fonts.ready]).then(resizeStage)
   return {ready,dispose(){
     if(dead)return
     dead=true

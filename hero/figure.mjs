@@ -26,6 +26,10 @@ function projection(w,h){
 
 function memory(){
   let hit,handle,drag,shift=0,lens
+  function setShift(amount){
+    shift=Math.max(-100,Math.min(50,amount))
+    handle.setAttribute('aria-valuenow',Math.round(-shift))
+  }
   function bind(ui){
     const {on,redraw}=ui
     hit=ui.hit
@@ -36,9 +40,10 @@ function memory(){
     handle.setAttribute('aria-orientation','vertical')
     handle.setAttribute('aria-valuemin','-50')
     handle.setAttribute('aria-valuemax','100')
+    setShift(0)
     hit.append(handle)
     function move(amount){
-      shift=Math.max(-100,Math.min(50,amount))
+      setShift(amount)
       redraw()
     }
     on(handle,'keydown',e=>{
@@ -86,7 +91,6 @@ function memory(){
           if(active)waves+=dot(q,11,'opacity="'+.74*active+'"')
           handle.style.left=q.x+'px'
           handle.style.top=q.y+'px'
-          handle.setAttribute('aria-valuenow',Math.round(-shift))
         }
       }
     })
@@ -96,7 +100,7 @@ function memory(){
       '<g stroke-width=".83">'+waves+'</g><g stroke-width="2" stroke-dasharray=".45 4">'+rays+'</g></g>'+
       '<g fill="'+white+'">'+marks+'</g>'
   }
-  return {bind,draw,reset(){shift=0}}
+  return {bind,draw,reset(){setShift(0)}}
 }
 
 const end=memoryStops.at(-1)
