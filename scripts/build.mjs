@@ -1,10 +1,10 @@
 import {writeFile} from 'node:fs/promises';
-import {headline,statement,about,email,profiles,role} from '../modules/fieldnotes.mjs';
+import {headline,statement,about,email,profiles,role,interests} from '../modules/fieldnotes.mjs';
 import {home} from '../modules/render.mjs';
 import {works,papers} from '../modules/content.mjs';
 // The description is the opening's statement in the third person, then what the page holds.
 export const description=`Navish Kumar ${statement.replace(/^I study/,'studies')} ${role.replace(' · ',' at the ')}: current work, publications and background.`;
-const person={'@context':'https://schema.org','@type':'Person',name:'Navish Kumar',url:'https://kumarnavish.github.io/',email:'mailto:'+email,jobTitle:'PhD researcher',affiliation:{'@type':'CollegeOrUniversity',name:'University of Basel'},knowsAbout:['Continual learning','Machine learning'],sameAs:profiles.map(p=>p[1])};
+const person={'@context':'https://schema.org','@type':'Person',name:'Navish Kumar',url:'https://kumarnavish.github.io/',email:'mailto:'+email,jobTitle:'PhD researcher',affiliation:{'@type':'CollegeOrUniversity',name:'University of Basel'},knowsAbout:interests,sameAs:profiles.map(p=>p[1])};
 const font=f=>`<link rel="preload" href="./assets/${f}.woff" as="font" type="font/woff" crossorigin>`;
 const html=`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="portfolio-release" content="research-10"><meta name="theme-color" content="#f3eee4"><meta name="color-scheme" content="light">
@@ -17,5 +17,5 @@ const html=`<!doctype html>
 `;
 if(import.meta.url===`file://${process.argv[1]}`){
  await writeFile(new URL('../index.html',import.meta.url),html);
- console.log(`Built the home page: the opening, four lines of current work, ${papers.length} publications and ${works.length} pages of work.`);
+ console.log(`Built the home page: the opening, the Research ledger, ${papers.length} publications and ${works.length} pages of work.`);
 }

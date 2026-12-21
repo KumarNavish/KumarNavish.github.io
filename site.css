@@ -4,7 +4,7 @@
 @font-face{font-family:'DM Sans';src:url(./assets/DMSans_400Regular.woff) format('woff');font-weight:400;font-style:normal;font-display:swap}
 :root{
  --paper:#f3eee4;--ink:#17182c;--ink-2:color-mix(in srgb,var(--blue) 85%,var(--ink));--rule:color-mix(in srgb,var(--ink) 15%,transparent);--wash:color-mix(in srgb,var(--ink) 5%,transparent);
- --pin:#e0452b; /* one meaning: what to look at (the opening's kept stars, a figure's result) */
+ --pin:#e0452b; /* one meaning everywhere: kept (the opening's kept stars, the ledger, a figure's kept summary) */
  --display-font:Fraunces,'Iowan Old Style',Georgia,serif;--text-font:'DM Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;
  --small:14px;--body:17px;--title:clamp(23px,2.35vw,31px);--display:clamp(34px,4.7vw,66px);
  --gutter:clamp(20px,5.5vw,88px);--page:1280px;--head:72px;
@@ -28,8 +28,9 @@ svg{display:block}
 :where(h1,h2,h3,section,main)[tabindex="-1"]:focus{outline:none}
 ::selection{background:color-mix(in srgb,var(--ink) 16%,transparent)}
 .visually-hidden{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
-.skip-link{position:fixed;top:-80px;left:var(--gutter);z-index:40;padding:10px 14px;background:var(--paper);border:1px solid var(--ink);font-size:var(--small)}
-.skip-link:focus{top:12px}
+.skip-link{position:fixed;top:12px;left:var(--gutter);z-index:40;padding:10px 14px;background:var(--paper);border:1px solid var(--ink);font-size:var(--small)}
+/* Invisible, not just off screen, until it has focus: no scroll position or capture can reveal it. */
+.skip-link:not(:focus){clip-path:inset(50%);width:1px;height:1px;padding:0;border:0;overflow:hidden;white-space:nowrap}
 .label{font:400 var(--small)/1.5 var(--text-font);color:var(--ink-2);letter-spacing:.01em}
 
 /* The masthead of every route but home, where the opening carries the name and navigation. */
@@ -44,8 +45,6 @@ main{display:block}
 
 /* The opening is hero/'s (hero.css) and reads as in hero/demo.html: its small type is ink, not the page's blue. */
 #opening{--ink-2:var(--ink)}
-/* The role line waits for hero.css to place it; until then it would push the navigation onto the sky. */
-#opening [data-role]{display:none}
 /* Without JavaScript the landing stays as it is, and the sentences
    follow it as text, below the picture; the question needs the film, so hero.css keeps it hidden. */
 @media(scripting:none){
@@ -75,28 +74,43 @@ main{display:block}
 .me{color:var(--ink)}
 .question{font:italic 400 clamp(17px,1.35vw,19px)/1.4 var(--display-font);color:var(--ink-2);text-wrap:pretty}
 
-/* Research: what he works on, then the current work, each with its figure. */
-.intro{font-size:clamp(18px,1.5vw,21px);line-height:1.55;max-width:34em;text-wrap:pretty}
-.sub{margin-top:clamp(40px,5vw,64px);padding-bottom:12px;border-bottom:1px solid var(--rule);font:400 var(--small)/1.5 var(--text-font);color:var(--ink-2)}
-.entries{list-style:none;margin:0;padding:0}
-.entry{display:grid;grid-template-columns:minmax(0,1fr);gap:20px clamp(28px,4vw,56px);padding:clamp(26px,3vw,40px) 0;border-bottom:1px solid var(--rule)}
-.entry:has(>.slot:not([hidden])){grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}
-.entry .text{max-width:38em}
-.entry h4{font:400 var(--title)/1.2 var(--display-font);letter-spacing:-.012em;text-wrap:balance}
-.entry .question{margin-top:6px}
-.entry .text>p:not(.question,.meta,.links){margin-top:14px;text-wrap:pretty}
-.entry .meta{margin-top:10px}
-.entry .text>p.meta+p:not(.meta){margin-top:12px}
-.current .meta:last-child{margin-top:14px}
-#earlier .entry h4{font-size:clamp(20px,1.7vw,24px)}
-#earlier .entry h4 a:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.15em}
-#earlier .entries{border-top:1px solid var(--rule)}
-#earlier .entries+.links{margin-top:20px}
+/* Research: two sentences, then the ledger. Each entry: what is kept (left, the display face, a vermilion
+   dot: vermilion means kept, nowhere else) and what is lost (right, text). One link per entry. */
+.intro{font:400 clamp(21px,2vw,28px)/1.38 var(--display-font);letter-spacing:-.01em;max-width:30em;text-wrap:pretty}
+.sub{margin-top:clamp(48px,6vw,80px);padding-bottom:12px;border-bottom:1px solid var(--rule);font:400 var(--small)/1.5 var(--text-font);color:var(--ink-2)}
+.ledger{list-style:none;margin:0;padding:0}
+.ledger-entry,.ledger-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px clamp(28px,4vw,64px);align-items:start}
+.ledger-entry{position:relative;padding:clamp(24px,2.6vw,34px) 0;border-bottom:1px solid var(--rule)}
+.tag{font-size:13px;line-height:1.5;color:var(--ink-2);margin-bottom:4px}
+.kept h4,.keeps-title{font:400 clamp(21px,1.85vw,26px)/1.22 var(--display-font);letter-spacing:-.012em;text-wrap:balance}
+.ledger-entry:not(.plain) .kept h4::before,.ledger-pair .keeps-title::before{content:'';display:inline-block;width:7px;height:7px;margin:0 .45em .2em 0;border-radius:50%;background:var(--pin);vertical-align:middle}
+.ledger-entry .plain h4,.ledger-entry.plain h4{font-size:clamp(19px,1.6vw,22px)}
+/* The whole entry is the link's target; the figure sits above it, so its controls stay its own. */
+.ledger-entry h4 a::after{content:'';position:absolute;inset:0}
+.ledger-entry:hover h4 a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.15em}
+.for{margin-top:6px;font-size:var(--small);color:var(--ink-2)}
+.kept .question{margin-top:8px;font-size:16px}
+.lost>p:not(.tag){max-width:34em;text-wrap:pretty}
+.lost .open{margin-top:12px;font-size:15px;color:var(--ink-2)}
+.lost .open span{color:var(--ink)}
+.lost .meta{margin-top:12px}
+.ledger-entry .lost{grid-column:2;grid-row:1/span 2}
+/* The figure fills the space under what is kept, so an entry is no taller than its text needs. */
+.ledger-entry figure[data-figure]{grid-column:1;grid-row:2;position:relative;z-index:1;width:100%;margin-top:6px;font-size:13px;color:var(--ink-2)}
+.built{list-style:none;margin:0;padding:0}
+.built li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:2px clamp(28px,4vw,64px);padding:14px 0;border-bottom:1px solid var(--rule)}
+.built a{font:400 19px/1.3 var(--display-font)}
+.built a:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.15em}
+.built span{color:var(--ink-2);font-size:15px;padding-top:.15em}
+#research .links{margin-top:18px}
+.closing{margin-top:clamp(40px,5vw,64px);font:400 clamp(19px,1.6vw,22px)/1.4 var(--display-font)}
+.closing a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.15em;text-decoration-color:var(--rule)}
+.closing a:hover{text-decoration-color:currentColor}
 sub,sup{line-height:0}
 /* Variables in the mathematics: the display face in italic, as in print. */
-.entry .text i{font:italic 400 1.06em/1 var(--display-font)}
-.slot{margin:0}
-.slot img{display:block;width:100%;height:auto}
+:is(.lost,.brief) i{font:italic 400 1.06em/1 var(--display-font)}
+/* Without the module, the memory figure's four captions read as text, one per line. */
+figure[data-figure=memory]:not(.nf-live) [data-beat]{display:block}
 
 /* Publications: year, then a conventional citation. */
 .papers{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
@@ -110,6 +124,8 @@ sub,sup{line-height:0}
 /* About, at the foot of every route. */
 .site-footer{padding-bottom:clamp(64px,9vw,120px)}
 .site-footer p:not(.links){max-width:34em;text-wrap:pretty}
+.coauthors{margin-top:14px;font-size:15px;color:var(--ink-2)}
+.coauthors span{color:var(--ink)}
 body:not([data-view=home]) .site-footer{border-top:1px solid var(--rule);margin-top:clamp(56px,7vw,96px);padding-top:clamp(40px,5vw,64px)}
 
 /* One template for every other route: the record, In brief, one figure, limits, the neighbouring work. */
@@ -125,6 +141,13 @@ body:not([data-view=home]) .site-footer{border-top:1px solid var(--rule);margin-
 .brief p+p{margin-top:14px}
 .limits p{color:var(--ink-2)}
 .demo-row{margin-top:clamp(36px,4.5vw,56px)}
+.lead{margin-top:clamp(36px,4.5vw,56px)}
+.lead .ledger-pair{padding-top:20px;border-top:1px solid var(--rule)}
+.plate-row{margin-top:clamp(28px,3.5vw,44px)}
+.plate-row figure[data-figure]{font-size:var(--small);color:var(--ink-2)}
+.brief .math{margin:18px 0;font-size:18px;text-align:center;max-width:36em;overflow-x:auto}
+.open-question p{max-width:36em;text-wrap:pretty}
+.open-question .status{margin-top:14px;font-size:var(--small);color:var(--ink-2)}
 .pager{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:clamp(56px,7vw,96px);padding-top:20px;border-top:1px solid var(--rule)}
 .pager a{display:block;font:400 18px/1.3 var(--display-font);text-wrap:balance}
 .pager a[rel=next]{text-align:right;grid-column:2}
@@ -143,7 +166,8 @@ body:not([data-view=home]) .site-footer{border-top:1px solid var(--rule);margin-
 .demo .rule{fill:none;stroke:var(--rule)}
 .demo .pin{fill:var(--pin)}
 .demo .pin-line{fill:none;stroke:var(--pin);stroke-width:1.8}
-.demo .mark-line{stroke:var(--pin);stroke-opacity:.35}
+.demo .mark-line{stroke:var(--blue);stroke-opacity:.45}
+.demo .cut-line{fill:none;stroke:var(--blue);stroke-width:2.4}
 .demo .node{fill:var(--paper);stroke:var(--ink);stroke-width:1.2}
 .demo .dashed{stroke-dasharray:6 5}
 .demo .hit{stroke:transparent;stroke-width:18;fill:none}
@@ -172,8 +196,9 @@ body:not([data-view=home]) .site-footer{border-top:1px solid var(--rule);margin-
  .part,.part>section{display:block}
  .part>.label,.part>section>.label{padding:0 0 14px}
  .back{padding:0 0 18px}
- .entry,.entry:has(>.slot:not([hidden])){grid-template-columns:minmax(0,1fr)}
- .entry .slot{order:-1}
+ .ledger-entry,.ledger-pair,.built li{grid-template-columns:minmax(0,1fr)}
+ .ledger-entry .lost,.ledger-entry figure[data-figure]{grid-column:1;grid-row:auto}
+ .lost{margin-top:4px}
  .identity{font-size:19px}
  .site-header nav{gap:20px}
  .site-header nav a{font-size:14px}

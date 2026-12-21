@@ -1,7 +1,7 @@
 import {gainTriangle,signedGraph,edges,posteriorExample,posteriorTarget} from './mechanisms.mjs';
-// Figures. The paper pages each compute one exact example of their paper; the current work on the home page
-// shows the designer's figures once their files exist (README.md, "Figures"). Ink draws, vermilion marks
-// the result to read, and nothing moves unless the reader moves it.
+// Figures. The paper pages each compute one exact example of their paper. Ink draws; vermilion marks only
+// what is kept (the fitted Gaussian's mean and covariance, the one eigenvalue); blue marks a result that is
+// not kept (the edges a repair removes). Nothing moves unless the reader moves it.
 const fmt=(x,n=3)=>Math.abs(x)<5*10**-(n+1)?(0).toFixed(n):x.toFixed(n);
 const svg=(cls,label,body,w=300,h=210)=>`<svg class="${cls}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${label}">${body}</svg>`;
 
@@ -56,12 +56,12 @@ function signed(el){
  const P=[[60,36],[240,36],[240,176],[60,176]],names='ABCD',signs=[1,1,1,1,1,-1];
  el.innerHTML=`<div class="plots one">${svg('graph','The complete graph on four vertices A to D. Solid edges are positive, dashed edges negative.',`<g data-edges></g>${P.map(([x,y],i)=>`<circle class="node" cx="${x}" cy="${y}" r="5"/><text x="${x+(x<150?-14:14)}" y="${y+5}" text-anchor="middle">${names[i]}</text>`).join('')}`,300,212)}</div>
  <div class="controls"><span>Select an edge to flip its sign.</span><output aria-live="polite"></output></div>
- <figcaption>Dashed edges are negative. Vermilion marks the fewest edges whose removal balances the graph; their number ε is at least nλ₁/4 = λ₁.</figcaption>`;
+ <figcaption>Dashed edges are negative. Thick blue marks the fewest edges whose removal balances the graph; their number ε is at least nλ₁/4 = λ₁.</figcaption>`;
  const host=el.querySelector('[data-edges]'),out=el.querySelector('output');
  function draw(focus){
   const g=signedGraph(signs);
   host.innerHTML=edges.map(([u,v],i)=>{const d=`M${P[u]}L${P[v]}`,s=signs[i]>0?'positive':'negative';
-   return `<g role="button" tabindex="0" data-edge="${i}" aria-pressed="${signs[i]<0}" aria-label="Edge ${names[u]}–${names[v]}, ${s}${g.repair.includes(i)?', in the repair':''}"><path class="hit" d="${d}"/><path class="${g.repair.includes(i)?'pin-line':'ink'}${signs[i]<0?' dashed':''}" d="${d}"/></g>`;}).join('');
+   return `<g role="button" tabindex="0" data-edge="${i}" aria-pressed="${signs[i]<0}" aria-label="Edge ${names[u]}–${names[v]}, ${s}${g.repair.includes(i)?', in the repair':''}"><path class="hit" d="${d}"/><path class="${g.repair.includes(i)?'cut-line':'ink'}${signs[i]<0?' dashed':''}" d="${d}"/></g>`;}).join('');
   out.textContent=`λ₁ = ${fmt(g.minimum)}, so ε ≥ ${g.lowerBound}; ε = ${g.frustration}`;
   if(focus!=null)host.querySelector(`[data-edge="${focus}"]`).focus();
  }
@@ -72,23 +72,14 @@ function signed(el){
 const demos={natural,gain,signed};
 export function mountDemo(el){return demos[el.dataset.demo]?.(el)??(()=>{});}
 
-// The current work's figures are the designer's: hero/figure.mjs mounts the memory figure; the others are
-// still images, hero/figures/<slug>.webp and <slug>-phone.webp. A slot stays hidden until its file arrives
-// and is emptied again if it never does, so a missing file leaves no box.
-export function mountSlots(root){
- let gone=false;const undo=[];
- for(const el of root.querySelectorAll('figure.slot[data-figure]')){
-  const slug=el.dataset.figure,title=el.closest('.entry')?.querySelector('h4')?.textContent||'';
-  if(slug==='memory'){
-   import('../hero/figure.mjs').then(({mountFigure})=>{
-    if(gone)return;const f=mountFigure(el);el.hidden=false;el.dataset.state='live';undo.push(()=>f?.dispose?.());return f?.ready;
-   }).catch(()=>{el.replaceChildren();el.hidden=true;});
-  }else{
-   el.innerHTML=`<picture><source media="(max-width: 780px)" srcset="./hero/figures/${slug}-phone.webp"><img src="./hero/figures/${slug}.webp" alt="Figure: ${title}" decoding="async" fetchpriority="low"></picture>`;
-   const img=el.querySelector('img');
-   img.addEventListener('load',()=>{if(!gone){el.hidden=false;el.dataset.state='live';}},{once:true});
-   img.addEventListener('error',()=>el.replaceChildren(),{once:true});
-  }
- }
- return ()=>{gone=true;for(const f of undo)f();};
+// The current work's memory figure is the designer's (hero/README.md): mounted live by hero/figure.mjs,
+// sharing the opening's WebGL surface, disposed on every route change. The other three are plain pictures.
+// Without the module the four captions stay as text.
+// mounted resolves once the figure has its plate (its final height), not when its image has decoded.
+export function mountFigures(root){
+ const el=root.querySelector('figure[data-figure="memory"]');
+ if(!el)return {mounted:Promise.resolve(),dispose(){}};
+ let gone=false,figure=null;
+ const mounted=import('../hero/figure.mjs').then(({mountFigure})=>{if(!gone)figure=mountFigure(el);}).catch(error=>console.error(error));
+ return {mounted,dispose(){gone=true;figure?.dispose();figure=null;}};
 }

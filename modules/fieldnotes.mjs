@@ -32,11 +32,16 @@ export function opening(){
  </div></section>`;
 }
 
-// What he works on, in one paragraph, above the current work.
-export const intro='I work on continual learning: what a model keeps of what it has learned when it learns something new, and what a stored summary of the past (a few replayed examples, a class mean, a truncated teacher distribution, the answers of a panel) can and cannot preserve. Each line of work below states its mechanism exactly and tests it in experiments.';
+// The Research section's opening, in his voice.
+export const intro='Anything that learns for long keeps only a summary of its past: a few examples, an average, a handful of numbers, a vote. I work out exactly what each summary keeps, what it quietly loses, and I prove it.';
+export const closing='If one of these is your problem too, <a href="mailto:navish.kumar@unibas.ch">write to me</a>.';
 export const bio=['I’m a PhD researcher at the University of Basel, working with Aurelien Lucchi.','Before continual learning, I worked on spectral graph theory, online conversations and urban delivery.'];
+// As listed on his Google Scholar profile.
+export const institutions=['University of Basel','TU Darmstadt','RIKEN AIP','IIT Kharagpur','IIT Hyderabad','Simon Fraser University','MIT-IBM Watson AI Lab','IT University of Copenhagen','University of Alabama','Kale AI'];
+export const interests=['Continual learning','Bayesian optimization','Machine learning','Spectral graph theory'];
 export function about(){
  return `<footer class="site-footer part" id="about" aria-labelledby="about-title"><h2 id="about-title" class="label">About</h2>
  <div><p>${bio.join(' ')}</p>
+ <p class="coauthors"><span>Co-authors at</span> ${institutions.join(', ')}.</p>
  <p class="links"><a href="mailto:${email}">${email}</a>${profiles.map(([label,url])=>`<a href="${url}">${label}</a>`).join('')}</p></div></footer>`;
 }

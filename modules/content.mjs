@@ -2,10 +2,15 @@
  * paper's public record (author order from arXiv). Nothing is added that those do not state.
  * kind: paper (published or public preprint), system (built software), note (an earlier question with
  * a short page). routes: every hash route that opens the record; the first is its address. */
+import {chapters,status} from './chapters.mjs';
 export const me='Navish Kumar';
 const gh='https://github.com/KumarNavish';
-export const works=[
- {id:'natural-gradient',kind:'paper',routes:['work/natural-gradient'],year:'2025',sort:2025,selected:true,
+// The current work first: kind current, a page each, under review. ledger: what home shows of the work.
+const current=chapters.map(c=>({id:c.slug,kind:'current',routes:['work/'+c.slug,'chapter/'+c.slug],year:'2026',sort:2026,
+ title:c.title,question:c.question,venue:status,links:[],finding:c.question,html:true,brief:c.brief,plate:c.figure,open:c.open,
+ ledger:{keeps:c.keeps,standsFor:c.standsFor,loses:c.loses}}));
+export const works=[...current,
+ {id:'natural-gradient',kind:'paper',routes:['work/natural-gradient'],year:'2025',sort:2025,
   title:'Optimization Guarantees for Square-Root Natural-Gradient Variational Inference',short:'Natural-gradient guarantees',
   authors:['Navish Kumar','Thomas Möllenhoff','Mohammad Emtiyaz Khan','Aurelien Lucchi'],
   venue:'Transactions on Machine Learning Research (TMLR)',
@@ -13,17 +18,21 @@ export const works=[
   finding:'Proves convergence of natural-gradient flow and of square-root natural-gradient Gaussian variational inference when the log-likelihood is strongly concave, under stated regularity and step-size assumptions.',
   brief:['A Gaussian approximation to a posterior carries a best guess and a measure of how uncertain it is, and one update has to improve both while keeping the covariance valid. The paper asks when a particular way of making that update, the square-root natural-gradient step, is guaranteed to converge.',
    'It gives a convergence analysis of natural-gradient flow and of the square-root update (Algorithm 1) for strongly concave log-likelihoods, under additional regularity and step-size assumptions. It does not introduce natural gradients or claim an unconditional guarantee.'],
+  ledger:{where:'TMLR, 2025',keeps:'A mean and a covariance.',standsFor:'a belief about a model’s weights',
+   found:'With the covariance kept as its square root, the natural-gradient update provably converges when the log-likelihood is strongly concave, and so does its continuous-time flow.'},
   figure:'natural',
   limits:'The figure runs Algorithm 1 on a diagonal quadratic example with exact derivatives. It is not a replay of the paper’s experiments, and one convergence curve is not evidence of a general speed advantage.'},
- {id:'urban-microregions',kind:'paper',routes:['work/urban-microregions'],year:'2022–2023',sort:2023,selected:true,
+ {id:'urban-microregions',kind:'paper',routes:['work/urban-microregions'],year:'2022–2023',sort:2023,
   title:'Modelling the performance of delivery vehicles across urban micro-regions to accelerate the transition to cargo-bike logistics',short:'Urban micro-regions',
   authors:['Max Schrader','Navish Kumar','Nicolas Collignon','Esben Sørig','Soonmyeong Yoon','Akash Srivastava','Kai Xu','Maria Astefanoaei'],
   venue:'NeurIPS 2022 workshop; arXiv preprint 2023',
   links:[['arXiv','https://arxiv.org/abs/2301.12887']],
   finding:'Introduces delivery datasets and initial service-time models over H3 micro-regions with aggregated OpenStreetMap context, identifying urban context as a predictor of delivery performance.',
   brief:['A delivery vehicle has reached the right street, and finding somewhere to stop and carrying the parcel to the door can still take longer than the drive. A single city-wide average hides the local conditions that matter when planning the move to cargo bikes.',
-   'The work introduces delivery datasets and initial service-time modelling over H3 micro-regions, using aggregated OpenStreetMap context, and identifies urban context as a predictor of delivery performance.']},
- {id:'gain-graphs',kind:'paper',routes:['work/gain-graphs'],year:'2022',sort:2022,selected:true,
+   'The work introduces delivery datasets and initial service-time modelling over H3 micro-regions, using aggregated OpenStreetMap context, and identifies urban context as a predictor of delivery performance.'],
+  ledger:{where:'NeurIPS 2022 workshop; arXiv, 2023',keeps:'A few map features of a neighbourhood.',standsFor:'a street a courier has to serve',
+   found:'Counted over each small hexagon of a city, they are a critical predictor of delivery service time: parking, unloading, walking. Two datasets and first models, toward comparing vans and cargo bikes street by street.'}},
+ {id:'gain-graphs',kind:'paper',routes:['work/gain-graphs'],year:'2022',sort:2022,
   title:'Normalized Laplacians for gain graphs',short:'Normalized gain Laplacians',
   authors:['M. Rajesh Kannan','Navish Kumar','Shivaramakrishna Pragada'],
   venue:'American Journal of Combinatorics',
@@ -33,40 +42,44 @@ export const works=[
    'The paper develops the normalized Laplacian for these graphs: spectral bounds and their equality cases, and how the spectrum reflects balance, bipartiteness and edge interlacing.'],
   figure:'gain',
   limits:'The figure is an exactly computed three-vertex example, not a theorem from the paper. A spectrum detects that the relationships are inconsistent; it does not identify the faulty edge.'},
- {id:'spectral-bounds',kind:'paper',routes:['work/spectral-bounds'],year:'2021',sort:2021,selected:true,
+ {id:'spectral-bounds',kind:'paper',routes:['work/spectral-bounds'],year:'2021',sort:2021,
   title:'Bounds for the extremal eigenvalues of gain Laplacian matrices',short:'Extremal spectral bounds',
   authors:['M. Rajesh Kannan','Navish Kumar','Shivaramakrishna Pragada'],
   venue:'Linear Algebra and its Applications',
   links:[['arXiv','https://arxiv.org/abs/2102.07560'],['DOI','https://doi.org/10.1016/j.laa.2021.05.009']],
   finding:'Connects the smallest eigenvalue of a gain Laplacian to the frustration of the graph and develops gain-dependent bounds on its extremal eigenvalues.',
+  ledger:{where:'Linear Algebra and its Applications, 2021; Normalized Laplacians for gain graphs, American Journal of Combinatorics, 2022',keeps:'One eigenvalue.',standsFor:'how inconsistent a whole network is',
+   loses:'The exact count. The smallest eigenvalue of the gain Laplacian is only a floor: at least that many vertices, or that many edges, must go before every cycle agrees.',
+   also:'gain-graphs'},
   brief:['In a signed or gain graph each edge carries a relationship: agree, oppose, or turn by an angle. A spectrum can show that no assignment satisfies them all, but detecting a contradiction is different from knowing how much of the network must be revised.',
    'The paper connects the smallest Laplacian eigenvalue to frustration, the least number of edges whose removal makes the graph balanced, and develops bounds on the extremal eigenvalues of gain Laplacian matrices.'],
   figure:'signed',
   limits:'The figure uses four vertices and ±1 gains, where exhaustive search is feasible; it is not a scalable repair algorithm. Its Rayleigh bound is the simplest member of the family, not the paper’s bounds.'},
- {id:'interaction-dynamics',kind:'paper',routes:['work/interaction-dynamics'],year:'2020',sort:2020,selected:false,
+ {id:'interaction-dynamics',kind:'paper',routes:['work/interaction-dynamics'],year:'2020',sort:2020,
   title:'Interaction dynamics between hate and counter users on Twitter',short:'Interaction dynamics',
-  authors:['Navish Kumar'],withOthers:true,
-  venue:'',
+  authors:['Binny Mathew','Navish Kumar','Pawan Goyal','Animesh Mukherjee'],
+  venue:'Proceedings of the 7th ACM IKDD CoDS and 25th COMAD, pages 116–124',
+  ledger:{plain:true,where:'ACM IKDD CoDS and COMAD, 2020'},
   links:[['DOI','https://doi.org/10.1145/3371158.3371172']],
   finding:'Compares lexical, linguistic and psycholinguistic characteristics of hate and counter users in tweet–reply conversations.',
   brief:['Two groups can post the same number of messages and still take part in very different conversations: counting posts loses who replies to whom.',
    'This joint empirical study analyses paired tweet–reply interactions and compares the lexical, linguistic and psycholinguistic characteristics of hate and counter users.'],
   limits:'Descriptive interaction patterns do not establish that counterspeech changes another person’s beliefs or behaviour.'},
- {id:'casepath',kind:'system',routes:['work/casepath','project/casepath'],year:'2026',sort:2026,selected:true,
+ {id:'casepath',kind:'system',routes:['work/casepath','project/casepath'],year:'2026',sort:2026,
   title:'CasePath',subtitle:'Inspectable evidence, actions and replay',venue:'Software, in development',
   links:[['Code',gh+'/casepath']],
   finding:'A claims workbench that keeps original sources, observations, model proposals, accepted actions and the journal apart, so that a reviewer can trace a finding to its source and see which decisions need another look when the evidence changes.',
   brief:['A claim gives the date of an accident as May; a repair report says June; the policy expired in between. A reviewer needs to see which findings depend on that date and where each date came from, and a plausible model proposal must not be able to act while the evidence disagrees.',
    'CasePath separates original sources, observations, model proposals, accepted actions and journal projections. The repository documents deterministic claim handling and replay on synthetic development cases.'],
   limits:'Synthetic cases only: no real claim, payment, insurance advice or legal determination. The repository disclaims its older hosted release.'},
- {id:'sciescape',kind:'system',routes:['project/sciescape','work/spatial-world'],year:'',sort:null,selected:true,
+ {id:'sciescape',kind:'system',routes:['project/sciescape','work/spatial-world'],year:'',sort:null,
   title:'Sciescape',subtitle:'Language as persistent, inspectable world state',venue:'Prototype',
   links:[['Recorded scenes','https://kumarnavish.github.io/sciescape-research/'],['Project record',gh+'/sciescape-research']],
   finding:'Explores how people describe and revise a place in language, and what changes when a guide can share the user’s view of the scene.',
   brief:['“Move that one to the left” is easy to understand if you can see what the speaker is looking at. A language interface has to connect those words to a specific object and viewpoint, and “move the microscope closer to the window” should revise one object in the same scene rather than regenerate the room.',
    'Sciescape explores how people describe and revise a place, keeping objects, their identities and their relations as persistent state that can be inspected after each edit.'],
   limits:'A working prototype and research direction, not a completed research result.'},
- {id:'einstein',kind:'system',routes:['project/einstein'],year:'',sort:null,selected:true,
+ {id:'einstein',kind:'system',routes:['project/einstein'],year:'',sort:null,
   title:'Einstein Lab',subtitle:'A voice companion for derivations',venue:'Prototype',
   links:[['Evaluation',gh+'/EinsteinLab-public/blob/main/docs/OPUS_FINAL_REVIEW.md'],['Code',gh+'/EinsteinLab-public']],
   finding:'A voice companion that ties a spoken explanation to its source passage; it followed marked steps but lost the thread when a reader interrupted, and the evaluation documents where.',
@@ -108,4 +121,6 @@ export const ordered=[...works].sort((a,b)=>(b.sort??-1)-(a.sort??-1));
 export const byId=Object.fromEntries(works.map(w=>[w.id,w]));
 export const byRoute=Object.fromEntries(works.flatMap(w=>w.routes.map(r=>[r,w])));
 export const papers=ordered.filter(w=>w.kind==='paper');
-export const selected=works.filter(w=>w.selected);
+// Home's ledger after the current work: the earlier papers, in this order; then what he built.
+export const earlier=['natural-gradient','spectral-bounds','urban-microregions','interaction-dynamics'].map(id=>byId[id]);
+export const built=works.filter(w=>w.kind==='system');
