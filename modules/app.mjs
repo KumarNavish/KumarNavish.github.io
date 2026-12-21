@@ -71,19 +71,17 @@ function mountStage(section,load){
  let film=null,gone=false;
  const ready=load().then(start=>{
   if(gone)return;
-  if(!start){section.dataset.heroState='still';return;}
   film=start(section);section.dataset.heroState='live';
   return document.fonts.ready;
  }).catch(error=>{if(!gone){console.error(error);section.dataset.heroState='still';}});
  return {ready,dispose(){gone=true;film?.dispose?film.dispose():film?.();}};
 }
 const opening=()=>import('../hero/hero.mjs').then(m=>m.mountHero);
-// A work's sentences are its film's, so they join the stage with the module that shows them. A work whose film is
-// not made yet keeps the landing still.
-const work=slug=>()=>import('../hero/films.mjs').then(({films,mountFilm})=>films[slug]&&(section=>{
+// A work's sentences are its film's, so they join the stage with the module that shows them.
+const work=slug=>()=>import('../hero/films.mjs').then(({films,mountFilm})=>section=>{
  section.querySelector('.ns-stage').insertAdjacentHTML('beforeend',films[slug].captions.map(beat).join(''));
  return mountFilm(section,slug);
-}));
+});
 // Title, description, Open Graph and structured data follow the route.
 function describe(title,description,hash,data){
  document.title=title;

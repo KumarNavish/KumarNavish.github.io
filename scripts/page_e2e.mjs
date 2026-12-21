@@ -330,19 +330,18 @@ for(const [width,height] of [[1440,900],[390,844]]){
  check(`${size} spectral bounds: an edge flips by keyboard and keeps focus`,/ε = 1$/.test(await out())&&await page.evaluate(()=>document.activeElement.dataset.edge)==='0');
  // The four works: a film, then a few labelled blocks, formulas inside the column, the way back and the next print.
  for(const f of four){
-  const slug=f.slug,made=Boolean(films[slug]);
+  const slug=f.slug;
   await page.goto(base+'#work/'+slug,{waitUntil:'networkidle'});await page.waitForFunction(()=>document.querySelector('.night-sky').dataset.heroState);await page.waitForTimeout(600);
   const g=await page.evaluate(()=>{const p=document.querySelector('.work-text section p').getBoundingClientRect(),s=document.querySelector('.night-sky');
    return {state:s.dataset.heroState,lines:[...s.querySelectorAll('[data-beat]')].map(e=>e.textContent),labels:[...document.querySelectorAll('.work-text h2')].map(h=>h.textContent),
     formulas:[...document.querySelectorAll('.formula')].map(x=>{const r=x.getBoundingClientRect();return r.left>=p.left-1&&r.right<=innerWidth&&[...x.children].every(m=>{const q=m.getBoundingClientRect();return m.scrollWidth<=m.clientWidth+1&&q.left>=r.left-1&&q.right<=r.right+1;});}),
     current:document.querySelector('.night-sky [aria-current=true]')?.textContent,header:document.querySelectorAll('.site-header').length,next:document.querySelector('.onward .next').getAttribute('href'),figures:document.querySelectorAll('figure').length,
     title:document.querySelector('.night-sky h1').checkVisibility({opacityProperty:true})&&document.querySelector('.night-sky h1').getBoundingClientRect().top>0};});
-  if(!made)console.log(`NOTE ${size} #work/${slug}: hero/films.mjs has no film for it yet; the landing still stands in`);
-  check(`${size} #work/${slug}: ${made?'the film is live with its sentences and question':'the landing still'}, the title first, one masthead`,g.state===(made?'live':'still')&&JSON.stringify(g.lines)===JSON.stringify(made?[...films[slug].captions,films[slug].gesture.label]:[])&&g.title&&!g.header&&g.current==='Research',JSON.stringify(g));
+  check(`${size} #work/${slug}: the film is live with its sentences and question, the title first, one masthead`,g.state==='live'&&JSON.stringify(g.lines)===JSON.stringify([...films[slug].captions,films[slug].gesture.label])&&g.title&&!g.header&&g.current==='Research',JSON.stringify(g));
   check(`${size} #work/${slug}: its short blocks, where the proof stops, and the next of the four`,JSON.stringify(g.labels)===JSON.stringify([...f.blocks.map(b=>b.label),'Proved, and where it stops'])&&g.next==='#work/'+four[(four.indexOf(f)+1)%4].slug&&!g.figures);
   check(`${size} #work/${slug}: every displayed formula fits its column without scrolling`,g.formulas.length===f.blocks.flatMap(b=>b.body).filter(b=>b.math).length&&g.formulas.every(Boolean),JSON.stringify(g.formulas));
   await shot(page,`work-${slug}-${width}`);
-  if(made){
+  {
    const said=[];let two=0;
    for(let i=0;i<=80;i++){
     await page.evaluate(async u=>{const s=document.querySelector('.night-sky');scrollTo({top:s.offsetTop+(s.offsetHeight-innerHeight)*u,behavior:'instant'});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));},i/80);
