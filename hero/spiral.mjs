@@ -164,7 +164,7 @@ export function portrait(field,pin,onLoss){
       }
       if(s.pins&&points&&points!==lastPins)pins(points)
       marks.style.opacity=s.pins
-      const key=[s.a,s.b,s.f,progress].join()
+      const key=[s.key,s.a,s.b,s.f,progress].join()
       if(key===last)return
       renderer.draw(planes[s.a],planes[s.b],s.f,progress)
       last=key

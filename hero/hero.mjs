@@ -1,9 +1,9 @@
-import {stops,end,captions,recovered,scene,clamp,span} from './recollection.mjs'
+import {stops,captions,recovered,scene,clamp,span} from './recollection.mjs'
 import {portrait} from './spiral.mjs'
 import * as resources from './resources.mjs'
 import run from './exposures.mjs'
 
-const labels=['One face','Another face','Ask again','Keep points','Practise on them','Practise beside them','Try it']
+const homeLabels=['One face','Another face','Ask again','Keep points','Practise on them','Practise beside them','Try it']
 const icons={
   'Auto-play':'M4 3L16 10L4 17Z',Pause:'M6 4V16M14 4V16',
   Skip:'M3 4L13 10L3 16Z M16 4V16',Replay:'M3 3V10H10M3 10A7 7 0 1 1 6 16',
@@ -14,9 +14,26 @@ function nameButton(button,name){
   button.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="'+icons[name]+'"/></svg>'+name
 }
 export function mountHero(section){
-  const steps=stops
+  return mountStage(section)
+}
+
+export function mountStage(section,work){
+  const steps=work?.stops??stops
+  const duration=steps.at(-1)
+  const words=work?[...work.captions,work.gesture.label]:captions
+  const labels=work?words:homeLabels
+  const initial=work?.initial??recovered
+  const read=work?.scene??scene
+  const errorBeat=work?work.errorBeat:5
+  const memory=!work||work.memory
   const stage=section.querySelector('.ns-stage')
   const plate=stage.querySelector('.ns-plate'),image=plate.querySelector('img')
+  const prompt=work&&document.createElement('p')
+  if(work){
+    section.classList.add('ns-work')
+    prompt.dataset.beat=''
+    stage.append(prompt)
+  }
   const lines=[stage.querySelector('h1'),...stage.querySelectorAll('p[data-beat]')]
   const role=stage.querySelector('header [data-role]')
   const oldHeight=section.style.height
@@ -31,7 +48,7 @@ export function mountHero(section){
   field.innerHTML='<canvas></canvas><canvas></canvas>'
   plate.append(field)
   const previous=lines.map(line=>line.textContent)
-  captions.forEach((s,i)=>{lines[i+1].textContent=s})
+  words.forEach((s,i)=>{lines[i+1].textContent=s})
   const ui=document.createElement('div')
   stage.append(ui)
   ui.innerHTML='<div class="ns-errors"></div>'+
@@ -42,8 +59,19 @@ export function mountHero(section){
   const question=lines.at(-1),oldId=question.id
   question.id='ns-question'
   const input=adjust.firstChild
-  input.max=run.distances.length-1
-  input.value=recovered
+  input.max=work?.maximum??run.distances.length-1
+  input.value=initial
+  const output=document.createElement('div')
+  if(work){
+    const [from,to]=adjust.querySelectorAll('span')
+    from.textContent=work.gesture.from
+    to.textContent=work.gesture.to
+    if(work.readout){
+      output.className='ns-result'
+      output.setAttribute('role','status')
+      adjust.append(output)
+    }
+  }
   const [kept,whole]=run.errors[0]
   errors.textContent='Error on kept points '+kept.toPrecision(2)+' · on her '+whole.toFixed(2)
   errors.hidden=adjust.hidden=true
@@ -68,10 +96,11 @@ export function mountHero(section){
 
   let sky,dead=false,playing=false,frame=0,alarm=0,finish
   let top=0,length=0,w,h,last=0,expected=null,now=0,drawn=-1
-  let reveal=0,pen=0,penLast=0,slide=0,distance=recovered
+  let reveal=work?1:0,pen=0,penLast=0,slide=0,distance=initial
   let points,flat=motion.matches
   const planes=[]
-  const timeAt=y=>y>=top+length-.75?end:clamp((y-top)/length)*end
+  let extra,computed,key
+  const timeAt=y=>y>=top+length-.75?duration:clamp((y-top)/length)*duration
   const visible=()=>!document.hidden&&scrollY+innerHeight>top&&scrollY<top+section.offsetHeight
   function size(){
     const box=section.getBoundingClientRect()
@@ -86,11 +115,11 @@ export function mountHero(section){
     frame=last=0;playing=false;finish=null
   }
   function buttonsAt(t){
-    const current=Math.max(1,scene(t).i)
-    nameButton(play,playing?'Pause':t===end?'Replay':'Auto-play')
-    skip.hidden=t===end
+    const current=Math.max(1,read(t,distance).i)
+    nameButton(play,playing?'Pause':t===duration?'Replay':'Auto-play')
+    skip.hidden=t===duration
     cue.hidden=t>0||playing
-    dashes.hidden=!cue.hidden||t===end
+    dashes.hidden=!cue.hidden||t===duration
     buttons.forEach((b,i)=>{
       b.style.setProperty('--lit',clamp((t-steps[i])/(steps[i+1]-steps[i])))
       b.tabIndex=current===i+1?0:-1
@@ -108,10 +137,10 @@ export function mountHero(section){
     if(dead||!visible()){penLast=0;return}
     reveal=clamp(reveal+(penLast?ms-penLast:0)/3000)
     penLast=ms
-    draw(scene(now,distance))
+    draw(read(now,distance))
   }
   function render(time,force=false){
-    now=clamp(time/end)*end
+    now=clamp(time/duration)*duration
     if(dead||!w||!h||!visible()){drawn=-1;return}
     if(!sky)sky=portrait(field,pin,lost)
     flat=sky.flat||motion.matches
@@ -119,7 +148,7 @@ export function mountHero(section){
     const t=flat?steps.reduce((a,b)=>Math.abs(b-now)<Math.abs(a-now)?b:a):now
     if(drawn===t&&!force)return
     drawn=t
-    const s=scene(t,distance)
+    const s=read(t,distance)
     buttonsAt(t)
     lines.forEach((line,j)=>{
       const show=s.i===j
@@ -128,14 +157,23 @@ export function mountHero(section){
       line.style.pointerEvents=show?'':'none'
     })
     if(role)role.style.opacity=1-span(t,0,.5)
-    errors.hidden=s.i!==5
-    adjust.hidden=s.i!==7
+    errors.hidden=s.i!==errorBeat
+    adjust.hidden=s.i!==words.length
     if(!errors.hidden)errors.style.opacity=s.opacity
     if(!adjust.hidden)adjust.style.opacity=s.opacity
     draw(s)
   }
   function draw(s){
     if(!planes[0])return
+    if(!memory){
+      if(work.extra&&!extra)return
+      if(key!==s.key){
+        computed=work.compute(planes[0],s,extra)
+        key=s.key
+      }
+      sky.draw({a:0,b:0,f:0,pins:0,key,...computed},[computed.plane],null,1)
+      return
+    }
     if(!planes[s.b]||(!points&&s.pins)){s.a=s.b=s.f=s.pins=0}
     // Ease out at the outer turns. Only the length changes during the greeting.
     const traversal=1-(1-reveal)**1.35
@@ -143,14 +181,14 @@ export function mountHero(section){
     if(!pen&&reveal<1)pen=requestAnimationFrame(trace)
   }
   function place(t){
-    expected=Math.round(top+length*t/end)
+    expected=Math.round(top+length*t/duration)
     window.scrollTo({top:expected,behavior:'instant'})
     render(t)
   }
   function go(t){
     stop();expected=null
-    if(t===0){closePen();distance=recovered;input.value=recovered;sync();reveal=0}
-    if(t===end)distance=+input.value
+    if(t===0){closePen();distance=initial;input.value=initial;sync();reveal=work?1:0}
+    if(t===duration)distance=+input.value
     place(t);buttonsAt(t)
   }
   function tick(ms){
@@ -160,7 +198,7 @@ export function mountHero(section){
     last=ms
     if(playing){
       if(reveal<1){frame=requestAnimationFrame(tick);return}
-      if(now+dt>=end){go(end);return}
+      if(now+dt>=duration){go(duration);return}
       place(now+dt)
     }else if(finish){
       finish.elapsed+=dt
@@ -172,7 +210,7 @@ export function mountHero(section){
   }
   function start(){
     if(playing){stop();buttonsAt(drawn);return}
-    if(drawn===end||now>=end-.025)go(0)
+    if(drawn===duration||now>=duration-.025)go(0)
     stop();playing=true;buttonsAt(now);frame=requestAnimationFrame(tick)
   }
   function complete(){
@@ -196,28 +234,30 @@ export function mountHero(section){
     stop()
     render(t)
     if(drawn>=0)buttonsAt(drawn)
-    if(forward&&t<end&&visible())alarm=setTimeout(complete,240)
+    if(forward&&t<duration&&visible())alarm=setTimeout(complete,240)
   }
 
   function sync(){
     const n=+input.value
-    input.setAttribute('aria-valuetext',n===0?'On the points':(run.distances[n]*100).toFixed(1)+'% of the picture width')
+    if(work?.readout)output.textContent=work.readout(n)
+    input.setAttribute('aria-valuetext',work?.value?work.value(n):n===0?'On the points':(run.distances[n]*100).toFixed(1)+'% of the picture width')
   }
   sync()
   on(input,'input',()=>{
-    const a=distance,b=+input.value
+    const a=distance,b=work?.snap?work.snap(+input.value):+input.value
+    input.value=b
     stop()
     sync()
-    if(now!==end)place(end)
-    buttonsAt(end)
-    if(flat){distance=b;render(end,true);return}
+    if(now!==duration)place(duration)
+    buttonsAt(duration)
+    if(flat||!memory){distance=b;render(duration,true);return}
     const start=performance.now()
     function interpolate(ms){
       slide=0
       const f=span(ms-start,0,180+Math.abs(a-b)*43)
       distance=a+(b-a)*f
       if(dead||!visible()){distance=b;return}
-      draw(scene(end,distance))
+      draw(read(duration,distance))
       if(f<1)slide=requestAnimationFrame(interpolate)
     }
     slide=requestAnimationFrame(interpolate)
@@ -231,13 +271,13 @@ export function mountHero(section){
   })
   const name=stage.querySelector('[data-name]')
   if(name)on(name,'click',event=>{
-    if(location.hash==='#opening'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey){
+    if(!work&&location.hash==='#opening'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey){
       event.preventDefault()
       go(0)
     }
   })
   on(play,'click',start)
-  on(skip,'click',()=>go(end))
+  on(skip,'click',()=>go(duration))
   on(cue,'click',()=>{stop();if(flat)go(steps[1]);else complete()})
   on(window,'scroll',scroll)
   on(window,'resize',()=>{size();render(timeAt(scrollY),true)})
@@ -279,7 +319,11 @@ export function mountHero(section){
     planes[0]=a
     render(now,true)
   })
-  const film=resources.training().then(data=>{
+  const film=!memory?work.extra?.().then(value=>{
+    if(dead)return
+    extra=value
+    render(now,true)
+  }):resources.training().then(data=>{
     if(dead)return
     points=data.points
     planes.splice(0,planes.length,...data.planes)
@@ -297,6 +341,7 @@ export function mountHero(section){
       line.removeAttribute('aria-hidden')
       line.style.removeProperty('pointer-events');line.style.removeProperty('opacity')
     })
+    if(work){prompt.remove();section.classList.remove('ns-work')}
     if(oldId)question.id=oldId
     else question.removeAttribute('id')
     role?.style.removeProperty('opacity')

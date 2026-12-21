@@ -1,5 +1,5 @@
 /* The stage and its poster exist before the module runs. */
-#opening[data-hero]:has(> .ns-stage) {
+:is(#opening[data-hero],.night-sky):has(> .ns-stage) {
   --stock:var(--paper,#f3eee4); --type:var(--ink,#17182c);
   --serif:var(--display-font,Fraunces,Georgia,serif);
   --sans:var(--text-font,"DM Sans",sans-serif);
@@ -25,14 +25,14 @@
 .ns-stage nav { gap:3vw; font-size:1.04em }
 .ns-stage a { display:block; color:inherit; text-decoration:none; padding:.4em 0 }
 .ns-stage [data-name] { font:400 2.12vw/1 var(--serif); letter-spacing:-.025em; padding:0 }
-.ns-stage h1,#opening .ns-stage p[data-beat] {
+.ns-stage h1,:is(#opening,.night-sky) .ns-stage p[data-beat] {
   position:absolute; left:var(--edge); top:50%; transform:translateY(-50%);
   margin:0; font:400 4.03vw/1.10 var(--serif); letter-spacing:-.026em;
   width:39.7vw; max-width:none; text-wrap:pretty; transition:none;
 }
-#opening .ns-stage p[data-beat] {display:none; font-size:3.52vw; width:35.5vw; text-wrap:balance}
+:is(#opening,.night-sky) .ns-stage p[data-beat] {display:none; font-size:3.52vw; width:35.5vw; text-wrap:balance}
 #opening[data-hero]:not([data-hero-state=live]) .ns-stage p[data-beat]:last-of-type { display:none }
-#opening[data-hero-state=live] .ns-stage p[data-beat] {display:block;opacity:0}
+:is(#opening[data-hero-state=live],.night-sky.ns-work) .ns-stage p[data-beat] {display:block;opacity:0}
 .ns-controls {
   position:absolute; bottom:5.55%; left:var(--edge); gap:2.1vw; font-size:.95em;
 }
@@ -60,17 +60,17 @@
 .ns-clean .ns-stage header {display:none}
 .ns-clean .ns-stage :is(h1,[data-beat]) { opacity:0!important;pointer-events:none }
 @media(max-aspect-ratio:1/1){
-  #opening[data-hero]:has(> .ns-stage){--edge:6vw}
+  :is(#opening[data-hero],.night-sky):has(> .ns-stage){--edge:6vw}
   .ns-stage { font-size:min(3.35vw,2.07svh) }
   .ns-plate { width:100%; height:110%;top:auto;bottom:0;mask-image:linear-gradient(transparent 31%,#000 45%) }
 
   .ns-stage header { top:2.9%; width:88vw; justify-content:space-between; gap:0 }
   .ns-stage [data-name] { font-size:1.7em }
   .ns-stage nav { gap:5.4vw; font-size:1em }
-  .ns-stage h1,#opening .ns-stage p[data-beat] {
+  .ns-stage h1,:is(#opening,.night-sky) .ns-stage p[data-beat] {
     top:23.4%; width:88vw; font-size:min(8.87vw,4.32svh); line-height:1.11;
   }
-  #opening .ns-stage p[data-beat] { top:19.8%; font-size:min(8.6vw,5.15svh); width:85vw }
+  :is(#opening,.night-sky) .ns-stage p[data-beat] { top:19.8%; font-size:min(8.6vw,5.15svh); width:85vw }
   .ns-controls {bottom:auto;top:38.4%; transform:translateY(-50%);gap:5.6vw;font-size:1em}
   .ns-dashes button {width:4.3vw}
 }
@@ -135,8 +135,8 @@
     mask-image:linear-gradient(transparent 4%,#000 18% 83%,transparent 96%);
   }
   .ns-stage:has([data-role]) h1 {top:22.5%; font-size:min(8.3vw,3.84svh)}
-  #opening .ns-stage p[data-beat] {top:20.6%;font-size:min(8.35vw,4.1svh)}
-  #opening .ns-stage p#ns-question {top:17%}
+  :is(#opening,.night-sky) .ns-stage p[data-beat] {top:20.6%;font-size:min(8.35vw,4.1svh)}
+  :is(#opening,.night-sky) .ns-stage p#ns-question {top:17%}
   .ns-controls {top:36%}
   .ns-errors {top:27%;font-size:min(3.65vw,2.1svh)}
   .ns-distance {top:20.5%;width:min(85vw,23rem);font-size:14px}
@@ -310,3 +310,15 @@ figure[data-figure] figcaption {
 
 /* Ink on the host paper. Preserve the intrinsic box across the swap. */
 .ns-print > :is(img,canvas) {display:block;width:100%;height:auto;aspect-ratio:7/8}
+
+.night-sky .ns-stage h1 {font-size:3.82vw;width:37vw;text-wrap:balance}
+.ns-work .ns-distance {top:61%;width:32vw}
+.ns-work #ns-question {top:49%}
+.ns-result {margin-top:1em}
+@media(max-aspect-ratio:1/1){
+  .night-sky .ns-stage h1 {top:21%;width:87vw;font-size:min(8.6vw,4.35svh)}
+  .night-sky.ns-work .ns-stage p[data-beat] {font-size:min(8vw,3.95svh)}
+  .night-sky.ns-work .ns-stage p#ns-question {top:14%;font-size:min(7vw,3.5svh)}
+  .ns-work .ns-distance {top:19%;width:85vw;font-size:min(3.65vw,2.1svh)}
+  .ns-result {margin-top:.25em}
+}
