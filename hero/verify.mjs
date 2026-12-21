@@ -164,7 +164,7 @@ import {lossOf,pull,pullBounds,prediction,sectionOf,training,
   flipBeta,flipGap,flipCount,dialPoint,unseen,gapOf,optimum} from './figure-models.mjs'
 
 test('the host can discover both sets of figures',()=>{
-  assert.deepEqual(figureKinds,['memory','pointers','light','majority','voice','price','dial','trigger'])
+  assert.deepEqual(figureKinds,['memory','pointers','light','majority','voice','price','dial','trigger','weights','trust','band','coupling'])
 })
 
 test('the equal-loss segment attains both bounds, including the face opposite the label',()=>{
@@ -229,5 +229,72 @@ test('beyond the minimum the gap falls as unseen loss increases',()=>{
     const a=i/100,b=(i+1)/100
     assert.ok(gapOf(a)>gapOf(b))
     assert.ok(a<optimum?unseen(a)>unseen(b):unseen(a)<unseen(b))
+  }
+})
+
+import {contour,displacements,predictedMove,ownWeight,noise,peak,
+  remainder,oneNumberBand,twoNumberBand,capacity,tailFraction,tailCount,
+  worst,best,ballots,majorityRow} from './figure-models.mjs'
+
+test('all points on a permanent contour have its labelled loss',()=>{
+  for(const loss of [.08,.2,.5,1]){
+    for(const p of contour(loss))assert.ok(Math.abs(lossOf(p,0)-loss)<1e-14)
+  }
+})
+
+test('regularised weights sum to one even when a stored arrow is opposed',()=>{
+  assert.deepEqual(weights(2,.25),[-.25,1.25])
+  assert.ok(predictedMove(2,.25)>Math.max(...displacements))
+  for(let i=-100;i<=300;i++){
+    const q=i/100
+    assert.deepEqual(weights(q),weights(q,0))
+    for(const lambda of [0,.01,.25,.5,1]){
+      const w=weights(q,lambda)
+      for(let j=0;j<2;j++)assert.ok(Math.abs(w[j]-.5*(1+(j-.5)*(q-.5)/(.25+lambda)))<1e-15)
+      assert.ok(Math.abs(w[0]+w[1]-1)<1e-15)
+    }
+  }
+})
+
+test('total weight rises while squared weight peaks at the second arrow',()=>{
+  assert.equal(peak,2)
+  assert.equal(noise(peak),1/8)
+  for(let h=1;h<=30;h++){
+    assert.ok(ownWeight(h)>ownWeight(h-1))
+    assert.ok(Math.abs(ownWeight(h)**2/h-noise(h))<1e-15)
+    assert.ok(h<=peak?noise(h)>noise(h-1):noise(h)<noise(h-1))
+  }
+})
+
+test('every tail count and every selectable temperature obey both intervals',()=>{
+  for(let k=2;k<=capacity;k++)assert.equal(tailCount(tailFraction(k)),k)
+  for(let i=80;i<=200;i++){
+    const T=i/100,[a,b]=oneNumberBand(T)
+    assert.equal(a,remainder(T,capacity))
+    assert.equal(b,remainder(T,2))
+    for(let k=2;k<=capacity;k++){
+      const r=remainder(T,k),[lo,hi]=twoNumberBand(T,k)
+      if(!(a<=lo&&lo<=r&&r<=hi&&hi<=b))assert.fail('interval at '+T+', '+k)
+      if((T===1||T===2||k===2||k===capacity)&&lo!==hi)assert.fail('open pin')
+      if((T<1?lo:hi)!==r)assert.fail('wrong edge')
+    }
+    // Independent direct evaluation of a tail and its other bounding distribution.
+    const k=16,p=2/T,d=99996,S=.25**p+3*.15**p
+    const u=.09/k,x=(.30*.15-u)/(d*.15-.30),n=(.30-d*x)/(.15-x)
+    const F=k*(.30/k)**p,G=n*.15**p+(d-n)*x**p
+    assert.ok(Math.abs(remainder(T,k)-F/(S+F))<1e-14)
+    const bounds=twoNumberBand(T,k)
+    assert.ok(Math.abs(bounds[T<1?1:0]-G/(S+G))<1e-14)
+  }
+})
+
+test('five single exchanges cover the entire attainable majority range',()=>{
+  assert.equal(charted(worst()),4)
+  assert.equal(charted(best()),9)
+  for(let i=0;i<=5;i++){
+    const rows=ballots(i)
+    assert.equal(charted(rows),4+i)
+    assert.equal(majorityRow(rows).filter(Boolean).length,charted(rows))
+    if(i)assert.equal(rows.flat().filter((x,j)=>x!==ballots(i-1).flat()[j]).length,1)
   }
 })
