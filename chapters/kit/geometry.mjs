@@ -30,10 +30,10 @@ export function defs(id){
 }
 export function desk(P,x0,x1,y0,y1,n=10,m=10){
   const x=q=>x0+q*(x1-x0),y=q=>y0+q*(y1-y0)
-  const grid=range(n+1,(_,q)=>path([P(x(q),y0),P(x(q),y1)],blue,.7)).join('')+
-    range(m+1,(_,q)=>path([P(x0,y(q)),P(x1,y(q))],blue,.7)).join('')
+  const grid=range(n+1,(_,q)=>path([P(x(q),y0),P(x(q),y1)],cool,.7)).join('')+
+    range(m+1,(_,q)=>path([P(x0,y(q)),P(x1,y(q))],cool,.7)).join('')
   return fill([P(x0,y0),P(x1,y0),P(x1,y1),P(x0,y1)],'#dae9ec','opacity=".25"')+
-    tag('g','opacity=".23"',grid)+path([P(x0,y1),P(x0,y0),P(x1,y0)],blue,1.1,'opacity=".65"')
+    tag('g','opacity=".3"',grid)+path([P(x0,y1),P(x0,y0),P(x1,y0)],blue,1.1,'opacity=".65"')
 }
 export function thread(pts,w=4){
   return tag('g','stroke-linecap="round" stroke-linejoin="round"',

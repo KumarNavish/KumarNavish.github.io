@@ -12,7 +12,7 @@ function geometry({rows,wins,score},positions){
     footprint+=path([P(start,0),P(start+length,0)],ink,9)
     for(let j=start;j<start+length;j++){
       const x=j+.5
-      comb+=path([P(x,0),P(x,0,49)],blue,2,'opacity=".50"')
+      comb+=path([P(x,0),P(x,0,49)],blue,2,'opacity=".50" shape-rendering="crispEdges"')
     }
   }
   const spans=cells.map(i=>{
