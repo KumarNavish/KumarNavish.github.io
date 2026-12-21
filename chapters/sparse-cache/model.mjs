@@ -50,7 +50,6 @@ export function combinedBounds(M1,M2,h,d,a){
 // the two-mass bounds, which are enclosures in general.
 export const kept=[.30,.22,.12],m=.36,h=.12,d=15
 const seven=Array.from({length:d},(_,i)=>i<7?m/7:0)
-const peaked=[h,...uniformTail(m-h,d-1)]
 const S2=powerSum(kept,2)
 export const storedSecond=massFrom(S2,powerSum(seven,2))
 const M2=secondMoment(storedSecond,S2)
@@ -62,15 +61,15 @@ export function bounds(T,second){
   const {low,high}=second?combinedBounds(m,M2,h,d,a):oneMassBounds(m,h,d,a)
   return {low:massFrom(S,low),high:massFrom(S,high)}
 }
-// Animate a possible underlying allocation, never an inferred one.
-// With two masses, radial projection around the uniform vector keeps
-// both sum and squared length constant throughout the deformation.
-export function allocation(T,second){
-  const f=Math.min(1,Math.abs(T-2)/(T<2?1:1.8))
-  const z=f*f*(3-2*f)
-  const blend=(a,b)=>a.map((v,i)=>(1-z)*v+z*b[i])
-  if(!second)return blend(uniformTail(m,d),packedTail(m,h,d))
-  const v=blend(seven,peaked).map(x=>x-m/d)
-  const factor=Math.sqrt((M2-m*m/d)/v.reduce((s,x)=>s+x*x,0))
-  return v.map(x=>Math.max(0,m/d+factor*x))
+
+// Two fixed hypotheses about the missing entries. Temper each *whole*
+// distribution separately. The denominators differ away from the pin.
+const even=uniformTail(m,d),packed=packedTail(m,h,d)
+export function rows(T){
+  const a=2/T,head=powerSum(kept,a)
+  function temper(xs){
+    const Z=head+powerSum(xs,a)
+    return xs.map(x=>x**a/Z)
+  }
+  return {even:temper(even),packed:temper(packed)}
 }
