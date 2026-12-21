@@ -41,7 +41,7 @@ function land(hash){
  const target=c?document.getElementById(anchor(c.slug)):!hash||hash==='top'||kind==='chapter'?null:document.getElementById(hash)||main;
  if(!target){window.scrollTo({top:0,behavior:'instant'});return;}
  target.scrollIntoView({behavior:'instant'});
- if(c)target.querySelector('h2').focus({preventScroll:true});
+ if(c){const h2=target.querySelector('h2');if(target.querySelector('[data-chapter]:not([data-chapter-state=live])'))h2.tabIndex=-1;h2.focus({preventScroll:true});}
 }
 // The opening film belongs to hero/. Without it, the last sentence stands alone as the statement.
 // Resolves once the section has its final height, so anchors and Back land in the right place.
@@ -56,25 +56,32 @@ function mountOpening(section){
 }
 // Each chapter's module owns the element after its question: mountChapter(host) returns {dispose, ready}.
 // A module is fetched only when the reader comes within about half a screen of it. If it cannot load,
-// the question stays and nothing else shows.
+// the question stays and nothing else shows. Until a chapter is live its question is a Tab stop, so a
+// keyboard reader who tabs past the film arrives at it (which brings the chapter near) and not beyond it.
 function mountChapters(root){
  const live=new Map();
+ const settle=h2=>{if(document.activeElement===h2)h2.addEventListener('blur',()=>h2.tabIndex=-1,{once:true});else h2.tabIndex=-1;};
  function mount(host){
   let stop=()=>{},gone=false;host.dataset.chapterState='loading';
+  const h2=host.parentElement.querySelector('h2');
   const ready=import(`../chapters/${host.dataset.chapter}/chapter.mjs`).then(async ({mountChapter})=>{
    if(gone)return;
    const result=mountChapter(host);stop=()=>result?.dispose?.();
-   await result?.ready;if(!gone)host.dataset.chapterState='live';
+   await result?.ready;if(!gone){host.dataset.chapterState='live';settle(h2);}
   }).catch(error=>{
    if(gone)return;console.error(error);
-   try{stop();}catch{}host.replaceChildren();host.dataset.chapterState='failed';
+   try{stop();}catch{}host.replaceChildren();host.dataset.chapterState='failed';settle(h2);
   });
   live.set(host,{ready,dispose(){gone=true;try{stop();}catch(error){console.error(error);}}});
  }
  const near=new IntersectionObserver(entries=>{
   for(const e of entries)if(e.isIntersecting){near.unobserve(e.target);mount(e.target.querySelector('[data-chapter]'));}
  },{rootMargin:'55% 0px'});
- for(const host of root.querySelectorAll('[data-chapter]'))near.observe(host.parentElement);
+ for(const host of root.querySelectorAll('[data-chapter]')){
+  const h2=host.parentElement.querySelector('h2');
+  if(document.activeElement!==h2)h2.tabIndex=0;
+  near.observe(host.parentElement);
+ }
  return {dispose(){near.disconnect();for(const c of live.values())c.dispose();live.clear();}};
 }
 // Only the archive and the longer explanations use these sheets, so the home page never waits for them.
