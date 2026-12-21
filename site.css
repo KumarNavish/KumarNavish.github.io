@@ -68,7 +68,7 @@ main{display:block}
 .year,.meta{font-size:var(--small);color:var(--ink-2);line-height:1.5}
 .year{padding-top:.2em;font-variant-numeric:tabular-nums}
 .paper .title{display:block;font-size:var(--body);line-height:1.45;max-width:38em;text-wrap:pretty}
-.paper .meta{margin-top:4px;max-width:44em}
+.paper .meta{margin-top:4px}
 /* Small inline links: ink on the grey line, underlined faintly until hovered. */
 .paper .more,.aside a{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:var(--rule);padding:2px 0}
 .paper .more:hover,.aside a:hover{text-decoration-color:currentColor}
