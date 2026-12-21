@@ -14,7 +14,7 @@ export const four=[
   alt:'An engraved face, torn into fragments between small red points',
   blocks:[
    {label:'Silence',body:[
-    `A replayed example sends back only what it still gets wrong. With ${$(ell)} its loss and ${$(C)} the number of classes, that push is trapped between two multiples of one quantity:`,
+    `A replayed example sends back only what it still gets wrong. With ${$(ell)} its loss and ${$(C)} the number of classes, that push, the prediction ${$(v('p'))} minus the label ${$(sub(v('e'),v('y')))}, is trapped between two multiples of one quantity:`,
     {math:[[root(frac(C,row(C,minus,one))),thin,off],[le,norm(v('p'),minus,sub(v('e'),v('y')))],[le,root(two),thin,off,stop]]},
     'Learned perfectly, it goes silent just as the new task arrives with a full voice. The memory was not too small. It was learned too well.']},
    {label:'The price of speaking',body:[
@@ -22,7 +22,7 @@ export const four=[
     {math:[[paren(sup(beta,two),minus,subsup(v('β'),n(0),two)),times,V,gt,c,stop]]},
     'Before that point the untouched copy is the better teacher.']},
    {label:'In the film',body:[
-    'The sky is a real network with three hidden layers. It learned a portrait from yes-or-no answers at single points, then a second portrait. One point in five of the first was kept. Every frame is its output.']}],
+    'The sky is a real network with three hidden layers. It learned a portrait from yes-or-no answers at single points, then a second portrait. One point in five of the first was kept. Every frame you stop on is its output.']}],
   stops:'Both results are machine-checked in Lean\u00a04. The first holds for any softmax classifier. The second is proved in a deliberately simple model: a quadratic loss, one class direction, an isotropic accident. Still open: whether a learner can tell from its memory alone when to begin.'},
  {slug:'signed-drift',title:'What looked like locality was a label',
   sentence:'When the network moves, follow what shares her name, not what was nearby.',
@@ -52,7 +52,7 @@ export const four=[
    {label:'One more number',body:[
     'Save what was left over at one more temperature and the interval closes there too. Whether that number earns its bytes is a different question. What a record determines and what a student needs are not the same.']},
    {label:'In the film',body:[
-    'Light is what was left over at each point. In her left half it sat on two words, in her right half on a hundred thousand.']}],
+    'Light is what was left over at each point, brightest at two thirds. In her left half it sat on two words, in her right half on a hundred thousand.']}],
   stops:`Machine-checked in Lean\u00a04. The one-number interval is sharp. The two-number bounds are sound, and reached exactly when the implied counts are whole numbers; otherwise rounding costs at most ${$(sup(h,a))}. Hotter than both stored temperatures the rounding guarantee is lost, and I record a concrete failure.`},
  {slug:'majority',title:'A majority can be worse than every voter in it',
   sentence:'Each is right six times in ten. The vote is right nine times, or four, depending on when they are wrong together.',
