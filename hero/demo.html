@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f3eee4">
+<title>One thread · Navish Kumar</title>
+<link rel="stylesheet" href="./hero.css">
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:Fraunces;src:url(./Fraunces_400Regular.woff) format("woff");font-display:swap}
+@font-face{font-family:'DM Sans';src:url(./DMSans_400Regular.woff) format("woff");font-display:swap}
+body{margin:0;background:#f3eee4}.clean [data-beat],.clean .at-note{visibility:hidden}</style>
+</head>
+<body>
+<main>
+<section aria-label="One thread">
+  <p data-beat>A model learned a word.</p>
+  <p data-beat>Then it learned another, keeping just three examples of the first.</p>
+  <p data-beat>All three are still right.</p>
+  <p data-beat>What it lost is everything between them.</p>
+  <p data-beat>Which three would you keep?</p>
+  <p data-beat>I study how machines learn something new without losing what they already know.</p>
+</section>
+</main>
+<script type="module">
+import {mountHero} from './hero.mjs'
+const query=new URLSearchParams(location.search)
+if(query.has('clean'))document.body.classList.add('clean')
+const hero=mountHero(document.querySelector('section'))
+if(query.has('proof'))window.proof=hero
+</script>
+</body></html>
