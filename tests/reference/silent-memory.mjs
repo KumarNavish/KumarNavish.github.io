@@ -40,11 +40,11 @@ export const inner=(A,B)=>A.reduce((s,r,i)=>s+r.reduce((t,x,k)=>t+x*B[i][k],0),0
 // and ||h_i|| <= R, then for every W with nonzero gradient g: <-g/||g||, W*> >= gamma/(sqrt(2) R).
 export const alignmentFloor=(gamma,R)=>gamma/(Math.SQRT2*R);
 
-// ---- (b) When a fresh view beats a stored one, in a quadratic model ----------------------------------
+// ---- (b) When a new view beats a stored one, in a quadratic model ----------------------------------
 // Class coordinate u (target u*), nuisance vector v; the memory has memorised nuisance vhat.
 //   probe loss   L_probe(u,v) = R* + sigma (u-u*)^2 + ||v||^2
 //   memory loss  L_mem(u,v)   = kappa (u-u*)^2 + lambda ||v - vhat||^2
-//   fresh-view objective Q_s  = L_mem + gamma s u^2 + s ||v||^2      (s >= 0, gamma >= 0)
+//   new-view objective Q_s  = L_mem + gamma s u^2 + s ||v||^2      (s >= 0, gamma >= 0)
 export const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
 const sub=(a,b)=>a.map((x,i)=>x-b[i]),scale=(c,a)=>a.map(x=>c*x);
 export const probeLoss=(P,u,v)=>P.Rstar+P.sigma*(u-P.ustar)**2+dot(v,v);
@@ -56,12 +56,12 @@ export const freshState=(P,s)=>({u:P.kappa/(P.kappa+P.gamma*s)*P.ustar,v:scale(s
 // The stored arm after acquisition sits at (u*, beta vhat), beta in [0,1] the fitting progress.
 export const storedState=(P,beta)=>({u:P.ustar,v:scale(beta,P.vhat)});
 export const V=P=>dot(P.vhat,P.vhat);
-// Cost of a fresh view: class damage plus a sampling-variance floor Vview >= 0.
+// Cost of a new view: class damage plus a sampling-variance floor Vview >= 0.
 export const viewCost=(P,s)=>P.sigma*P.ustar**2*(P.gamma*s/(P.kappa+P.gamma*s))**2+P.Vview;
 // Gap of the stored state: probe loss minus memory loss = R* + (beta^2 - lambda (1-beta)^2) V.
 export const storedGap=(P,beta)=>P.Rstar+(beta*beta-P.lambda*(1-beta)**2)*V(P);
-// Change in probe loss from switching stored to fresh (fresh + Vview - stored):
-//   Delta = C_view - (beta^2 - gamma_s^2) V.  Negative means fresh views win.
+// Change in probe loss from switching stored to new (new + Vview - stored):
+//   Delta = C_view - (beta^2 - gamma_s^2) V.  Negative means new views win.
 export const deltaProbe=(P,s,beta)=>viewCost(P,s)-(beta*beta-shrink(P.lambda,s)**2)*V(P);
 // Thresholds on the gap. tau0 = gap at beta = gamma_s; beta* = sqrt(gamma_s^2 + C/V);
 // tau(C) = gap at beta* when gamma_s^2 + C/V <= 1, otherwise +infinity.
@@ -69,6 +69,6 @@ export const tau0=(P,s)=>storedGap(P,shrink(P.lambda,s));
 export const betaStar=(P,s)=>Math.sqrt(shrink(P.lambda,s)**2+viewCost(P,s)/V(P));
 export const tau=(P,s)=>shrink(P.lambda,s)**2+viewCost(P,s)/V(P)<=1?storedGap(P,betaStar(P,s)):Infinity;
 // Architectures share one fitting curve beta(.) and differ only in speed: beta_arch(rho) = beta(c rho).
-// Fresh beats stored iff rho > rho*(c) = beta^{-1}(beta*)/c, iff gap > tau(C): the threshold
+// New beats stored iff rho > rho*(c) = beta^{-1}(beta*)/c, iff gap > tau(C): the threshold
 // on the gap does not involve c at all, while the threshold on the replay count scales as 1/c.
 export const rhoStar=(P,s,betaInverse,c)=>betaInverse(betaStar(P,s))/c;

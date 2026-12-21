@@ -28,7 +28,7 @@ export function features(id,f,lost){
     arrows+=arrow(M,id,X,Y,.074,p.pull,7.6)
   })
   const anchor=pt(f.mem.points.at(-1))
-  const oldLabel=lead(anchor,[46,72],f.view?'Fresh':'Stored','start',red)
+  const oldLabel=lead(anchor,[46,72],f.view?'New':'Stored','start',red)
   const threadLabel=lead(B(-1),[B(-1)[0]+12,B(-1)[1]+44],'Boundary','middle')
   return group('geometry',plane)+group('probe',loss+points+
     lead(pt(f.probe.points.at(-1)),[268,35],lost+' of 11 forgotten','middle',blue))+

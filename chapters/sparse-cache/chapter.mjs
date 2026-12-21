@@ -99,7 +99,7 @@ export function mountChapter(section){
     const b=bounds(T,second)
     sync(T,'Temperature '+T+', remainder from '+pct(b.low)+' to '+pct(b.high))
     ui.write('low',pct(b.low));ui.write('high',pct(b.high))
-    ui.say(second?'Two numbers pin the answer at two temperatures.':
+    ui.say(second?'A second number pins the answer a second time.':
       T===2?'At its original temperature, one number is enough.':
       'Change the temperature and one answer becomes a range.')
     return scene(ui.id,T,second,b)

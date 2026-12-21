@@ -80,7 +80,7 @@ test('trained by gradient descent, the memory gradient stays under its bound and
 });
 
 const params=r=>({Rstar:r.uniform(0,2),sigma:r.uniform(.1,3),kappa:r.uniform(.1,3),lambda:r.uniform(.05,3),gamma:r.uniform(0,3),ustar:r.uniform(-2,2),vhat:r.vector(r.int(1,4)).map(x=>x*r.uniform(.2,2)),Vview:r.uniform(0,.3)});
-test('the fresh-view optimum is the unique minimiser of the regularised memory objective',()=>{
+test('the new-view optimum is the unique minimiser of the regularised memory objective',()=>{
  const r=rng(21);
  for(let n=0;n<200;n++){
   const P=params(r),s=r.uniform(0,4);
@@ -103,13 +103,13 @@ test('closed forms for the stored gap, the view cost and the change in probe los
   const P=params(r),s=r.uniform(.01,5),beta=r.uniform(0,1);
   const st=M.storedState(P,beta),fr=M.freshState(P,s);
   close(M.probeLoss(P,st.u,st.v)-M.memLoss(P,st.u,st.v),M.storedGap(P,beta));
-  // View cost = class damage of the fresh optimum (against exact class acquisition) + variance floor.
+  // View cost = class damage of the new optimum (against exact class acquisition) + variance floor.
   close(M.probeLoss(P,fr.u,fr.v)-M.probeLoss(P,P.ustar,fr.v)+P.Vview,M.viewCost(P,s));
   close(M.probeLoss(P,fr.u,fr.v)+P.Vview-M.probeLoss(P,st.u,st.v),M.deltaProbe(P,s,beta));
  }
 });
 
-test('fresh wins iff the gap clears tau0 and the view cost, iff the gap clears tau(C)',()=>{
+test('new wins iff the gap clears tau0 and the view cost, iff the gap clears tau(C)',()=>{
  const r=rng(23);let wins=0,band=0,never=0;
  for(let n=0;n<20000;n++){
   const P=params(r),s=r.uniform(.01,5),beta=r.uniform(0,1);
@@ -154,7 +154,7 @@ test('fitting speed moves the crossover replay count as 1/c but leaves the gap t
  assert.ok(checked>=60);
 });
 
-test('a stronger fresh-view schedule can lower the probe loss while the gap rises',()=>{
+test('a stronger new-view schedule can lower the probe loss while the gap rises',()=>{
  const P={Rstar:1,sigma:1,kappa:1,lambda:1,gamma:1,ustar:1,vhat:[1],Vview:0};
  const at=s=>{const f=M.freshState(P,s);return {probe:M.probeLoss(P,f.u,f.v),mem:M.memLoss(P,f.u,f.v)};};
  const a=at(1),b=at(3);
