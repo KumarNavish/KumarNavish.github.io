@@ -23,7 +23,7 @@ export const essays=[
     'Loss and voice vanish together. At loss 0.01 a stored example pulls with under a hundredth of its full strength.',
     {figure:'voice',caption:'Every prediction with the same loss lies on one line of the triangle. As the loss falls the line closes on the corner, and the arrow closes with it.'}]},
    {title:'So forgetting starts where fitting ends',body:[
-    'The next task arrives at a loss near one and at full voice. It pushes on the old boundary while the stored examples, all on the correct side and all satisfied, push back with almost nothing. This is not a memory that is too small. It is a memory learned too well.']},
+    'The next task arrives with a high loss and a full voice. It pushes on the old boundary while the stored examples, all on the correct side and all satisfied, push back with almost nothing. This is not a memory that is too small. It is a memory learned too well.']},
    {title:'A new view speaks again, at a price',body:[
     `Crop or shift a stored example and its loss is no longer zero, so it speaks. But the crop also hides part of the car. Let ${$(V)} be the size of the accident the learner could memorise, ${$(beta)} how much of it has been memorised, ${$(beta0)} where a view of that strength would let it settle, and ${$(c)} the class signal the view costs. A new view wins exactly when`,
     {math:[[paren(sup(beta,two),minus,subsup(v('β'),n(0),two)),times,V,gt,c]]},
@@ -35,7 +35,7 @@ export const essays=[
    {title:'A trigger, not a score',body:[
     'It is tempting to drive that gap down. Of two schedules, the one that generalises better has the larger gap whenever its memory loss fell even further:',
     {math:[[L('memory'),lt,L('unseen'),lt,n(0)]]},
-    'In the model the unseen loss is U-shaped in the strength of the view while the gap only falls. Past the optimum the gap keeps shrinking as the learner gets worse.',
+    'In the model, with both losses equally curved along the class direction, the unseen loss is U-shaped in the strength of the view while the gap only falls. Past the optimum the gap keeps shrinking as the learner gets worse.',
     {figure:'trigger',caption:'Unseen loss against view strength has a minimum. The gap has none.'}]},
    {title:'The direction survives',body:[
     `Perturbing the weights by a fixed radius inherits the silence: the same vanishing factor, times a constant. Normalising the replay gradient cancels it. For a linear head on a separable memory with margin ${$(v('γ'))} and features of norm at most ${$(v('R'))}, the unit gradient stays aligned with the separating direction by at least`,
@@ -56,19 +56,19 @@ export const essays=[
     `Before any clamping, every such ridge update is a weighted sum of the arrows ${$(ri)}:`,
     {math:[[sup(q,o('+')),minus,q,eq,under(Sum,i),li,thin,ri,comma,pause],
      [li,eq,sub(v('p'),i),paren(one,plus,subsup(v('u'),i,up('⊤')),sup(v('H'),row(minus,one)),paren(q,minus,over(v('x')))),comma,pause],[under(Sum,i),li,eq,one]]},
-    `The weights are not probabilities. Two arrows at 0 and 1, a query at 2, ridge ${$(one,slash,n(4))}: the weights are ${$(minus,one,slash,n(4))} and ${$(n(5),slash,n(4))}. The fit extrapolates, and pays for it in sensitivity.`,
+    `The weights are not probabilities. Two arrows at 0 and 1, a query at 2, ridge ${$(one,slash,n(4))}: the weights are ${$(minus,one,slash,n(4))} and ${$(n(5),slash,n(4))}. The fit extrapolates, and pays for it in noise.`,
     {figure:'weights',caption:'Move the query past the arrows and one weight goes below zero while the two still sum to one.'}]},
    {title:'The global fit listens hardest',body:[
     `Give the shared map one correction per class: the average of what the class’s own ${$(h)} arrows leave unexplained, shrunk by ${$(h,slash,hk)}. That places weight`,
     {math:[[frac(h,row(h,plus,two))]]},
     'directly on the class’s own arrows. The per-class regression, even with those arrows boosted many times over, leaves them a minority of what it hears. The method called global is the one that trusts the class most.']},
    {title:'And it is not the cautious one',body:[
-    'Its sensitivity to a single arrow is',
+    'How much of the noise in those arrows gets through, the sum of its squared weights on them, is',
     {math:[[frac(h,sup(hk,two))]]},
     'which is largest at exactly two arrows per class. The shared fit does not win with few arrows by being careful. It wins by spending each label once, as an offset on a slope everyone shares, instead of diluting it inside a regression with hundreds of dimensions per class. With many arrows a slope per class becomes affordable, and the ranking reverses.',
-    {figure:'trust',caption:'Direct weight on a class’s own arrows climbs toward one. Sensitivity peaks at two arrows and falls.'}]},
+    {figure:'trust',caption:'Direct weight on a class’s own arrows climbs toward one. The noise let through peaks at two arrows and falls.'}]},
    {title:'Why error per arrow misleads',body:[
-    `For ${$(v('n'))} arrows with mean error ${$(b)}, private error ${$(v('S'))} and shared error ${$(k)}, the error of their average is`,
+    `For ${$(v('n'))} arrows with mean error ${$(b)}, where ${$(v('S'))} is the variance of one arrow’s error and ${$(k)} the covariance between two, the error of their average is`,
     {math:[[sup(b,two),plus,frac(v('S'),v('n')),plus,frac(row(paren(v('n'),minus,one),thin,k),v('n'))]]},
     `Two estimators with the same error per arrow can differ by a factor of ${$(v('n'))} on the class average, and the class average is the only thing the classifier uses.`]}],
   stops:'The three statements are machine-checked in Lean\u00a04, for exact arithmetic before clamping. They rule explanations out. They do not predict the number of arrows at which the ranking reverses. A switching rule calibrated on a proxy failed when carried to new data, and that failure is part of the result.'},
@@ -82,15 +82,15 @@ export const essays=[
     'Two teachers agree on the top four words, on their probabilities, and on a remainder of 0.30. One puts that remainder on two words. The other spreads it over a hundred thousand. At the temperature of the cache they are the same record. Change the temperature and they part.',
     {figure:'band',caption:'The same cache read at other temperatures. Every tail it allows lies between the two curves, and both curves are reached.'}]},
    {title:'Temperature is a power',body:[
-    `Changing temperature raises every probability to a power ${$(a)} and renormalises. With ${$(Sa)} the known top and ${$(Phi)} the sum of ${$(pa(v('j')))} over the tail, the remainder becomes ${$(Phi,slash,paren(Sa,plus,Phi))}, and in log-odds`,
+    `Changing temperature raises every probability to a power ${$(a)} and renormalises. With ${$(Sa)} the known top and ${$(Phi)} the sum of ${$(pa(v('j')))} over the tail, the remainder becomes ${$(Phi,slash,paren(Sa,plus,Phi))}. Rescale the top and the tail to sum to one each, call the results ${$(v('P'))} and the tail shape, and in log-odds`,
     {math:[[up('logit'),thin,m,paren(v('T')),eq,a,times,up('logit'),thin,m],[o('+',infix),up('log'),thin,Phi,paren(t('tail shape'))],[o('−',infix),up('log'),under(Sum,t('top')),subsup(v('P'),i,a)]]},
     'The first term is the obvious rescaling. The second is how concentrated the tail is, and one stored mass cannot see it.']},
    {title:'Exactly how much is left open',body:[
     `Over every tail the cache allows, with ${$(d)} tail words and smallest kept probability ${$(h)}, ${$(Phi)} runs between`,
     {math:[[sup(d,row(one,minus,a)),thin,sup(m,a)],'and',[floor(m,slash,h),thin,sup(h,a),plus,sup(paren(m,minus,floor(m,slash,h),thin,h),a)]]},
-    `the tail spread evenly, and the tail packed against the smallest kept probability. Both ends are reached. The midpoint is the best any decoder can do, its worst error is half the width, and the width is zero only at ${$(a,eq,one)}.`]},
+    `the tail spread evenly, and the tail packed against the smallest kept probability. Both ends are reached. For the remainder, the midpoint of the resulting interval is the best any decoder can do and its worst error is half the width. Unless the cache already forces the tail, the width is zero only at ${$(a,eq,one)}.`]},
    {title:'A second number is a second moment',body:[
-    'The remainder at a second temperature is the sum of squares of the tail. Two moments bracket every power between them, from above by Hölder’s inequality and from below by a tail that takes only two values, and the interval closes to zero at both stored temperatures.']},
+    'The remainder at a second temperature, half the first, fixes the sum of squares of the tail. Two moments bracket every power between them, from above by Hölder’s inequality and from below by a tail that takes only two values, and the interval closes to zero at both stored temperatures.']},
    {title:'Identifiable is not the same as worth storing',body:[
     'The second number has provable value and still may not earn its bytes. Most of it can be predicted from the kept top, and a student trained to match both remainders tracks the teacher more closely away from the cached temperature while assigning lower likelihood to real text. What a cache determines and what a student needs are different questions.']},
    {title:'When the tail cannot matter',body:[
