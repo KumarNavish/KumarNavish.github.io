@@ -84,3 +84,17 @@ export function horizontal([x,y],length,r=7,stored=false){
     fill([[neck,y-radius],[end,y],[neck,y-radius*.11]],bright,'opacity=".67"')+
     tag('ellipse','cx="'+neck+'" cy="'+y+'" rx="'+radius*.19+'" ry="'+radius+'" fill="'+c+'"')
 }
+
+// Three visible faces of an orthographic glass block, for a camera
+// with positive yaw looking across the front edge of the desk.
+export function block(P,x,y,z,w,d,h,stored=false,opacity=.8){
+  if(w<=0||h<=0)return ''
+  const a=P(x,y,z),b=P(x+w,y,z)
+  const c=P(x,y,z+h),e=P(x+w,y,z+h)
+  const f=P(x,y+d,z+h),g=P(x+w,y+d,z+h)
+  const colors=stored?['#b73324',red,'#ff9b78']:['#417c97','#87bed1','#d9f1f5']
+  const rim=stored?'#a43424':blue
+  const face=(pts,i)=>fill(pts,colors[i],'stroke="'+rim+'" stroke-width=".8" stroke-linejoin="round"')
+  return tag('g','opacity="'+opacity+'"',face([a,P(x,y+d,z),f,c],0)+face([a,b,e,c],1)+
+    face([c,e,g,f],2)+path([c,e],'#fff6df',1.4,'opacity=".83"'))
+}

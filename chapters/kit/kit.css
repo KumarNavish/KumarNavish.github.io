@@ -47,3 +47,4 @@
 .sk [data-term=loss] small{position:absolute;bottom:100%;left:0;width:100%;font:400 max(12px,.66em) var(--text-font,'DM Sans',sans-serif)}
 .sk-silent-memory .sk-formula{margin-top:28px}
 .sk .sk-tools input{width:100%}
+.sk:has(input:focus-visible) .sk-thumb{stroke:var(--cool);stroke-width:4px}
