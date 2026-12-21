@@ -93,7 +93,7 @@ export function compactLP({p,gold,A,m,c,alpha}){
 }
 export const price=problem=>{const r=linprog(problem.c,problem.rows);if(r.status!=='optimal')throw new Error(r.status);return r.value;};
 
-// ---- Shared versus private wrong answers ----
+// ---- Shared versus distinct wrong answers ----
 // Distinct-wrong transform: keep gold and invalid mass; give voter j's whole wrong mass to a label
 // only voter j uses. Output labels: gold first, then one private label per voter, then invalid.
 export function privateWrong({p,gold,A}){

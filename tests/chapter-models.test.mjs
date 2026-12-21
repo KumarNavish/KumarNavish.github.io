@@ -20,7 +20,7 @@ const close=(a,b,tol=1e-12,what='')=>assert.ok(Math.abs(a-b)<=tol,`${what} ${a} 
 // formula is √2·(1 − e^(−loss)). The parameter gradient of the memory is bounded by the same
 // expression times J_max, the largest logit-to-parameter operator norm, which is ‖feature‖ ≤ 1.
 const memoryRuns=[false,true].map(view=>({view,run:memory.train(view)}));
-test('silent memory: the displayed bound holds at every step, with and without the fresh view',()=>{
+test('silent memory: the displayed bound holds at every step, with the view switch off and on',()=>{
  for(const {view,run} of memoryRuns){
   assert.equal(run.length,memory.steps+1);
   for(const f of run){
@@ -136,7 +136,7 @@ test('sparse cache: the second number pins both stored temperatures, narrows the
 
 // ---- How many votes must change before a majority can be trusted? ----
 // Three voters on 100 cases, each slid to an integer offset 0..99. Every configuration is checked.
-test('reliable majority: every reachable configuration keeps each voter at 60%, and the majority is a recount of the drawn bars',()=>{
+test('majority: every reachable configuration keeps each voter at 60%, and the majority is a recount of the drawn bars',()=>{
  const bars=[0,1,2].map(i=>Array.from({length:100},(_,x)=>{
   const row=votes.correct(i,x),drawn=new Uint8Array(100);
   assert.equal(row.filter(Boolean).length,60,`voter ${i} at ${x}`);
