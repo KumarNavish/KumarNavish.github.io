@@ -21,3 +21,5 @@
 .at-stage .at-cue{position:absolute;bottom:calc(6% + 8px);left:50%;width:17px;height:26px;transform:translateX(-50%);color:var(--ink-2,var(--ink,#17182c));opacity:0;transition:opacity .6s ease;pointer-events:none}
 .at-stage .at-cue[data-show]{opacity:.8}
 @media(prefers-reduced-motion:reduce){.at-stage .at-cue{transition:none}}
+.astra{overflow:clip}
+.at-stage .at-limit{position:absolute;transform:translate(-50%,18px);white-space:nowrap;font:400 13px/1.3 var(--text-font,'DM Sans',sans-serif);color:var(--ink,#17182c);background:var(--paper,#f3eee4)}

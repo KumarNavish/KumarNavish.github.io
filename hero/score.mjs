@@ -66,6 +66,13 @@ export function compose(phone){
   const order=p=>p.t-1.12*(120-p.y)
   rest.sort((a,b)=>order(a)-order(b))
   timing(left,-.52,3.76);timing([last,...right],4.55,10.65)
+  // Let the pen breathe at the joins. During each dwell the released loop
+  // continues to relax on the other side of the desk.
+  const joins=[18,30,39,49].map(i=>right[i+join.length].at)
+  for(const p of right){
+    const at=p.at
+    p.at=4.55+(at-4.55)*(1-1.24/6.1)+.31*joins.filter(j=>at>j).length
+  }
   last.at=3.76
   right.forEach((p,i)=>rest[i].out=p.at)
   const ink=solve([...left,...right])
@@ -116,7 +123,11 @@ export function compose(phone){
     sample(from)
     for(let t=Math.ceil(from+.01);t<tail;t+=1) sample(t)
     sample(tail)
-    return {warmth,finish,distance,invite,pts,pins,plot,ret,trace,curve,adjusted,last,phone,time}
+    const leaving=releases.filter(r=>time-r.time<1.25)
+    const recent=leaving.map(r=>r.pin.t)
+    const echo=recent.length?trace.filter(q=>q.t>=Math.min(...recent)-28&&q.t<=Math.max(...recent)+28):[]
+    const afterglow=span(time,4.6,5.32)*(1-span(time,10.44,11.35))
+    return {echo,afterglow,warmth,finish,distance,invite,pts,pins,plot,ret,trace,curve,adjusted,last,phone,time}
   }
   return {frame,keep,trace,ink,left,right}
 }
