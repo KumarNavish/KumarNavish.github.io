@@ -62,6 +62,9 @@ export function fit(samples,other=1,x=0,y=0,nearness=0){
     mass+=w;u+=p;v+=q;dx+=w*d;dy+=w*e
     xx+=p*a;xy+=p*b;yy+=q*b;xd+=p*d;xe+=p*e;yd+=q*d;ye+=q*e
   }
+  return solve([mass,u,v,dx,dy,xx,xy,yy,xd,xe,yd,ye])
+}
+export function solve([mass,u,v,dx,dy,xx,xy,yy,xd,xe,yd,ye]){
   u/=mass;v/=mass;dx/=mass;dy/=mass
   xx=xx/mass-u*u+1e-4;xy=xy/mass-u*v;yy=yy/mass-v*v+1e-4
   xd=xd/mass-u*dx;xe=xe/mass-u*dy;yd=yd/mass-v*dx;ye=ye/mass-v*dy
