@@ -59,8 +59,9 @@ test('Research: one line, then the four works in a series, each one link: its pr
  }
  assert.equal(new Set(four.map(f=>f.alt)).size,4);
  // Nothing else: the heading, the four, the status.
- const text=section().split('</h2>')[1].replace(/<ol[\s\S]+<\/ol>/,'').replace(/<[^>]+>/g,'').replace(/^[^>]*>/,'').trim();
- assert.equal(text,status);
+ const [before,after]=[section().split('<ol class="works">')[0].split('</h2>')[1],section().split('</ol>')[1]];
+ const words=[...(before+after).matchAll(/(?:^|>)([^<>]+)/g)].map(m=>m[1].trim()).filter(Boolean);
+ assert.deepEqual(words,[status]);
  assert.doesNotMatch(section(),/<figure|<details|class="number|Earlier work|Built/);
 });
 test('vermilion means kept: in the page’s own styles only a paper figure’s kept summary uses it',()=>{
