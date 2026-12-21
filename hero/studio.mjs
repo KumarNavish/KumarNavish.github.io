@@ -271,7 +271,7 @@ export function studio(canvas,gl,palette){
       gl.uniform1i(rope.mode,mode);gl.uniform1f(rope.opacity,a)
       gl.drawArrays(gl.TRIANGLE_STRIP,0,n*2)
     }
-    if(f.afterglow>0){
+    if(f.afterglow>0&&f.echo.length>1){
       // Only the released portion lingers. The plot is still withheld.
       upload(f.echo);sweep(2,f.afterglow*.46,f.echo.length)
     }

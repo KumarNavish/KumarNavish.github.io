@@ -133,6 +133,7 @@ export function mountHero(section){
     if(!h||!renderer||drag!==undefined)return
     const leaving=clamp((h-section.getBoundingClientRect().bottom)/(.24*h))
     stage.style.opacity=1-span(leaving,0,1)
+    play.parentElement.style.opacity=1-span(leaving,0,.29)
     stage.style.transform=leaving?'translateY('+(leaving*.17*h)+'px)':''
     if(Math.abs(scrollY-(expected??-100))<=1)return
     expected=null
