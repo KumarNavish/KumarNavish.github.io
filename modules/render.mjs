@@ -43,7 +43,7 @@ export function archive(){
  <div class="journey-layout"><div class="journey-field world-exhibit"><div class="journey-render"></div>
  <div class="journey-reading"><p data-preview-cue></p><span data-preview-status></span><p data-preview-contribution></p><a class="text-link" data-preview-link href="#work/${works[0].id}">Try it ${arrow}</a></div></div>
  <div class="journey-records">${periods.map(p=>`<section class="journey-period" id="${p.id}" aria-labelledby="heading-${p.id}"><header><span>${p.time}</span><h3 id="heading-${p.id}">${themes[p.id]}</h3></header><ol>${works.filter(w=>w.period===p.id).map(entry).join('')}</ol></section>`).join('')}</div></div>
- <div class="page-end"><a href="#research">Current projects ${arrow}</a><a href="#papers">Publications ${arrow}</a></div></section>`;
+ <div class="page-end"><a href="#research">Current projects ${arrow}</a><a href="#papers">Papers ${arrow}</a></div></section>`;
 }
 function sources(w){
  const refs=w.sources.map(s=>`<a href="${esc(s.url)}">${esc(s.label)} ${external}</a>`);

@@ -38,9 +38,11 @@ test('the page opens with the film’s six sentences, then research, papers and 
  assert.equal(html.split('<h1').length,2);
  assert.ok(html.indexOf('id="opening"')<html.indexOf('id="research"'));
  assert.ok(html.indexOf('id="research"')<html.indexOf('id="papers"'));
- assert.equal(html.split('>Interactive explanation ').length,6);
+ assert.equal(html.split('class="more"').length,6);
+ assert.equal(html.split('>explained</a>').length,6);
  assert.ok(html.indexOf('Square-Root Natural-Gradient')<html.indexOf('Normalized Laplacians'));
- assert.match(html,/id="papers".*?Publications/s);
+ assert.match(html,/id="papers-title" class="label">Papers</);
+ assert.doesNotMatch(html,/Publications|Interactive explanation/);
  assert.match(html,/>Interactive archive /);
  for(const link of ['mailto:navish.kumar@unibas.ch','https://github.com/KumarNavish','scholar.google.com','dmi.unibas.ch'])assert.ok(html.includes(link),link);
  for(const old of ['class="desk"','data-note=','<select','class="switch"','<figure'])assert.ok(!html.includes(old),old);
@@ -58,7 +60,7 @@ test('the page uses its own two faces and ink on paper, with no neutral greys',(
 test('each research question opens its own page, and every link has a destination',()=>{
  const markup=home();
  assert.equal(new Set(ids).size,8);
- assert.deepEqual([...markup.matchAll(/href="#project\/([^"]+)"/g)].map(m=>m[1]),ids.slice(0,5));
+ assert.deepEqual([...markup.matchAll(/href="#project\/([^"]+)"/g)].map(m=>m[1]),ids);
  for(const id of ids){
    const body=page(id);
    assert.match(body,/<h1 tabindex="-1">[^<]*\?<\/h1>/);

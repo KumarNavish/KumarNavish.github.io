@@ -117,24 +117,26 @@ const projects=[
  links:[['Prototype evaluation',gh+'/EinsteinLab-public/blob/main/docs/OPUS_FINAL_REVIEW.md'],['Code',gh+'/EinsteinLab-public']]}
 ];
 export const ids=projects.map(p=>p.id);
-const questions=projects.slice(0,5);
+const questions=projects.slice(0,5),prototypes=projects.slice(5);
+const named=list=>list.map((x,i)=>(i?i===list.length-1?' and ':', ':'')+x).join('');
 export function research(){
  return `<section id="research" class="part" aria-labelledby="research-title"><h2 id="research-title" class="label">Research</h2>
- <ol class="questions">${questions.map(p=>`<li><a href="#project/${p.id}" data-project="${p.id}">${p.title}</a></li>`).join('')}</ol></section>`;
+ <ol class="questions">${questions.map(p=>`<li><a href="#project/${p.id}" data-project="${p.id}">${p.title}</a></li>`).join('')}</ol>
+ <p class="aside">I have also built prototypes: ${named(prototypes.map(p=>`<a href="#project/${p.id}" data-project="${p.id}">${p.name}</a>`))}.</p></section>`;
 }
 // Venue and collaborators come from the records; nothing is added that the data does not hold.
 const venue=w=>w.status.replace(/^Published( research)?( · )?/,'');
 const authors=w=>(/with (.+?)\.?$/.exec(w.role)||[])[1]?.replace(/ other collaborators$/,' others');
+// The title is the paper. One small word opens its explanation, at the end of the line that describes it.
 function paper(w){
  const meta=[venue(w),authors(w)&&'with '+authors(w)].filter(Boolean).join(' · ');
  return `<li class="paper"><span class="year">${w.year}</span><div><a class="title" href="${w.sources[0].url}">${w.fullTitle}</a>
- ${meta?`<p class="meta">${meta}</p>`:''}
- <a class="more" href="#work/${w.id}" data-work="${w.id}">Interactive explanation ${arrow}</a></div></li>`;
+ <p class="meta">${meta?meta+' <span class="keep">· ':'<span class="keep">'}<a class="more" href="#work/${w.id}" data-work="${w.id}" aria-label="Explained: ${w.title}">explained</a></span></p></div></li>`;
 }
 export function writing(works){
  const papers=works.filter(w=>w.period==='past').reverse();
  const first=papers.filter(w=>w.id==='natural-gradient'),rest=papers.filter(w=>w.id!=='natural-gradient');
- return `<section id="papers" class="part" aria-labelledby="papers-title"><h2 id="papers-title" class="label">Publications</h2>
+ return `<section id="papers" class="part" aria-labelledby="papers-title"><h2 id="papers-title" class="label">Papers</h2>
  <ol class="papers">${[...first,...rest].map(paper).join('')}</ol>
  <p class="routes">${path('Interactive archive','#timeline')}</p></section>`;
 }
