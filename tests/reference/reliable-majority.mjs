@@ -69,7 +69,7 @@ export function tupleLP({p,gold,A,m,c,alpha}){
  });
  return {c:cost,rows:[...rows,...servicerows(N,blocks,c,alpha,total)]};
 }
-// Compact event-flow LP: per item, an event mass s_d for each valid winner d and for abstention
+// Compact LP over outcomes: per item, an event mass s_d for each valid winner d and for abstention
 // (d = A), and cells x_{d,j,a} >= 0 (mass of event d on which voter j says a) with
 //   sum_a x_{d,j,a} = s_d,  sum_d s_d = 1,
 //   winner d:    sum_j x_{d,j,d} >= m s_d,
@@ -94,7 +94,7 @@ export function compactLP({p,gold,A,m,c,alpha}){
 export const price=problem=>{const r=linprog(problem.c,problem.rows);if(r.status!=='optimal')throw new Error(r.status);return r.value;};
 
 // ---- Shared versus private wrong answers ----
-// Private-wrong transform: keep gold and invalid mass; give voter j's whole wrong mass to a label
+// Distinct-wrong transform: keep gold and invalid mass; give voter j's whole wrong mass to a label
 // only voter j uses. Output labels: gold first, then one private label per voter, then invalid.
 export function privateWrong({p,gold,A}){
  const K=p[0].length,A2=1+K;
@@ -102,7 +102,7 @@ export function privateWrong({p,gold,A}){
 }
 // Saturation lower bounds. g_i = sum_j p_ij(gold), Avail = (1/N) sum_i min(m, g_i).
 //   G = max(0, m (1-alpha) c - Avail)    bounds D from below for every panel,
-//   P = max(0, (m - alpha) c - Avail)    bounds D from below for private-wrong panels.
+//   P = max(0, (m - alpha) c - Avail)    bounds D from below for panels whose wrong answers never coincide.
 // If D = G and D_priv = P with both raw terms >= 0 (and the gold masses agree), then
 //   D - D_priv = -(m-1) alpha c. This is conditional: it fails when the bounds are not attained.
 export function availableGold({p,gold,m}){return p.reduce((s,pi,i)=>s+Math.min(m,pi.reduce((t,law)=>t+law[gold[i]],0)),0)/p.length;}

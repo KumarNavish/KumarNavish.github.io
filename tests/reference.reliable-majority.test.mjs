@@ -29,7 +29,7 @@ test('strict majority has at most one winner, and invalid answers never win',()=
  }
 });
 
-test('the compact event-flow programme has the same optimum as the full ballot-distribution programme',()=>{
+test('the compact outcome programme has the same optimum as the full ballot-distribution programme',()=>{
  const r=rng(52);let positive=0;
  for(let n=0;n<70;n++){
   const I=instance(r),d=V.price(V.compactLP(I));

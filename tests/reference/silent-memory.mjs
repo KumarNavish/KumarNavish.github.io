@@ -40,7 +40,7 @@ export const inner=(A,B)=>A.reduce((s,r,i)=>s+r.reduce((t,x,k)=>t+x*B[i][k],0),0
 // and ||h_i|| <= R, then for every W with nonzero gradient g: <-g/||g||, W*> >= gamma/(sqrt(2) R).
 export const alignmentFloor=(gamma,R)=>gamma/(Math.SQRT2*R);
 
-// ---- (b) Two-condition sign law in a quadratic model ----------------------------------
+// ---- (b) When a fresh view beats a stored one, in a quadratic model ----------------------------------
 // Class coordinate u (target u*), nuisance vector v; the memory has memorised nuisance vhat.
 //   probe loss   L_probe(u,v) = R* + sigma (u-u*)^2 + ||v||^2
 //   memory loss  L_mem(u,v)   = kappa (u-u*)^2 + lambda ||v - vhat||^2

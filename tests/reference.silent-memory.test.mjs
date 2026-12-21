@@ -109,7 +109,7 @@ test('closed forms for the stored gap, the view cost and the change in probe los
  }
 });
 
-test('two-condition sign law: fresh wins iff the gap clears tau0 and the view cost, iff the gap clears tau(C)',()=>{
+test('fresh wins iff the gap clears tau0 and the view cost, iff the gap clears tau(C)',()=>{
  const r=rng(23);let wins=0,band=0,never=0;
  for(let n=0;n<20000;n++){
   const P=params(r),s=r.uniform(.01,5),beta=r.uniform(0,1);

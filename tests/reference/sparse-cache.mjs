@@ -1,5 +1,5 @@
 // Reference mathematics for "How much of a distribution does one number remember?"
-// A cache keeps the top-K probabilities (the head H) of p = p^(tau) and the leftover tail mass m.
+// A cache keeps the K largest probabilities (the head H) of p = p^(tau) and the leftover tail mass m.
 // d = |H^c| tail tokens, each at most the cap h = min of the head.
 
 // Tempering is a power map: softmax(z/T)_i = p_i^a / sum_k p_k^a with a = tau/T.
