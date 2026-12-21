@@ -1,6 +1,7 @@
 // End-to-end check of the main page and its research routes in a real browser.
 // Usage: node scripts/page_e2e.mjs [--url http://127.0.0.1:8765/] [--shots /tmp/review]
 // Needs a static server at --url (npm run serve) and Playwright with Chromium.
+// The film runs on software WebGL2; a second browser without WebGL checks the stills.
 import {createRequire} from 'node:module';
 import {mkdirSync} from 'node:fs';
 import {beats} from '../modules/fieldnotes.mjs';
@@ -8,16 +9,51 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 const arg=(name,fallback)=>{const i=process.argv.indexOf('--'+name);return i>0?process.argv[i+1]:fallback;};
 const base=arg('url','http://127.0.0.1:8765/').replace(/\/?$/,'/'),shots=arg('shots',null);
 const research=['replay','forgetting','influence','adaptation','time'];
+const GL=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'];
+const ends=[4.5,10.9,13.7,16.9,20.7,24];
 let failures=0;
 function check(name,ok,detail=''){console.log(`${ok?'PASS':'FAIL'} ${name}${ok||!detail?'':' — '+detail}`);if(!ok)failures++;}
 
-// Anything outside hero/ that fails to load, and any page error, is a failure.
+// Any request that fails, any page error and any console error is a failure.
 function watch(page){
  const problems=[];
  page.on('pageerror',e=>problems.push('pageerror: '+e.message));
- page.on('response',r=>{if(r.status()>=400&&!new URL(r.url()).pathname.startsWith('/hero/'))problems.push(`HTTP ${r.status()} ${r.url()}`);});
- page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))problems.push('console: '+m.text());});
+ page.on('response',r=>{if(r.status()>=400)problems.push(`HTTP ${r.status()} ${r.url()}`);});
+ page.on('requestfailed',r=>problems.push(`failed ${r.failure()?.errorText} ${r.url()}`));
+ page.on('console',m=>{if(m.type()==='error')problems.push('console: '+m.text());});
  return problems;
+}
+// Records which canvases get which context, and every draw on a canvas no longer in the page.
+function probe(){
+ const p=window.__probe={contexts:[],stray:0,draws:0,frames:0},shown=new WeakSet();
+ const get=HTMLCanvasElement.prototype.getContext;
+ HTMLCanvasElement.prototype.getContext=function(type,...rest){const c=get.call(this,type,...rest);if(c&&!p.contexts.some(x=>x.canvas===this))p.contexts.push({type,canvas:this});return c;};
+ const raf=window.requestAnimationFrame;window.requestAnimationFrame=function(f){p.frames++;return raf.call(window,f);};
+ for(const C of [window.WebGL2RenderingContext,window.CanvasRenderingContext2D])for(const m of ['drawArrays','drawElements','fillRect','stroke'])if(C?.prototype[m]){const o=C.prototype[m];C.prototype[m]=function(...a){p.draws++;const c=this.canvas;if(c?.isConnected)shown.add(c);else if(shown.has(c))p.stray++;return o.apply(this,a);};}
+}
+// The film's clock follows the scroll: put the opening at film time t and let it draw.
+const at=(page,t)=>page.evaluate(async t=>{
+ const s=document.querySelector('#opening'),stage=s.querySelector('.at-stage'),top=s.getBoundingClientRect().top+scrollY;
+ const y=Math.round(top+Math.max(0,Math.min(1,(t-.84)/(24-.84)))*(s.offsetHeight-stage.clientHeight));
+ const heard=Math.abs(scrollY-y)>.5&&new Promise(r=>addEventListener('scroll',r,{once:true}));
+ scrollTo({top:y,behavior:'instant'});await heard;
+ // Three frames: under reduced motion the page's .01ms transitions start one frame late.
+ await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+},t);
+const opacities=page=>page.locator('#opening [data-beat]').evaluateAll(els=>els.map(e=>+getComputedStyle(e).opacity));
+const stage=page=>page.screenshot({type:'png'});
+const filmContext=page=>page.evaluate(()=>window.__probe.contexts.filter(c=>c.canvas.isConnected&&c.canvas.closest('#opening')).map(c=>c.type).join());
+// Scroll the whole opening in small steps: each sentence appears in turn, never two at once.
+async function sentences(page,size,label){
+ const seen=[];let crowded=0;
+ for(let i=0;i<=150;i++){
+  await at(page,.84+(24-.84)*i/150);
+  const o=await opacities(page);
+  if(o.filter(x=>x>.02).length>1)crowded++;
+  const full=o.findIndex(x=>x>.98);if(full>=0&&seen.at(-1)!==full)seen.push(full);
+ }
+ check(`${size} ${label}: scrolling shows the six sentences in turn`,seen.join()==='0,1,2,3,4,5',seen.join());
+ check(`${size} ${label}: never two sentences at once`,!crowded,crowded+' frames with two');
 }
 const overflow=page=>page.evaluate(()=>{
  const clipped=el=>{for(let p=el.parentElement;p&&p!==document.body;p=p.parentElement){if(/hidden|clip|auto|scroll/.test(getComputedStyle(p).overflowX))return true;}return false;};
@@ -25,27 +61,54 @@ const overflow=page=>page.evaluate(()=>{
  return {wide:document.documentElement.scrollWidth>innerWidth,out:out.slice(0,5)};
 });
 async function noOverflow(page,where){const o=await overflow(page);check(`${where}: nothing overflows horizontally`,!o.wide&&!o.out.length,JSON.stringify(o));}
-async function home(page,hash=''){await page.goto(base+hash,{waitUntil:'networkidle'});await page.waitForFunction(()=>document.querySelector('#opening')?.dataset.heroState);}
+async function home(page,hash=''){await page.goto(base+hash,{waitUntil:'networkidle'});await page.waitForFunction(()=>document.querySelector('#opening')?.dataset.heroState);await page.evaluate(()=>document.fonts.ready);}
 async function shot(page,name){if(shots)await page.screenshot({path:`${shots}/${name}.jpg`,type:'jpeg',quality:82});}
 
-const browser=await chromium.launch();
+const browser=await chromium.launch({args:GL});
+const noGL=await chromium.launch({args:['--disable-gpu','--disable-webgl','--disable-webgl2']});
 if(shots)mkdirSync(shots,{recursive:true});
 for(const [width,height] of [[1440,900],[390,844]]){
  const size=`${width}x${height}`;
  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1});
+ await context.addInitScript(probe);
  const page=await context.newPage(),problems=watch(page);
  await home(page);
  const state=await page.locator('#opening').getAttribute('data-hero-state');
- check(`${size} opening mounted or fell back cleanly (${state})`,['live','still'].includes(state));
+ check(`${size} the film is live`,state==='live',state);
+ check(`${size} the film draws with WebGL2`,await filmContext(page)==='webgl2',await filmContext(page));
  check(`${size} six sentences in order`,JSON.stringify(await page.locator('#opening [data-beat]').allTextContents())===JSON.stringify(beats));
  check(`${size} one h1`,await page.locator('h1').count()===1);
- if(state==='still'){
-  await page.waitForTimeout(1000);
-  const shown=await page.locator('#opening [data-beat]').evaluateAll(els=>els.map(el=>el.checkVisibility({opacityProperty:true})));
-  check(`${size} without the film only the last sentence shows`,JSON.stringify(shown)===JSON.stringify([false,false,false,false,false,true]));
- }
  await shot(page,`top-${width}`);
  await noOverflow(page,`${size} home`);
+ await sentences(page,size,'film');
+ await noOverflow(page,`${size} home after the film`);
+
+ await home(page);
+ await page.getByRole('button',{name:'Skip',exact:true}).click();
+ await page.waitForTimeout(300);
+ check(`${size} Skip lands on the closing sentence`,(await opacities(page)).join()==='0,0,0,0,0,1',(await opacities(page)).join());
+ await shot(page,`skip-${width}`);
+
+ // The interaction beat: from the film's own controls the kept pins are one key away, and the arrows move one.
+ await home(page);
+ await at(page,ends[4]);
+ const y=await page.evaluate(()=>scrollY);
+ await page.getByRole('button',{name:'Play',exact:true}).focus();
+ let pin=null;
+ for(const key of ['Shift+Tab','Shift+Tab','Shift+Tab']){await page.keyboard.press(key);pin=await page.evaluate(()=>document.activeElement.closest('.at-hit')?document.activeElement.getAttribute('aria-label'):null);if(pin)break;}
+ check(`${size} the kept pins are keyboard reachable at the interaction beat`,!!pin&&await page.evaluate(()=>scrollY)===y,`${pin} at scroll ${await page.evaluate(()=>scrollY)} (was ${y})`);
+ const pins=await page.locator('.at-hit button:not([hidden])').count();
+ check(`${size} three kept pins at the interaction beat`,pins===3,String(pins));
+ if(pin){
+  const where=()=>page.evaluate(()=>document.activeElement.style.left+','+document.activeElement.style.top);
+  const before=await where(),picture=await stage(page);
+  for(let i=0;i<3;i++)await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(100);
+  const after=await where(),moved=await stage(page);
+  check(`${size} arrow keys move the pin`,before!==after,`${before} → ${after}`);
+  check(`${size} the thread follows the pin`,!picture.equals(moved));
+  await shot(page,`pins-${width}`);
+ }
 
  for(const [name,id] of [['Research','research'],['Papers','papers']]){
   await home(page);
@@ -94,6 +157,11 @@ for(const [width,height] of [[1440,900],[390,844]]){
   const after=await page.evaluate(()=>scrollY);
   check(`${size} Back from ${id} returns to the list`,Math.abs(after-before)<4&&await page.evaluate(i=>document.activeElement?.getAttribute('href')==='#project/'+i,id),`scroll ${before} → ${after}`);
  }
+ // After five round trips there is still exactly one stage, one canvas and one live context; nothing draws off the page.
+ await page.waitForFunction(()=>document.querySelector('#opening')?.dataset.heroState==='live');
+ await at(page,8);await at(page,15);await at(page,19);
+ const mounts=await page.evaluate(()=>({stages:document.querySelectorAll('.at-stage').length,canvases:document.querySelectorAll('canvas').length,stray:window.__probe.stray}));
+ check(`${size} after Back exactly one stage remains, and nothing draws off the page`,mounts.stages===1&&mounts.canvases===1&&mounts.stray===0,JSON.stringify(mounts));
  await page.goto(base+'#project/time',{waitUntil:'networkidle'});
  await page.locator('.project [data-back]').click();
  await page.waitForFunction(()=>document.querySelector('#research'));
@@ -107,25 +175,42 @@ for(const [width,height] of [[1440,900],[390,844]]){
  await page.goto(base+'#timeline',{waitUntil:'networkidle'});
  check(`${size} the archive still opens`,await page.locator('.journey-row').count()===10);
  await noOverflow(page,`${size} #timeline`);
- check(`${size} no page errors or failed requests outside hero/`,!problems.length,problems.join('; '));
+ check(`${size} no page errors, console errors or failed requests`,!problems.length,problems.join('; '));
  await context.close();
 
- const reduced=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'});
- const still=await reduced.newPage(),stillProblems=watch(still);
- await home(still);
- const motion=await still.evaluate(()=>({query:matchMedia('(prefers-reduced-motion: reduce)').matches,long:document.getAnimations().filter(a=>Number(a.effect?.getComputedTiming().duration)>20).length,transition:getComputedStyle(document.querySelector('#opening [data-beat]:last-of-type')).transitionDuration}));
- check(`${size} reduced motion is honoured`,motion.query&&!motion.long&&parseFloat(motion.transition)<.01,JSON.stringify(motion));
- check(`${size} reduced motion has no errors`,!stillProblems.length,stillProblems.join('; '));
- await reduced.close();
+ // Reduced motion and missing WebGL both show the six stills, one per sentence, and nothing moves on its own.
+ for(const [label,engine,options] of [['reduced motion',browser,{reducedMotion:'reduce'}],['without WebGL',noGL,{}]]){
+  const ctx=await engine.newContext({viewport:{width,height},deviceScaleFactor:1,...options});
+  await ctx.addInitScript(probe);
+  const still=await ctx.newPage(),stillProblems=watch(still);
+  await home(still);
+  if(label==='without WebGL')check(`${size} this browser really has no WebGL`,await still.evaluate(()=>!document.createElement('canvas').getContext('webgl2')&&!document.createElement('canvas').getContext('webgl')));
+  check(`${size} ${label}: the stills are drawn in 2D`,await filmContext(still)==='2d',await filmContext(still));
+  const pictures=new Set();
+  for(const t of ends.map(s=>s-.4)){await at(still,t);await still.waitForTimeout(150);pictures.add((await stage(still)).toString('base64'));}
+  check(`${size} ${label}: six different stills`,pictures.size===6,String(pictures.size));
+  await sentences(still,size,label);
+  await at(still,ends[2]-.4);await still.waitForTimeout(300);
+  const idle=await still.evaluate(async()=>{const p=window.__probe,f=p.frames,d=p.draws;await new Promise(r=>setTimeout(r,1200));return {frames:p.frames-f,draws:p.draws-d,long:document.getAnimations().filter(a=>Number(a.effect?.getComputedTiming().duration)>20).length};});
+  check(`${size} ${label}: nothing animates while the reader is still`,!idle.frames&&!idle.draws&&!idle.long,JSON.stringify(idle));
+  if(options.reducedMotion){
+   const motion=await still.evaluate(()=>({query:matchMedia('(prefers-reduced-motion: reduce)').matches,transition:getComputedStyle(document.querySelector('#opening [data-beat]:last-of-type')).transitionDuration}));
+   check(`${size} reduced motion is honoured`,motion.query&&parseFloat(motion.transition)<.01,JSON.stringify(motion));
+  }
+  await shot(still,`still-${label.replace(/ /g,'-')}-${width}`);
+  await noOverflow(still,`${size} ${label}`);
+  check(`${size} ${label}: no errors or failed requests`,!stillProblems.length,stillProblems.join('; '));
+  await ctx.close();
+ }
 
  const plain=await browser.newContext({viewport:{width,height},javaScriptEnabled:false});
  const bare=await plain.newPage();
  await bare.goto(base,{waitUntil:'load'});
  const bareShown=await bare.locator('#opening [data-beat]').evaluateAll(els=>els.map(el=>el.checkVisibility({opacityProperty:true})));
  check(`${size} without JavaScript the statement stands alone`,JSON.stringify(bareShown)===JSON.stringify([false,false,false,false,false,true]));
- check(`${size} without JavaScript the questions are links`,await bare.locator('#research a[href^="#project/"]').count()===5);
+ check(`${size} without JavaScript the questions are links`,await bare.locator('#research .questions a[href^="#project/"]').count()===5);
  await plain.close();
 }
-await browser.close();
+await browser.close();await noGL.close();
 console.log(failures?`${failures} check(s) failed`:'All checks passed');
 process.exit(failures?1:0);
