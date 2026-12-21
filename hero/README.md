@@ -94,7 +94,7 @@ Both mounts share the same WebGL2 surface. Reduced motion or unavailable WebGL2 
 
 The faint stag is the original stroke. The bright stroke uses the same solver with only the active constraints. The lengths of the dotted pulls are the actual projected errors at the knots. A zero error produces no pull. The two nonzero errors have a two-to-one ratio and shrink by the same fraction. The three companion samples come from the former stroke. They join the original three as constraints, and dragging one recomputes the solution.
 
-## Live figures and their static fallback
+## Sky figures and their static fallback
 
 Call the same synchronous `mountFigure(el)` once per `figure[data-figure]` after rendering the route. Pass each element individually. Dispose every returned instance before removing the route. The method installs the controls immediately. Its `ready` promise covers image decoding and fonts. Never wait for it to navigate. For example, inside the host’s route mount, after importing the module:
 
@@ -146,3 +146,37 @@ All three run in discrete steps with or without WebGL. They draw on a 2D canvas 
 - **Majority.** Move a bright dot to a star its observer does not see. Tapping a dot then its destination also works. The three slots above each star identify observers, in the order of the people on the hill. Arrows cycle through sightings. Enter or Space picks one up. Arrows then cycle through legal destinations. Confirm with Enter or Space, or cancel with Escape. `charted(sightings)` takes three arrays of six distinct star indices from 0 through 9. The initial chart has six rings. Four is the minimum because ten first sightings leave eight to fit at most two apiece on charted stars. Nine is the maximum because each ring costs at least two sightings.
 
 Import these functions from `hero/figure-models.mjs`. Run `node --test hero/verify.mjs` to check both signs, the two tails and their crossover, a nonzero packing remainder, and both attainable chart endpoints.
+
+## Paper figures
+
+Import `figureKinds` and `mountFigure` from `hero/figure.mjs`. The list includes the four sky figures above and `voice`, `price`, `dial` and `trigger`. Check the list before mounting each route. Keep the caption in the host. The four paper figures prepend an inline SVG, controls and one live output to the figure. They need no pictures or WebGL. Load `hero/hero.css` after the page stylesheet. They inherit the same fonts and the host’s `--paper`, `--ink`, `--ink-2`, `--pin` and `--small` tokens.
+
+```html
+<figure data-figure="voice">
+  <figcaption>At equal loss the shortest pull starts at the midpoint.</figcaption>
+</figure>
+```
+
+```js
+import {figureKinds, mountFigure} from './hero/figure.mjs'
+
+const mounts = []
+for (const el of root.querySelectorAll('figure[data-figure]')) {
+  el.hidden = !figureKinds.includes(el.dataset.figure)
+  if (!el.hidden) mounts.push(mountFigure(el))
+}
+// For a capture, await Promise.all(mounts.map(m => m.ready)).
+// On route exit, before removing the elements
+for (const m of mounts) m.dispose()
+```
+
+Each paper figure draws at its own width. The first drawing is synchronous and `ready` resolves after font layout. Motion pauses off screen and in a hidden tab. Reduced motion opens Voice at the corner and Dial on the shared gap. All controls remain available with immediate changes. Disposal leaves the original caption in place.
+
+### Reading and checking the drawings
+
+The pure functions below live in `hero/figure-models.mjs`. Labels round for display only. Curves use samples of the functions, and the marked thresholds and extrema are evaluated directly. Run `node --test hero/verify.mjs` from the repository root.
+
+- **Voice** — Drag the red ring or tap in the triangle. Up and Down change the probability of the top label. Left and Right follow the segment of equal loss. Shift gives a finer step. Home takes the point to the middle of the base and End to the top. The probability order is top, left, right. Each arrow points toward its own label, opposite the error vector and equal to it in length. A full side represents √2. The fixed incoming prediction stays in place as the stored prediction moves once from the centre to the top. Check `lossOf(p,y)`, `pull(p,y)`, `pullBounds(loss,C)` and `sectionOf(p)`. At the base the stored loss is infinite and both bounds remain finite.
+- **Price** — Change view strength with the range input or its arrow keys. The two blue brackets measure the settling level and the additional cost. The hatched interval starts at `settle(s)` and ends at `crossing(s)`. The latter is where `storedPrice(beta)` equals `viewPrice(s)`, the sum of the settling level and `cost(s)`. A null crossing means that even the full stored amount falls short. The example uses unit scale.
+- **Dial** — Choose Replay count or Loss gap with the buttons or Left and Right. The count axis is logarithmic from 1 to 200. For each fitting speed, `betaAfter(n,k)` gives the fitted fraction. The three markers use `flipCount(k)`. For fixed fraction β, `dialPoint(beta,k,t)` interpolates the horizontal position from log count to normalised `gap(beta)` while holding `advantage(beta)` fixed. The axis clips the paths during the switch. The three zeros arrive at `flipGap` and coincide. Switching back mid-motion reverses from the current positions.
+- **Trigger** — Drag the marker along the horizontal axis or use the arrows. Shift gives a finer step. Home and End select the two endpoints. The output evaluates `unseen(s)` and `gapOf(s)` at the same strength. The hatched height is the rise in unseen loss above its minimum beyond strength 1. At strength 4 the gap reaches zero.

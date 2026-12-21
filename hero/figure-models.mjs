@@ -39,3 +39,59 @@ export function charted(sightings){
   }
   return votes.filter(n=>n>=2).length
 }
+
+// Probabilities are ordered from the apex to the left and right base corners.
+export function lossOf(p,y){
+  return p[y]===1?0:-Math.log(p[y])
+}
+export function pull(p,y){
+  return Math.hypot(...p.map((v,i)=>v-(i===y?1:0)))
+}
+export function pullBounds(loss,C){
+  const error=-Math.expm1(-loss)
+  return [Math.sqrt(C/(C-1))*error,Math.SQRT2*error]
+}
+export const incoming=Object.freeze([.40,.39,.21])
+export function prediction(depth,offset){
+  const d=Math.max(0,Math.min(1,depth))
+  const right=Math.max(0,Math.min(d,(d+offset)/2))
+  return [1-d,d-right,right]
+}
+export function training(t){
+  return prediction((2/3)*(1-t)**2,0)
+}
+export function sectionOf(p){
+  const d=p[1]+p[2]
+  return [prediction(d,-d),prediction(d,0),prediction(d,d)]
+}
+
+export const settle=s=>1/(1+s)
+export const cost=s=>1.2*(s/(1+s))**2+.02
+export const storedPrice=beta=>beta**2
+export const viewPrice=s=>storedPrice(settle(s))+cost(s)
+export function crossing(s){
+  const beta=Math.sqrt(viewPrice(s))
+  return beta>1?null:beta
+}
+
+export const speeds=Object.freeze([2.5,1,.5])
+export const betaAfter=(n,k)=>-Math.expm1(-k*n/10)
+export const advantage=beta=>.2-(beta**2-.5**2)
+export const gap=beta=>.3+beta**2-.3*(1-beta)**2
+export const betaAtAdvantage=value=>Math.sqrt(advantage(0)-value)
+export const flipBeta=betaAtAdvantage(0)
+export const flipCount=k=>-10*Math.log1p(-flipBeta)/k
+export const flipGap=gap(flipBeta)
+
+// One material point per amount fitted. Keep the unbounded count coordinate
+// until clipping, so the ends enter the plot without sliding vertically.
+export function dialPoint(beta,k,t){
+  const n=-10*Math.log1p(-beta)/k
+  const shared=gap(beta)/gap(1)
+  const x=t===1?shared:(1-t)*Math.log(n)/Math.log(200)+t*shared
+  return {x,y:advantage(beta)}
+}
+
+export const unseen=s=>.6+(s/(1+s))**2+1/(1+s)**2
+export const gapOf=s=>.6+(1-s)/(1+s)
+export const optimum=1

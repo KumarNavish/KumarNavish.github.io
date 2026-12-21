@@ -1,3 +1,4 @@
+import {argumentKinds,mountArgument} from './arguments.mjs'
 import {mountInstrument} from './instruments.mjs'
 import {backdrop} from './field.mjs'
 import {span,mesh,thread} from './score.mjs'
@@ -113,7 +114,10 @@ const captionText=[
   'Seen from a slightly different place, they teach again.'
 ]
 
+export const figureKinds=Object.freeze(['memory','pointers','light','majority',...argumentKinds])
+
 export function mountFigure(el){
+  if(argumentKinds.includes(el.dataset.figure))return mountArgument(el)
   if(el.dataset.figure!=='memory')return mountInstrument(el)
   const originalCaption=el.querySelector('figcaption')
   const caption=originalCaption||document.createElement('figcaption')
