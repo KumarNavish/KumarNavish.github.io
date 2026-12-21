@@ -17,7 +17,7 @@ export function memoryAt(t,shift=0){
   // A brief disturbance leaves one correct, one near and one further off.
   // Each correction takes the same fraction of its own remaining error.
   const drift=span(t,3.1,4.31)*(1-settle(t-4.72))*(1-span(t,6,6.25))
-  const knots=original.map((p,i)=>({...p,y:p.y+drift*[0,88,44][i]}))
+  const knots=original.map((p,i)=>({...p,y:p.y+drift*[0,132,66][i]}))
   const targets=[...original]
   if(t>9.85){
     doubles.forEach((star,i)=>{

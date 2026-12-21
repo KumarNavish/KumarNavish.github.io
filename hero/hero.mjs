@@ -1,8 +1,8 @@
-import {stops as openingStops,rest,stars,original,clamp,span,exit,mix} from './score.mjs'
+import {stops,rest,end,stars,original,clamp,span,exit,mix} from './score.mjs'
 import {backdrop,paperStars} from './field.mjs'
 import {illustrate,project} from './drawing.mjs'
 
-const openingLabels=['Examples','Pattern','New learning','Kept examples','Release','Chart','Choose','Statement']
+const labels=['Examples','Pattern','New learning','Kept examples','Release','Chart','Choose','Statement']
 const icons={
   'Auto-play':'M4 3L16 10L4 17Z',Pause:'M6 4V16M14 4V16',
   Skip:'M3 4L13 10L3 16Z M16 4V16',Replay:'M3 3V10H10M3 10A7 7 0 1 1 6 16',
@@ -13,21 +13,15 @@ function nameButton(button,name){
   button.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="'+icons[name]+'"/></svg>'+name
 }
 export function mountHero(section){
-  return mountStage(section)
-}
-
-export function mountStage(section,scene){
-  const stops=scene?.stops??openingStops,labels=scene?.labels??openingLabels
-  const steps=[rest,...stops],end=stops.at(-1)
+  const steps=[rest,...stops]
   const beat=t=>Math.min(stops.length,steps.filter(s=>s+.21<t).length)
   const letters=(t,i)=>(i?span(t,steps[i-1]+.21,steps[i-1]+.55):1)*(i===stops.length?1:1-span(t,steps[i],steps[i]+.21))
 
   const stage=section.querySelector('.ns-stage')
   const plate=stage.querySelector('.ns-plate'),image=plate.querySelector('img')
-  const lines=Array.from(stage.querySelectorAll('p[data-beat]'))
-  if(!scene)lines.unshift(stage.querySelector('h1'))
+  const lines=[stage.querySelector('h1'),...stage.querySelectorAll('p[data-beat]')]
+  const role=stage.querySelector('header [data-role]')
   const oldHeight=section.style.height
-  if(scene)section.classList.add('ns-live')
   section.style.height=100+88*stops.length+(CSS.supports('height','100svh')?'svh':'vh')
   const abort=new AbortController()
   const on=(target,type,handler)=>target.addEventListener(type,handler,{signal:abort.signal})
@@ -47,9 +41,7 @@ export function mountStage(section,scene){
   const [legend,controls,hit]=ui.children
   const [play,skip,cue,dashes]=controls.children
   nameButton(skip,'Skip');nameButton(cue,'Scroll to start')
-  if(scene)legend.innerHTML=scene.legend
   nameButton(play,'Auto-play')
-  cue.hidden=!!scene
   const buttons=labels.map((name,i)=>{
     const btn=document.createElement('button')
     btn.setAttribute('aria-label',name)
@@ -82,8 +74,8 @@ export function mountStage(section,scene){
   function buttonsAt(t){
     nameButton(play,playing?'Pause':t===end?'Replay':'Auto-play')
     skip.hidden=t===end
-    cue.hidden=!!scene||t>0||playing
-    dashes.hidden=!cue.hidden||(!scene&&t===end)
+    cue.hidden=t>0||playing
+    dashes.hidden=!cue.hidden||t===end
     buttons.forEach((b,i)=>{
       b.style.setProperty('--lit',clamp((t-steps[i])/(stops[i]-steps[i])))
       const current=Math.max(1,beat(t))===i+1
@@ -102,16 +94,11 @@ export function mountStage(section,scene){
     buttonsAt(t)
     const i=beat(t)
     lines.forEach((line,j)=>{
-      const show=(scene?Math.max(0,i-1):i===stops.length?0:i)===j
-      line.style.opacity=show?(flat||scene&&i<2&&t<=stops[0]?1:letters(t,i)):0
+      const show=(i===stops.length?0:i)===j
+      line.style.opacity=show?(flat?1:letters(t,i)):0
       line.style.pointerEvents=show?'':'none'
     })
-    if(scene){
-      const lens=project(w,h,portrait.matches,25)
-      sky.draw(lens)
-      scene.draw(ink,lens,t,pin,flat)
-      return
-    }
+    if(role)role.style.opacity=1-span(t,0,.5)
     const leaving=exit(t)
     // Let the chart recede first. The hill travels up with the page.
     ink.style.opacity=1-leaving
@@ -148,7 +135,7 @@ export function mountStage(section,scene){
   }
   function go(t){
     stop();expected=null
-    if(t===0){chosen=[...original];scene?.reset()}
+    if(t===0)chosen=[...original]
     place(t);buttonsAt(t)
   }
   function tick(ms){
@@ -200,7 +187,7 @@ export function mountStage(section,scene){
     chosen[i]=stars[n]
     render(now,true)
   }
-  const handles=scene?[]:chosen.map((_,i)=>{
+  const handles=chosen.map((_,i)=>{
     const b=document.createElement('button')
     b.type='button'
     b.setAttribute('role','slider')
@@ -240,7 +227,13 @@ export function mountStage(section,scene){
     on(b,'lostpointercapture',()=>{drag=null})
     return b
   })
-  if(scene)scene.bind({plate,hit,on,redraw(){stop();render(now,true)}})
+  // Stop all scroll writers before the host or browser handles navigation.
+  for(const link of stage.querySelectorAll('header a'))on(link,'click',event=>{
+    if(event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return
+    stop()
+    expected=null
+    if(drawn>=0)buttonsAt(drawn)
+  })
   const name=stage.querySelector('[data-name]')
   if(name)on(name,'click',event=>{
     if(location.hash==='#opening'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey){
@@ -289,7 +282,7 @@ export function mountStage(section,scene){
       line.style.removeProperty('pointer-events');line.style.removeProperty('opacity')
     })
     for(const key of ['opacity','mask-image','mask-composite'])plate.style.removeProperty(key)
-    if(scene)section.classList.remove('ns-live')
+    role?.style.removeProperty('opacity')
     section.style.height=oldHeight
   }}
 }

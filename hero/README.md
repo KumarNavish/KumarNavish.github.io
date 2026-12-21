@@ -1,12 +1,14 @@
 # The night sky
 
-Serve this repository over HTTP and open [the standalone opening and Memory](demo.html) or [the cut without prose](demo.html?clean). Both use the same score. The clean cut keeps playback, navigation through the score and the three draggable stars. On the proof page Research leads to Memory. Papers and About link to the author’s site. The host owns the actual destination IDs.
+Serve this repository over HTTP and open [the opening and research column](demo.html) or [the cut without prose](demo.html?clean). The clean cut hides the opening prose and keeps its playback controls. Research jumps straight to the four questions. Papers and About link to the author’s site. The host owns the actual destination IDs.
 
 ## Host contract
 
 Load `./hero/hero.css` after the host stylesheet. Keep the page's Fraunces and DM Sans, both at weight 400, and the paper, ink and pin tokens. Use this opening instead of the previous home masthead and opening together, so there is only one name and one navigation. Keep the masthead on other routes. Remove the former chapter mounts and the corresponding imports on the host side.
 
 The picture is in the initial HTML so the browser can request the correct plate before the module runs. These asset URLs are relative to the site root document. Keep the seven sentences in order. The same h1 supplies both the landing and the last stop.
+
+The line with `data-role` is optional. Put it directly in the header after the name. A header link cancels any active playback or pending forward completion immediately. The browser and host handle the destination. No wait for the plate, fonts or end of the opening is necessary to follow a link.
 
 ```html
 <section id="opening" data-hero aria-labelledby="opening-title">
@@ -19,6 +21,7 @@ The picture is in the initial HTML so the browser can request the correct plate 
     </div>
     <header>
       <a href="#opening" data-name>Navish Kumar</a>
+      <p data-role>PhD researcher · University of Basel</p>
       <nav aria-label="Primary">
         <a href="#research">Research</a>
         <a href="#papers">Papers</a>
@@ -59,45 +62,57 @@ The progress dashes share one Tab stop. Use Left and Right there to move between
 
 Run `node --test hero/verify.mjs tests/thread.test.mjs` at the repository root. This includes the original mathematical tests, continuous release checks and all 27,720 choices.
 
-## Memory
+## Memory in a text column
 
-Place this section in normal flow after the opening and the host’s introductory text. The ID is optional. Use a unique ID if the host already has a Research anchor. Keep the sentences as children of the stage in reading order. They are ordinary paragraphs before mount and remain in the accessibility tree after mount. The plate uses the same assets as the opening.
+Place the figure directly among the paragraphs it illustrates. It inherits the available width. The demo column is 720 CSS pixels wide. The picture takes an 8:5 rectangle, or 4:5 up to a viewport width of 560 pixels. Load the same `hero.css` as the opening. Keep the four captions in order so they remain ordinary text for assistive technology and for readers without JavaScript.
 
 ```html
-<section id="memory" data-scene="memory" aria-label="Why does a remembered example stop teaching?">
-  <div class="ns-stage">
-    <div class="ns-plate" aria-hidden="true">
-      <picture>
-        <source media="(max-aspect-ratio: 1/1)" srcset="./hero/hill-phone.webp">
-        <img src="./hero/hill.webp" alt="">
-      </picture>
-    </div>
-    <p data-beat>So show it the three it kept, again and again.</p>
-    <p data-beat>Each one corrects it only as far as it is still wrong.</p>
-    <p data-beat>It gets all three right, so repeating them changes nothing.</p>
-    <p data-beat>Seen from a slightly different place, they teach again.</p>
-  </div>
-</section>
+<figure data-figure="memory">
+  <figcaption>
+    <span data-beat>So show it the three it kept, again and again.</span>
+    <span data-beat>Each one corrects it only as far as it is still wrong.</span>
+    <span data-beat>It gets all three right, so repeating them changes nothing.</span>
+    <span data-beat>Seen from a slightly different place, they teach again.</span>
+  </figcaption>
+</figure>
 ```
 
 ```js
-import {mountScene} from './hero/scene.mjs'
+import {mountFigure} from './hero/figure.mjs'
 
-const memory = mountScene(document.querySelector('[data-scene="memory"]'))
+const memory = mountFigure(document.querySelector('figure[data-figure="memory"]'))
+// Optional for captures once fonts and the image are loaded
 await memory.ready
 
-// Before removing the section or changing route
+// Before removing this figure on a route change
 memory.dispose()
 ```
 
-Mount the opening and all present scenes in document order before resolving deep links. Each call sets its scroll height immediately. Memory takes 452 small viewport heights, including the sticky screen. The host can put any amount of text between the sections. No additional state attribute is needed for Memory. This release supports only `data-scene="memory"`.
+The module inserts its own responsive plate, overlay and small controls. Mount synchronously when installing the page. Do not gate navigation on `ready`. It never changes the scroll position. The first run begins when 40% of the picture comes into view. It pauses offscreen or in a hidden tab, resumes where it left off and rests after the fourth caption. Replay starts a fresh pass. The dashes jump directly to the individual illustrations. Use Left and Right on the dashes or select one directly. On the final illustration drag the ringed star vertically. Arrow keys, Home and End also work.
 
-Both sections use the same playback controls. Skip lands on the last frame of the current section. On the last beat of Memory, drag the ring around the middle companion vertically or focus it and use the arrow keys. Home and End reach the two limits. Replay restores its original position. Append `?clean` to the standalone demo URL for both sections without prose.
+Both mounts share the same WebGL2 surface. Reduced motion or unavailable WebGL2 opens directly on the final SVG drawing, with the same keyboard and drag controls and discrete caption steps. Dispose both mounts on route changes. The illustration starts from the opening’s original three points, independent of changes the reader made there.
 
-One shared WebGL2 surface supplies the star field. Each section retains its last projection, so the tail of one and the start of the next can both be visible. The foreground stroke is SVG. Reduced motion and missing WebGL2 both give discrete SVG stops with the same draggable companion. The second still holds the three unequal errors just before correction. Hidden tabs and offscreen stages do no drawing. Call both disposers when leaving the page.
+The faint stag is the original stroke. The bright stroke uses the same solver with only the active constraints. The lengths of the dotted pulls are the actual projected errors at the knots. A zero error produces no pull. The two nonzero errors have a two-to-one ratio and shrink by the same fraction. The three companion samples come from the former stroke. They join the original three as constraints, and dragging one recomputes the solution.
 
-### What moves
+## Static illustrations
 
-Memory begins with the opening’s default three-point solution. Choosing different stars in the opening is a local experiment. Memory uses the original three so that the companions correspond to the same three nearby parts of the old walk. A brief displacement illustrates zero, full and half misses. The dotted lengths are the actual projected residuals at the knots. Each correction takes the same proportion of its own residual. Once all three are exact, repetition adds no constraint and the line stays still.
+Use ordinary HTML for the other three. No script or mount is required. Set the slug in both filenames, provide alt text for the visual comparison and keep the caption outside the image. These URLs assume a root document.
 
-The companions take their initial locations and material coordinates from the old stroke. At each new coordinate we first sample the relaxed line, then move that sample toward its companion with a critically damped response. The same solver minimises the energy through those moving constraints and the three unchanged originals. Dragging moves one target and recomputes the six-point solution. No other old samples constrain the result.
+```html
+<figure data-figure="pointers">
+  <picture>
+    <source media="(max-width:560px)" srcset="./hero/figures/pointers-phone.webp">
+    <img loading="lazy" src="./hero/figures/pointers.webp"
+         alt="A line through two stars extends to a ring. The dotted line shows their old positions.">
+  </picture>
+  <figcaption>Lift the left star and the prediction beyond the other star falls.</figcaption>
+</figure>
+```
+
+| Slug | Caption |
+| --- | --- |
+| `pointers` | Lift the left star and the prediction beyond the other star falls. |
+| `light` | Same total light. Raising the contrast hides the dust but leaves six stars visible. |
+| `majority` | Each sees six of ten, yet a majority sees four on the left and nine on the right. |
+
+See `demo.html` for the complete responsive markup. Light reads across on desktop and down on phones. Majority pairs the same ten stars side by side. The dots above each star are individual sightings. A ring means at least two observers agree.
