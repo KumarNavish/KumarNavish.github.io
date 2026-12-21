@@ -22,7 +22,7 @@ export const four=[
     {math:[[paren(sup(beta,two),minus,subsup(v('β'),n(0),two)),times,V,gt,c,stop]]},
     'Before that point the untouched copy is the better teacher.']},
    {label:'In the film',body:[
-    'The sky is a real network with three hidden layers. It learned a portrait from yes-or-no answers at single points, then a second portrait. One point in five of the first was kept. Every frame you stop on is its output.']}],
+    'The sky is a real network with three hidden layers. It learned a portrait from yes-or-no answers at single points, then a second portrait. One point in five of the first was kept. Every held frame is its output.']}],
   stops:'Both results are machine-checked in Lean\u00a04. The first holds for any softmax classifier. The second is proved in a deliberately simple model: a quadratic loss, one class direction, an isotropic accident. Still open: whether a learner can tell from its memory alone when to begin.'},
  {slug:'signed-drift',title:'What looked like locality was a label',
   sentence:'When the network moves, follow what shares her name, not what was nearby.',
