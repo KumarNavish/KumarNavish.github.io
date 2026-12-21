@@ -93,6 +93,8 @@ main{display:block}
 #earlier .entries{border-top:1px solid var(--rule)}
 #earlier .entries+.links{margin-top:20px}
 sub,sup{line-height:0}
+/* Variables in the mathematics: the display face in italic, as in print. */
+.entry .text i{font:italic 400 1.06em/1 var(--display-font)}
 .slot{margin:0}
 .slot img{display:block;width:100%;height:auto}
 
