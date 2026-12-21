@@ -10,7 +10,7 @@ The picture is in the initial HTML so the browser can request the correct plate 
 
 ```html
 <section id="opening" data-hero aria-labelledby="opening-title">
-  <div class="ns-stage">
+  <div class="ns-stage at-stage">
     <div class="ns-plate" aria-hidden="true">
       <picture>
         <source media="(max-aspect-ratio: 1/1)" srcset="./hero/hill-phone.webp">
@@ -55,6 +55,6 @@ The scroll height is set during the call. The promise resolves after image decod
 
 The stag is one continuous walk through 56 distinct stars. The pen doubles back over some branches. The choice is a star's first visit on that walk. At each release we use the unchanged solver in `model.mjs` with tension 1 and bending weight 14 in engraving units. A critically damped response blends the differences of successive equilibrium curves in material coordinates. Evaluating those differences directly allows the free ends to retract. Every remaining constraint is shared by the consecutive solutions, so the line continues through it. No line opacity drives the release. After settling the line is exactly the minimum for the three surviving knots. A new choice immediately solves the same three-point problem, in material order. The boat is an independent trace. This is an illustration of forgetting, not a claim that training a classifier literally solves a spline.
 
-At the question, drag one outlined star to another star in the old pattern, or tab to a handle. Right and Up advance along the original drawing. Left and Down go back. Home and End go to the first and last available stars. Start replay to restore the first choice.
+The progress dashes share one Tab stop. Use Left and Right there to move between sentences. At the question, drag one outlined star to another star in the old pattern, or tab to a handle. Right and Up advance along the original drawing. Left and Down go back. Home and End go to the first and last available stars. Start replay to restore the first choice.
 
 Run `node --test hero/verify.mjs tests/thread.test.mjs` at the repository root. This includes the original mathematical tests, continuous release checks and all 27,720 choices.

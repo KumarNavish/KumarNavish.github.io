@@ -36,7 +36,7 @@ export function mountHero(section){
   stage.append(ui)
   ui.innerHTML='<div class="ns-key" aria-hidden="true"><span>example</span><span>pattern</span><span>kept</span></div>'+
     '<div class="ns-controls"><button></button><button></button><button></button><div class="ns-dashes" role="group" aria-label="Go to scene"></div></div>'+
-    '<div class="ns-drag" hidden></div>'
+    '<div class="ns-drag at-hit" hidden></div>'
   const [legend,controls,hit]=ui.children
   const [play,skip,cue,dashes]=controls.children
   nameButton(skip,'Skip');nameButton(cue,'Scroll to start')
@@ -45,6 +45,14 @@ export function mountHero(section){
     btn.setAttribute('aria-label',name)
     dashes.append(btn)
     on(btn,'click',()=>go(stops[i]))
+    on(btn,'keydown',e=>{
+      const dir={ArrowLeft:-1,ArrowRight:1}[e.key]
+      if(!dir)return
+      e.preventDefault()
+      const j=Math.max(0,Math.min(stops.length-1,i+dir))
+      go(stops[j])
+      ;(dashes.hidden?play:buttons[j]).focus({preventScroll:true})
+    })
     return btn
   })
   let sky,dead=false,flat=false,playing=false,frame=0,alarm=0,finish,drag
@@ -68,7 +76,9 @@ export function mountHero(section){
     dashes.hidden=!cue.hidden||t===end
     buttons.forEach((b,i)=>{
       b.style.setProperty('--lit',clamp((t-steps[i])/(stops[i]-steps[i])))
-      b.setAttribute('aria-current',beat(t)===i+1?'step':'false')
+      const current=Math.max(1,beat(t))===i+1
+      b.tabIndex=current?0:-1
+      b.setAttribute('aria-current',current?'step':'false')
     })
   }
   function render(time,force=false){
@@ -82,7 +92,7 @@ export function mountHero(section){
     buttonsAt(t)
     const i=beat(t)
     lines.forEach((line,j)=>{
-      const show=(i===8?0:i)===j
+      const show=(i===stops.length?0:i)===j
       line.style.opacity=show?(flat?1:letters(t,i)):0
       line.style.visibility=show?'visible':'hidden'
     })
@@ -158,7 +168,7 @@ export function mountHero(section){
     const t=timeAt(scrollY),forward=t>now
     // Coalesced scroll notifications at the same pixel must not cancel
     // the preceding input's 240 ms completion timer.
-    if(t===now&&drawn>=0)return
+    if(t===now&&drawn>=0&&visible())return
     stop()
     render(t)
     if(drawn>=0)buttonsAt(drawn)
