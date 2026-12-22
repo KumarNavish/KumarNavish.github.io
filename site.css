@@ -57,7 +57,7 @@ main{display:block}
 /* Until hero/line.css is there: the words, the hill, and the names as plain lists. */
 html:not(:has(link[href*='line.css'])) .ln{
  position:relative;isolation:isolate;overflow:clip;min-height:100svh;padding:clamp(18px,3vh,30px) var(--gutter) 40px;
- & .ln-plate{position:absolute;z-index:-1;inset:0 0 0 auto;width:62.5%;mask-image:linear-gradient(90deg,transparent,#000 24%)}
+ & .ln-plate{position:absolute;z-index:-1;inset:0 0 0 auto;width:62.5%;mask-image:linear-gradient(90deg,transparent,black 24%)}
  & .ln-plate img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 100%}
  & header{display:flex;flex-wrap:wrap;align-items:center;gap:0 clamp(24px,4vw,64px)}
  & nav{display:flex;gap:clamp(16px,1.7vw,28px);font-size:15px}
@@ -73,7 +73,7 @@ html:not(:has(link[href*='line.css'])) .ln{
  & small{margin-left:.4em;font-size:12.5px}
  @media(max-aspect-ratio:1/1){
   --plate:min(100vw,62svh);padding-bottom:calc(.96*var(--plate));
-  & .ln-plate{inset:auto 0 0;width:100%;height:var(--plate);mask-image:linear-gradient(transparent 4%,#000 34%)}
+  & .ln-plate{inset:auto 0 0;width:100%;height:var(--plate);mask-image:linear-gradient(transparent 4%,black 34%)}
   & :is(.ln-words,ol){width:auto;max-width:40rem}
   & .ln-words{margin-top:clamp(24px,5vh,72px)}
  }
