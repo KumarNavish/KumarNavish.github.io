@@ -120,6 +120,7 @@ for(const [width,height] of [[1440,900],[390,844]]){
  }
  await home(page,'#research');
  // One axis: the large coils of Research and the small ones after them stand on one line, meeting it at top and bottom.
+ // On a phone the coils take the middle of the page, and Background and Contact keep the line at the left of their words.
  const grid=await page.evaluate(()=>{
   const b=e=>e.getBoundingClientRect(),coils=[...document.querySelectorAll('.row .coil')].map(b),axis=coils[0].left+coils[0].width/2,column=b(document.querySelector('.coils')).left;
   const line=[...document.querySelectorAll('.coils,.thread:not(#research),.site-footer')].map(e=>{const s=getComputedStyle(e,'::before'),t=b(e).top+parseFloat(s.top);
@@ -127,10 +128,10 @@ for(const [width,height] of [[1440,900],[390,844]]){
   let gap=0,end=line[0].bottom;for(const l of line){gap=Math.max(gap,l.top-end);end=Math.max(end,l.bottom);}
   const edge=s=>[...new Set([...document.querySelectorAll(s)].map(e=>Math.round(b(e).left)))];
   return {sizes:coils.map(c=>c.width),centred:coils.every(c=>Math.abs(c.width-c.height)<.1&&Math.abs(c.left+c.width/2-axis)<.6),
-   spotlight:edge('#research .row :is(.field,h3,p)'),words:edge('.row:not(#research *) h3,.knots li>*,.aside'),
-   axis:line.every(l=>Math.abs(l.x-axis)<.6),gap,starts:Math.abs(line[0].top-coils[0].top)<1,ends:end>b(document.querySelector('#contact h2')).top&&end<b(document.querySelector('#contact .email')).bottom};});
- const wide=width>560,sizes=[...four.map(()=>wide?260:150),...[...papers,...applied].map(()=>wide?132:84)];
- check(`${size} eleven coils on one axis, the current four the largest, one left edge for the words, one unbroken line to Contact`,grid.sizes.join()===sizes.join()&&grid.centred&&grid.spotlight.length===1&&grid.words.length===1&&(!wide||grid.spotlight[0]===grid.words[0])&&grid.axis&&grid.gap<1&&grid.starts&&grid.ends,JSON.stringify(grid));
+   spotlight:edge('#research .row :is(.field,h3,p)'),words:edge('.row:not(#research *) h3'),knots:edge('.knots li>*,.aside'),
+   axis:line.map(l=>Math.round(l.x-axis)),gap,starts:Math.abs(line[0].top-coils[0].top)<1,ends:end>b(document.querySelector('#contact h2')).top&&end<b(document.querySelector('#contact .email')).bottom};});
+ const wide=width>560,sizes=[...four.map(()=>wide?260:240),...[...papers,...applied].map(()=>132)];
+ check(`${size} eleven coils on one axis, the current four the largest, one left edge for the words, one unbroken line to Contact`,grid.sizes.join()===sizes.join()&&grid.centred&&grid.spotlight.length===1&&grid.words.length===1&&grid.spotlight[0]===grid.words[0]&&grid.knots.length===1&&(!wide||grid.knots[0]===grid.words[0])&&(wide?grid.axis.every(x=>!x):new Set(grid.axis).size===2)&&grid.gap<1&&grid.starts&&grid.ends,JSON.stringify(grid));
  check(`${size} Background has its two places`,JSON.stringify(await page.locator('.knots h3').allTextContents())===JSON.stringify(background.map(p=>p.place)));
  // Without its picture a coil keeps its place and shows no broken image.
  {const p=await context.newPage();await p.route('**/print-*-day.webp',r=>r.abort());await home(p,'#papers');await p.waitForTimeout(300);
