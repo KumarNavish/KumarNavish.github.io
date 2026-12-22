@@ -42,9 +42,20 @@ class VoteTest(unittest.TestCase):
                 for c in range(3):
                     p = v.marble(i, c, frame / 4)
                     if p is not None:
-                        points.append(p)
-            for a, b in combinations(points, 2):
-                self.assertGreaterEqual(dist(a, b), 1.01, frame / 4)
+                        points.append((p, v.marble_radius(i, c, frame / 4)))
+            for (a, ra), (b, rb) in combinations(points, 2):
+                self.assertGreaterEqual(dist(a, b), ra + rb, frame / 4)
+
+    def test_rows(self):
+        from math import degrees
+
+        self.assertEqual(
+            [sum(v.stand(i)[1] == y for i in range(10)) for y in (37, 16.6, 0)], [3, 4, 3]
+        )
+        for frame, right in [(216, [0, 1, 2, 3]), (311, [0, 1, 2, 3, 4, 5, 6, 7, 9])]:
+            self.assertEqual([i for i in range(10) if v.beam(i, frame) < 0], right)
+            for i in range(10):
+                self.assertAlmostEqual(abs(degrees(v.beam(i, frame))), 17)
 
     def test_holds(self):
         for frame in v.STEPS[1:-1]:

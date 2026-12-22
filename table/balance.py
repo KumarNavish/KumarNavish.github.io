@@ -193,7 +193,7 @@ def balance(g, ice=False, small=False, loaded=True):
         if ice:
             from frost import frozen
 
-            frozen(pan, side, bright, small)
+            frozen(pan, side, bright, small, loaded)
         else:
             lathe(
                 [
@@ -227,7 +227,7 @@ def balance(g, ice=False, small=False, loaded=True):
                 marble((0.495, 0.115, 0.164), "0c4dfe", pan)
             else:
                 marble((-0.08, -0.045, 0.106), "ffa51c", pan)
-    if ice:
+    if ice and loaded:
         from frost import thaw
 
         thaw(g, small)

@@ -1,4 +1,4 @@
-"""Render an individual tabletop still with bpy and Cycles."""
+"""Render a tabletop still or a list of absolute animation frames with Cycles."""
 
 import argparse
 import subprocess
@@ -64,7 +64,7 @@ def main():
     a.add_argument("--samples", type=int)
     a.add_argument("--frames")
     a.add_argument("--scale", type=int, default=100)
-    a.add_argument("--out", type=Path, default=Path(__file__).parent / "stills")
+    a.add_argument("--out", type=Path)
     args = a.parse_args()
     start = time.monotonic()
     cpu = time.process_time()
@@ -72,8 +72,12 @@ def main():
     if args.frames:
         from kinetic import render_frames
 
+        if not args.out:
+            a.error("Choose an output directory for the numbered frames with --out")
         render_frames(name, parse_frames(args.frames), args.out, args.scale, args.samples)
         return
+    if args.out is None:
+        args.out = Path(__file__).parent / "stills"
     s = frame(name)
     s.cycles.samples = args.samples or samples[name]
     s.render.resolution_percentage = args.scale

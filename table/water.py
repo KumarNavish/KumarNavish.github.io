@@ -24,12 +24,12 @@ def rectangle(w, h, r, z, steps=12, straight=1):
     return pts
 
 
-def boat(g, m, edge, small):
+def boat(g, m, edge, small, lining=None):
     # Each fold has two sides and a sliver of exposed cut fibre.
-    def sheet(v, faces):
-        ob = mesh("Fold", v, faces, m, g)
+    def sheet(v, faces, stock=m):
+        ob = mesh("Fold", v, faces, stock, g)
         mod = ob.modifiers.new("Stock thickness", "SOLIDIFY")
-        mod.thickness = 0.009
+        mod.thickness = 0.019 if lining else 0.009
         mod.offset = 0
         roundover(ob, 0.003, 2)
 
@@ -50,9 +50,13 @@ def boat(g, m, edge, small):
         tube([[v[k] for k in (0, 5, 4, 6, 3)]], 0.006, edge, g)
         # A return fold tucked inside the gunwale
         sheet(
-            [(x, y * 0.96, z - 0.006) for x, y, z in (v[0], v[5], v[4], v[6], v[3])]
+            [
+                (x, y * (0.92 if lining else 0.96), z - 0.006)
+                for x, y, z in (v[0], v[5], v[4], v[6], v[3])
+            ]
             + [(-0.44, 0.075 * s, 0.066), (0.44, 0.075 * s, 0.066)],
             [(0, 1, 5), (1, 2, 5), (2, 6, 5), (2, 3, 6), (3, 4, 6)],
+            lining or m,
         )
     if not small:
         # At close range the two tucked ends are visible inside the hull.
@@ -60,6 +64,7 @@ def boat(g, m, edge, small):
             sheet(
                 [(side, 0, h), (side * 0.55, -0.18, -0.044), (side * 0.55, 0.18, -0.044)],
                 [(0, 1, 2)],
+                lining or m,
             )
     # The centre fold leans a little differently with each sheet.
     peak = (
@@ -93,9 +98,14 @@ fleet = [
 ]
 
 
-def tray(g, small=False):
+def tray(g, small=False, empty=False):
     skylight()
-    glass = material("Pressed glass", "eafafb", 0.043, trans=1, ior=1.49, through=0.966)
+    if empty:
+        from glazes import wet
+
+        glass = wet("Pale rim", 0.38)
+    else:
+        glass = material("Pressed glass", "eafafb", 0.043, trans=1, ior=1.49, through=0.966)
     profile = [
         (-0.49, 0.012),
         (-0.32, 0.012),
@@ -119,6 +129,8 @@ def tray(g, small=False):
         (-0.63, 0.16),
     ]
     rings("Glass", [rectangle(3.74 + d, 2.5 + d, 0.77 + d, z, 22) for d, z in profile], glass, g)
+    if empty:
+        return
     water = material("Water", "f6fcff", 0.042, trans=0.995, ior=1.333, through=0.984)
     n = 42 if small else 136
 

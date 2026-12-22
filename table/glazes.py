@@ -4,7 +4,7 @@ from studio import B, ball, material, setup
 from votes import COLOURS
 
 
-def bake(path):
+def bake(path, full=False):
     s = setup(9, (0, 0, 2), 30)
     B.data.objects["Page"].visible_camera = False
     cam = s.camera
@@ -12,13 +12,14 @@ def bake(path):
     cam.data.ortho_scale = 6.4
     cam.data.dof.use_dof = False
     r = s.render
-    r.resolution_x = 448
-    r.resolution_y = 224
+    r.resolution_x = 768 if full else 448
+    r.resolution_y = 384 if full else 224
     r.film_transparent = True
     r.image_settings.color_mode = "RGBA"
     r.image_settings.file_format = "OPEN_EXR"
     r.filepath = str(path.resolve())
-    s.cycles.samples = 16
+    s.cycles.samples = 48 if full else 16
+    s.cycles.adaptive_threshold = 0.04
     s.cycles.max_bounces = 6
     s.cycles.use_denoising = True
     finishes = [material("Marble", h, 0.082, trans=0.86, ior=1.51, coat=0.42) for h in COLOURS]
@@ -50,6 +51,8 @@ def apply(path):
         "Oxide",
     ]
     for i, name in enumerate(names):
+        if name not in B.data.materials:
+            continue
         m = B.data.materials[name]
         n = m.node_tree.nodes
         n.clear()
@@ -86,3 +89,43 @@ def apply(path):
         else:
             link(mix.outputs[0], emission.inputs[0])
         link(emission.outputs[0], n.new("ShaderNodeOutputMaterial").inputs[0])
+
+
+def wet(name, alpha, ice=False):
+    """Translucent proof shader, edge thickness and a reflected window."""
+    from studio import rgb
+
+    m = material(name, "e8fcff")
+    n = m.node_tree.nodes
+    n.clear()
+    link = m.node_tree.links.new
+    layer = n.new("ShaderNodeLayerWeight")
+    r = n.new("ShaderNodeValToRGB")
+    link(layer.outputs["Facing"], r.inputs[0])
+    elements = r.color_ramp.elements
+    elements[0].color = rgb("9cc4df" if ice else "91c9d3")
+    elements[1].color = rgb("69a9bf" if ice else "5290a9")
+    elements.new(0.23).color = rgb("d1f0ff" if ice else "c1e6ea")
+    elements.new(0.50).color = rgb("fbffff")
+    elements.new(0.74).color = rgb("76adc5" if ice else "5ca2af")
+    geom = n.new("ShaderNodeNewGeometry")
+    dot = n.new("ShaderNodeVectorMath")
+    dot.operation = "DOT_PRODUCT"
+    link(geom.outputs["Normal"], dot.inputs[0])
+    dot.inputs[1].default_value = (-0.37, -0.438, 0.819)
+    light = n.new("ShaderNodeMapRange")
+    link(dot.outputs["Value"], light.inputs[0])
+    light.inputs[1].default_value = 0.92
+    light.inputs[2].default_value = 0.987
+    mix = n.new("ShaderNodeMixRGB")
+    link(light.outputs[0], mix.inputs[0])
+    link(r.outputs[0], mix.inputs[1])
+    mix.inputs[2].default_value = (2, 2, 2, 1)
+    diffuse = n.new("ShaderNodeEmission")
+    link(mix.outputs[0], diffuse.inputs[0])
+    shader = n.new("ShaderNodeMixShader")
+    shader.inputs[0].default_value = alpha
+    link(n.new("ShaderNodeBsdfTransparent").outputs[0], shader.inputs[1])
+    link(diffuse.outputs[0], shader.inputs[2])
+    link(shader.outputs[0], n.new("ShaderNodeOutputMaterial").inputs[0])
+    return m

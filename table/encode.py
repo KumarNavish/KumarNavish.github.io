@@ -1,4 +1,4 @@
-"""Encode a muted motion proof from the numbered PNGs."""
+"""Encode a muted proof or deliver a desktop master and right-hand phone crop."""
 
 from argparse import ArgumentParser
 from pathlib import Path
@@ -7,9 +7,10 @@ from subprocess import run
 from votes import FPS, STEPS
 
 
-def encode(frames, output, stops):
+def encode(frames, output, stops, phone=False):
     output.parent.mkdir(exist_ok=True, parents=True)
     starts = ",".join(str(t / FPS) for t in stops[:-1])
+    crop = ["-vf", "crop=ih:ih:iw-ih:0"] if phone else []
     run(
         [
             "ffmpeg",
@@ -23,12 +24,15 @@ def encode(frames, output, stops):
             "-frames:v",
             str(stops[-1]),
             "-an",
+            *crop,
             "-c:v",
             "libx264",
             "-pix_fmt",
             "yuv420p",
             "-preset",
             "slow",
+            "-threads",
+            "4",
             "-crf",
             "13",
             "-force_key_frames",
@@ -43,9 +47,27 @@ def encode(frames, output, stops):
     )
 
 
+def release(frames, output, stops):
+    from PIL import Image
+
+    with Image.open(frames / "0000.png") as poster:
+        if poster.size != (1600, 900):
+            raise ValueError("Release requires a 1600 by 900 master")
+        for phone in (False, True):
+            movie = output.with_name(output.stem + ("-phone" if phone else "") + ".mp4")
+            encode(frames, movie, stops, phone)
+            image = poster.crop((700, 0, 1600, 900)) if phone else poster
+            image.save(movie.with_suffix(".webp"), lossless=True, method=6)
+
+
 if __name__ == "__main__":
     cli = ArgumentParser(description=__doc__)
     cli.add_argument("frames", type=Path)
     cli.add_argument("output", type=Path)
+    cli.add_argument("--release", action="store_true")
     args = cli.parse_args()
-    encode(args.frames, args.output, STEPS)
+    if args.output.stem == "sparse-cache":
+        from melt import STEPS
+    if args.output.stem == "signed-drift":
+        from sail import STEPS
+    (release if args.release else encode)(args.frames, args.output, STEPS)

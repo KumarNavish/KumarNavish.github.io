@@ -69,12 +69,14 @@ def cube(parent, pos, dim, turn, ice, air, detail):
             r = random.uniform(0.005, 0.021)
             ball((x, y, z), (r, r, r * random.uniform(1.1, 3.8)), air, g, 6)
 
+    return g
+
 
 def melt():
     return material("Meltwater", "f4fbff", 0.048, trans=0.89, ior=1.333)
 
 
-def frozen(pan, side, bright, small):
+def frozen(pan, side, bright, small, loaded=True):
     paths = []
     for i in range(-13, 14):
         v = i / 11
@@ -88,6 +90,8 @@ def frozen(pan, side, bright, small):
             paths.append(pts)
     tube(paths, 0.012, bright, pan, False, 1)
     loop((0, 0, -0.056), 1.147, 0.017, bright, pan)
+    if not loaded:
+        return
     ice = material("Ice", "cceaff", 0.119, trans=0.93, ior=1.31, bump=(8, 0.013), coat=0.41)
     air = material("Air", "fafcff", 0.08, trans=1, ior=0.76)
     water = melt()

@@ -4,10 +4,10 @@ from math import cos, exp, pi, radians, sin
 
 FPS = 24
 STEPS = (0, 84, 168, 216, 312)
-HERO = 7
+HERO = 8
 COLOURS = ("e0452b", "1646dc", "ffab19")
 FIRST = ("012", "012", "012", "012", "0", "1", "2", "0", "1", "2")
-LAST = ("12", "02", "01", "12", "02", "01", "12", "02", "01", "")
+LAST = ("12", "02", "01", "12", "02", "01", "12", "02", "", "01")
 VOTE = "01"
 ARM = 2.44
 PIVOT = 3.905
@@ -36,12 +36,28 @@ def stationary(f):
 
 
 def stand(i):
-    return ((i % 5 - 2) * 8.58, 19.5 if i < 5 else 0)
+    if i < 3:
+        return ((i - 1) * 9.82, 37.0)
+    if i < 7:
+        return ((i - 4.5) * 7.86, 16.6)
+    return ((i - 8) * 8.63, 0.0)
+
+
+def size(i):
+    return 1.225 if i < 3 else 1.0
+
+
+def radius(f):
+    return 0.505 + 0.054 * ease((f - 113) / 15)
 
 
 def pan(i, side, theta):
     x, y = stand(i)
-    return x + side * ARM * cos(theta), y, PIVOT - HANG - side * ARM * sin(theta)
+    return (
+        x + side * ARM * cos(theta) * size(i),
+        y,
+        (PIVOT - HANG - side * ARM * sin(theta)) * size(i),
+    )
 
 
 def side_of(row, c):
@@ -57,7 +73,7 @@ def response(t):
 
 def target(row):
     # The beam is limited by a pair of spring stops.
-    return radians((-1 if len(row) > 1 else 1) * (14.1 if len(row) in (0, 3) else 12.6))
+    return radians((-1 if len(row) > 1 else 1) * 17)
 
 
 def launch(c):
@@ -76,7 +92,7 @@ def beam(i, f):
         return radians(9.35) * impact * (1 - ease((f - 100) / 18))
     old = target(FIRST[i])
     if f < 222:
-        return old * response(f - 171 - i % 5)
+        return old * min(1.155, response(f - 171 - i % 5))
     # Remove the load in colour order. The stops take the load again
     # when the next group lands.
     q = 0
@@ -85,14 +101,12 @@ def beam(i, f):
         q += side_of(LAST[i], c) * response(f - landing(i, c))
 
     def limited(q):
-        return min(1.0, max(-1.0, q)) * 12.6 + min(2.0, max(0.0, abs(q) - 1)) * (
-            0.75 if q > 0 else -0.75
-        )
+        return min(1.0, max(-1.0, q)) * 17
 
     return radians(limited(q))
 
 
-def seat(i, row, c, theta):
+def seat(i, row, c, theta, close=False):
     s = side_of(row, c)
     x, y, z = pan(i, s, theta)
     same = [k for k in range(3) if side_of(row, k) == s]
@@ -102,7 +116,10 @@ def seat(i, row, c, theta):
         3: [(-0.554, -0.344, 0.195), (0.554, -0.344, 0.195), (0, 0.703, 0.21)],
     }
     a, b, h = sockets[len(same)][same.index(c)]
-    return x + a, y + b, z + h
+    if close:
+        return x + a, y + b, z + h
+    k = size(i)
+    return x + a * 1.1 * k, y + b * 1.07 * k, z + (h + 0.067) * k
 
 
 def rebound(t, v):
@@ -122,13 +139,13 @@ def solo(f, c):
     start = ((-1.41, -2.47, 0.505), (-0.12, -3.04, 0.505), (1.27, -2.55, 0.505))[c]
     hit = (35, 41, 30)[c]
     t = f - hit
-    dest = seat(HERO, VOTE, c, beam(HERO, f))
+    dest = seat(HERO, VOTE, c, beam(HERO, f), True)
     x, y, z = dest
     if t >= 0:
         return x, y - 0.16 * exp(-0.14 * t) * cos(0.47 * t), z + rebound(t, 0.63)
     # Lift clear of the rim in front of the two forward chains. Release
     # with horizontal velocity through their gap, then let gravity act.
-    h = seat(HERO, VOTE, c, beam(HERO, hit))[2]
+    h = seat(HERO, VOTE, c, beam(HERO, hit), True)[2]
     dt = 6.5
     peak = h + GRAVITY * dt**2 / 2
     gate = ((-2.94, -1.72, peak), (-1.88, -1.74, peak), (2.44, -1.71, peak))[c]
@@ -142,12 +159,12 @@ def solo(f, c):
 
 # Each colour travels to the adjacent station in its own order. A marble
 # never changes colour, splits in two, or vanishes between the votes.
-RING = (0, 1, 2, 3, 4, 9, 8, 7, 6, 5)
+RING = (0, 1, 2, 6, 5, 9, 8, 7, 3, 4)
 
 
 def next_stand(i, c):
     if c == 2:
-        return (i + 5) % 10
+        return (4, 5, 6, 7, 0, 1, 2, 3, 9, 8)[i]
     return RING[(RING.index(i) + (1 if c == 0 else -1)) % 10]
 
 
@@ -163,10 +180,12 @@ def marble(i, c, f):
         # The original trio rises as the camera travels. The others fall
         # from just above the frame, one wave along each row.
         if i == HERO and t < -10:
-            p = seat(i, VOTE, c, beam(i, f))
-            return blend(
-                p, (first[0], first[1] - 1.25, first[2] + 5.9), ease((f - 101) / (hit - 111))
-            )
+            p = seat(i, VOTE, c, beam(i, f), True)
+            # Lead the crossing red over and in front of the blue.
+            start = (101, 109, 104)[c]
+            u = bounded((f - start) / (hit - 10 - start))
+            x, y, z = blend(p, (first[0], first[1] - 1.25, first[2] + 5.9), ease(u))
+            return x, y - (1.85 if c == 0 else 0.66) * sin(pi * u) ** 2, z
         offset = max(-1.25, t * 0.125)
         if i < 4 and c == 2:
             offset = 0
@@ -187,10 +206,17 @@ def marble(i, c, f):
     # Ballistic arc with a separate apex for each colour. Travel is
     # slower at the ends so the marbles clear the rim on either side.
     bow = sin(pi * u)
-    lane = (-1.0 if i < 5 else 1.0) if c == 2 else 0.0
+    lane = (-1.0 if i < j else 1.0) if c == 2 else 0.0
     x += 1.34 * lane * bow**2
     y -= (1.65 if c == 0 else -0.51) * bow**2
-    z += 4 * u * (1 - u) * (7.35 + 1.2 * c)
+    if c == 2 and i == 8:
+        y += 1.9 * bow**2
+    height = 7.35 + 1.2 * c
+    if max(i, j) < 3:
+        height = (6.45, 5.36, 6.2)[c]
+    elif min(i, j) < 3 and c == 2:
+        height = 7.18
+    z += 4 * u * (1 - u) * height
     # Lead the launch and arrival around the hangers. The back socket
     # slips out sideways while the front sockets use the front gap.
     for t0, p, idx, row, end in [
@@ -212,4 +238,10 @@ def marble(i, c, f):
 
 def camera(f):
     u = ease((f - 87) / 46)
-    return 15.38 * (86.4 / 15.38) ** u, 9.15 * u, 1.57 + 0.34 * u, 30 + 4 * u
+    return 15.38 * (60.6 / 15.38) ** u, 16.45 * u, 1.57 + 0.34 * u, 30 + 5 * u
+
+
+def marble_radius(i, c, f):
+    old = size(i)
+    new = size(next_stand(i, c))
+    return radius(f) * (old + (new - old) * ease((f - launch(c)) / 25))
