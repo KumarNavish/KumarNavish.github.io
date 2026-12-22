@@ -35,6 +35,11 @@ document.addEventListener('click',e=>{
  if(!a||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
  if(a.classList.contains('skip-link')){e.preventDefault();skip();return;}
  if(a.dataset.work)opener=a;
+ // From an object of the opening to its scene.
+ if(a.closest('.objects')){
+  e.preventDefault();at=a.hash.slice(1);history.pushState(null,'',a.hash);
+  centre(row(at),calm.matches?'instant':'smooth');row(at).querySelector('.watch,.more').focus({preventScroll:true});return;
+ }
  // From a film to its text or to the next one: that takes the film's place in the history, so Back returns to home.
  if(story&&/^#(read|work)\//.test(a.hash)){e.preventDefault();history.replaceState(null,'',a.hash);route();}
 });

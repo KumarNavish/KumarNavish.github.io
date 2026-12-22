@@ -7,14 +7,14 @@
  --paper:#ffffff;--ink:#14182b;--ink-2:color-mix(in srgb,var(--blue) 40%,var(--ink));--rule:color-mix(in srgb,var(--ink) 26%,transparent);--wash:color-mix(in srgb,var(--ink) 5%,transparent);
  --pin:#e0452b;--pin-dark:#b8321b;--blue:#4b64b3;
  --display-font:Fraunces,'Iowan Old Style',Georgia,serif;--text-font:'DM Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;
- --small:15px;
+ --small:17px;
  --margin:72px;--content:1296px;--film:576px;--gap:72px;
  --left:max(var(--margin),round(down,(100vw - var(--content))/2,24px));
  color-scheme:light;font-synthesis:none;-webkit-text-size-adjust:100%;text-rendering:optimizeLegibility
 }
-@media(min-width:1700px){:root{--content:1536px;--film:696px;--gap:96px}}
+@media(min-width:1700px){:root{--content:1536px;--film:696px;--gap:96px;--small:19px}}
 @media(max-width:1439px){:root{--content:round(down,100vw - 2*var(--margin),24px);--film:45%;--left:var(--margin)}}
-@media(max-width:1199px){:root{--margin:48px;--gap:48px}}
+@media(max-width:1199px){:root{--margin:48px;--gap:48px;--small:16px}}
 @media(max-width:699px){:root{--margin:24px;--film:100%}}
 *{box-sizing:border-box}
 html{background:var(--paper) radial-gradient(circle,#cdd3ea 1px,transparent 1.5px) 0 0/24px 24px}
@@ -58,7 +58,7 @@ svg{display:block}
 .film{mask-image:linear-gradient(transparent,var(--ink) var(--fade) calc(100% - var(--fade)),transparent),linear-gradient(90deg,transparent,var(--ink) var(--side) calc(100% - var(--side)),transparent);mask-composite:intersect}
 .film video{opacity:0;transition:opacity .4s}
 .film video[data-ready]{opacity:1;transition:none}
-.scene>.words{position:relative;z-index:1;width:calc(46.5vw - var(--left));margin-left:var(--left);pointer-events:none;transition:opacity .25s}
+.scene>.words{position:relative;z-index:1;width:calc(44vw - var(--left));margin-left:var(--left);pointer-events:none;transition:opacity .25s}
 .scene>.words :is(a,button){pointer-events:auto}
 .leaving>.words{opacity:0}
 .huge,#top h1{font:400 min(5vw,8.6vh,90px)/1.04 var(--display-font);letter-spacing:-.03em;text-wrap:balance}
@@ -70,6 +70,11 @@ svg{display:block}
 .scene .meta{max-width:34em;margin-top:12px}
 .scene .field{display:flex;align-items:baseline;gap:14px;margin-bottom:16px}
 .number{font:400 28px/1 var(--display-font);color:var(--pin)}
+/* The opening is white paper until its film runs (build.mjs, player.mjs); at rest each object leads to its scene. */
+:is(.waiting #top>.film,#top>.film.plays)>:not(video){visibility:hidden}
+.objects a{position:absolute;left:calc(var(--x)*100%);top:calc(var(--y)*100%);width:calc(var(--w)*100%);height:calc(var(--h)*100%)}
+.objects a::before{content:attr(data-name);position:absolute;left:12px;bottom:100%;font:400 clamp(20px,1.9vw,32px)/1.2 var(--display-font);opacity:0;transition:opacity .25s}
+.objects a:is(:hover,:focus-visible)::before{opacity:1}
 /* Without a film: the words alone, as large, across the page. */
 .scene.bare{height:auto;padding-block:120px}
 .scene.bare>.words{width:var(--content)}
@@ -104,49 +109,37 @@ a.watch:not([data-other])::before{content:'';width:9px;height:12px;margin-right:
 .do[data-at=start]>[data-do=back]{visibility:hidden}
 .player>.close{position:absolute;top:24px;right:var(--left);margin:0}
 
-/* Sections: a paper's row has the object of its film left and its words right. */
+/* Sections: one row for each paper, system and place, its words always on the right; left the object of its film, or
+   without one its title. The page's dots stop around a row, as they do before a scene. */
 .part{width:var(--content);margin-left:var(--left);padding-top:168px}
-.name{font:400 clamp(40px,4.4vw,68px)/1.1 var(--display-font);letter-spacing:-.025em}
-.rows,.pair{margin-top:48px}
-.row{display:grid;grid-template-columns:var(--film) minmax(0,1fr);column-gap:var(--gap);align-items:center;scroll-margin-top:48px}
-.row+.row{margin-top:120px}
+.rows{margin-top:72px}
+.row{position:relative;display:grid;grid-template-columns:var(--film) minmax(0,1fr);column-gap:var(--gap);align-items:center;scroll-margin-top:48px}
+.row+.row{margin-top:72px}
+.row::before{content:'';position:absolute;z-index:-1;inset:0;background:var(--paper);box-shadow:0 0 48px 48px var(--paper)}
 /* The right 56% of a film holds its object. */
-.row>.film,.page>.film{--fade:7%;--side:7%;position:relative;aspect-ratio:1}
-.row{position:relative}
-.row:not(.bare)::before{content:'';position:absolute;z-index:-1;inset:0 auto 0 0;width:var(--film);background:var(--paper);box-shadow:0 0 48px 48px var(--paper)}
-/* Without one: the title left, what belongs to it right. */
-.row.bare{display:block;border-top:1px solid var(--rule);padding-top:36px}
-.row.bare+.row.bare{margin-top:72px}
-.row.bare .words{display:grid;grid-template-columns:var(--film) minmax(0,1fr);column-gap:var(--gap)}
-.row.bare .words>:not(h3){grid-column:2;justify-self:start}
-.row.bare .words>h3{grid-row:1/3}
-.row h3~div>.meta:first-child{margin-top:12px}
-.row.bare h3~div>.meta:first-child{margin-top:4px}
+.row>.film,.page>.film{--fade:7%;--side:7%;position:relative;display:block;aspect-ratio:1}
+.row.bare>.words{display:contents}
+.row.bare{align-items:start}
+.row.bare>.words>.more{grid-column:2;justify-self:start}
+h3{font:400 clamp(28px,2.8vw,48px)/1.12 var(--display-font);letter-spacing:-.022em;text-wrap:balance}
+.row:not(.bare) h3{margin-bottom:20px}
+.row.bare .field,.row.bare .meta:first-child{margin-top:.5em}
 .row .more{margin-top:0}
-h3{font:400 30px/36px var(--display-font);letter-spacing:-.016em;text-wrap:balance}
-.rows h3{font-size:clamp(23px,1.95vw,30px);line-height:1.2}
 .field{color:var(--ink-2);font-size:var(--small)}
-.sentence{font-size:clamp(17px,1.3vw,21px);line-height:1.5;text-wrap:pretty}
-h3~.sentence,.meta~.sentence{margin-top:16px}
-.meta{font-size:var(--small);line-height:24px;color:var(--ink-2);text-wrap:pretty}
-h3~.meta,.sentence~.meta{margin-top:12px}
-.meta+.meta{margin-top:0}
+.sentence{font-size:clamp(18px,1.5vw,24px);line-height:1.45;text-wrap:pretty}
+.meta~.sentence,.field~.sentence{margin-top:16px}
+.meta{font-size:var(--small);line-height:1.5;color:var(--ink-2);text-wrap:pretty}
 .me{color:var(--ink)}
-/* Small text on plain white: a dot of the page between two words would read as a full stop. */
-.part :is(.field,.sentence,.meta),.row h3{background:var(--paper)}
 /* Links in text: ink, a faint underline that darkens on hover. */
-.links{display:flex;flex-wrap:wrap;gap:0 24px;font-size:var(--small)}
-h3~.links{margin-top:8px}
+.links{display:flex;flex-wrap:wrap;gap:0 28px;margin-top:8px;font-size:var(--small)}
 .links a,.cite summary{display:block;padding:12px 0;line-height:24px}
 .links a,.cite summary,.related a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;text-decoration-color:var(--rule)}
 .links a:hover,.cite summary:hover,.related a:hover{text-decoration-color:currentColor}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:48px var(--gap)}
-.pair>*{max-width:576px;scroll-margin-top:48px}
-.pair .field{margin-top:4px}
-.email{margin-top:24px}
-.email a{display:inline-block;padding:12px 0;font:400 clamp(24px,3vw,44px)/48px var(--display-font);letter-spacing:-.018em}
+.email{margin-top:48px}
+.email a{display:inline-block;padding:12px 0;font:400 min(7.6vw,64px)/1.15 var(--display-font);letter-spacing:-.022em}
 .email a:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.16em}
-footer.part{padding-bottom:120px}
+footer.part{padding-bottom:168px}
+footer a{background:var(--paper)}
 
 sub,sup{line-height:0}
 /* Mathematics: MathML Core. Variables in the display face's italic, as in the text around them; operators,
@@ -170,23 +163,21 @@ math[display=block]{display:block math;margin:16px 0;padding:4px 0;font-size:1.1
 .page>.film{grid-column:1;margin-top:12px}
 .page>header{grid-column:2;align-self:center}
 .page.bare>header{grid-column:1/-1;max-width:52rem;padding-top:72px}
-.page h1{font:400 clamp(30px,2.9vw,46px)/1.12 var(--display-font);letter-spacing:-.022em;text-wrap:balance}
-.page h1~.meta{margin-top:16px}
-.page h1~.meta+.meta{margin-top:0}
+.page h1{font:400 clamp(32px,3.4vw,60px)/1.08 var(--display-font);letter-spacing:-.025em;text-wrap:balance;margin-bottom:24px}
 .page header .field{margin-bottom:12px}
-.page header .sentence{margin-top:16px}
-.page>section{display:grid;grid-template-columns:subgrid;margin-top:72px}
-.page>section>div{grid-column:2;max-width:36em;font-size:18px;line-height:1.6}
+.page>section{display:grid;grid-template-columns:subgrid;margin-top:120px}
+.page h2{font:400 clamp(26px,2.4vw,40px)/1.15 var(--display-font);letter-spacing:-.018em;text-wrap:balance}
+.page>section>div{grid-column:2;max-width:34em;font-size:clamp(18px,1.4vw,21px);line-height:1.6}
 .page>section p{text-wrap:pretty}
 .page>section p+p{margin-top:16px}
 .steps{counter-reset:step}
 .steps li{position:relative;padding-left:36px;counter-increment:step}
-.steps li+li{margin-top:12px}
-.steps b{display:block;font:400 21px/1.35 var(--display-font)}
+.steps li+li{margin-top:24px}
+.steps b{display:block;font:400 1.35em/1.3 var(--display-font)}
 .steps li::before{content:counter(step);position:absolute;left:0;color:var(--pin)}
-.page>:is(.demo,.related,.pager){grid-column:2;margin-top:72px}
+.page>:is(.demo,.related,.pager){grid-column:2;margin-top:96px}
 .pager{display:grid;grid-template-columns:1fr 1fr;gap:24px 48px}
-.pager a{padding:10px 0;font:400 19px/1.3 var(--display-font);text-wrap:balance}
+.pager a{padding:10px 0;font:400 clamp(21px,1.7vw,27px)/1.25 var(--display-font);text-wrap:balance}
 .pager .field{display:block;margin-bottom:6px;font-family:var(--text-font)}
 .pager a:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.15em}
 /* Without JavaScript a text shows when its address is followed. */
@@ -223,7 +214,7 @@ noscript .page:not(:target){display:none}
 .cite summary{width:max-content;list-style:none}
 .cite summary::-webkit-details-marker{display:none}
 .cite summary[data-copied]::after{content:'Copied';margin-left:.6em;color:var(--ink-2);text-decoration:none;display:inline-block}
-.cite pre{flex-basis:100%;margin:6px 0 4px;padding:10px 0 10px 14px;border-left:1px solid var(--rule);font:12.5px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-width:44em}
+.cite pre{flex-basis:100%;margin:6px 0 4px;padding:10px 0 10px 14px;border-left:1px solid var(--rule);font:14px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-width:44em}
 
 /* The CV: the same records, printed on one or two pages. */
 .cv{width:var(--content);margin:48px 0 0 var(--left)}
@@ -232,7 +223,7 @@ noscript .page:not(:target){display:none}
 .cv>section{margin-top:clamp(40px,5vw,64px)}
 .cv .label{padding-top:.2em;font:400 var(--small)/1.5 var(--text-font);color:var(--ink-2)}
 .cv h1{font:400 clamp(34px,4vw,56px)/1.12 var(--display-font);letter-spacing:-.02em}
-.cv-role{margin-top:10px;font-size:var(--body)}
+.cv-role{margin-top:10px;font-size:18px}
 [data-view=cv]>footer{display:none}
 .cv{padding-bottom:120px}
 .cv-print{margin-top:4px}
@@ -256,10 +247,6 @@ noscript .page:not(:target){display:none}
 .cv-contact a{display:inline-block;padding:11px 0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:var(--rule)}
 @media(max-width:699px){.cv>*{display:block}.cv .label{padding:0 0 12px}}
 
-@media(max-width:1199px){
- .pair{gap:48px}
- .sentence{font-size:17px;line-height:24px}
-}
 /* Upright (the media query of render.mjs): the words on top, the square film under them. */
 @media(max-aspect-ratio:1/1),(max-width:699px){
  .scene,.scene.bare{height:auto;min-height:var(--h);padding:64px 0 0;justify-content:flex-start}
@@ -271,6 +258,9 @@ noscript .page:not(:target){display:none}
  #top.scene{padding-top:96px}
  #top h1{font-size:14.4vw}
  .role{margin-top:24px}
+ .role,.scene .sentence{font-size:clamp(18px,2.7vw,24px)}
+ .objects a{left:calc((var(--x)*1600 - 700)/900*100%);width:calc(var(--w)*1600/900*100%)}
+ .row:not(.bare)+.row{margin-top:120px}
  .player{height:100dvh;padding:0}
  .player>.words{position:absolute;top:max(64px,8dvh);left:0}
  .player>.film{position:absolute;top:auto;bottom:164px;left:50%;translate:-50% 0;margin:0;--w:min(100vw,100dvh - 350px - 9vw)}
@@ -280,7 +270,7 @@ noscript .page:not(:target){display:none}
  .do{margin-top:12px}
  .page{column-gap:24px}
  .page>section>div,.page>:is(.demo,.related,.pager){grid-column:1/-1}
- .page>section>.field{grid-column:1/-1;margin-bottom:12px}
+ .page>section>h2{grid-column:1/-1;margin-bottom:16px}
 }
 /* A phone on its side. */
 @media(max-height:520px) and (min-aspect-ratio:1/1){
@@ -303,13 +293,13 @@ noscript .page:not(:target){display:none}
  .scene .watch{margin-top:16px}
  .scene .do>*{margin-top:0}
  .part{padding-top:120px}
- .row,.row.bare .words,.pair,.page,.pager{display:block}
- .row+.row{margin-top:96px}
- .row:not(.bare)>.words,.row.bare h3~div{padding-top:24px}
+ .row,.page,.pager{display:block}
+ .row:not(.bare)+.row{margin-top:96px}
+ .row:not(.bare)>.words{padding-top:12px}
  .player .where{margin-bottom:0}
  .do{column-gap:20px}
  .do .watch{flex:1 0 auto;justify-content:center}
- .pair.pair>*+*{margin-top:48px}
+ .page>section{margin-top:72px}
  .page>header{margin-top:24px}
  .pager a{display:block}
  .plots{grid-template-columns:1fr}
@@ -318,7 +308,7 @@ noscript .page:not(:target){display:none}
 
 @media print{
  @page{margin:16mm 18mm}
- :root{--paper:white;--ink:#0d0e1a;--ink-2:#2c3350;--rule:color-mix(in srgb,#0d0e1a 22%,transparent);--body:10.5pt;--small:9pt;--content:100%;--left:0px}
+ :root{--paper:white;--ink:#0d0e1a;--ink-2:#2c3350;--rule:color-mix(in srgb,#0d0e1a 22%,transparent);--small:9pt;--content:100%;--left:0px}
  html,body{background:white!important}
  body{font-size:10.5pt;line-height:1.45}
  .masthead,.skip-link,footer,[data-print-page],.cv-print{display:none!important}

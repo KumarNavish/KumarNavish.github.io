@@ -45,6 +45,9 @@ async function open(browser,{size:[width,height],plain=!has,...options}){
  page.done=async name=>{check(`${name}: no page errors, console errors or failed requests`,!problems.length,problems.join('; '));await context.close();};
  return page;
 }
+// The opening at rest: its film has gone and its poster stands, with the four links.
+const resting=page=>page.waitForFunction(()=>!document.querySelector('#top video')&&document.querySelector('#top img')?.checkVisibility({visibilityProperty:true}),null,{timeout:40000}).then(()=>true,()=>false);
+const poster=page=>page.locator('#top img').evaluate(e=>e.checkVisibility({visibilityProperty:true}));
 const top=(page,sel)=>page.locator(sel).evaluate(e=>Math.round(e.getBoundingClientRect().top));
 const landed=async(page,id)=>{const y=await top(page,'#'+id);return y>=0&&y<120||await page.evaluate(()=>Math.abs(scrollY+innerHeight-document.documentElement.scrollHeight)<2);};
 async function noOverflow(page,where){
@@ -80,12 +83,12 @@ const parts={
   for(const s of g.scenes){
    check(`${name} ${s.id}: ${upright?'the words above the square film':'a screen high, the words left of the object'}, large`,upright
     ?s.film.w>=w*.7&&Math.abs(s.film.w/s.film.h-1)<.01&&s.words.every(t=>t.y+t.h<=s.film.y+s.film.h*.09)&&s.huge>=w*.09
-    :Math.abs(s.box.h-Math.min(h,1000))<1&&Math.abs(s.film.w/s.film.h-16/9)<.01&&s.words.every(t=>t.x+t.w<w*.48)&&s.huge>w*.045,s);
+    :Math.abs(s.box.h-Math.min(h,1000))<1&&Math.abs(s.film.w/s.film.h-16/9)<.01&&s.words.every(t=>t.x+t.w<=w*.441)&&s.huge>w*.045,s);
    check(`${name} ${s.id}: the picture has the format of its frame`,s.id!=='top'&&!s.ratio||Math.abs(s.ratio-s.film.w/s.film.h)<.02,s.ratio);
   }
   if(!upright)check(`${name} a paper's film takes 45% of the row`,g.rows.every(r=>Math.abs(r-.45)<.02),g.rows);
   check(`${name} every control is 44 px high`,!g.small.length,g.small);
-  await noOverflow(page,name+' home');await shot(page,'home-'+w);
+  await noOverflow(page,name+' home');if(films.opening)await resting(page);await shot(page,'home-'+w);
   for(const h of ['read/natural-gradient','read/silent-memory','cv']){await page.go(h);await noOverflow(page,`${name} #${h}`);await shot(page,h.replace('/','-')+'-'+w);}
   await page.done(name+' layout');
  },
@@ -94,7 +97,6 @@ const parts={
   if(!has)return;
   const page=await open(browser,{size}),id=four.map(f=>f.slug).find(id=>films[id])||filmed[0],{steps}=films[id],last=steps.length-1;
   await page.go();
-  if(films.opening)check(`${name} the opening's film plays once and rests on its last frame`,await page.waitForFunction(()=>{const v=document.querySelector('#top video');return v&&'ready' in v.dataset&&v.paused&&v.currentTime>v.duration-.2;},null,{timeout:40000}).then(()=>true,()=>false));
   const at=page.locator(`#${id} .film`);await at.scrollIntoViewIfNeeded();await page.evaluate(()=>scrollBy(0,-60));
   await at.click({position:{x:size[0]*.6,y:120}});await opened(page);
   if(size[0]>size[1])check(`${name} the scene fills the screen and its film stays where the poster was`,await page.evaluate(id=>{const a=document.querySelector('#'+id+' .film').getBoundingClientRect(),b=document.querySelector('.player .film').getBoundingClientRect();return ['left','top','width'].every(k=>Math.abs(a[k]-b[k])<1.5);},id));
@@ -161,6 +163,30 @@ const parts={
   const e=await player(page);check(`${name} the text's Back leads to the scene`,e.hash===id&&e.on==='watch '+id&&await landed(page,id),e);
   await page.done(name+' closing');
  },
+ // White paper, the film once, its poster; or the poster at once.
+ async opening(browser,size,name){
+  if(!films.opening)return;
+  const page=await open(browser,{size});
+  await page.addInitScript(()=>{window.seen=[];const look=()=>{const i=document.querySelector('#top img'),v=document.querySelector('#top video');if(i){const s=(i.checkVisibility({visibilityProperty:true})?'poster':'paper')+(v&&'ready' in v.dataset?'+film':'');if(s!==seen.at(-1))seen.push(s);}requestAnimationFrame(look);};look();});
+  await page.go();const words=await page.locator('#top h1').isVisible();await resting(page);const seen=await page.evaluate(()=>window.seen.join());
+  check(`${name} the opening: paper, the film once, the poster, never the poster first`,words&&/^paper,paper\+film,(poster\+film,)?poster$/.test(seen),seen);
+  for(const f of four){
+   await page.evaluate(()=>scrollTo(0,0));const link=page.locator(`#top a[href="#${f.slug}"]`),frame=await page.locator('#top .film').boundingBox(),b=await link.boundingBox();
+   await link.hover();await page.waitForTimeout(600);
+   const l=await link.evaluate(e=>({name:e.getAttribute('aria-label'),seen:getComputedStyle(e,'::before').opacity}));
+   check(`${name} the object of ${f.slug}: a link inside the picture, named, with its label`,b.x>=frame.x&&b.x+b.width<=frame.x+frame.width+1&&b.width>=44&&b.height>=44&&l.name.endsWith(f.title)&&+l.seen===1,{b,l});
+   await link.click();await page.waitForTimeout(1200);
+   check(`${name} and it leads to the scene, without opening the film`,await landed(page,f.slug)&&page.url().endsWith('#'+f.slug)&&!(await player(page)).open&&(await player(page)).on.endsWith(f.slug));
+  }
+  await page.goBack();await page.go('read/majority');await page.locator('.identity').click();await page.waitForSelector('#top');
+  check(`${name} back on home the poster stands at once`,await poster(page)&&await page.locator('#top video').count()===0);
+  await page.done(name+' opening');
+  const slow=await open(browser,{size});await slow.route('**/opening*.mp4',()=>{});await slow.goto(base);await slow.waitForTimeout(800);
+  const before=await poster(slow);await slow.waitForTimeout(2600);
+  check(`${name} a film that is late leaves the poster after 2.5 s`,!before&&await poster(slow));await slow.done(name+' slow');
+  const calm=await open(browser,{size,reducedMotion:'reduce'});await calm.goto(base);
+  check(`${name} reduced motion: the poster from the start, no film`,await poster(calm)&&await calm.locator('#top video').count()===0);await calm.done(name+' opening, reduced motion');
+ },
  async addresses(browser,size,name){
   const page=await open(browser,{size});
   for(const [old,now] of moved){await page.go(old);check(`${name} #${old} still opens, at #${now}`,page.url().endsWith('#'+now)&&await landed(page,now),page.url());}
@@ -201,10 +227,10 @@ const parts={
   await page.done(name+' texts');
  },
  async reading(browser,size,name){
-  const page=await open(browser,{size,permissions:['clipboard-read','clipboard-write']});await page.go();
-  const stops=[];
-  for(let i=0;i<10;i++){await page.keyboard.press('Tab');stops.push(await page.evaluate(()=>{const e=document.activeElement,s=getComputedStyle(e);return {text:e.textContent.replace(/:.*/,''),ring:s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>0,at:[...document.querySelectorAll('*')].indexOf(e)};}));}
-  check(`${name} Tab: skip link, sections, then one stop for each work`,stops.map(s=>s.text).join('|')===['Skip to content','Research','Papers','Applied','Background','Contact',...four.map(f=>films[f.slug]?'Watch the experiment':'Read the details')].join('|'),stops.map(s=>s.text));
+  const page=await open(browser,{size,permissions:['clipboard-read','clipboard-write']});await page.go();if(films.opening)await resting(page);
+  const stops=[],objects=films.opening?four.map(()=>''):[];
+  for(let i=0;i<10+objects.length;i++){await page.keyboard.press('Tab');stops.push(await page.evaluate(()=>{const e=document.activeElement,s=getComputedStyle(e);return {text:e.textContent.replace(/:.*/,''),ring:s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>0,at:[...document.querySelectorAll('*')].indexOf(e)};}));}
+  check(`${name} Tab: skip link, sections, the objects, then one stop for each work`,stops.map(s=>s.text).join('|')===['Skip to content','Research','Papers','Applied','Background','Contact',...objects,...four.map(f=>films[f.slug]?'Watch the experiment':'Read the details')].join('|'),stops.map(s=>s.text));
   check(`${name} focus is visible and follows the document`,stops.every((s,i)=>s.ring&&(!i||s.at>stops[i-1].at)));
   await page.go();await page.keyboard.press('Tab');await page.keyboard.press('Enter');
   check(`${name} the skip link passes the opening`,await page.evaluate(()=>document.activeElement.textContent)===four[0].title);
@@ -232,8 +258,8 @@ const parts={
   // No JavaScript: everything reads, and the control leads to the text at the end of the page.
   const plain=await open(browser,{size,javaScriptEnabled:false});await plain.goto(base,{waitUntil:'load'});
   const seen=await plain.evaluate(()=>['#top h1','#research h2','#papers h3','#papers .cite','#applied h3','#background h3','#contact a','noscript .page'].map(s=>[...document.querySelectorAll(s)].filter(e=>e.checkVisibility()).length));
-  check(`${name} without JavaScript every section reads`,seen.join()===[1,4,5,5,2,2,5,0].join(),seen);
-  if(has)check(`${name} without JavaScript the posters stand`,await plain.locator('.scene .film img').count()===Object.keys(films).filter(id=>id==='opening'||byId[id].work).length);
+  check(`${name} without JavaScript every section reads`,seen.join()===[1,4,5,5,2,3,5,0].join(),seen);
+  if(has)check(`${name} without JavaScript the posters stand`,await plain.locator('.scene .film img').evaluateAll(l=>l.filter(e=>e.checkVisibility({visibilityProperty:true})).length)===Object.keys(films).filter(id=>id==='opening'||byId[id].work).length);
   await plain.locator('#majority :is(.watch,.more)').click();
   check(`${name} without JavaScript the control leads to the text`,await plain.evaluate(()=>{const e=document.getElementById('read/majority');return e.checkVisibility()&&Math.abs(e.getBoundingClientRect().top)<innerHeight;}));
   await noOverflow(plain,name+' without JavaScript');await plain.done(name+' without JavaScript');

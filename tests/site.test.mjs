@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync,existsSync} from 'node:fs';
-import {home,page,publications,research,systems,origins,texts,films,poster} from '../modules/render.mjs';
-import {contact,first,headline,aim,role,background,stays,institutions} from '../modules/fieldnotes.mjs';
+import {home,page,publications,research,systems,origins,texts,films} from '../modules/render.mjs';
+import {contact,first,headline,aim,role,background,stays,visited} from '../modules/fieldnotes.mjs';
 import {four,citation} from '../modules/four-works.mjs';
 import {works,byId,moved,papers,applied,me} from '../modules/content.mjs';
 import {published} from './published.mjs';
@@ -25,29 +25,32 @@ test('the page is the build’s, in order: opening, Research, Papers, Applied, B
  const levels=[...shown.matchAll(/<h([1-6])\b/g)].map(m=>+m[1]);
  assert.ok(levels.every((l,i)=>!i?l===1:l<=levels[i-1]+1),levels.join(''));
  const ids=[...html.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(ids).size,ids.length);
- assert.ok(html.includes('<link rel="stylesheet" href="./site.css?v=21">'));
+ assert.ok(html.includes('<link rel="stylesheet" href="./site.css?v=22">'));
  for(const link of ['mailto:navish.kumar@unibas.ch','https://github.com/KumarNavish','scholar.google.com','dmi.unibas.ch','href="#cv"'])assert.ok(contact().includes(link),link);
  // No citation counts.
  assert.doesNotMatch(html,/[Cc]ited by|h-index|i10/);
 });
-test('the opening: his name, who he is and one aim beside the opening film; the navigation without the name again',()=>{
- const s=first(poster('opening',true));
+test('the opening: his name, who he is and one aim beside the opening film, whose objects lead to the scenes; the navigation without the name again',()=>{
+ const s=home().split('<section id="research"')[0],on=first('<picture></picture>',[['majority','Majority','A title',.46,.12,.27,.38]]);
  assert.ok(s.includes('<h1 id="who">Navish <span>Kumar</span></h1>')&&!s.includes('identity'));
  assert.deepEqual([...s.matchAll(/<p[^>]*>(.+)<\/p>/g)].map(m=>text(m[1])),['PhD researcher in machine learning, University of Basel',
   'I want to understand when a model can be trusted to remember, to copy and to agree. These are the four experiments on my table.']);
  assert.deepEqual([...s.matchAll(/href="#(\w+)">(\w+)</g)].map(m=>m[1]+' '+m[2]),['research Research','papers Papers','applied Applied','background Background','contact Contact']);
  assert.equal(count(s,'<img'),films.opening?1:0);assert.ok(!first('').includes('class="film"'));
+ assert.equal(count(s,'data-name='),films.opening?4:0);
+ assert.ok(on.includes('<a href="#majority" data-name="Majority" aria-label="Majority: A title" style="--x:0.46;--y:0.12;--w:0.27;--h:0.38"></a>'));
+ // White paper until the film runs, for a reader at the top of home who wants motion.
+ assert.match(html,/<script>if\([^<]+prefers-reduced-motion[^<]+waiting[^<]+2500\)}<\/script><\/head>/);
 });
-test('Applied: two systems in words; Background: two places, then the research stays and the co-authors',()=>{
+test('Applied: two systems in words; Background: two places, then the research stays',()=>{
  const b=systems(),j=origins();
  assert.deepEqual(applied.map(w=>w.title),['SafePin','CL-PLO']);assert.ok(!b.includes('<img')&&!b.includes('data-work'));
  for(const w of applied)assert.ok(b.includes(`>${w.title}</h3>`)&&b.includes(w.subtitle)&&b.includes(w.finding)&&w.links.every(([,u])=>b.includes(`href="${u}"`)),w.id);
- assert.deepEqual([...j.matchAll(/<h3>([^<]+)<\/h3><p class="field">([^<]+)</g)].map(m=>m.slice(1)),[['University of Basel','since 2022'],['IIT Kharagpur','2017–2022']]);
+ assert.deepEqual([...j.matchAll(/<h3>([^<]+)<\/h3><div><p class="field">([^<]+)</g)].map(m=>m.slice(1)),[['University of Basel','since 2022'],['IIT Kharagpur','2017–2022'],['Research stays','2019–2022']]);
  for(const p of background)assert.ok(j.includes(p.line));
  // The six stays are the same ones the CV dates.
- const line=j.split('Research stays with ')[1].split('</p>')[0];
- assert.equal(stays.length,6);for(const [,place] of stays)assert.ok(line.includes(place.split(', ')[0]),place);
- assert.ok(j.includes('Co-authors at '+institutions.join(', ')+'.'));
+ assert.ok(j.includes(visited));
+ assert.equal(stays.length,6);for(const [,place] of stays)assert.ok(visited.includes(place.split(', ')[0]),place);
 });
 test('what was taken down is gone from the page',()=>assert.doesNotMatch(html,/CasePath|Sciescape|Einstein|PromoPilot|MechanismFigures|All work/));
 test('one scene or row for every work: with a film its poster and “Watch the experiment”, without one its words and “Read the details”',()=>{

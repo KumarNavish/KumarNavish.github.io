@@ -12,15 +12,12 @@ export const sup=(b,s)=>`<msup>${b}${s}</msup>`;
 export const subsup=(b,s,t)=>`<msubsup>${b}${s}${t}</msubsup>`;
 export const frac=(a,b)=>`<mfrac>${a}${b}</mfrac>`;
 export const root=x=>`<msqrt>${x}</msqrt>`;
-export const over=x=>`<mover accent="true">${x}<mo stretchy="false">¯</mo></mover>`;
-export const under=(b,s)=>`<munder>${b}${s}</munder>`;
 // Brackets that do not stretch: the formulas here are one line high.
 export const paren=(...xs)=>row(o('(',' stretchy="false"'),...xs,o(')',' stretchy="false"'));
 export const bracket=(...xs)=>row(o('[',' stretchy="false"'),...xs,o(']',' stretchy="false"'));
 export const norm=(...xs)=>row(o('‖',' stretchy="false"'),...xs,o('‖',' stretchy="false"'));
 export const floor=(...xs)=>row(o('⌊',' stretchy="false"'),...xs,o('⌋',' stretchy="false"'));
 export const thin=`<mspace width=".17em"></mspace>`;
-export const pause=`<mspace width=".6em"></mspace>`;
 export const space=`<mspace width="1em"></mspace>`;
 export const $=(...xs)=>`<math>${xs.join('')}</math>`;
 export const display=(...xs)=>`<math display="block">${xs.join('')}</math>`;

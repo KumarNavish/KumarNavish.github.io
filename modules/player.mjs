@@ -1,5 +1,5 @@
-// The films: the opening's, which plays once, and the experiment, which fills the screen over the page and goes step by
-// step. A film's first frame is its poster, so the video lies on the poster and shows once it has a picture.
+// The films. The opening's runs once from empty paper to its poster. An experiment fills the screen over the page and goes
+// step by step; its first frame is its poster, so the video lies on that and shows once it has a picture.
 import {films,narrow,poster} from './render.mjs';
 const calm=matchMedia('(prefers-reduced-motion:reduce)'),small=matchMedia(narrow),kept=new Map();
 const source=id=>films[id][small.matches?'phone':'src'];
@@ -23,23 +23,24 @@ async function thread(video,id){
  await new Promise((ok,no)=>{video.onloadedmetadata=ok;video.onerror=()=>no(video.error);video.src=src;});
  return video.wanted===url;
 }
-const finish=(video,time=video.duration)=>{video.pause();video.currentTime=Math.min(time,video.duration-.02);};
+const finish=(video,time)=>{video.pause();video.currentTime=Math.min(time,video.duration-.02);};
 
-let played=false;
+// Plays the opening's film where the page still waits for it (build.mjs); too late, refused or broken, it leaves the poster.
+function begin(box){
+ const root=document.documentElement;if(!box||!root.classList.contains('waiting')){root.classList.remove('waiting');return ()=>{};}
+ const video=reel(box),waits=()=>root.classList.contains('waiting'),over=()=>{video.onerror=null;video.removeAttribute('src');video.remove();root.classList.remove('waiting');box.classList.remove('plays');};
+ video.oncanplaythrough=()=>{video.oncanplaythrough=null;if(waits())video.play().then(()=>waits()?box.classList.add('plays'):over(),over);else over();};
+ video.onended=async()=>{await box.querySelector('img').decode().catch(()=>{});over();};video.onerror=over;video.src=source('opening');
+ return over;
+}
 // Mounts the films of home; returns what takes them away again.
 export function mount(home){
- const gone=new AbortController(),near=new Set();let busy=false;
+ const gone=new AbortController(),near=new Set(),over=begin(home.querySelector('#top>.film'));let busy=false;
  // The film of a scene that comes near is loaded ahead, one at a time.
  const ahead=async()=>{if(busy)return;busy=true;for(let id;!gone.signal.aborted&&(id=[...near].pop());){near.delete(id);await load(source(id)).catch(console.warn);}busy=false;};
  const eye=new IntersectionObserver(list=>{for(const {isIntersecting,target:{id}} of list)near[isIntersecting?'add':'delete'](id);ahead();},{rootMargin:'50% 0px'});
  for(const el of home.querySelectorAll('li:has(>.film)'))eye.observe(el);
- const box=home.querySelector('#top>.film');let start;
- if(box){
-  const video=reel(box),show=()=>thread(video,'opening').then(on=>{if(!on||gone.signal.aborted)return;if(played||calm.matches)finish(video);else return video.play();}).then(()=>{played=true;}).catch(console.warn);
-  start=new IntersectionObserver(([e])=>{if(e.isIntersecting){start.disconnect();show();}},{threshold:.4});start.observe(box);
-  small.addEventListener('change',show,{signal:gone.signal});
- }
- return ()=>{gone.abort();eye.disconnect();start?.disconnect();};
+ return ()=>{gone.abort();eye.disconnect();over();};
 }
 
 let dialog,video,id='',steps=[],at=0,turn=0,run=0,leave=()=>{};

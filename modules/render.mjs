@@ -1,4 +1,4 @@
-import {first,statement,role,email,profiles,institutions,background,staysLine,stays} from './fieldnotes.mjs';
+import {first,statement,role,email,profiles,background,visited,stays} from './fieldnotes.mjs';
 import {me,works,papers,applied,byId} from './content.mjs';
 import {four,status,citation} from './four-works.mjs';
 import {lines} from './math.mjs';
@@ -23,22 +23,25 @@ const picture=w=>films[w.id]?`<a class="film" href="#read/${w.id}" data-work="${
 const watch=w=>`<a class="${films[w.id]?'watch':'more'}" href="#read/${w.id}" data-work="${w.id}">${label(w.id)}<span class="visually-hidden">: ${esc(w.title)}</span></a>`;
 const item=(kind,w,body)=>`<li class="${kind}${films[w.id]?'':' bare'}" id="${w.id}">${picture(w)}
  <div class="words">${body}${watch(w)}</div></li>`;
-const part=(id,name,body)=>`<section id="${id}" class="part" aria-labelledby="${id}-title"><h2 id="${id}-title" class="name">${name}</h2>
+const part=(id,name,body)=>`<section id="${id}" class="part" aria-labelledby="${id}-title"><h2 id="${id}-title" class="huge">${name}</h2>
  ${body}</section>`;
 export const research=()=>`<section id="research" aria-label="Research"><ol>${four.map((f,i)=>item('scene',byId[f.slug],`<p class="field"><span class="number">0${i+1}</span>${f.field}</p><h2 class="huge">${esc(f.title)}</h2><p class="sentence">${esc(f.sentence)}</p><p class="meta">${citation}</p>`)).join('\n ')}</ol></section>`;
 export const publications=()=>part('papers','Published',`<ol class="rows">${papers.map(w=>item('row',w,`<h3>${esc(w.title)}</h3><div>${cited(w)}<p class="sentence">${esc(w.sentence)}</p>${links(w.links,cite(w))}</div>`)).join('\n ')}</ol>`);
-export const systems=()=>part('applied','Applied',`<ul class="pair">${applied.map(w=>`<li id="${w.id}"><h3>${esc(w.title)}</h3><p class="field">${esc(w.subtitle)}</p><p class="sentence">${esc(w.finding)}</p>${links(w.links)}</li>`).join('\n ')}</ul>`);
-export const origins=()=>part('background','Background',`<ol class="pair">${background.map(p=>`<li><h3>${p.place}</h3><p class="field">${p.years}</p><p class="sentence">${p.line}</p></li>`).join('\n ')}</ol>
- <div class="pair"><p class="meta">${staysLine}</p><p class="meta">Co-authors at ${institutions.join(', ')}.</p></div>`);
-export const home=()=>first(poster('opening',true))+research()+publications()+systems()+origins();
+const line=(title,field,sentence,{id,more=''}={})=>`<li class="row bare"${id?` id="${id}"`:''}><h3>${title}</h3><div>${field&&`<p class="field">${field}</p>`}<p class="sentence">${sentence}</p>${more}</div></li>`;
+export const systems=()=>part('applied','Applied',`<ul class="rows">${applied.map(w=>line(esc(w.title),esc(w.subtitle),esc(w.finding),{id:w.id,more:links(w.links)})).join('\n ')}</ul>`);
+export const origins=()=>part('background','Background',`<ol class="rows">${[...background.map(p=>line(p.place,p.years,p.line)),line('Research stays','2019–2022',visited)].join('\n ')}</ol>`);
+// Where the four experiments lie in the opening's picture, 1600 by 900: x, y, w, h.
+const objects=[['majority','Majority',.46,.12,.27,.38],['sparse-cache','Temperature',.71,.24,.27,.29],['silent-memory','Memory',.46,.53,.245,.29],['signed-drift','Drift',.7,.58,.275,.28]]
+ .map(([slug,name,...at])=>[slug,name,esc(byId[slug].title),...at]);
+export const home=()=>first(poster('opening',true),objects)+research()+publications()+systems()+origins();
 
 // The text of a work, #read/<id>: the record, the steps of its film, its blocks, what limits
 // it, and its neighbours. A paper may compute one exact example.
 const read=works.filter(w=>w.kind!=='system');
 export function page(w){
  const i=read.indexOf(w),near=(n,rel,label)=>n?`<a href="#read/${n.id}" rel="${rel}"><span class="field">${label}</span>${esc(n.title)}</a>`:'';
- const block=(id,label,body)=>`<section aria-labelledby="${w.id}-${id}"><h2 id="${w.id}-${id}" class="field">${label}</h2><div>${body}</div></section>`;
- const film=films[w.id],steps=film?[block('steps','Step by step',`<ol class="steps">${film.steps.map(s=>`<li><b>${esc(s.title)}</b> ${esc(s.line)}</li>`).join('')}</ol><p class="again"><a class="watch" href="#work/${w.id}">Watch the experiment</a></p>`)]:[];
+ const block=(id,label,body)=>`<section aria-labelledby="${w.id}-${id}"><h2 id="${w.id}-${id}">${label}</h2><div>${body}</div></section>`;
+ const film=films[w.id],steps=film?[block('steps','The experiment',`<ol class="steps">${film.steps.map(s=>`<li><b>${esc(s.title)}</b> ${esc(s.line)}</li>`).join('')}</ol><p class="again"><a class="watch" href="#work/${w.id}">Watch the experiment</a></p>`)]:[];
  const text=w.work?[...w.work.blocks.map((b,k)=>block('b'+k,b.label,b.body.map(x=>typeof x==='string'?`<p>${x}</p>`:lines(x.math)).join('\n '))),block('stops','Proved, and where it stops',`<p>${w.work.stops}</p>`)]
   :[w.why&&block('why','Why it holds',`<p>${w.why.reason}</p>${w.why.math}<p>${w.why.example}</p>`),
    block('brief','In brief',w.brief.map(p=>`<p>${esc(p)}</p>`).join('')),

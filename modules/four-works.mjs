@@ -35,7 +35,7 @@ export const four=[
   sentence:'A model practises old examples so that it won’t forget. Once it knows them by heart, they teach it nothing. Practise beside them.',
   blocks:[
    {label:'Silence',body:[
-    `A replayed example sends back only what it still gets wrong. With ${$(ell)} its loss and ${$(C)} the number of classes, that push, the prediction ${$(v('p'))} minus the label ${$(sub(v('e'),v('y')))}, is trapped between two multiples of one quantity:`,
+    `A replayed example sends back only what it still gets wrong. With ${$(ell)} its loss and ${$(C)} the number of classes, that push, the prediction ${$(v('p'))} minus the label ${$(sub(v('e'),v('y')),comma)} is trapped between two multiples of one quantity:`,
     {math:[[root(frac(C,row(C,minus,one))),thin,off],[le,norm(v('p'),minus,sub(v('e'),v('y')))],[le,root(two),thin,off,stop]]},
     'Learned perfectly, it goes silent just as the new task arrives with a full voice. The memory was not too small. It was learned too well.']},
    {label:'The price of speaking',body:[
