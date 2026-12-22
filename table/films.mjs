@@ -49,6 +49,14 @@ export const films = {
       {until: 7, title: 'The streets help to predict it.', line: 'Other surroundings, another service time.'}
     ]
   },
+  'gain-graphs': {
+    ...files('gain-graphs'),
+    steps: [
+      {until: 2, title: 'Every link is a turn.', line: 'Going from one point to the next rotates what you carry.'},
+      {until: 4, title: 'Go round once. Does it close?', line: 'Here the turns do not cancel.'},
+      {until: 7, title: "The network's lowest tone knows.", line: 'It is zero exactly when every loop closes.'}
+    ]
+  },
   'silent-memory': {
     ...files('silent-memory'),
     steps: [
