@@ -33,7 +33,7 @@
       const slug = games.includes(params.get('game')) ? params.get('game') : 'majority'
       const stage = $('.stage')
       const next = games[(games.indexOf(slug) + 1) % games.length]
-      const titles = {majority:'The vote','silent-memory':'Save the face','sparse-cache':'Which lasts longer?','signed-drift':'Where is it now?'}
+      const titles = {'gain-graphs':'Make the red edge meet',majority:'The vote','silent-memory':'Save the face','sparse-cache':'Which lasts longer?','signed-drift':'Where is it now?'}
       $('#next').textContent = titles[next]
       $('#next').href = '?game=' + next + (params.has('seed') ? '&seed=' + Number(params.get('seed')) : '')
       const sound = { on: false }
@@ -68,6 +68,24 @@
         const file = '../' + slug + (phone ? '-phone' : '')
         const {films} = await import('../films.mjs')
         const steps=films[slug].steps
+        if (!films[slug].src) {
+          let i=0
+          const image=document.createElement('img')
+          image.alt=''
+          image.style.cssText='width:100%;height:100%;object-fit:contain'
+          box.append(image)
+          const show=()=>{
+            const s=steps[i]
+            image.src='../'+s.picture.split('/').pop()
+            say(s.title,s.line)
+          }
+          box.onclick=()=>{ i=(i+1)%steps.length; show() }
+          box.tabIndex=0
+          box.setAttribute('role','button')
+          box.setAttribute('aria-label','Next picture')
+          box.onkeydown=e=>{ if ([' ', 'Enter','ArrowRight'].includes(e.key)){ e.preventDefault();box.click() } }
+          show()
+        } else {
         const describe=()=>{ const step=steps.find(s=>s.until>box.querySelector('video').currentTime) || steps.at(-1);say(step.title,step.line) }
         box.innerHTML =
           '<video muted playsinline controls data-ready poster="' +
@@ -77,6 +95,7 @@
           '.mp4"></video>'
         box.querySelector('video').ontimeupdate=describe
         describe()
+        }
       }
     </script>
   </body>

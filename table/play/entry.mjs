@@ -1,3 +1,4 @@
+import { play as turns } from './gain-graphs.mjs'
 import { play as boats } from './signed-drift.mjs'
 import { play as thaw } from './sparse-cache.mjs'
 import { play as vote } from './majority.mjs'
@@ -7,6 +8,7 @@ const scenes = new Map([
   ['silent-memory', silk],
   ['sparse-cache', thaw],
   ['signed-drift', boats],
+  ['gain-graphs', turns],
 ])
 export const games = [...scenes.keys()]
 export function openGame(slug, stage, host) {

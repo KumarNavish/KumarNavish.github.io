@@ -10,6 +10,14 @@ const files = slug => ({
   ...pictures(slug)
 });
 export const films = {
+  'gain-graphs': {
+    ...pictures('gain-graphs'),
+    steps: [
+      {title: 'Make the red edge meet.', line: 'Turning a post flips both ribbons that touch it. Two half turns can cancel.', picture: './table/gain-graphs-1.webp'},
+      {title: 'One twist remains.', line: 'Turn a post and the twist moves. An odd number of half turns stays odd.', picture: './table/gain-graphs-2.webp'},
+      {title: 'Which loop can never close?', line: 'Follow the red edge. The shared ribbon counts once in each loop.', picture: './table/gain-graphs-3.webp'}
+    ]
+  },
   opening: {...files('opening'), steps: []},
   'signed-drift': {
     ...pictures('signed-drift'),
@@ -65,12 +73,4 @@ export const awaited = {
       {until: 7, title: 'The streets help to predict it.', line: 'Other surroundings, another service time.'}
     ]
   },
-  'gain-graphs': {
-    ...files('gain-graphs'),
-    steps: [
-      {until: 2, title: 'Every link is a turn.', line: 'Going from one point to the next rotates what you carry.'},
-      {until: 4, title: 'Go round once. Does it close?', line: 'Here the turns do not cancel.'},
-      {until: 7, title: "The network's lowest tone knows.", line: 'It is zero exactly when every loop closes.'}
-    ]
-  }
 };

@@ -163,7 +163,10 @@ test('each fleet stays afloat and the white boat uses only the other reds', () =
     const { boats, white, guide } = tray
     assert.equal(readMove(tray, [0, 0]), 'You left it where it was.')
     assert.equal(readMove(tray, boats[1].d), 'You asked its neighbour.')
-    assert.equal(readMove(tray, boats[2].d), 'You trusted one friend.')
+    assert.equal(
+      readMove(tray, boats[2].d),
+      i % 3 === 1 ? 'You trusted one friend.' : 'You asked its own kind.',
+    )
     assert.equal(readMove(tray, guide), 'You asked its own kind.')
     if (i % 3 === 0)
       for (const { d } of boats)
@@ -206,4 +209,37 @@ test('unselected winds have the stated shared and independent variances', () => 
         Math.abs(all / 10000 - 1 - gust[j]) < 0.16,
     )
   }
+})
+
+import { weave, loopSign, turn } from './loops.mjs'
+test('a turn cannot change any cycle product, even along the shared ribbon', () => {
+  const random = seed(123)
+  for (let i = 0; i < 120; i++) {
+    for (const round of [0, 1, 2]) {
+      const g = weave(round, random)
+      const products = (signs) => g.loops.map((loop) => loopSign(signs, loop))
+      const initial = products(g.signs)
+      assert.equal(initial.filter((s) => s < 0).length, +!!round)
+      let solves = 0
+      for (let mask = 0; mask < 2 ** g.points.length; mask++) {
+        let signs = g.signs
+        g.points.forEach((_, p) => {
+          if (mask & (1 << p)) signs = turn({ ...g, signs }, p)
+        })
+        assert.deepEqual(products(signs), initial)
+        if (signs.every((s) => s > 0)) solves++
+      }
+      assert.equal(solves, round === 0 ? 2 : 0)
+    }
+  }
+})
+test('agreeing witnesses count as following the colour', () => {
+  const draw = {
+    round: 1,
+    guide: [1.3, 0.1],
+    boats: [{}, { c: 1, d: [-2, 0] }, { c: 0, d: [2, 0] }, { c: 0, d: [2, 0.49 * hullLength] }],
+  }
+  for (const { d } of draw.boats.slice(2)) assert.equal(readMove(draw, d), 'You asked its own kind.')
+  draw.boats[3].d = [2, -1.6]
+  for (const { d } of draw.boats.slice(2)) assert.equal(readMove(draw, d), 'You trusted one friend.')
 })

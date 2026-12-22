@@ -222,19 +222,18 @@ export function boatRound(round, random) {
         }
         if (!boat.start) break
       }
-      if (i === boats.length) return { boats, white, guide }
+      if (i === boats.length) return { boats, white, guide, round }
     }
   }
   throw Error('No navigable tray')
 }
-export function readMove({ boats, guide }, move) {
+export function readMove({ boats, guide, round }, move) {
+  const reds = boats.slice(1).filter((b) => b.c === 0)
+  const split = round === 1 && reds.length === 2 && distance2(reds[0].d, reds[1].d) >= hullLength / 2
   const shortlist = [
     ['You asked its neighbour.', boats[1].d],
     ['You left it where it was.', [0, 0]],
-    ...boats
-      .slice(1)
-      .filter((b) => b.c === 0)
-      .map((b) => ['You trusted one friend.', b.d]),
+    ...reds.map((b) => [split ? 'You trusted one friend.' : 'You asked its own kind.', b.d]),
     ['You asked its own kind.', guide],
   ]
   return shortlist.sort((a, b) => distance2(a[1], move) - distance2(b[1], move))[0][0]

@@ -111,3 +111,21 @@ To regenerate the props and light, use the Blender Python environment
 described in `table/README.md` and run `python -B table/play/bake.py`.
 The committed bundle uses Three.js r188, distributed under the MIT
 license in `THREE-LICENSE.txt`.
+
+## Ribbons
+
+[Make the red edge meet](demo.html?game=gain-graphs&seed=7) uses the same
+turned post as the Blender scene. Tap a post, or focus it and use Enter.
+Each switch changes the signs of both incident edges. Their product
+around the loop is unchanged. The third board has one odd loop and one
+even loop. Place the pin inside one of them. The reveal uses actual
+switches to move the remaining half turn off the shared edge.
+
+To render the first picture as both posters and all three steps from
+the repository root, run the following with Blender Python.
+
+```sh
+python -B table/play/paper_stills.py gain-graphs
+```
+
+Use `--quick` for fewer samples. Use `--props` to regenerate the post mesh.
