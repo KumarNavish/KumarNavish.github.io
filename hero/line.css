@@ -83,7 +83,6 @@
  .ln li [data-work="majority"] small{top:calc(103% + 2.04cqw)}
  .ln [data-work="cl-plo"] b,.ln [data-work="safepin"] b{bottom:calc(100% + .66cqw);top:auto}
  .ln [data-work="safepin"] b{left:66%}
- .ln-places [data-place="basel"]{transform:translate(-50%,-30%)}
 }
 @media(max-width:1000px){
  .ln [data-work="spectral-bounds"] b{left:32%;width:100%;white-space:normal}
@@ -96,3 +95,19 @@
 .ln-plate[data-drawn] picture{visibility:hidden}
 .ln-places li[data-bright] b {text-decoration:underline;text-underline-offset:.25em}
 .ln-words a[data-light]:is(:hover,:focus-visible){text-decoration-color:currentColor}
+/* Extend the outside margins of the hill without moving its summit. */
+@media (580px < width <= 1000px){
+ .ln {max-width:none}
+ .ln header,.ln-words {margin-inline:auto;max-width:510.4px;container-type:inline-size}
+ .ln header {margin-top:40.6px}
+ .ln header>a {font-size:33.64px}
+ .ln nav {font-size:19.72px;gap:18px}
+ .ln-words h1 {font-size:52.2px;margin:29px 0 40.6px}
+ .ln-plate,.ln-works,.ln-places {width:580px;height:2825.64px;margin-inline:auto;container-type:inline-size}
+ .ln-plate::before {
+   box-sizing:border-box;left:50%;transform:translateX(-50%);
+   width:100vw;height:1784.62px;background:none;
+   border-inline:calc(50vw - 232px) solid transparent;
+   border-image:url(./line-hill.webp) 0 10% fill stretch;
+ }
+}

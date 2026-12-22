@@ -10,8 +10,8 @@
 .ln [data-work="signed-drift"]{--x:62.8472%;--y:16.7778%;--r:8.1944cqw}
 .ln [data-work="sparse-cache"]{--x:82.0833%;--y:16.5556%;--r:8.1944cqw}
 .ln [data-work="majority"]{--x:89.3750%;--y:47.7778%;--r:8.1944cqw}
-.ln [data-place="kharagpur"]{--x:4.3750%;--y:91.2222%;--r:0.0000cqw}
-.ln [data-place="basel"]{--x:42.7485%;--y:86.1095%;--r:0.0000cqw}
+.ln [data-place="kharagpur"]{--x:3.6111%;--y:93.4444%;--r:0.0000cqw}
+.ln [data-place="basel"]{--x:41.4290%;--y:76.5539%;--r:0.0000cqw}
 @media(min-aspect-ratio:5/3){
 .ln [data-work="interaction-dynamics"]{--x:8.8194%;--y:77.6543%;--r:3.1944cqw}
 .ln [data-work="spectral-bounds"]{--x:18.0556%;--y:82.7160%;--r:3.3333cqw}
@@ -24,8 +24,8 @@
 .ln [data-work="signed-drift"]{--x:62.8472%;--y:17.0370%;--r:7.6389cqw}
 .ln [data-work="sparse-cache"]{--x:82.0833%;--y:16.2963%;--r:7.6389cqw}
 .ln [data-work="majority"]{--x:89.3750%;--y:48.3951%;--r:7.6389cqw}
-.ln [data-place="kharagpur"]{--x:4.3750%;--y:90.2469%;--r:0.0000cqw}
-.ln [data-place="basel"]{--x:42.7485%;--y:84.5661%;--r:0.0000cqw}
+.ln [data-place="kharagpur"]{--x:3.6111%;--y:92.7160%;--r:0.0000cqw}
+.ln [data-place="basel"]{--x:41.4290%;--y:73.9488%;--r:0.0000cqw}
 }
 @media(max-width:1000px){
 .ln [data-work="interaction-dynamics"]{--x:50.0000%;--y:93.3684%;--r:13.3333cqw}

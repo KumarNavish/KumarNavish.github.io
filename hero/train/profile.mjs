@@ -8,7 +8,7 @@ export function positions(mode){
  const {coils,knots,W,H,phone}=layout(mode)
  function pos(x,y,r){return '--x:'+(x/W*100).toFixed(4)+'%;--y:'+(y/H*100).toFixed(4)+'%;--r:'+(r/W*100).toFixed(4)+'cqw'}
  const rules=coils.map(({id,x,y,r})=>'.ln [data-work="'+id+'"]{'+pos(x,y,r)+'}')
- const shift=phone?[[14,29],[0,30]]:[[27,42],[0,37]]
+ const shift=phone?[[14,29],[0,30]]:[[16,62],[-19,-49]]
  knots.forEach(({x,y,id},i)=>rules.push('.ln [data-place="'+id+'"]{'+pos(x+shift[i][0],y+shift[i][1],0)+'}'))
  return rules.join('\n')
 }
