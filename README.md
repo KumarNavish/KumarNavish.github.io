@@ -11,6 +11,7 @@ The personal research site of Navish Kumar, PhD researcher at the University of 
 - **A text**, `#read/<slug>`: the record, the film's steps, a few short blocks, limits, and for three papers a figure that computes an exact example ([modules/figures.mjs](modules/figures.mjs), [modules/mechanisms.mjs](modules/mechanisms.mjs)).
 - The words live in [modules/fieldnotes.mjs](modules/fieldnotes.mjs) (the opening, Background, Contact), [modules/four-works.mjs](modules/four-works.mjs) (the current works, formulas in MathML from [modules/math.mjs](modules/math.mjs)) and [modules/content.mjs](modules/content.mjs) (the papers and the applied work, and `moved`: earlier addresses and the place that answers for each). [modules/render.mjs](modules/render.mjs) turns them into markup, [modules/app.mjs](modules/app.mjs) follows the address.
 - `table/` holds the films, named in `table/films.mjs`: `films = {<slug>: {src, phone, poster, phonePoster, steps: [{until, title, line}]}, opening: {…, steps: []}}`. Films are 16:9 with the object between 47% and 98% of the width, square for phones, white at every edge, and begin with their poster; the opening's ends with it. Where the objects lie in that picture stands in `modules/render.mjs`. `until` is the second at which a step rests. Run the build after changing it: the posters and steps are part of the page.
+- `table/play.mjs`, when it is there, holds the games that take a film's place; `modules/game.mjs` says what the page asks of it.
 
 ## Development
 

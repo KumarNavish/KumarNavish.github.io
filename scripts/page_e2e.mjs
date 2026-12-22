@@ -1,5 +1,6 @@
 // End-to-end check of the page in a real browser.
 // Usage: node scripts/page_e2e.mjs [--url http://127.0.0.1:8765/] [--shots /tmp/review] [--table /tmp/stand-in]
+// --only names the parts to run, --size the width: --only game,closing --size 390.
 // Needs a static server at --url (npm run serve) and Playwright with Chromium.
 // --table names a folder that takes the place of table/: its films.mjs and films are served instead, and the page is
 // built with them. Without films only the page of words is checked.
@@ -12,7 +13,8 @@ import {four} from '../modules/four-works.mjs';
 import {bibtex} from '../modules/cite.mjs';
 import {works,papers,byId,moved} from '../modules/content.mjs';
 import {films} from '../modules/render.mjs';
-import {html} from './build.mjs';
+import {html} from './build.mjs';;
+const fake=readFileSync(new URL('./fake_game.mjs',import.meta.url),'utf8');
 const {chromium}=createRequire(import.meta.url)('playwright');
 const arg=(name,fallback)=>{const i=process.argv.indexOf('--'+name);return i>0?process.argv[i+1]:fallback;};
 const base=arg('url','http://127.0.0.1:8765/').replace(/\/?$/,'/'),shots=arg('shots',null);
@@ -23,20 +25,22 @@ const slugs=works.filter(w=>w.kind!=='system').map(w=>w.id),filmed=slugs.filter(
 let failures=0;
 function check(name,ok,detail=''){console.log(`${ok?'PASS':'FAIL'} ${name}${ok||!detail?'':' — '+(typeof detail==='string'?detail:JSON.stringify(detail))}`);if(!ok)failures++;}
 
-const withFilms=html(),kept={...films};
+const played='silent-memory',withGame=html([played]),withFilms=html([]),kept={...films};
 for(const id in films)delete films[id];
-const inWords=html();Object.assign(films,kept);
+const inWords=html([]);Object.assign(films,kept);
 const type={mjs:'text/javascript',mp4:'video/mp4',webm:'video/webm',webp:'image/webp'};
 // One page with its own problems list: any failed request, page error or console error is a failure.
-async function open(browser,{size:[width,height],plain=!has,...options}){
+async function open(browser,{size:[width,height],plain=!has,game,...options}){
  const context=await browser.newContext({viewport:{width,height},...options}),page=await context.newPage(),problems=[];
  if(plain||table){
   await page.route('**/table/**',r=>{
    const f=basename(new URL(r.request().url()).pathname);
    return r.fulfill(plain?{contentType:type.mjs,body:'export const films={};'}:{contentType:type[f.split('.').pop()],body:readFileSync(resolve(table,f))});
   });
-  await page.route(url=>url.href.split('#')[0]===base,r=>r.fulfill({contentType:'text/html',body:plain?inWords:withFilms}));
  }
+ // The films are checked without the games, a game with a stand-in: its script, or what else its request meets.
+ await page.route(url=>url.href.split('#')[0]===base,r=>r.fulfill({contentType:'text/html',body:plain?inWords:game?withGame:withFilms}));
+ if(game)await page.route('**/table/play.mjs',game===true?r=>r.fulfill({contentType:type.mjs,body:fake}):game);
  page.on('pageerror',e=>problems.push('pageerror: '+e.message));
  page.on('response',r=>{if(r.status()>=400)problems.push(`HTTP ${r.status()} ${r.url()}`);});
  page.on('requestfailed',r=>/ERR_ABORTED/.test(r.failure()?.errorText)||problems.push(`failed ${r.url()}`));
@@ -187,6 +191,63 @@ const parts={
   const calm=await open(browser,{size,reducedMotion:'reduce'});await calm.goto(base);
   check(`${name} reduced motion: the poster from the start, no film`,await poster(calm)&&await calm.locator('#top video').count()===0);await calm.done(name+' opening, reduced motion');
  },
+ // A game in place of a film, with the stand-in of fake_game.mjs.
+ async game(browser,size,name){
+  if(!films[played])return;
+  const [w,h]=size,film=films[played].steps,phone=w<700,tap=phone?{hasTouch:true}:{};
+  const state=page=>page.evaluate(()=>{const d=document.querySelector('.player'),s=d.querySelector('.stage'),b=e=>{const r=e?.getBoundingClientRect();return r&&[r.left,r.top,r.width,r.height].map(Math.round);};
+   return {open:d.open,title:d.querySelector('h2').textContent,line:d.querySelector('.sentence').textContent,stage:b(s),film:b(d.querySelector('.film')),stages:document.querySelectorAll('.stage').length,canvases:document.querySelectorAll('canvas').length,
+    shown:s&&+getComputedStyle(s).opacity,poster:+getComputedStyle(d.querySelector('.film')).opacity,inStage:!!s?.contains(document.activeElement),at:document.activeElement.textContent,played:d.querySelector('video').played.length,selected:getSelection().toString(),fake:window.fake&&{...fake,host:0},
+    can:[...d.querySelectorAll('button,.do a')].filter(e=>e.checkVisibility({visibilityProperty:true})).map(e=>e.getAttribute('aria-label')||e.textContent).join()};});
+  const playing=page=>page.waitForFunction(()=>{const s=document.querySelector('.playing .stage'),f=document.querySelector('.player .film');return s&&+getComputedStyle(s).opacity===1&&+getComputedStyle(f).opacity===0;},null,{timeout:15000});
+  const page=await open(browser,{size,game:true,...tap}),asked=[];page.on('request',r=>/play\.mjs/.test(r.url())&&asked.push(r.url()));
+  await page.go();const early=asked.length;
+  const at=page.locator(`#${played} .watch`);await at.scrollIntoViewIfNeeded();await at.click();
+  await page.waitForFunction(()=>window.fake?.opened&&document.querySelector('.player .stage canvas'));let s=await state(page);
+  check(`${name} game: loaded only near its scene; the poster stands until it is ready`,(films.opening&&early===0||early<=1)&&asked.length===1&&s.shown===0&&s.poster===1,{early,asked,s});
+  await playing(page);s=await state(page);
+  check(`${name} game: its words, its canvas, no steps and no film`,s.title==='Take the square.'&&s.line==='Put it where you like.'&&s.can==='Sound,Close'&&s.played===0&&s.canvases===1&&s.inStage&&s.fake.reduced===false&&s.fake.quiet===false,s);
+  check(`${name} game: the stage is ${phone?'the square of the film':'the whole scene'}`,phone?s.stage.join()===s.film.join():s.stage.join()===[0,0,w,h].join(),s);
+  if(shots)await page.screenshot({path:`${shots}/game-${w}.png`});
+  // A drag right across the words is the game's: no step, no selection.
+  const [x0,y0,sw,sh]=s.stage;await page.mouse.move(x0+sw*.8,y0+sh*.4);await page.mouse.down();await page.mouse.move(x0+sw*.2,y0+sh*.55,{steps:5});await page.mouse.up();
+  await page.waitForTimeout(60);s=await state(page);
+  check(`${name} game: a drag is the game's, say changes the words`,s.title==='Now somewhere else.'&&s.line==='It never lies the same way twice.'&&s.fake.moves>4&&!s.selected&&s.can==='Sound,Close',s);
+  await page.mouse.wheel(0,200);await page.locator('.sound').click();
+  check(`${name} game: the sound control turns it on, the wheel does nothing`,await page.locator('.sound').getAttribute('aria-pressed')==='true'&&(await state(page)).fake.sound.join()==='true'&&(await state(page)).title==='Now somewhere else.');
+  if(phone)await page.touchscreen.tap(x0+sw*.6,y0+sh*.5);else await page.mouse.click(w*.75,h*.5);
+  await page.waitForTimeout(600);s=await state(page);
+  check(`${name} game: done shows the ending and the ways on`,s.title==='It was only a square.'&&s.line===''&&s.can===(filmed.length>1?'Next experiment,':'')+'Play again,Read the details,Sound,Close',s);
+  if(shots)await page.screenshot({path:`${shots}/game-done-${w}.png`});
+  await page.locator('[data-do=replay]').click();await playing(page);s=await state(page);
+  check(`${name} game: Play again is a new game on a new stage`,s.fake.opened===2&&s.fake.disposed===1&&s.stages===1&&s.canvases===1&&s.title==='Take the square.'&&s.can==='Sound,Close'&&s.inStage&&s.fake.quiet===true,s);
+  // The keys are the game's in the stage; Escape is the page's.
+  for(const k of ['ArrowRight','ArrowLeft',' ','Enter'])await page.keyboard.press(k);s=await state(page);
+  check(`${name} game: arrows, space and Enter reach the game alone`,s.fake.keys.join()==='ArrowRight,ArrowLeft, ,Enter'&&s.title==='Now somewhere else.',s);
+  await page.keyboard.press('Escape');await shut(page);
+  const after=await page.evaluate(()=>{const had=fake.moves;dispatchEvent(new PointerEvent('pointermove',{clientX:5,clientY:5}));fake.host.say('Too late.','');return {still:fake.moves===had,title:document.querySelector('.player h2').textContent,stages:document.querySelectorAll('.stage,canvas').length,...fake,host:0};});
+  check(`${name} game: Escape disposes; nothing is left behind`,after.still&&after.disposed===2&&!after.stages&&after.title!=='Too late.'&&(await player(page)).on==='watch '+played,after);
+  await at.click();await playing(page);await page.goBack();await shut(page);
+  check(`${name} game: Back disposes`,(await page.evaluate(()=>fake.disposed))===3&&await page.locator('canvas').count()===0);
+  if(filmed.length>1){
+   await at.click();await playing(page);await page.keyboard.press('Enter');await page.keyboard.press('Enter');await page.locator('[data-other]').click();
+   const other=filmed[(filmed.indexOf(played)+1)%filmed.length];await page.waitForFunction(t=>document.querySelector('.player h2').textContent===t,films[other].steps[0].title);s=await state(page);
+   check(`${name} game: the next project disposes and plays its film`,s.fake.disposed===4&&!s.stages&&s.poster===1&&await rest(page,films[other].steps[0].until),s);
+  }
+  await page.done(name+' game');
+  // What fails gives the film.
+  const broken={'its file is missing':[r=>r.abort()],'its file is broken':[r=>r.fulfill({contentType:type.mjs,body:'throw Error("x")'})],
+   'it is never ready':[r=>r.fulfill({contentType:type.mjs,body:fake.replace('setTimeout(()=>{draw();ok();},400)','0')})],
+   'WebGL2 is missing':[true,()=>{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...o){return kind==='webgl2'?null:get.call(this,kind,...o);};}]};
+  for(const [why,[game,init]] of Object.entries(broken)){
+   const page=await open(browser,{size,game});if(init)await page.addInitScript(init);await page.go('work/'+played);await opened(page);
+   const plays=await rest(page,film[0].until),s=await state(page);await page.keyboard.press('ArrowRight');
+   check(`${name} game: the film plays where ${why}`,plays&&!s.stages&&s.title===film[0].title&&s.can==='Next,Close'&&s.poster===1&&await rest(page,film[1].until),s);
+   await page.context().close();
+  }
+  const calm=await open(browser,{size,game:true,reducedMotion:'reduce'});await calm.go('work/'+played);await playing(calm);
+  check(`${name} game: it knows of reduced motion`,(await state(calm)).fake.reduced===true);await calm.done(name+' game, reduced motion');
+ },
  async addresses(browser,size,name){
   const page=await open(browser,{size});
   for(const [old,now] of moved){await page.go(old);check(`${name} #${old} still opens, at #${now}`,page.url().endsWith('#'+now)&&await landed(page,now),page.url());}
@@ -265,8 +326,9 @@ const parts={
   await noOverflow(plain,name+' without JavaScript');await plain.done(name+' without JavaScript');
  }
 };
-const browser=await chromium.launch(),jobs=[];
-for(const size of [[1440,900],[820,1180],[390,844]])for(const [part,run] of Object.entries(parts))if(size[0]!==820||part==='layout')
+const some=arg('only',null)?.split(','),width=arg('size',null),only=(part,size)=>(!some||some.includes(part))&&(!width||+width===size[0]);
+const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']}),jobs=[];
+for(const size of [[1440,900],[820,1180],[390,844]])for(const [part,run] of Object.entries(parts))if((size[0]!==820||part==='layout')&&only(part,size))
  jobs.push(()=>run(browser,size,size.join('x')).catch(e=>check(`${size.join('x')} ${part} ran to its end`,false,e.message)));
 await Promise.all(Array.from({length:6},async()=>{while(jobs.length)await jobs.shift()();}));
 await browser.close();

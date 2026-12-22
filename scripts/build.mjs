@@ -1,3 +1,4 @@
+import {existsSync} from 'node:fs';
 import {writeFile} from 'node:fs/promises';
 import {headline,aim,role,contact,email,profiles,interests} from '../modules/fieldnotes.mjs';
 import {home,texts} from '../modules/render.mjs';
@@ -7,15 +8,17 @@ const person={'@context':'https://schema.org','@type':'Person',name:'Navish Kuma
 const font=f=>`<link rel="preload" href="./assets/${f}.woff" as="font" type="font/woff" crossorigin>`;
 // Before anything is drawn: at the top of home the opening's place stays white paper until its film runs, 2.5 s at most.
 const wait=`<script>if(/^(#top)?$/.test(location.hash)&&!matchMedia('(prefers-reduced-motion:reduce)').matches){const c=document.documentElement.classList;c.add('waiting');setTimeout(()=>c.remove('waiting'),2500)}</script>`;
-// A function, so that the browser checks can write the page with other films.
-export const html=()=>`<!doctype html>
+// The works that have a game (modules/game.mjs); without table/play.mjs none has.
+const play=new URL('../table/play.mjs',import.meta.url),{games}=existsSync(play)?await import(play):{games:[]};
+// A function, so that the browser checks can write the page with other films and games.
+export const html=(played=games)=>`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="portfolio-release" content="research-17"><meta name="theme-color" content="#ffffff"><meta name="color-scheme" content="light">
 <title>${headline}</title><meta name="description" content="${description}"><link rel="canonical" href="https://kumarnavish.github.io/">
 <meta property="og:type" content="profile"><meta property="og:site_name" content="Navish Kumar"><meta property="og:title" content="${headline}"><meta property="og:description" content="${description}"><meta property="og:url" content="https://kumarnavish.github.io/"><meta property="profile:first_name" content="Navish"><meta property="profile:last_name" content="Kumar"><meta name="twitter:card" content="summary">
 <script type="application/ld+json">${JSON.stringify(person)}</script>
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">${font('Fraunces_400Regular')}${font('DMSans_400Regular')}
 <link rel="stylesheet" href="./site.css?v=22">${wait}</head>
-<body data-view="home"><a class="skip-link" href="#main">Skip to content</a><main id="main">${home()}</main>${texts()}${contact()}<script type="module" src="./modules/app.mjs?v=22"></script></body></html>
+<body data-view="home"${played.length?` data-games="${played.join(' ')}"`:''}><a class="skip-link" href="#main">Skip to content</a><main id="main">${home()}</main>${texts()}${contact()}<script type="module" src="./modules/app.mjs?v=22"></script></body></html>
 `;
 if(import.meta.url===`file://${process.argv[1]}`){
  await writeFile(new URL('../index.html',import.meta.url),html());

@@ -42,6 +42,10 @@ test('the opening: his name, who he is and one aim beside the opening film, whos
  // White paper until the film runs, for a reader at the top of home who wants motion.
  assert.match(html,/<script>if\([^<]+prefers-reduced-motion[^<]+waiting[^<]+2500\)}<\/script><\/head>/);
 });
+test('the page names the works that have a game, and only then',()=>{
+ assert.ok(write([]).includes('<body data-view="home">'));assert.ok(write(['majority','silent-memory']).includes('<body data-view="home" data-games="majority silent-memory">'));
+ for(const [,list] of html.matchAll(/data-games="([^"]+)"/g))for(const id of list.split(' '))assert.ok(films[id],id+' has a film to fall back on');
+});
 test('Applied: two systems in words; Background: two places, then the research stays',()=>{
  const b=systems(),j=origins();
  assert.deepEqual(applied.map(w=>w.title),['SafePin','CL-PLO']);assert.ok(!b.includes('<img')&&!b.includes('data-work'));
