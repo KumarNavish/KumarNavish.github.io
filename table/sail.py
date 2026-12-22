@@ -127,8 +127,10 @@ class BoatSet:
                 if ob.name.startswith("Stock") and not ob.visible_camera:
                     ob.hide_render = True
             world = B.context.scene.world.node_tree.nodes.get("Background")
-            world.inputs[0].default_value = (0.88, 0.97, 1, 1)
-            world.inputs[1].default_value = 0.80
+            world.inputs[0].default_value = (0.83, 0.99, 1, 1)
+            world.inputs[1].default_value = 0.96
+            # Cool skylight on the paper keeps the transmitted shadow light.
+            B.data.lights["Day"].color = (0.95, 0.99, 1.0)
             # The paper has to read through both the water and the thick base.
             from studio import rgb
 
@@ -148,13 +150,25 @@ class BoatSet:
             # A broad low-intensity window falls across the shallow water.
             from studio import aim
 
+            # The thicker rolled lip scatters light. Allow the internally
+            # reflected paths to reach the sky even at a grazing angle.
+            cycles.max_bounces = 24
+            cycles.transmission_bounces = 22
+            cycles.glossy_bounces = 16
+            rim = glass.children[0].active_material.node_tree.nodes["Principled BSDF"]
+            rim.inputs["Base Color"].default_value = rgb("e5fffd")
+            rim.inputs["Roughness"].default_value = 0.068
+            rim.inputs["Transmission Weight"].default_value = 0.957
+            rim.inputs["IOR"].default_value = 1.46
             high = B.data.objects["Window.002"]
             high.location = (-1.83, 9.1, 6.6)
             high.data.energy = 340
             high.data.size = 4.55
             high.data.size_y = 3.45
             aim(high, (0, 0, 0))
-        water = material("Water", "fdffff", 0.050, trans=0.999, ior=1.333, through=0.999)
+        water = material(
+            "Water", "f5ffff" if morning else "fdffff", 0.050, trans=0.999, ior=1.333, through=0.999
+        )
 
         # Make the meniscus and the free surface part of one closed volume.
         # The field inside the rim is evaluated afresh at each absolute time.
