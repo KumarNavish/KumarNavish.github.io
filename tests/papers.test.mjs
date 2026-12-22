@@ -3,9 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {four} from '../modules/four-works.mjs';
-import {works,byId,papers,built,relations,me} from '../modules/content.mjs';
+import {works,byId,papers,applied,me} from '../modules/content.mjs';
 import {page,publications,cv,reference} from '../modules/render.mjs';
-import {masthead,contact,statement,path} from '../modules/fieldnotes.mjs';
+import {masthead,contact,statement,background,stays} from '../modules/fieldnotes.mjs';
 import {bibtex} from '../modules/cite.mjs';
 import {eigenvaluesSymmetric} from '../modules/mechanisms.mjs';
 import {rng} from './reference/random.mjs';
@@ -92,16 +92,18 @@ test('the CV, Related and the masthead’s current section',()=>{
  for(const w of papers)assert.ok(c.includes(reference(w)),w.id);
  for(const e of four)assert.ok(c.includes(e.title)&&c.includes(e.sentence),e.slug);
  assert.ok(c.includes(statement));
- for(const p of path)assert.ok(c.includes(p.place)&&c.includes(p.line)&&c.includes(p.years),p.id);
- for(const w of built)assert.ok(c.includes(w.title)&&c.includes(w.subtitle),w.id);
+ for(const p of background)assert.ok(c.includes(p.place)&&c.includes(p.line)&&c.includes(p.years),p.id);
+ for(const [years,place] of stays)assert.ok(c.includes(`<span class="meta">${years}</span><div><p>${place}</p>`),place);
+ assert.deepEqual([...c.matchAll(/<h2[^>]*>([^<]+)</g)].map(m=>m[1]),['Research','Education','Current research','Publications','Applied','Research stays','Contact']);
+ for(const w of applied)assert.ok(c.includes(w.title)&&c.includes(w.subtitle),w.id);
  const study=c.split('>Education</h2>')[1].split('</section>')[0];
  assert.ok(study.includes('University of Basel')&&study.includes('IIT Kharagpur'));assert.equal(count(study,'<li>'),2);
  // No citation counts, phone, birth or citizenship.
  assert.doesNotMatch(c,/[Cc]ited by|h-index|[Cc]itizen|[Nn]ationality|[Pp]hone|\btel:|\+\d{2}|[Bb]orn/);
  assert.ok(contact().includes('<a href="#cv">CV</a>'));
  assert.ok(masthead('papers').includes('href="#papers" aria-current="true"'));assert.equal(count(masthead('research'),'aria-current'),1);assert.equal(count(masthead(),'aria-current'),0);
- // A work's page ends with its way back; the companion's page still names it.
- for(const [a,b] of relations.map(r=>byId[r[0]].work?[r[1],r[0]]:r)){assert.ok(page(byId[a]).includes(`<a href="#${byId[b].routes[0]}" data-work="${b}">`));if(!byId[b].work)assert.ok(page(byId[b]).includes(`<a href="#${byId[a].routes[0]}" data-work="${a}">`));}
- assert.equal(count(page(byId['majority']),'class="related"'),0);
+ // The two papers on gain Laplacians name each other, and only they.
+ assert.deepEqual(works.filter(w=>w.related).map(w=>[w.id,w.related]),[['gain-graphs','spectral-bounds'],['spectral-bounds','gain-graphs']]);
+ for(const w of works)assert.equal(count(page(w),'class="related"'),w.related?1:0,w.id);
  assert.ok(me==='Navish Kumar');
 });

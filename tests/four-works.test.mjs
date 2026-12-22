@@ -6,7 +6,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {four,status} from '../modules/four-works.mjs';
 import {byId} from '../modules/content.mjs';
-import {home,page,index,cv} from '../modules/render.mjs';
+import {home,page,cv} from '../modules/render.mjs';
 import * as M from './reference/silent-memory.mjs';
 import * as D from './reference/signed-drift.mjs';
 import * as S from './reference/sparse-cache.mjs';
@@ -20,13 +20,14 @@ const says=(slug,s)=>assert.ok(text(page(byId[slug])).includes(s),`${slug}: “$
 const formula=(slug,i,s)=>assert.equal(text(page(byId[slug]).split('<div class="formula">')[i+1].split('</div>')[0]).replace(/\s/g,''),s,slug);
 
 test('each work: its film’s stage, then short labelled blocks, where the proof stops, the way back and the next',()=>{
- assert.deepEqual(four.map(f=>f.slug),['silent-memory','signed-drift','sparse-cache','majority']);
- assert.equal(status,'Under review, 2026');
+ assert.deepEqual(four.map(f=>f.slug),['majority','sparse-cache','silent-memory','signed-drift']);
+ assert.deepEqual(four.map(f=>f.field),['Language models','Language models','Continual learning','Continual learning']);
+ assert.equal(status,'Under review, 2026. The main theorems are machine-checked in Lean\u00a04.');
  for(const [i,f] of four.entries()){
   const body=page(byId[f.slug]),next=four[(i+1)%4];
   assert.ok(body.startsWith(`<section class="night-sky" data-film="${f.slug}"`),f.slug);
   assert.ok(body.includes('<div class="ns-stage')&&body.includes('<div class="ns-plate"')&&body.includes('<a href="#top" data-name>Navish Kumar</a>')&&body.includes('<a href="#research" aria-current="true">Research</a>'));
-  assert.equal(count(body,'<h1'),1);assert.ok(body.includes(`tabindex="-1">${f.title}</h1>`));
+  assert.equal(count(body,'<h1'),1);assert.ok(body.includes(`tabindex="-1"><span class="field">${f.field}</span> ${f.title}</h1>`));
   assert.ok(f.blocks.length>=3&&f.blocks.length<=4,f.slug);
   assert.deepEqual([...body.matchAll(/<h2 id="[^"]+" class="label">([^<]+)<\/h2>/g)].map(m=>m[1]),[...f.blocks.map(b=>b.label),'Proved, and where it stops']);
   for(const b of f.blocks)assert.ok(b.body.filter(x=>x.math).length<=1,b.label);
@@ -36,8 +37,8 @@ test('each work: its film’s stage, then short labelled blocks, where the proof
   assert.doesNotMatch(body,/<figure|<svg|data-figure|undefined|null|NaN|\[object/);assert.equal(count(body,'<img'),2);
  }
 });
-test('the titles and sentences are the same on home, in the index and in the CV',()=>{
- for(const f of four)for(const [name,s] of [['home',home()],['index',index()],['cv',cv()]])assert.ok(s.includes(f.title)&&s.includes(f.sentence),f.slug+' '+name);
+test('the titles and sentences are the same on home and in the CV',()=>{
+ for(const f of four)for(const [name,s] of [['home',home()],['cv',cv()]])assert.ok(s.includes(f.title)&&s.includes(f.sentence),f.slug+' '+name);
 });
 test('formulas are MathML and well formed; no symbol is left as plain underscore or caret text',()=>{
  for(const f of four){
@@ -95,7 +96,7 @@ test('cached distribution: the two ends of the one-number interval meet at a = 1
 });
 test('majority: three voters each right six times in ten give a majority right between 0.4 and 0.9, exactly',()=>{
  says('majority','Three voters, each right with probability 0.6. Nothing about any one of them fixes the vote: it is right anywhere from 40% to 90% of the time.');
- assert.ok(text(home()).includes('Each is right six times in ten. The vote is right nine times, or four,'));
+ assert.ok(text(home()).includes('Each is right six times in ten. Together they are right nine times, or four,'));
  // One variable per pattern of right and wrong; each voter's marginal is 0.6.
  const patterns=Array.from({length:8},(_,k)=>[0,1,2].map(j=>k>>j&1)),wins=patterns.map(p=>+(p[0]+p[1]+p[2]>=2));
  const rows=[{a:Array(8).fill(1),op:'=',b:1},...[0,1,2].map(j=>({a:patterns.map(p=>p[j]),op:'=',b:.6}))];
