@@ -188,18 +188,43 @@ def ice_props():
 def boat_props():
     import water
 
-    studio.setup(18.9, (0, 0, 0.85), 35)
-    tray = group()
-    water.tray(tray, small=True, empty=True)
-    hull = group()
+    s = studio.setup(18.9, (0, 0, 0.85), 39)
+    s.cycles.samples = 4 if "--quick" in sys.argv else 20
+    hull = group((0, 0, 0.15))
     water.boat(
         hull,
-        material("Stock", "ffffff"),
-        material("Cut", "faffff"),
+        material("Stock", "f8f2e8", 0.77, bump=(114, 0.002)),
+        material("Cut", "fff3df"),
         False,
         material("Lining", "fff5df"),
     )
-    pack({"tray": tray, "hull": hull}, "water.glb")
+    B.ops.object.select_all(action="DESELECT")
+    for ob in hull.children:
+        ob.select_set(True)
+    B.context.view_layer.objects.active = hull.children[0]
+    B.ops.object.convert(target="MESH")
+    B.ops.object.join()
+    paper = B.context.object
+    paper.data.uv_layers.new(name="Folds")
+    B.ops.object.mode_set(mode="EDIT")
+    B.ops.mesh.select_all(action="SELECT")
+    B.ops.uv.smart_project(angle_limit=0.9, island_margin=0.004)
+    B.ops.object.mode_set(mode="OBJECT")
+    texture = B.data.images.new("Baked daylight", 768, 768)
+    for m in paper.data.materials:
+        target = m.node_tree.nodes.new("ShaderNodeTexImage")
+        target.image = texture
+        m.node_tree.nodes.active = target
+    B.ops.object.bake(
+        type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT", "COLOR"}, margin=5
+    )
+    texture.filepath_raw = str(HERE / "fold.png")
+    texture.file_format = "PNG"
+    texture.save()
+    with Image.open(texture.filepath_raw) as im:
+        im.save(HERE / "fold.webp", quality=94)
+    Path(texture.filepath_raw).unlink()
+    pack({"hull": hull}, "water.glb")
 
 
 def pack(roots, filename):
@@ -261,13 +286,25 @@ def pack(roots, filename):
             if name == "marble" and ob.active_material.name.startswith("Seed"):
                 continue
             if name == "hull":
-                # The shader takes the colour of the paper from the game.
-                # White inside, ink on the outer folds.
-                colour = (
-                    [1, 1, 1]
-                    if ob.active_material.name.startswith("Lining")
-                    else [0, 0, 0]
-                )
+                # Preserve seams and the cut paper edge. The vertex colour
+                # distinguishes the dyed outside from the unprinted inside.
+                uvs = []
+                uv = mesh.uv_layers.active.data
+                for tri in mesh.loop_triangles:
+                    white = not mesh.materials[tri.material_index].name.startswith(
+                        "Stock"
+                    )
+                    for j in tri.loops:
+                        v = mesh.vertices[mesh.loops[j].vertex_index]
+                        x, y, z = v.co
+                        points.append((x, z, -y))
+                        x, y, z = tri.normal
+                        normals.append((x, z, -y))
+                        colours.append([int(white)] * 3)
+                        uvs.append(tuple(uv[j].uv))
+                        indices.append(len(indices))
+                obj.to_mesh_clear()
+                continue
             for v in mesh.vertices:
                 x, y, z = v.co
                 points.append((x, z, -y))
@@ -289,6 +326,8 @@ def pack(roots, filename):
             },
             "indices": attr(indices, "SCALAR", 5123),
         }
+        if name == "hull":
+            prim["attributes"]["TEXCOORD_0"] = attr(uvs, "VEC2", 5126)
         doc["scenes"][0]["nodes"].append(len(doc["nodes"]))
         doc["nodes"].append({"name": name, "mesh": len(doc["meshes"])})
         doc["meshes"].append({"primitives": [prim]})

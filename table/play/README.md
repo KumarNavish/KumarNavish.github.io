@@ -37,18 +37,32 @@ Render the fixed stand and warm pool of light with
 For the games without a film the fallback player steps through stills.
 Each picture occupies three seconds.
 
-Lift the red boat with the loop. When the other boats stop, drag it from
-the foreground, or tap its new position. The ring marks the guess. The
-red thread leads to the real landing and the white boat marks the estimate.
-Use `python -B table/play/bake.py --boats` to export `water.glb`.
+One red boat leaves the tray before the wind blows. Drag it back from
+the sheet or tap its predicted landing. With a keyboard, pick it up,
+move it with arrows and drop it. The title names the closest of four
+guesses using Euclidean distance from the release point. The boat then
+moves to the true position. Only the last round shows a white estimate.
 
-The wind draws independent Gaussian pairs for each colour and each
-individual gust, with standard deviations 0.51 and 0.51 times the square
-root of two. The first two rounds select whole examples for the indicated
-neighbour and witness stories. Layout also rejects collisions and escapes.
-The white boat always uses the sum of the observed red displacements
-divided by their count plus two. Its average advantage is a property of
-the unconditioned distribution. It need not win a particular tray.
+Each colour shares a Gaussian drift with standard deviation 1.22 in
+each axis. Independent gusts have variance `q` times the shared variance.
+The three rounds use `q = 0.08, 0.6, 1`. The estimate is the sum of
+the other red displacements divided by the witness count plus `q`.
+The generator selects complete draws for each story and rejects
+obstructions. The mean squared error comparison in the tests uses
+unselected draws. A particular landing can always favour another guess.
+
+Bake the boat texture and glass plate with the following commands.
+The same camera, water height and tray geometry must be used for both
+the full bake and the proof. Add `--quick` to either command for proofs.
+
+```sh
+python -B table/play/bake.py --boats
+python -B table/play/plates.py --water
+```
+
+The scripts write `water.glb`, `fold.webp` and `morning.webp`.
+The moving surface samples the plate through a changing normal field.
+A separate small reflection texture keeps the hull reflections soft.
 
 Tab focuses objects. Space or Enter picks up and drops. Arrows move a
 pin or select the pan. Space also flicks the cloth in the last round.
@@ -64,8 +78,7 @@ Each source module exports `play(stage,host)`. Both return
 [0,1), and optional `sound` with `on` and `onchange`. See
 `modules/game.mjs` for the film fallback and the stage dimensions.
 
-The public files are the bundle, `table/portrait.gray`, and
-`objects.glb`, `window.webp` and `paper.webp` under `table/play/`.
+The public files are the bundle, `table/portrait.gray`, and the WebP and GLB files under `table/play/`.
 Keep these relative paths. Only an opened game requests its artwork.
 The included glTF reader is specific to the packed, unskinned assets
 from `bake.py`. The drawing uses the phone square of the shifted film

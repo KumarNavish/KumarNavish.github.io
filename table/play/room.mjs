@@ -30,6 +30,7 @@ function unpack(buffer) {
         color: 'COLOR_0',
       }))
         g.setAttribute(key, attribute(p.attributes[kind]))
+      if (p.attributes.TEXCOORD_0 !== undefined) g.setAttribute('uv', attribute(p.attributes.TEXCOORD_0))
       g.setIndex(attribute(p.indices))
       return [name, g]
     }),
@@ -146,7 +147,7 @@ function audioFocus(stage) {
 export function room(
   stage,
   host,
-  { width, angle, center = 0, spacing, face = false, props, images = [] },
+  { width, angle, center = 0, spacing, face = false, props, images = [], yaw = 0 },
   build,
 ) {
   const off = new AbortController(),
@@ -438,7 +439,11 @@ export function room(
       const z = face ? 0 : 10 * (1 - t)
       const dist = T.MathUtils.lerp(face ? 5 : (15.38 * 0.99 * 70) / 36, d, t)
       const a = T.MathUtils.lerp(face ? tilt : Math.PI / 6, tilt, t)
-      camera.position.set(0, target + dist * Math.sin(a), z + dist * Math.cos(a))
+      camera.position.set(
+        Math.sin(yaw) * dist * Math.cos(a),
+        target + dist * Math.sin(a),
+        z + Math.cos(yaw) * dist * Math.cos(a),
+      )
       camera.lookAt(0, target, z)
       camera.updateMatrixWorld()
       if (stands) {

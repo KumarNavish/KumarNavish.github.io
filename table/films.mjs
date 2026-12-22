@@ -10,9 +10,9 @@ export const films = {
   'signed-drift': {
     ...files('signed-drift'),
     steps: [
-      {until: 2, title: 'Remember the red boat.', line: 'Watch where the other red boats start.'},
-      {until: 5, title: 'The breeze moves the boats.', line: 'Each colour shares a drift. Each boat also catches its own gust.'},
-      {until: 8, title: 'Where would it be now?', line: 'The white boat shows the estimate from the other reds. The thread leads to the true position.'}
+      {until: 2, title: 'One boat sits out the wind.', line: 'Each coloured pin marks a starting place.'},
+      {until: 5, title: 'Where would it be now?', line: 'Follow the red threads from their pins.'},
+      {until: 8, title: 'The red boat returns.', line: 'Its own kind shares the wind. Each boat also catches its own gust.'}
     ]
   },
   // Three stills held for the player’s step controls.

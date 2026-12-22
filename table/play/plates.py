@@ -45,7 +45,18 @@ def water():
     from sail import BoatSet
 
     s = setup(11.55, 0.53, 39)
+    from mathutils import Matrix
+
+    s.camera.location = Matrix.Rotation(0.155, 3, "Z") @ s.camera.location
+    studio.aim(s.camera, (0, 0, 0.53))
     BoatSet(True)
+    if quick:
+        s.cycles.samples = 3
+    # More separation between the inside and outside of the rolled lip.
+    rim = next(ob for ob in s.objects if ob.name.startswith("Glass"))
+    bsdf = rim.active_material.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = studio.rgb("d9f5f7")
+    bsdf.inputs["Roughness"].default_value = 0.055
     for ob in s.objects:
         if ob.type in {"MESH", "CURVE"} and not ob.name.startswith(
             ("Glass", "Surface", "Page")

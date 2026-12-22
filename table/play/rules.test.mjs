@@ -57,16 +57,20 @@ test('two equal totals at the stored temperature can separate', () => {
 test('shrinkage beats the plain mean across independently drawn gusts', () => {
   const rng = seed(77),
     normal = () => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng())
-  for (const n of [1, 2]) {
+  for (const [n, q] of [
+    [1, 1],
+    [2, 0.6],
+    [2, 0.08],
+  ]) {
     let raw = 0,
       adjusted = 0
     for (let j = 0; j < 30000; j++) {
       const x = normal(),
-        boat = () => x + Math.SQRT2 * normal(),
+        boat = () => x + Math.sqrt(q) * normal(),
         truth = boat()
       const samples = Array.from({ length: n }, boat)
       raw += (samples.reduce((a, b) => a + b) / n - truth) ** 2
-      adjusted += (drift(samples) - truth) ** 2
+      adjusted += (drift(samples, q) - truth) ** 2
     }
     assert.ok(adjusted < raw)
   }
@@ -151,11 +155,19 @@ test('the mixed heap starts lighter, crosses in the specified interval and lasts
   assert.equal(kinds.size, 4)
   assert.equal(patterns.size, 5)
 })
-import { boatRound, estimate, wind } from './rules.mjs'
+import { boatRound, estimate, wind, gust, hullLength, readMove } from './rules.mjs'
 test('each fleet stays afloat and the white boat uses only the other reds', () => {
   const random = seed(7)
   for (let i = 0; i < 120; i++) {
-    const { boats, white } = boatRound(i % 3, random)
+    const tray = boatRound(i % 3, random)
+    const { boats, white, guide } = tray
+    assert.equal(readMove(tray, [0, 0]), 'You left it where it was.')
+    assert.equal(readMove(tray, boats[1].d), 'You asked its neighbour.')
+    assert.equal(readMove(tray, boats[2].d), 'You trusted one friend.')
+    assert.equal(readMove(tray, guide), 'You asked its own kind.')
+    if (i % 3 === 0)
+      for (const { d } of boats)
+        assert.ok(Math.hypot(...d) / hullLength >= 1.2 && Math.hypot(...d) / hullLength <= 2.4)
     const witnesses = boats.slice(1).filter((b) => b.c === 0)
     assert.equal(witnesses.length, i % 3 === 2 ? 1 : 2)
     assert.equal(boats.length, 9)
@@ -169,27 +181,29 @@ test('each fleet stays afloat and the white boat uses only the other reds', () =
     assert.deepEqual(
       white,
       boats[0].start.map(
-        (v, k) => v + witnesses.reduce((x, b) => x + b.d[k], 0) / (witnesses.length + 2),
+        (v, k) => v + witnesses.reduce((x, b) => x + b.d[k], 0) / (witnesses.length + gust[i % 3]),
       ),
     )
     assert.notDeepEqual(boats, boatRound(i % 3, random).boats)
   }
-  assert.deepEqual(estimate([[3, -6]]), [1, -2])
+  assert.deepEqual(estimate([[3, -6]], 1), [1.5, -3])
 })
 test('unselected winds have the stated shared and independent variances', () => {
   const random = seed(421)
-  let same = 0,
-    all = 0,
-    other = 0
-  for (let i = 0; i < 10000; i++) {
-    const [a, b, c] = wind(random, 0, 1).map((v) => v.d[0])
-    same += a * c
-    other += a * b
-    all += a * a
+  for (let j = 0; j < 3; j++) {
+    let same = 0,
+      all = 0,
+      other = 0
+    for (let i = 0; i < 10000; i++) {
+      const [a, b, c] = wind(random, j, 1).map((v) => v.d[0])
+      same += a * c
+      other += a * b
+      all += a * a
+    }
+    assert.ok(
+      Math.abs(same / 10000 - 1) < 0.12 &&
+        Math.abs(other / 10000) < 0.12 &&
+        Math.abs(all / 10000 - 1 - gust[j]) < 0.16,
+    )
   }
-  assert.ok(
-    Math.abs(same / 10000 - 1) < 0.12 &&
-      Math.abs(other / 10000) < 0.12 &&
-      Math.abs(all / 10000 - 3) < 0.16,
-  )
 })
