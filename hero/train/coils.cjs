@@ -18,7 +18,7 @@ const {chromium}=require('playwright'),sharp=require('sharp'),fs=require('node:f
    }
    return sequence
  })
- for(const id of ids)for(const day of [true,false]){
+ for(const id of process.argv.length>2?process.argv.slice(2):ids)for(const day of [true,false]){
    const data=await page.evaluate(([id,day])=>impression(id,day,day?238:224),[id,day])
    const pixels=await sharp(Buffer.from(data,'base64')).ensureAlpha().raw().toBuffer()
    for(let i=0;i<pixels.length;i+=4){

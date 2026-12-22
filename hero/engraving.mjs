@@ -1,5 +1,5 @@
 import {burin,plate,sequence} from './burin.mjs'
-import {cubic,layout} from './line-layout.mjs'
+import {cubic,duration} from './line-layout.mjs'
 import {clamp,span} from './recollection.mjs'
 
 function thread(gl){
@@ -31,11 +31,11 @@ function thread(gl){
     paths.forEach((curve,i)=>{
       const n=clamp(time-2*i)
       if(!n)return
-      const shade=t=>i<5?0:i>5?1:phone?span(n*t,.52,.66):span(n*t,.6,.85)
+      const shade=t=>i<5?0:i>5?1:phone?span(n*t,.42,.59):span(n*t,.18,.52)
       strip(80,t=>cubic(curve,t*n),phone?.68:.8,shade)
     })
     knots.forEach(({x,y,i,t},j)=>{
-      if(time<2*i+t||j===7)return
+      if(time<2*i+t)return
       strip(32,s=>[x+3.3*Math.cos(s*2*Math.PI),y+3.3*Math.sin(s*2*Math.PI)],1.45,()=>i<5?0:i===5?span(t,.6,.85):1)
     })
     gl.useProgram(p);gl.uniform1f(fade,quiet)
@@ -52,7 +52,7 @@ export async function engrave(canvas){
   const link=thread(tool.gl)
   const states=art.map(fn=>({data:fn(0),t:0}))
   return {
-    draw(page,time=27,levels=[],dim=0){
+    draw(page,time=duration,levels=[],dim=0){
       const {W,H,coils}=page
       tool.begin(W,H)
       link(page,time,1-.5*dim)

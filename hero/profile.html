@@ -6,38 +6,30 @@
 <section id="top" class="ln" data-line aria-labelledby="who">
 <div class="ln-plate" aria-hidden="true"><picture><source media="(max-width:1000px)" srcset="./line-phone.webp"><source media="(min-aspect-ratio:5/3)" srcset="./line-wide.webp"><img alt="" src="./line-desk.webp"></picture></div>
 <header><a href="#top">Navish Kumar</a><nav aria-label="Primary"><a href="../index.html#timeline">Work</a><a href="../index.html#papers">Papers</a><a href="../index.html#cv">CV</a><a href="../index.html#about">About</a></nav></header>
-<div class="ln-words"><p>PhD researcher in machine learning<br>University of Basel</p>
+<div class="ln-words"><p>PhD researcher in machine learning,<br>University of Basel</p>
 <h1 id="who">I study how machines learn something new without losing what they already know.</h1>
-<p>I started at <a href="../index.html#cv" data-light="kharagpur">IIT Kharagpur</a>. My work has taken me from <a href="../index.html#work/spectral-bounds" data-light="spectral-bounds gain-graphs">graph theory</a> and <a href="../index.html#work/urban-microregions" data-light="urban-microregions">cargo bikes</a> to continual learning in Basel, where I work with Aurelien Lucchi.</p></div>
+<p>I work with Aurelien Lucchi on language models, continual learning and optimization. Before Basel I studied economics at <a href="../index.html#cv" data-light="kharagpur">IIT Kharagpur</a>, and worked on <a href="../index.html#work/spectral-bounds" data-light="spectral-bounds gain-graphs">graphs</a>, <a href="../index.html#work/interaction-dynamics" data-light="interaction-dynamics">online conversations</a> and <a href="../index.html#work/urban-microregions" data-light="urban-microregions">cargo bikes</a>.</p></div>
 <ol class="ln-works">
 <li><a href="../index.html#work/interaction-dynamics" data-work="interaction-dynamics"><b>Calls and replies</b><small>2020</small></a></li>
 <li><a href="../index.html#work/spectral-bounds" data-work="spectral-bounds"><b>Frustrated networks</b><small>2021</small></a></li>
 <li><a href="../index.html#work/gain-graphs" data-work="gain-graphs"><b>Loops of gain</b><small>2022</small></a></li>
 <li><a href="../index.html#work/urban-microregions" data-work="urban-microregions"><b>The last metres</b><small>2022–23</small></a></li>
 <li><a href="../index.html#work/natural-gradient" data-work="natural-gradient"><b>Valley descent</b><small>2025</small></a></li>
-<li><a href="../index.html#work/silent-memory" data-work="silent-memory"><b>Silent memory</b><small>2026</small></a></li>
-<li><a href="../index.html#work/signed-drift" data-work="signed-drift"><b>Signed drift</b><small>2026</small></a></li>
-<li><a href="../index.html#work/sparse-cache" data-work="sparse-cache"><b>Stored light</b><small>2026</small></a></li>
-<li><a href="../index.html#work/majority" data-work="majority"><b>Majority vote</b><small>2026</small></a></li>
 <li><a href="#safepin" data-work="safepin"><b>SafePin</b><small></small></a></li>
-<li><a href="../index.html#work/casepath" data-work="casepath"><b>CasePath</b><small></small></a></li>
-<li><a href="../index.html#project/sciescape" data-work="sciescape"><b>Sciescape</b><small></small></a></li>
-<li><a href="../index.html#project/einstein" data-work="einstein"><b>Einstein Lab</b><small></small></a></li>
+<li><a href="#cl-plo" data-work="cl-plo"><b>CL-PLO</b><small></small></a></li>
+<li><a href="../index.html#work/silent-memory" data-work="silent-memory"><b>Replay</b><small>Continual learning</small></a></li>
+<li><a href="../index.html#work/signed-drift" data-work="signed-drift"><b>Drift</b><small>Continual learning</small></a></li>
+<li><a href="../index.html#work/sparse-cache" data-work="sparse-cache"><b>Distillation</b><small>Language models</small></a></li>
+<li><a href="../index.html#work/majority" data-work="majority"><b>Majority vote</b><small>Language models</small></a></li>
 </ol>
 <ol class="ln-places">
-<li data-place="kharagpur"><b>Kharagpur</b><small>2017</small></li>
-<li data-place="chennai"><b>Chennai</b></li>
-<li data-place="bergen"><b>Bergen</b></li>
-<li data-place="fukuoka"><b>Fukuoka</b></li>
-<li data-place="zurich"><b>Zürich</b></li>
-<li data-place="espoo"><b>Espoo</b></li>
-<li data-place="copenhagen"><b>Copenhagen</b></li>
-<li data-place="basel"><b>Basel</b></li>
+<li data-place="kharagpur"><b>IIT Kharagpur</b><small>2017</small></li>
+<li data-place="basel"><b>Basel</b><small>since 2022</small></li>
 </ol>
 </section>
 <dialog id="safepin"><form method="dialog"><button>Close</button></form><img src="figures/print-safepin-day.webp" alt=""><h2>SafePin</h2><p>A landslide blocks the road. Where is it still safe to stop?</p></dialog>
+<dialog id="cl-plo"><form method="dialog"><button>Close</button></form><img src="figures/print-cl-plo-day.webp" alt=""><h2>CL-PLO</h2><p>When an update makes a model worse, the system holds it back.</p></dialog>
 </main><script type="module">
-const pin=document.querySelector('#safepin')
-document.querySelector('[data-work="safepin"]').onclick=e=>{e.preventDefault();pin.showModal()}
+for(const pin of document.querySelectorAll('dialog'))document.querySelector('[data-work="'+pin.id+'"]').onclick=e=>{e.preventDefault();pin.showModal()}
 
 </script></body></html>

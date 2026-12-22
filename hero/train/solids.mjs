@@ -37,33 +37,34 @@ export function triangle(g,angle=0){
 // projection. Each unit step rises by the same amount, including the turn.
 export function stairs(g){
   g.fillStyle=grey(245);g.fillRect(0,0,700,700)
-  const flights=[[7,1,0],[7,0,1],[4,-1,0],[4,0,-1]]
-  const rise=6*26/18
-  const view=(x,y,z)=>[350+(x-y)*35,104+(x+y)*26-z]
+  // Four landings and eight treads. The 2-by-2 offset at the
+  // last landing projects to exactly the accumulated rise.
+  const flights=[[5,1,0],[5,0,1],[3,-1,0],[3,0,-1]]
+  const rise=4*39/12,view=(x,y,h)=>[350+(x-y)*46,159+(x+y)*39-h]
   const steps=[]
   let x=0,y=0,h=0
   for(const [n,u,v] of flights){
     for(let i=0;i<n-1;i++){
-      const a=i?x+(i+.5)*u:x,b=i?y+(i+.5)*v:y
-      const w=i&&u?.5:1,d=i&&v?.5:1
+      const run=i+.5+(n===3?0:i===1?-.1:i===n-2?.1:0)
+      const a=i?x+run*u:x,b=i?y+run*v:y
+      const extent=n===3?.7:i===1||i===n-2?.6:.5
+      const w=i&&u?extent:.80,d=i&&v?extent:.80
       steps.push([[a-w,b-d],[a+w,b-d],[a+w,b+d],[a-w,b+d]].map(([x,y])=>view(x,y,h)))
       h+=rise
     }
-    x+=n*u;y+=n*v;
+    x+=n*u;y+=n*v
+  }
+  // A narrow fascia leaves the air underneath the stairs visible.
+  for(const [p,q,r,s] of steps){
+    const lower=k=>[k[0],k[1]+46]
+    polygon(g,[q,r,lower(r),lower(q)],23)
+    polygon(g,[r,s,lower(s),lower(r)],54)
   }
   for(const [p,q,r,s] of steps){
-    const bottom=k=>[k[0],630-Math.abs(k[0]-350)*.66]
-    polygon(g,[q,r,bottom(r),bottom(q)],18)
-    polygon(g,[r,s,bottom(s),bottom(r)],97)
-  }
-  for(const [p,q,r,s] of steps){
-    if(p===steps[0][0]){
-      polygon(g,[steps[12][2],steps[15][3],[140,491],[350,630]],88)
-      polygon(g,[steps[6][1],steps[12][2],[350,630],[665,422]],16)
-    }
-    const down=k=>[k[0],k[1]+rise]
-    polygon(g,[q,r,down(r),down(q)],12)
-    polygon(g,[r,s,down(s),down(r)],50)
-    polygon(g,[p,q,r,s],200,true)
+    const down=k=>[k[0],k[1]+rise+4]
+    polygon(g,[q,r,down(r),down(q)],6)
+    polygon(g,[r,s,down(s),down(r)],6)
+    polygon(g,[p,q,r,s],218)
+    g.strokeStyle=grey(12);g.lineWidth=6;g.stroke()
   }
 }
