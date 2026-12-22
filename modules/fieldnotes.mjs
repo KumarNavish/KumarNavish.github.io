@@ -1,28 +1,25 @@
 // Who he is, the opening, his background, and the parts every route shares: the masthead and Contact.
 export const email='navish.kumar@unibas.ch';
 export const role='PhD researcher in machine learning, University of Basel';
-export const question='When is a little enough?';
-export const headline=`Navish Kumar · ${question}`;
+export const headline='Navish Kumar · PhD researcher in machine learning';
+export const aim='I want to understand when a model can be trusted to remember, to copy and to agree.';
 export const profiles=[['Google Scholar','https://scholar.google.com/citations?user=BFCHfngAAAAJ'],['GitHub','https://github.com/KumarNavish'],['University profile','https://dmi.unibas.ch/de/personen/navish-kumar/']];
 export const interests=['Language models','Continual learning','Optimization','Spectral graph theory'];
 const nav=['Research','Papers','Applied','Background','Contact'].map(x=>`<a href="#${x.toLowerCase()}">${x}</a>`).join('');
+const primary=(section='')=>`<nav aria-label="Primary">${nav.replace(`href="#${section}">`,`href="#${section}" aria-current="true">`)}</nav>`;
 // section: the one a page belongs to, marked in the navigation.
-export function masthead(section=''){
- return `<header class="masthead"><a href="#top" class="identity">Navish Kumar</a>
- <nav aria-label="Primary">${nav.replace(`href="#${section}">`,`href="#${section}" aria-current="true">`)}</nav></header>`;
-}
+export const masthead=section=>`<header class="masthead"><a href="#top" class="identity">Navish Kumar</a>
+ ${primary(section)}</header>`;
 // The CV's own sentence.
 export const statement='I study how machines learn something new without losing what they already know.';
-// The things a model lives on, each the story of one work.
-export const little=[['a few examples','silent-memory'],['a few landmarks','signed-drift'],['a few numbers','sparse-cache'],['a few votes','majority']];
-// canvas/opening.mjs draws in the free half; the words stand without it.
-export function first(){
- return `<section id="top" data-opening aria-labelledby="who">
- ${masthead()}
- <h1 id="who">${question}</h1>
- <p data-count>Thirteen dots, and you see someone walking.</p>
- <p>Models live on little too: ${little.map(([words,slug])=>`<a href="#read/${slug}" data-work="${slug}">${words}</a>`).join(', ')}. I study when that is enough.</p>
- <p class="who">I’m Navish Kumar, a PhD researcher in machine learning at the University of Basel, working with Aurelien Lucchi.</p>
+// The first screen: his name, large, beside the opening film, which plays once.
+export function first(poster){
+ return `<section id="top" class="scene${poster?'':' bare'}" aria-labelledby="who">
+ ${poster&&`<div class="film">${poster}</div>`}
+ <header class="masthead">${primary()}</header>
+ <div class="words"><h1 id="who">Navish <span>Kumar</span></h1>
+ <p class="role">${role}</p>
+ <p class="sentence">${aim} These are the four experiments on my table.</p></div>
  </section>`;
 }
 

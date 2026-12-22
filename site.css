@@ -1,26 +1,25 @@
-/* White canvas, dots 24 px apart (canvas/canvas.css), ink, and one red. Text blocks, sketches and gaps stand on the
-   dots' grid: widths and heights are whole cells, and app.mjs rounds up the words that outgrow their sketch. */
+/* White paper with a dot every 24 px, ink, and one red. Between the scenes the page has its own dots; a scene brings
+   its paper with it, and the page's dots fade before it. */
 @font-face{font-family:Fraunces;src:url(./assets/Fraunces_400Regular.woff) format('woff');font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:Fraunces;src:url(./assets/Fraunces_400Regular_Italic.woff) format('woff');font-weight:400;font-style:italic;font-display:swap}
 @font-face{font-family:'DM Sans';src:url(./assets/DMSans_400Regular.woff) format('woff');font-weight:400;font-style:normal;font-display:swap}
 :root{
  --paper:#ffffff;--ink:#14182b;--ink-2:color-mix(in srgb,var(--blue) 40%,var(--ink));--rule:color-mix(in srgb,var(--ink) 26%,transparent);--wash:color-mix(in srgb,var(--ink) 5%,transparent);
- --pin:#e0452b;--blue:#4b64b3;
+ --pin:#e0452b;--pin-dark:#b8321b;--blue:#4b64b3;
  --display-font:Fraunces,'Iowan Old Style',Georgia,serif;--text-font:'DM Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;
  --small:15px;
- /* A sketch is 16:10, so its width is a multiple of 192 px. */
- --margin:72px;--content:1296px;--large:768px;--sketch:576px;--gap:72px;
+ --margin:72px;--content:1296px;--film:576px;--gap:72px;
  --left:max(var(--margin),round(down,(100vw - var(--content))/2,24px));
  color-scheme:light;font-synthesis:none;-webkit-text-size-adjust:100%;text-rendering:optimizeLegibility
 }
-@media(min-width:1700px){:root{--content:1536px;--large:960px;--sketch:768px;--gap:96px}}
-@media(max-width:1439px){:root{--content:round(down,100vw - 2*var(--margin),24px);--large:576px;--left:var(--margin)}}
-@media(max-width:1199px){:root{--large:384px;--sketch:384px;--margin:48px;--gap:48px}}
-@media(max-width:699px){:root{--margin:24px;--large:100%;--sketch:100%}}
+@media(min-width:1700px){:root{--content:1536px;--film:696px;--gap:96px}}
+@media(max-width:1439px){:root{--content:round(down,100vw - 2*var(--margin),24px);--film:45%;--left:var(--margin)}}
+@media(max-width:1199px){:root{--margin:48px;--gap:48px}}
+@media(max-width:699px){:root{--margin:24px;--film:100%}}
 *{box-sizing:border-box}
-html{background:var(--paper)}
-/* Behind a story the page keeps its place. */
-html.unfolding{overflow:hidden;scrollbar-gutter:stable}
+html{background:var(--paper) radial-gradient(circle,#cdd3ea 1px,transparent 1.5px) 0 0/24px 24px}
+/* Behind a film the page keeps its place. */
+html.locked{overflow:hidden}
 body{margin:0;font:400 17px/24px var(--text-font);color:var(--ink);-webkit-font-smoothing:antialiased}
 h1,h2,h3,p,ol,ul{margin:0;padding:0;font-weight:400;list-style:none}
 a{color:inherit;text-decoration:none}
@@ -45,46 +44,96 @@ svg{display:block}
 .identity{font-family:var(--display-font);font-size:22px;letter-spacing:-.01em}
 .masthead nav{display:flex;gap:24px;font-size:var(--small)}
 
-/* The opening: one screen, its words on the left; the right half, or on a narrow screen the lower part, is the
-   drawing's. */
-#top{position:relative;display:flex;flex-direction:column;min-height:max(600px,round(down,100svh,24px))}
-#top>:is(h1,p){position:relative;z-index:1;margin-left:var(--left);max-width:calc(var(--content)/2 - 24px)}
-#top h1{margin-top:auto;font:400 clamp(72px,6.67vw,120px)/1 var(--display-font);letter-spacing:-.03em}
-#top h1+p{margin-top:48px}
-#top p{font-size:21px;line-height:32px;text-wrap:pretty}
-#top p a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;text-decoration-color:color-mix(in srgb,var(--pin) 70%,transparent)}
-#top p a:hover{text-decoration-color:var(--pin);text-decoration-thickness:2px}
-#top .who{margin:auto 0 48px var(--left);font-size:17px;line-height:24px;max-width:min(var(--content),27em)}
+/* A scene: one screen, the film's paper as its ground, the object on the right and few words, large, on the left. The
+   opening, the four works at rest and the experiment on the whole screen (player.mjs) share this geometry, so a film
+   takes over where its poster lies. */
+.scene{--h:clamp(640px,100svh,1000px);position:relative;display:flex;flex-direction:column;justify-content:center;height:var(--h)}
+.scene::before{content:'';position:absolute;inset:-160px 0;z-index:-1;background:linear-gradient(transparent,var(--paper) 160px calc(100% - 160px),transparent)}
+#top{--h:max(560px,min(100svh,1200px))}
+#top::before{top:0;background:linear-gradient(var(--paper) calc(100% - 160px),transparent)}
+#top .masthead{position:absolute;inset:0 auto auto 0;z-index:1;justify-content:flex-end}
+/* 16:9, whole, in the middle; its edges melt into the page. */
+.scene>.film{--fade:5%;--w:min(100vw,var(--h)*16/9);--side:clamp(0px,(100vw - var(--w))*9,3%);position:absolute;top:50%;left:50%;width:min(100%,var(--w));aspect-ratio:16/9;translate:-50% -50%}
+.film :is(img,video){position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:100% 50%}
+.film{mask-image:linear-gradient(transparent,var(--ink) var(--fade) calc(100% - var(--fade)),transparent),linear-gradient(90deg,transparent,var(--ink) var(--side) calc(100% - var(--side)),transparent);mask-composite:intersect}
+.film video{opacity:0;transition:opacity .4s}
+.film video[data-ready]{opacity:1;transition:none}
+.scene>.words{position:relative;z-index:1;width:calc(46.5vw - var(--left));margin-left:var(--left);pointer-events:none;transition:opacity .25s}
+.scene>.words :is(a,button){pointer-events:auto}
+.leaving>.words{opacity:0}
+.huge,#top h1{font:400 min(5vw,8.6vh,90px)/1.04 var(--display-font);letter-spacing:-.03em;text-wrap:balance}
+#top h1{font-size:min(9vw,20vh,176px);line-height:.94;letter-spacing:-.04em;margin-left:-.05em}
+#top h1 span{display:block}
+.role{margin-top:36px;font-size:clamp(17px,1.4vw,22px);line-height:1.4}
+.scene .sentence{max-width:27em;margin-top:24px}
+#top .sentence{margin-top:12px}
+.scene .meta{max-width:34em;margin-top:12px}
+.scene .field{display:flex;align-items:baseline;gap:14px;margin-bottom:16px}
+.number{font:400 28px/1 var(--display-font);color:var(--pin)}
+/* Without a film: the words alone, as large, across the page. */
+.scene.bare{height:auto;padding-block:120px}
+.scene.bare>.words{width:var(--content)}
+.scene.bare .huge{max-width:16em}
+#top.bare{height:var(--h);padding-block:0}
+#top.bare h1 span{display:inline}
 
-/* Sections and their rows: the sketch left, its words right, on the middle of the sketch. */
+/* The controls: one filled, the rest quiet. */
+.watch,.more{display:inline-flex;align-items:center;min-height:48px;margin-top:24px;padding:0;border:0;background:none;font-size:17px;line-height:24px;white-space:nowrap}
+.watch{padding:0 28px;border-radius:24px;background:var(--ink);color:var(--paper);transition:background-color .2s}
+.watch:hover,.film:hover~.words .watch{background:var(--pin-dark)}
+a.watch:not([data-other])::before{content:'';width:9px;height:12px;margin-right:12px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
+.more{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px;text-decoration-color:var(--rule)}
+.more:hover{text-decoration-color:currentColor}
+
+/* The experiment on the whole screen. */
+.player{--h:100dvh;position:fixed;inset:0;width:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:var(--paper);color:inherit;overscroll-behavior:contain;touch-action:pinch-zoom;opacity:0;transition:opacity .35s,display .35s allow-discrete,overlay .35s allow-discrete}
+.player[open]{opacity:1;transition:none}
+.player:not([open]){display:none}
+.player::backdrop,.player::before{display:none}
+.player>.film{transform-origin:100% 0;cursor:pointer}
+.controls-of{position:absolute;left:var(--left);bottom:max(32px,4.5vh)}
+.where{display:flex;align-items:center;gap:20px}
+.player .number{font-size:36px}
+.number i{font:400 var(--small)/1 var(--text-font);color:var(--ink-2)}
+.ticks{display:flex;gap:6px}
+.ticks i{width:22px;height:2px;background:var(--rule)}
+.ticks .on{background:var(--pin)}
+.do{display:flex;flex-wrap:wrap;align-items:center;column-gap:28px;margin-top:20px}
+.do>*{margin-top:0}
+.do[data-at=end]>:is([data-do=next],[data-do=back]),.do:not([data-at=end])>:is([data-other],[data-do=again],[data-details]){display:none}
+.do[data-at=start]>[data-do=back]{visibility:hidden}
+.player>.close{position:absolute;top:24px;right:var(--left);margin:0}
+
+/* Sections: a paper's row has the object of its film left and its words right. */
 .part{width:var(--content);margin-left:var(--left);padding-top:168px}
-.name{font:400 28px/48px var(--display-font);letter-spacing:-.012em}
+.name{font:400 clamp(40px,4.4vw,68px)/1.1 var(--display-font);letter-spacing:-.025em}
 .rows,.pair{margin-top:48px}
-.row{display:grid;grid-template-columns:var(--sketch) minmax(0,1fr);column-gap:var(--gap);align-items:center;scroll-margin-top:48px}
+.row{display:grid;grid-template-columns:var(--film) minmax(0,1fr);column-gap:var(--gap);align-items:center;scroll-margin-top:48px}
 .row+.row{margin-top:120px}
-#research .row{grid-template-columns:var(--large) minmax(0,1fr)}
-.open{display:block}
-.sketch{position:relative;aspect-ratio:16/10}
-.sketch img{display:block;width:100%;height:100%;object-fit:contain}
+/* The right 56% of a film holds its object. */
+.row>.film,.page>.film{--fade:7%;--side:7%;position:relative;aspect-ratio:1}
+.row{position:relative}
+.row:not(.bare)::before{content:'';position:absolute;z-index:-1;inset:0 auto 0 0;width:var(--film);background:var(--paper);box-shadow:0 0 48px 48px var(--paper)}
+/* Without one: the title left, what belongs to it right. */
+.row.bare{display:block;border-top:1px solid var(--rule);padding-top:36px}
+.row.bare+.row.bare{margin-top:72px}
+.row.bare .words{display:grid;grid-template-columns:var(--film) minmax(0,1fr);column-gap:var(--gap)}
+.row.bare .words>:not(h3){grid-column:2;justify-self:start}
+.row.bare .words>h3{grid-row:1/3}
+.row h3~div>.meta:first-child{margin-top:12px}
+.row.bare h3~div>.meta:first-child{margin-top:4px}
+.row .more{margin-top:0}
 h3{font:400 30px/36px var(--display-font);letter-spacing:-.016em;text-wrap:balance}
 .rows h3{font-size:clamp(23px,1.95vw,30px);line-height:1.2}
-#research h3{font-size:clamp(27px,2.8vw,48px);line-height:1.12;letter-spacing:-.022em}
 .field{color:var(--ink-2);font-size:var(--small)}
-#research .field{margin-bottom:12px}
 .sentence{font-size:clamp(17px,1.3vw,21px);line-height:1.5;text-wrap:pretty}
-h3~.sentence{margin-top:16px}
+h3~.sentence,.meta~.sentence{margin-top:16px}
 .meta{font-size:var(--small);line-height:24px;color:var(--ink-2);text-wrap:pretty}
 h3~.meta,.sentence~.meta{margin-top:12px}
 .meta+.meta{margin-top:0}
 .me{color:var(--ink)}
-/* Small text on plain white: a dot of the canvas between two words would read as a full stop. */
-.part :is(.field,.sentence,.meta),#top p{background:var(--paper)}
-/* The one control: a red dot, as in the sketches, and what it does. */
-.watch{display:flex;align-items:center;gap:12px;width:max-content;min-height:48px;margin-top:12px;text-decoration-thickness:1px;text-underline-offset:6px}
-.watch::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--pin);transition:scale .3s}
-.watch:hover,.open:hover~.words .watch{text-decoration-line:underline}
-.watch:hover::before,.open:hover~.words .watch::before{scale:1.6}
-.links~.watch{margin-top:0}
+/* Small text on plain white: a dot of the page between two words would read as a full stop. */
+.part :is(.field,.sentence,.meta),.row h3{background:var(--paper)}
 /* Links in text: ink, a faint underline that darkens on hover. */
 .links{display:flex;flex-wrap:wrap;gap:0 24px;font-size:var(--small)}
 h3~.links{margin-top:8px}
@@ -114,12 +163,13 @@ math[display=block]{display:block math;margin:16px 0;padding:4px 0;font-size:1.1
 .formula math[display=block]{flex:0 1 auto;margin:0;font-size:1.24em}
 .formula span{margin:0 1em}
 
-/* A work's text, on plain white: the still and the record as its row on home, then blocks, each beside its label. */
+/* A work's text, on plain white: the film's object and the record as its row on home, then blocks, each beside its label. */
 [data-view=page],[data-view=cv]{min-height:100vh;background:var(--paper)}
-.page{display:grid;grid-template-columns:var(--sketch) minmax(0,1fr);column-gap:var(--gap);width:var(--content);margin-left:var(--left);padding-top:24px}
+.page{display:grid;grid-template-columns:var(--film) minmax(0,1fr);column-gap:var(--gap);width:var(--content);margin-left:var(--left);padding-top:24px}
 .page>*{grid-column:1/-1}
-.page>.sketch{grid-column:1;margin-top:12px}
+.page>.film{grid-column:1;margin-top:12px}
 .page>header{grid-column:2;align-self:center}
+.page.bare>header{grid-column:1/-1;max-width:52rem;padding-top:72px}
 .page h1{font:400 clamp(30px,2.9vw,46px)/1.12 var(--display-font);letter-spacing:-.022em;text-wrap:balance}
 .page h1~.meta{margin-top:16px}
 .page h1~.meta+.meta{margin-top:0}
@@ -132,7 +182,8 @@ math[display=block]{display:block math;margin:16px 0;padding:4px 0;font-size:1.1
 .steps{counter-reset:step}
 .steps li{position:relative;padding-left:36px;counter-increment:step}
 .steps li+li{margin-top:12px}
-.steps li::before{content:counter(step);position:absolute;left:0;color:var(--ink-2)}
+.steps b{display:block;font:400 21px/1.35 var(--display-font)}
+.steps li::before{content:counter(step);position:absolute;left:0;color:var(--pin)}
 .page>:is(.demo,.related,.pager){grid-column:2;margin-top:72px}
 .pager{display:grid;grid-template-columns:1fr 1fr;gap:24px 48px}
 .pager a{padding:10px 0;font:400 19px/1.3 var(--display-font);text-wrap:balance}
@@ -209,31 +260,55 @@ noscript .page:not(:target){display:none}
  .pair{gap:48px}
  .sentence{font-size:17px;line-height:24px}
 }
-/* Narrow: the drawing under the words. Every line here is 24 px or a multiple, so the page below keeps the grid. */
-@media(max-width:999px){
- #top{padding-bottom:432px}
- #top>:is(h1,p){max-width:min(var(--content),576px)}
- #top h1{margin-top:96px;font-size:88px;line-height:96px}
- #top p{font-size:19px;line-height:24px}
- #top h1+p{margin-top:24px}
- #top p+p{margin-top:12px}
- #top .who{margin:12px 0 0 var(--left);padding:0;font-size:17px}
+/* Upright (the media query of render.mjs): the words on top, the square film under them. */
+@media(max-aspect-ratio:1/1),(max-width:699px){
+ .scene,.scene.bare{height:auto;min-height:var(--h);padding:64px 0 0;justify-content:flex-start}
+ .scene.bare{min-height:0;padding-bottom:48px}
+ .scene>.words,.scene.bare>.words{width:var(--content);order:-1}
+ .scene>.film{--fade:4%;position:relative;top:auto;left:auto;translate:none;--w:min(100vw,max(56svh,390px));width:min(100%,var(--w));margin-inline:auto;aspect-ratio:1}
+ .huge{font-size:min(10vw,76px)}
+ .scene>.film{margin-top:max(-32px,-4vw)}
+ #top.scene{padding-top:96px}
+ #top h1{font-size:14.4vw}
+ .role{margin-top:24px}
+ .player{height:100dvh;padding:0}
+ .player>.words{position:absolute;top:max(64px,8dvh);left:0}
+ .player>.film{position:absolute;top:auto;bottom:164px;left:50%;translate:-50% 0;margin:0;--w:min(100vw,100dvh - 350px - 9vw)}
+ .player .sentence{margin-top:12px}
+ .player>.close{top:12px}
+ .controls-of{right:var(--left);bottom:max(20px,env(safe-area-inset-bottom))}
+ .do{margin-top:12px}
  .page{column-gap:24px}
  .page>section>div,.page>:is(.demo,.related,.pager){grid-column:1/-1}
  .page>section>.field{grid-column:1/-1;margin-bottom:12px}
 }
+/* A phone on its side. */
+@media(max-height:520px) and (min-aspect-ratio:1/1){
+ .huge{font-size:30px}
+ .player{justify-content:flex-start;padding-top:28px}
+ .player .sentence{margin-top:12px}
+ .controls-of{bottom:16px}
+ .do{margin-top:4px;column-gap:18px}
+ .do>.more{font-size:var(--small)}
+ .do .watch{padding:0 18px}
+ .player>.close{top:4px;right:24px}
+}
 @media(max-width:699px){
  .masthead{padding-top:12px}
  .masthead nav{flex-basis:100%;justify-content:space-between;gap:0;font-size:min(15px,4vw)}
- #top{padding-bottom:312px}
- #top h1{margin-top:48px;font-size:48px;line-height:48px}
- #top p{font-size:17px}
+ #top h1{font-size:23vw}
+ .scene{padding-top:36px}
+ #top.scene{padding-top:72px}
+ .scene .sentence{margin-top:16px}
+ .scene .watch{margin-top:16px}
+ .scene .do>*{margin-top:0}
  .part{padding-top:120px}
- .row,#research .row,.pair,.page,.pager{display:block}
+ .row,.row.bare .words,.pair,.page,.pager{display:block}
  .row+.row{margin-top:96px}
- /* A whole number of cells under a sketch whose height is not one. */
- .open{height:round(up,var(--content)*.625,24px)}
- .words{padding-top:24px}
+ .row:not(.bare)>.words,.row.bare h3~div{padding-top:24px}
+ .player .where{margin-bottom:0}
+ .do{column-gap:20px}
+ .do .watch{flex:1 0 auto;justify-content:center}
  .pair.pair>*+*{margin-top:48px}
  .page>header{margin-top:24px}
  .pager a{display:block}

@@ -1,4 +1,4 @@
-/** One record per piece of work, in the order home shows them. #work/<id> opens its story, #read/<id> its text. Every fact comes from
+/** One record per piece of work, in the order home shows them. #work/<id> plays its film, #read/<id> its text. Every fact comes from
  * the earlier records in this repository or from the paper's public record (author order from arXiv).
  * kind: current (four-works.mjs), paper (sentence: home's plain one; finding: its page's exact one), or system. */
 import {four} from './four-works.mjs';
