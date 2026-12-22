@@ -3,4 +3,5 @@
 PAPER_STEPS = (0, 48, 96, 168)
 PAPERS = {
     "natural-gradient": "honey",
+    "urban-microregions": "town",
 }

@@ -41,6 +41,14 @@ export const films = {
       {until: 7, title: 'From anywhere, it arrives.', line: 'Proved for a bowl that curves everywhere, with steps that are not too long.'}
     ]
   },
+  'urban-microregions': {
+    ...files('urban-microregions'),
+    steps: [
+      {until: 2, title: 'How long will this delivery take?', line: 'Not the ride. The minutes at the door.'},
+      {until: 4, title: 'Look around the door.', line: 'Shops, crossings, houses: the map already knows them.'},
+      {until: 7, title: 'The streets help to predict it.', line: 'Other surroundings, another service time.'}
+    ]
+  },
   'silent-memory': {
     ...files('silent-memory'),
     steps: [
