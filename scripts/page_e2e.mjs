@@ -71,7 +71,7 @@ const player=page=>page.evaluate(()=>{const d=document.querySelector('.player'),
 const opened=page=>page.waitForSelector('.player[open]',{timeout:15000});
 const shut=async page=>{await page.waitForFunction(()=>!document.querySelector('.player[open]')&&!document.documentElement.classList.contains('locked'),null,{timeout:15000});await page.waitForTimeout(60);};
 // At rest within reach of a step's end.
-const rest=(page,until)=>page.waitForFunction(u=>{const v=document.querySelector('.player video');return v.paused&&Math.abs(v.currentTime-Math.min(u,v.duration))<.3;},until,{timeout:40000}).then(()=>true,()=>false);
+const rest=(page,{until,picture})=>page.waitForFunction(([u,p])=>{if(p){const l=document.querySelectorAll('.player .still');return l.length===1&&l[0].getAttribute('src')===p&&+getComputedStyle(l[0]).opacity===1;}const v=document.querySelector('.player video');return v.paused&&Math.abs(v.currentTime-Math.min(u,v.duration))<.3;},[until,picture],{timeout:40000}).then(()=>true,()=>false);
 
 const parts={
  async layout(browser,size,name){
@@ -99,21 +99,21 @@ const parts={
  // One experiment from its picture to its end: the picture stays, every step plays to its rest, every control works.
  async experiment(browser,size,name){
   if(!has)return;
-  const page=await open(browser,{size}),id=four.map(f=>f.slug).find(id=>films[id])||filmed[0],{steps}=films[id],last=steps.length-1;
+  const page=await open(browser,{size}),id=four.map(f=>f.slug).find(id=>films[id]?.src)||filmed[0],{steps}=films[id],last=steps.length-1;
   await page.go();
   const at=page.locator(`#${id} .film`);await at.scrollIntoViewIfNeeded();await page.evaluate(()=>scrollBy(0,-60));
   await at.click({position:{x:size[0]*.6,y:120}});await opened(page);
   if(size[0]>size[1])check(`${name} the scene fills the screen and its film stays where the poster was`,await page.evaluate(id=>{const a=document.querySelector('#'+id+' .film').getBoundingClientRect(),b=document.querySelector('.player .film').getBoundingClientRect();return ['left','top','width'].every(k=>Math.abs(a[k]-b[k])<1.5);},id));
   let s=await player(page);
   check(`${name} #work/${id}: step 1 of ${steps.length}, focus inside, on the way from the poster`,s.hash==='work/'+id&&s.title===steps[0].title&&s.number===`01 of ${String(last+1).padStart(2,'0')}`&&s.inside&&s.can.join()==='Next',s);
-  check(`${name} the film plays to the end of step 1 and rests`,await rest(page,steps[0].until)&&(await player(page)).ready,await player(page));
+  check(`${name} the film plays to the end of step 1 and rests`,await rest(page,steps[0])&&(await player(page)).ready,await player(page));
   if(shots)await page.screenshot({path:`${shots}/step-${size[0]}.png`});
   // On: the button, a click anywhere, space or the arrow, the wheel.
   const on=[()=>page.locator('[data-do=next]').click(),()=>page.mouse.click(size[0]*.7,size[1]*.45),()=>page.keyboard.press('ArrowRight'),async()=>{for(let i=0;i<6;i++){await page.mouse.wheel(0,40);}}];
   for(let k=1;k<=last;k++){
    await on[(k-1)%on.length]();await page.waitForTimeout(60);s=await player(page);
    check(`${name} way ${(k-1)%on.length+1} on leads to step ${k+1}, one step`,s.title===steps[k].title,s);
-   check(`${name} step ${k+1} rests at its end`,await rest(page,steps[k].until),await player(page));
+   check(`${name} step ${k+1} rests at its end`,await rest(page,steps[k]),await player(page));
   }
   s=await player(page);
   check(`${name} at the end: the next experiment, again, the details`,s.can.join()===(filmed.length>1?'Next experiment,':'')+'Again,Read the details'&&s.inside,s);
@@ -122,7 +122,7 @@ const parts={
   check(`${name} Again starts at step 1, second 0`,s.title===steps[0].title&&s.t<steps[0].until&&s.inside,s);
   // Ahead of the film: the words go on at once, the film catches up.
   await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');
-  check(`${name} two steps at once end at the rest of the third`,await rest(page,steps[Math.min(2,last)].until));
+  check(`${name} two steps at once end at the rest of the third`,await rest(page,steps[Math.min(2,last)]));
   await page.keyboard.press('ArrowLeft');await page.waitForTimeout(80);s=await player(page);const k=Math.min(2,last)-1;
   check(`${name} Back plays the step before from its start`,s.title===steps[k].title&&s.t<steps[k].until-.05,s);
   // Tab stays inside.
@@ -133,15 +133,39 @@ const parts={
    await page.locator('[data-other]').click();const other=filmed[(filmed.indexOf(id)+1)%filmed.length];
    await page.waitForFunction(t=>document.querySelector('.player h2').textContent===t,films[other].steps[0].title);s=await player(page);
    check(`${name} the next experiment opens on the same screen`,s.open&&s.hash==='work/'+other&&s.title===films[other].steps[0].title,s);
-   check(`${name} and plays its first step`,await rest(page,films[other].steps[0].until));
+   check(`${name} and plays its first step`,await rest(page,films[other].steps[0]));
    await page.locator('.close').click();await shut(page);s=await player(page);
    check(`${name} closing it leads to its own scene`,s.hash===''&&s.on==='watch '+other&&await page.evaluate(id=>{const r=document.getElementById(id).getBoundingClientRect();return r.top<innerHeight/2&&r.bottom>innerHeight/2;},other),s);
   }
   await page.done(name+' experiment');
   const calm=await open(browser,{size,reducedMotion:'reduce'});await calm.go('work/'+id);await opened(calm);
-  const stood=await rest(calm,steps[0].until);await calm.locator('[data-do=next]').click();
-  check(`${name} reduced motion: each step shows its rest and nothing plays`,stood&&await rest(calm,steps[1].until)&&await calm.evaluate(()=>document.querySelector('.player video').played.length)===0);
+  const stood=await rest(calm,steps[0]);await calm.locator('[data-do=next]').click();
+  check(`${name} reduced motion: each step shows its rest and nothing plays`,stood&&await rest(calm,steps[1])&&await calm.evaluate(()=>document.querySelector('.player video').played.length)===0);
   await calm.done(name+' reduced motion');
+ },
+ // An experiment in pictures: where its game cannot run, and where it has none.
+ async pictures(browser,size,name){
+  if(table)return;
+  for(const id of slugs.filter(id=>films[id]&&!films[id].src)){
+   const {steps}=films[id],page=await open(browser,{size,game:'real'});
+   await page.addInitScript(()=>{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...o){return kind==='webgl2'?null:get.call(this,kind,...o);};});
+   await page.go();const link=page.locator(`#${id} .watch`);await link.scrollIntoViewIfNeeded();await link.click();await opened(page);
+   for(const [k,step] of steps.entries()){
+    if(k)await page.keyboard.press('ArrowRight');const there=await rest(page,step);await page.waitForTimeout(500);const s=await player(page);
+    check(`${name} pictures ${id}: step ${k+1} shows its picture and its words`,there&&s.title===step.title&&s.inside&&s.can[0]===(k<steps.length-1?'Next':'Next experiment'),s);
+    if(shots)await page.screenshot({path:`${shots}/picture-${id}-${k+1}-${size[0]}.png`});
+   }
+   await page.keyboard.press('ArrowLeft');check(`${name} pictures ${id}: Back shows the one before`,await rest(page,steps.at(-2)));
+   await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowLeft');await page.keyboard.press('ArrowRight');check(`${name} pictures ${id}: in haste the last one asked for stays`,await rest(page,steps.at(-1)));
+   await page.locator('[data-do=again]').click();check(`${name} pictures ${id}: Again shows the first`,await rest(page,steps[0]));
+   await page.keyboard.press('Escape');await shut(page);await page.done(`${name} pictures ${id}`);
+   const calm=await open(browser,{size,reducedMotion:'reduce'});await calm.go();
+   check(`${name} pictures ${id}: without a game its link says See`,/^See the experiment/.test(await calm.locator(`#${id} .watch`).textContent()));
+   await calm.addInitScript(()=>{const a=Element.prototype.animate;Element.prototype.animate=function(...o){if(this.matches('.still'))window.faded=true;return a.apply(this,o);};});
+   await calm.go('work/'+id);await opened(calm);const first=await rest(calm,steps[0]);await calm.locator('[data-do=next]').click();
+   check(`${name} pictures ${id}: reduced motion, no fade`,first&&await rest(calm,steps[1])&&!await calm.evaluate(()=>window.faded));
+   await calm.done(`${name} pictures ${id}, reduced motion`);
+  }
  },
  // Every film opens from its scene or row, by address, and closes in each way.
  async closing(browser,size,name){
@@ -232,7 +256,7 @@ const parts={
   if(filmed.length>1){
    await at.click();await playing(page);await page.keyboard.press('Enter');await page.keyboard.press('Enter');await page.locator('[data-other]').click();
    const other=filmed[(filmed.indexOf(played)+1)%filmed.length];await page.waitForFunction(t=>document.querySelector('.player h2').textContent===t,films[other].steps[0].title);s=await state(page);
-   check(`${name} game: the next project disposes and plays its film`,s.fake.disposed===4&&!s.stages&&s.poster===1&&await rest(page,films[other].steps[0].until),s);
+   check(`${name} game: the next project disposes and plays its film`,s.fake.disposed===4&&!s.stages&&s.poster===1&&await rest(page,films[other].steps[0]),s);
   }
   await page.done(name+' game');
   // Words of one to four lines, at every screen: they never move the stage or lie on its object, and the ending fits under it.
@@ -255,8 +279,8 @@ const parts={
    'WebGL2 is missing':[true,()=>{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...o){return kind==='webgl2'?null:get.call(this,kind,...o);};}]};
   for(const [why,[game,init]] of Object.entries(broken)){
    const page=await open(browser,{size,game});if(init)await page.addInitScript(init);await page.go('work/'+played);await opened(page);
-   const plays=await rest(page,film[0].until),s=await state(page);await page.keyboard.press('ArrowRight');
-   check(`${name} game: the film plays where ${why}`,plays&&!s.stages&&s.title===film[0].title&&s.can==='Next,Close'&&s.poster===1&&await rest(page,film[1].until),s);
+   const plays=await rest(page,film[0]),s=await state(page);await page.keyboard.press('ArrowRight');
+   check(`${name} game: the film plays where ${why}`,plays&&!s.stages&&s.title===film[0].title&&s.can==='Next,Close'&&s.poster===1&&await rest(page,film[1]),s);
    await page.context().close();
   }
   const calm=await open(browser,{size,game:true,reducedMotion:'reduce'});await calm.go('work/'+played);await playing(calm);
@@ -269,11 +293,11 @@ const parts={
    const page=await open(browser,{size,game:'real'}),asked=[];page.on('request',r=>{const f=/\/table\/(play.*|portrait\.gray)$/.exec(new URL(r.url()).pathname);if(f)asked.push(f[1]);});
    await page.go();const early=asked.length,link=page.locator(`#${id} .watch`),can=await page.evaluate(()=>{const c=document.createElement('canvas').getContext('webgl2');c?.getExtension('WEBGL_lose_context')?.loseContext();return !!c;});
    check(`${name} play ${id}: nothing of it comes with the page, its link says Play`,!early&&/^Play the experiment/.test(await link.textContent()),asked);
-   await link.focus();for(let i=0;i<60&&new Set(asked).size<4;i++)await page.waitForTimeout(250);const before=[...new Set(asked)];
+   await link.focus();for(let i=0;i<60&&new Set(asked).size<(films[id].src?4:5);i++)await page.waitForTimeout(250);const before=[...new Set(asked)];
    await link.press('Enter');await opened(page);
    if(!can){
     console.log(`NOTE ${name} play ${id}: no WebGL2 in this browser, so the game was NOT checked, only its film`);
-    check(`${name} play ${id}: without WebGL2 its film plays`,await rest(page,films[id].steps[0].until));
+    check(`${name} play ${id}: without WebGL2 its film or its pictures show`,await rest(page,films[id].steps[0]));
    }else{
     const on=await page.waitForFunction(()=>{const f=document.querySelector('.player .film');return document.querySelector('.playing .stage canvas')&&+getComputedStyle(f).opacity===0;},null,{timeout:20000}).then(()=>true,()=>false);
     check(`${name} play ${id}: the game opens`,on);
@@ -333,7 +357,7 @@ const parts={
   const page=await open(browser,{size,permissions:['clipboard-read','clipboard-write']});await page.go();if(films.opening)await resting(page);
   const stops=[],objects=films.opening?four.map(()=>''):[];
   for(let i=0;i<10+objects.length;i++){await page.keyboard.press('Tab');stops.push(await page.evaluate(()=>{const e=document.activeElement,s=getComputedStyle(e);return {text:e.textContent.replace(/:.*/,''),ring:s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>0,at:[...document.querySelectorAll('*')].indexOf(e)};}));}
-  check(`${name} Tab: skip link, sections, the objects, then one stop for each work`,stops.map(s=>s.text).join('|')===['Skip to content','Research','Papers','Applied','Background','Contact',...objects,...four.map(f=>films[f.slug]?'Watch the experiment':'Read the details')].join('|'),stops.map(s=>s.text));
+  check(`${name} Tab: skip link, sections, the objects, then one stop for each work`,stops.map(s=>s.text).join('|')===['Skip to content','Research','Papers','Applied','Background','Contact',...objects,...four.map(f=>films[f.slug]?`${films[f.slug].src?'Watch':'See'} the experiment`:'Read the details')].join('|'),stops.map(s=>s.text));
   check(`${name} focus is visible and follows the document`,stops.every((s,i)=>s.ring&&(!i||s.at>stops[i-1].at)));
   await page.go();await page.keyboard.press('Tab');await page.keyboard.press('Enter');
   check(`${name} the skip link passes the opening`,await page.evaluate(()=>document.activeElement.textContent)===four[0].title);

@@ -12,7 +12,7 @@ const cited=w=>w.work?`<p class="meta">${citation}</p>`:`<p class="meta">${autho
 const links=(list,more='')=>`<div class="links">${list.map(([label,url])=>`<a href="${esc(url)}">${esc(label)}</a>`).join('')}${more}</div>`;
 // "Cite": without JavaScript it shows the BibTeX entry; with it, a click copies the entry (app.mjs).
 export const cite=w=>`<details class="cite" data-cite="${w.id}"><summary>Cite<span class="visually-hidden">: BibTeX for ${esc(w.title)}</span></summary><pre tabindex="0" aria-label="BibTeX for ${esc(w.title)}">${esc(bibtex(w))}</pre></details>`;
-// The films of the works, each an experiment with its steps (table/films.mjs); a work without one shows its words only.
+// The films of the works, each an experiment with its steps, filmed or in pictures (table/films.mjs); a work without one shows its words only.
 export const films=await import('../table/films.mjs').then(m=>({...m.films}),()=>({}));
 // The works that have a game (game.mjs), as build.mjs wrote them into the page.
 export const games=new Set(globalThis.document?.body.dataset.games?.split(' '));
@@ -20,7 +20,7 @@ export const narrow='(max-aspect-ratio:1/1),(max-width:699px)';
 export const poster=(id,first)=>films[id]?`<picture><source media="${narrow}" srcset="${films[id].phonePoster}" width="900" height="900"><img src="${films[id].poster}" alt="" width="1600" height="900" ${first?'fetchpriority="high"':'loading="lazy"'}></picture>`:'';
 // A work on home: its film's first frame, and one control. Both are written as links to its text, which needs no film;
 // app.mjs turns them into #work/<id>.
-const label=id=>films[id]?`${games.has(id)?'Play':'Watch'} the experiment`:'Read the details';
+const label=id=>films[id]?`${games.has(id)?'Play':films[id].src?'Watch':'See'} the experiment`:'Read the details';
 const picture=w=>films[w.id]?`<a class="film" href="#read/${w.id}" data-work="${w.id}" tabindex="-1" aria-label="${label(w.id)}: ${esc(w.title)}">${poster(w.id)}</a>`:'';
 const watch=w=>`<a class="${films[w.id]?'watch':'more'}" href="#read/${w.id}" data-work="${w.id}">${label(w.id)}<span class="visually-hidden">: ${esc(w.title)}</span></a>`;
 const item=(kind,w,body)=>`<li class="${kind}${films[w.id]?'':' bare'}" id="${w.id}">${picture(w)}

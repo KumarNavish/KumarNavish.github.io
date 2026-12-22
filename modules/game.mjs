@@ -9,8 +9,8 @@
 // host.reduced: the reader wants less motion. host.sound: {on, onchange}; `on` is false until the reader asks for sound,
 //   and a game may set `onchange`, called with the new value.
 // dispose() stops everything, takes back listeners outside the stage and frees the WebGL context. The page then removes
-//   the stage. If WebGL2 or the file is missing, or `ready` fails or takes more than 12 s, the film plays instead, so a
-//   slug needs its film in films.mjs too.
+//   the stage. If WebGL2 or the file is missing, or `ready` fails or takes more than 12 s, the film plays instead, or the
+//   pictures of its steps show, so a slug needs one of them in films.mjs too.
 import {games} from './render.mjs';
 let gl;
 const webgl=()=>{
@@ -19,8 +19,9 @@ const webgl=()=>{
 };
 export const playable=slug=>games.has(slug)&&webgl();
 const load=()=>import('../table/play.mjs');
+const paper='play/paper.webp',own={'silent-memory':['portrait.gray'],'sparse-cache':[paper,'play/thaw.glb'],'signed-drift':[paper,'play/water.glb']};
 // The bundle, and what the game will ask for (room.mjs), into the browser's cache.
-export const ahead=slug=>Promise.all([load(),...['play/objects.glb','play/window.webp',slug==='silent-memory'?'portrait.gray':'play/paper.webp']
+export const ahead=slug=>Promise.all([load(),...['play/objects.glb','play/window.webp',...own[slug]||[paper]]
  .map(f=>fetch(new URL('../table/'+f,import.meta.url)).then(r=>r.arrayBuffer()))]);
 export const sound={on:false,onchange:null};
 export function open(slug,stage,{say,done,reduced}){

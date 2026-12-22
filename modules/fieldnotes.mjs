@@ -19,7 +19,7 @@ export function first(poster,objects=[]){
  <header class="masthead">${primary()}</header>
  <div class="words"><h1 id="who">Navish <span>Kumar</span></h1>
  <p class="role">${role}</p>
- <p class="sentence">${aim} These are the four experiments on my table.</p></div>
+ <p class="sentence">${aim} Four experiments lie on my table. Try them.</p></div>
  ${poster&&`<div class="film">${poster}<div class="objects">${objects.map(([slug,name,title,...at])=>`<a href="#${slug}" data-name="${name}" aria-label="${name}: ${title}" style="${at.map((v,i)=>`--${'xywh'[i]}:${v}`).join(';')}"></a>`).join('')}</div></div>`}
  </section>`;
 }

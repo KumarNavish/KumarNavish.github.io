@@ -2,7 +2,8 @@
 
 The shots use a 70 mm lens, a shifted camera and a physical sheet of dot-grid paper.
 The visitor sees the rightmost square on phones. The host supplies the
-words and holds playback at the times in `films.mjs`.
+words and holds playback at the times in `films.mjs`; a scene without a
+film there has one picture for each step.
 
 ## Render motion
 

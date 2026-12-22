@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,readdirSync,existsSync} from 'node:fs';
+import {readFileSync,readdirSync,existsSync,statSync} from 'node:fs';
 import {home,page,publications,research,systems,origins,texts,films,games} from '../modules/render.mjs';
 import {contact,first,headline,aim,role,background,stays,visited} from '../modules/fieldnotes.mjs';
 import {four,citation} from '../modules/four-works.mjs';
@@ -13,6 +13,7 @@ const shown=html.replace(texts(),'');
 const count=(s,x)=>s.split(x).length-1;
 
 const text=s=>{let p;do{p=s;s=s.replace(/<[^>]+>/g,'')}while(s!==p);return s.replace(/\s+/g,' ').trim()};
+const verb=id=>games.has(id)?'Play':films[id].src?'Watch':'See';
 const exists=f=>existsSync(new URL('../'+f,import.meta.url));
 
 test('the page is the build’s, in order: opening, Research, Papers, Applied, Background, Contact',()=>{
@@ -34,7 +35,7 @@ test('the opening: his name, who he is and one aim beside the opening film, whos
  const s=home().split('<section id="research"')[0],on=first('<picture></picture>',[['majority','Majority','A title',.46,.12,.27,.38]]);
  assert.ok(s.includes('<h1 id="who">Navish <span>Kumar</span></h1>')&&!s.includes('identity'));
  assert.deepEqual([...s.matchAll(/<p[^>]*>(.+)<\/p>/g)].map(m=>text(m[1])),['PhD researcher in machine learning, University of Basel',
-  'I want to understand when a model can be trusted to remember, to copy and to agree. These are the four experiments on my table.']);
+  'I want to understand when a model can be trusted to remember, to copy and to agree. Four experiments lie on my table. Try them.']);
  assert.deepEqual([...s.matchAll(/href="#(\w+)">(\w+)</g)].map(m=>m[1]+' '+m[2]),['research Research','papers Papers','applied Applied','background Background','contact Contact']);
  assert.equal(count(s,'<img'),films.opening?1:0);assert.ok(!first('').includes('class="film"'));
  assert.equal(count(s,'data-name='),films.opening?4:0);
@@ -63,7 +64,7 @@ test('one scene or row for every work: with a film its poster and “Watch the e
  for(const [list,kind,records] of [[research(),'scene',four.map(f=>byId[f.slug])],[publications(),'row',papers]]){
   const items=list.split(/(?=<li class="(?:scene|row))/).slice(1);assert.equal(items.length,records.length);
   for(const [i,w] of records.entries()){
-   const f=films[w.id],control=f?`${games.has(w.id)?'Play':'Watch'} the experiment`:'Read the details';
+   const f=films[w.id],control=f?`${verb(w.id)} the experiment`:'Read the details';
    assert.ok(items[i].startsWith(`<li class="${kind}${f?'':' bare'}" id="${w.id}">`),w.id);
    assert.equal(count(items[i],'<img'),f?1:0,w.id);if(f)assert.ok(items[i].includes(f.poster)&&items[i].includes(f.phonePoster),w.id);
    assert.ok(items[i].includes(`<a class="${f?'watch':'more'}" href="#read/${w.id}" data-work="${w.id}">${control}<span class="visually-hidden">: ${w.title}</span></a>`),w.id);
@@ -81,9 +82,15 @@ const slugs=works.filter(w=>w.kind!=='system').map(w=>w.id);
 test('table/: each film belongs to the opening or a work, with its files and steps in order',()=>{
  for(const [id,f] of Object.entries(films)){
   assert.ok(id==='opening'||slugs.includes(id),id);
-  for(const k of ['src','phone','poster','phonePoster'])assert.ok(f[k].startsWith('./table/')&&exists(f[k]),id+' '+k);
-  if(id!=='opening')assert.ok(f.steps.length>1&&f.steps.every((s,i)=>s.title.trim()&&s.line.trim()&&s.until>(f.steps[i-1]?.until||0)),id);
+  const named=[f.poster,f.phonePoster,...f.src?[f.src,f.phone]:f.steps.map(s=>s.picture)];
+  for(const file of named)assert.ok(file?.startsWith('./table/')&&exists(file),id+' '+file);
+  if(id!=='opening')assert.ok(f.steps.length>1&&f.steps.every((s,i)=>s.title.trim()&&s.line.trim()&&(!f.src||s.until>(f.steps[i-1]?.until||0))),id);
  }
+ // The four current works all have theirs, and nothing the page asks for is larger than 5 MB.
+ for(const {slug} of four)assert.ok(films[slug]?.steps.length>1,slug);
+ const host=readFileSync(new URL('../modules/game.mjs',import.meta.url),'utf8'),asked=['table/play.mjs',...[html,JSON.stringify(films)].flatMap(s=>s.match(/table\/[\w/-]+\.\w+/g)),...host.match(/play\/[\w-]+\.(glb|webp)|portrait\.gray/g).map(f=>'table/'+f)];
+ assert.ok(['table/majority.mp4','table/sparse-cache-1.webp','table/play/water.glb','table/portrait.gray'].every(f=>asked.includes(f)));
+ for(const f of new Set(asked))assert.ok(statSync(new URL('../'+f,import.meta.url)).size<=5e6,f);
 });
 test('metadata: description, canonical, Open Graph and a Person with the profiles the site links to',()=>{
  assert.ok(html.includes(`<meta name="description" content="${description}">`));
@@ -98,7 +105,7 @@ test('metadata: description, canonical, Open Graph and a Person with the profile
 });
 test('Research: the four works, numbered, each its field, title, sentence, citation and control',()=>{
  const scenes=research().split('<div class="words">').slice(1);
- for(const [i,f] of four.entries())assert.equal(text(scenes[i].replace(/<span class="visually.+?<\/span>/,'')),`0${i+1}${f.field}${f.title}${f.sentence}${text(citation)}${films[f.slug]?`${games.has(f.slug)?'Play':'Watch'} the experiment`:'Read the details'}`);
+ for(const [i,f] of four.entries())assert.equal(text(scenes[i].replace(/<span class="visually.+?<\/span>/,'')),`0${i+1}${f.field}${f.title}${f.sentence}${text(citation)}${films[f.slug]?`${verb(f.slug)} the experiment`:'Read the details'}`);
 });
 test('red is the pins: in the page’s own styles the numbers, the ticks, a touched control and a figure’s kept result',()=>{
  const css=readFileSync(new URL('../site.css',import.meta.url),'utf8');

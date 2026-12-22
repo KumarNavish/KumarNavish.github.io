@@ -1,28 +1,31 @@
-// One filmed experiment for each work. `until` is the second at which a step comes to rest.
-const files = slug => ({
-  src: `./table/${slug}.mp4`,
-  phone: `./table/${slug}-phone.mp4`,
+// One experiment for each work: a film, where `until` is the second at which a step comes to rest, or a picture for
+// each step, 1600 by 900.
+const pictures = slug => ({
   poster: `./table/${slug}.webp`,
   phonePoster: `./table/${slug}-phone.webp`
 });
+const files = slug => ({
+  src: `./table/${slug}.mp4`,
+  phone: `./table/${slug}-phone.mp4`,
+  ...pictures(slug)
+});
 export const films = {
   opening: {...files('opening'), steps: []},
-  // Three stills held for the player’s step controls.
   'signed-drift': {
-    ...files('signed-drift'),
+    ...pictures('signed-drift'),
     steps: [
-      {until: 2, title: 'Remember the red boat.', line: 'Watch where the other red boats start.'},
-      {until: 5, title: 'The breeze moves the boats.', line: 'Each colour shares a drift. Each boat also catches its own gust.'},
-      {until: 8, title: 'Where would it be now?', line: 'The white boat shows the estimate from the other reds. The thread leads to the true position.'}
+      {title: 'What a network knows.', line: 'Each boat is one example. Each colour is one class.', picture: './table/signed-drift-1.webp'},
+      {title: 'One is no longer kept.', line: 'Where would it be later?', picture: './table/signed-drift-2.webp'},
+      {title: 'The network learns on.', line: 'Everything it knew drifts.', picture: './table/signed-drift-3.webp'},
+      {title: 'Do not ask the neighbour.', line: 'Ask those of its own kind. They show where it went.', picture: './table/signed-drift-4.webp'}
     ]
   },
-  // Three stills held for the player’s step controls.
   'sparse-cache': {
-    ...files('sparse-cache'),
+    ...pictures('sparse-cache'),
     steps: [
-      {until: 2, title: 'Two leftovers, one weight.', line: 'A large model saves its few best guesses, and only the total of all the others. The others can be two big ones or thirty tiny ones.'},
-      {until: 5, title: 'Change the temperature.', line: 'Cooling a model does what warmth does to ice: the small ones go first.'},
-      {until: 8, title: 'The same total hid different pieces.', line: 'Two big pieces and thirty crumbs weigh the same at first. After a change, the crumbs lose more.'}
+      {title: 'Two leftovers, one weight.', line: 'A large model saves its few best guesses, and only the total of all the others. The others can be two big ones or thirty tiny ones.', picture: './table/sparse-cache-1.webp'},
+      {title: 'Change the temperature.', line: 'Cooling a model does what warmth does to ice: the small ones go first.', picture: './table/sparse-cache-2.webp'},
+      {title: 'The total was right once.', line: 'What was saved is exact at the temperature it was saved at, and at no other.', picture: './table/sparse-cache-3.webp'}
     ]
   },
   'majority': {
