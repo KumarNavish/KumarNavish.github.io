@@ -106,6 +106,26 @@ class IceSet:
             "Clear ice", "dbf5ff", 0.068, trans=0.99, ior=1.31, bump=(8, 0.012), coat=0.34
         )
         air = material("Trapped air", "f4fdff", 0.055, trans=1, ior=0.76)
+        # Reflected rays still see the window at the depth limit.
+        for m in (ice, air):
+            nodes = m.node_tree.nodes
+            link = m.node_tree.links.new
+            output = nodes.get("Material Output").inputs[0]
+            mix = nodes.new("ShaderNodeMixShader")
+            depth = nodes.new("ShaderNodeMath")
+            depth.operation = "GREATER_THAN"
+            depth.inputs[1].default_value = 2.5
+            link(nodes.new("ShaderNodeLightPath").outputs["Ray Depth"], depth.inputs[0])
+            link(depth.outputs[0], mix.inputs[0])
+            link(output.links[0].from_socket, mix.inputs[1])
+            sky = nodes.new("ShaderNodeEmission")
+            sky.inputs[0].default_value = (0.51, 0.77, 0.91, 1)
+            link(sky.outputs[0], mix.inputs[2])
+            link(mix.outputs[0], output)
+        # Thin chips pass light through several overlapping layers. Resolve
+        # their surface reflections separately so the bounce cap cannot turn
+        # the centre of the heap opaque. The two large cubes refract the wire.
+        chips = wet("Ice chips", 0.27, True)
         fracture = wet("Hairline", 0.62)
         self.pieces = []
         for x, y, a in [(-0.5, -0.13, -0.19), (0.495, 0.15, 0.14)]:
@@ -147,7 +167,7 @@ class IceSet:
                     (x, y, 0),
                     (size, size * 0.95, size * 1.04),
                     (rng.uniform(-0.22, 0.22), rng.uniform(-0.2, 0.2), a + 0.16),
-                    ice,
+                    chips,
                     air,
                     False,
                 )
