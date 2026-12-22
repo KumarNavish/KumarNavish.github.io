@@ -66,10 +66,18 @@ if __name__ == "__main__":
     cli.add_argument("output", type=Path)
     cli.add_argument("--release", action="store_true")
     args = cli.parse_args()
+    from timings import PAPER_STEPS, PAPERS
+
+    if args.output.stem in PAPERS:
+        STEPS = PAPER_STEPS
     if args.output.stem == "opening":
         from arrival import STEPS
     if args.output.stem == "sparse-cache":
         from melt import STEPS
     if args.output.stem == "signed-drift":
         from sail import STEPS
+    for index in range(STEPS[-1]):
+        frame = args.frames / f"{index:04d}.png"
+        if not frame.is_file():
+            cli.error(f"Missing frame {frame}")
     (release if args.release else encode)(args.frames, args.output, STEPS)

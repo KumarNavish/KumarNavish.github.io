@@ -110,7 +110,14 @@ def pose_camera(s, camera):
 
 
 def render_frames(name, frames, out, scale, samples):
-    if name == "opening":
+    from importlib import import_module
+
+    from timings import PAPERS
+
+    if name in PAPERS:
+        scene = import_module(PAPERS[name])
+        build = scene.Scene
+    elif name == "opening":
         import arrival
 
         cloth = arrival.prepare(out)

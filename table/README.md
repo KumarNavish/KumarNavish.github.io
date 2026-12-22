@@ -38,7 +38,25 @@ python -B table/render.py signed-drift --frames 0-275 --out /tmp/fleet
 python -B table/encode.py /tmp/fleet table/signed-drift.mp4 --release
 ```
 
+## Short experiments
+
+The scenes listed in `timings.PAPERS` each run seven seconds. Use the
+slug as the file stem when encoding. The three steps end at 2, 4 and 7
+seconds, with still intervals around both internal cuts.
+
+```sh
+python -B table/render.py natural-gradient --frames 0-167 --out /tmp/honey
+python -B table/encode.py /tmp/honey table/natural-gradient.mp4 --release
+```
+
+The checks in `tests/` pair one full-size frame with a small motion proof.
+The proof is for timing. Use the full frame to judge the materials.
+
 ## Motion and lighting
+
+- `honey.py` moves a closed lens along the glass. Narrowing its footprint
+  raises the crown, and the other drops transfer their volume to the pool.
+  These paths and contact shapes are authored.
 
 - `arrival.py` sets down each experiment. On the first run it calls
   `silk.py` to simulate the early folds and saves the result under the

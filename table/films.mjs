@@ -33,6 +33,14 @@ export const films = {
       {until: 10, title: 'The total was right once.', line: 'What was saved is exact at the temperature it was saved at, and at no other.'}
     ]
   },
+  'natural-gradient': {
+    ...files('natural-gradient'),
+    steps: [
+      {until: 2, title: 'A belief has a middle and a spread.', line: 'Where a model puts its guess, and how sure it is.'},
+      {until: 4, title: 'Each step improves both.', line: 'The guess moves and the doubt shrinks, together.'},
+      {until: 7, title: 'From anywhere, it arrives.', line: 'Proved for a bowl that curves everywhere, with steps that are not too long.'}
+    ]
+  },
   'silent-memory': {
     ...files('silent-memory'),
     steps: [

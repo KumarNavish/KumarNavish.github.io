@@ -7,6 +7,7 @@ from math import radians
 from pathlib import Path
 
 from studio import B, group, setup
+from timings import PAPERS
 
 samples = {"majority": 12, "sparse-cache": 9, "signed-drift": 8, "opening": 8}
 
@@ -62,7 +63,7 @@ def parse_frames(text):
 
 def main():
     a = argparse.ArgumentParser(description=__doc__)
-    a.add_argument("scene", choices=samples)
+    a.add_argument("scene", choices=[*samples, *PAPERS])
     a.add_argument("--samples", type=int)
     a.add_argument("--frames")
     a.add_argument("--scale", type=int, default=100)
@@ -78,6 +79,8 @@ def main():
             a.error("Choose an output directory for the numbered frames with --out")
         render_frames(name, parse_frames(args.frames), args.out, args.scale, args.samples)
         return
+    if name in PAPERS:
+        a.error("Use --frames and --out for a filmed experiment")
     if args.out is None:
         args.out = Path(__file__).parent / "stills"
     s = frame(name)
