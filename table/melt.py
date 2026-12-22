@@ -17,7 +17,7 @@ def stationary(f):
 
 def camera(f):
     t = ease((f - 159) / 49)
-    return (15.4 - 9.84 * t, -0.21 * t, 1.88 - 0.84 * t, 31 - 10 * t, 2.525 * t)
+    return (15.4 - 1.32 * t, -0.1 * t, 1.88 - 0.14 * t, 31 - 2 * t, 0)
 
 
 def fraction(i, f):
@@ -53,17 +53,21 @@ drops = [
     (-1, 121, -0.26, -0.29),
     (1, 125, 0.22, -0.64),
     (1, 134, -0.05, -0.21),
-    (1, 209, 0.04, -1.03),
+    (1, 209, 0.04, -1.21),
 ]
 
 
 def origin(side, release, x, y, f):
     u, v, z = pan(HERO, side, tilt(min(f, release)))
-    return (u + x, v + y, z - 0.204 + 0.135 * (x * x + y * y) - 0.155)
+    return (
+        u + x,
+        v + y,
+        z - 0.204 + 0.135 * (x * x + y * y) - (0.094 if release == 209 else 0.09),
+    )
 
 
 def drop(spec, f):
-    side, release, x, y = spec
+    release = spec[1]
     u, v, z = origin(*spec, f)
     dt = max(0, f - release)
     k = ease((f - release + 12) / 12)
@@ -73,7 +77,7 @@ def drop(spec, f):
 
 
 def volume(obj):
-    mesh = obj.children[0].data
+    mesh = next(child.data for child in obj.children if child.name.startswith("Thaw"))
     vs = [v.co.copy() for v in mesh.vertices]
     return abs(
         sum(
@@ -90,18 +94,40 @@ class IceSet:
         from frost import cube
         from glazes import wet
         from kinetic import freeze
-        from studio import ball, group, loop, rings
+        from studio import ball, group, loop, material, rings, skylight, tube
 
         rng = Random(23)
         base = group()
         beam, pans = balance(base, ice=True, small=preview, loaded=False)
         self.base, self.arm, left, right = freeze([base, beam, pans[-1], pans[1]])
         self.pans = {-1: left, 1: right}
-        ice = wet("Wet ice", 0.73, True)
-        air = wet("Trapped air", 0.45)
+        skylight()
+        ice = material(
+            "Clear ice", "dbf5ff", 0.068, trans=0.99, ior=1.31, bump=(8, 0.012), coat=0.34
+        )
+        air = material("Trapped air", "f4fdff", 0.055, trans=1, ior=0.76)
+        fracture = wet("Hairline", 0.62)
         self.pieces = []
         for x, y, a in [(-0.5, -0.13, -0.19), (0.495, 0.15, 0.14)]:
-            ob = cube(left, (x, y, 0), (0.91, 0.89, 0.94), (0.02, -0.22 * x, a), ice, air, False)
+            ob = cube(left, (x, y, 0), (0.91, 0.89, 0.94), (0.02, -0.22 * x, a), ice, air, True)
+            # Thin fissures end inside the ice and shrink with the block.
+            tube(
+                [
+                    [
+                        (0.2, -0.22, 0.4),
+                        (0.11, -0.19, 0.21),
+                        (0.14, -0.24, 0.17),
+                        (-0.06, -0.32, -0.09),
+                    ],
+                    [(0.11, -0.19, 0.21), (-0.11, -0.18, 0.17), (-0.16, -0.11, 0.09)],
+                    [(-0.39, -0.26, -0.24), (-0.22, -0.32, -0.1), (-0.18, -0.29, 0.05)],
+                ],
+                0.005,
+                fracture,
+                ob,
+                False,
+                1,
+            )
             self.pieces.append((ob, volume(ob)))
         # A close-packed lower bed, and two successively smaller layers.
         for count, radius, z in [
@@ -137,7 +163,7 @@ class IceSet:
         self.pools = {}
         for side in (-1, 1):
 
-            def row(d, h):
+            def row(d, h, side=side):
                 def rim(t):
                     r = d * (
                         1 + 0.08 * sin(3 * t + side) + 0.049 * sin(7 * t) + 0.033 * sin(t * 12)
@@ -192,17 +218,22 @@ class IceSet:
             d, trail, wave = self.drops[j]
             impact = t + sqrt(origin(*spec, t)[2] / 0.048)
             u = f - impact
-            r = (0.151 if t == 209 else 0.123) * max(0.0001, k)
+            r = (0.151 / 5 if t == 209 else 0.075) * max(0.0001, k)
             d.hide_render = z < 0.04 or k == 0
             d.location = x, y, z
             d.scale = (r, r, r * (1.19 + 0.53 * exp(-0.8 * (f - t) ** 2)))
             trail.hide_render = d.hide_render or f < t + 1
-            trail.location = x, y, z + 0.245
+            trail.location = x, y, z + 1.84 * r
             trail.scale = (r * 0.31, r * 0.31, r * 0.45)
+            if t == 209 and f <= t and k > 0:
+                # A thin neck under the forward wire, hidden once it breaks.
+                trail.hide_render = False
+                trail.location = x, y, z + 0.059
+                trail.scale = (0.39 * r, 0.39 * r, 0.059)
             wave.hide_render = u < 0 or u >= 9
             wave.location = (x, y, 0.061)
-            w = 0.08 + 0.084 * max(u, 0)
-            wave.scale = (w, w, max(0.001, 1.6 - u / 6))
+            w = (0.08 + 0.084 * max(u, 0)) * (0.6 if t == 209 else 1)
+            wave.scale = (w, w, max(0.001, 0.48 - u / 18))
             area[side] += 0.18 * ease((u + 1) / 4)
         for side, ob in self.pools.items():
             k = sqrt(area[side])
@@ -217,6 +248,6 @@ class IceSet:
         a = np.asarray(page, dtype=np.float32)
         strength = ease((f - 52) / 54)
         tint = 255 - 255 * ((255 - a) / 255) ** np.array(
-            [1 + 0.17 * strength, 1 + 0.03 * strength, 1 - 0.098 * strength]
+            [1.13 + 0.12 * strength, 1.15 + 0.032 * strength, 1.10 - 0.042 * strength]
         )
         return Image.fromarray(tint.astype("uint8"))
