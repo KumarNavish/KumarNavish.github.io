@@ -79,59 +79,6 @@ def pose(i, f):
     )
 
 
-def cotton(name, colour, grain=False):
-    from studio import material, rgb
-
-    m = material(name, colour, 0.81)
-    n = m.node_tree.nodes
-    n.clear()
-    link = m.node_tree.links.new
-    vec = n.new("ShaderNodeNewGeometry")
-    dot = n.new("ShaderNodeVectorMath")
-    dot.operation = "DOT_PRODUCT"
-    link(vec.outputs["Normal"], dot.inputs[0])
-    dot.inputs[1].default_value = (-0.68, -0.29, 0.67)
-    level = n.new("ShaderNodeMapRange")
-    link(dot.outputs["Value"], level.inputs[0])
-    level.inputs[1].default_value = -1
-    level.inputs[2].default_value = 1
-    level.inputs[3].default_value = 0.81 if colour == "fffdf6" else (0.34 if grain else 0.68)
-    level.inputs[4].default_value = 1.28
-    base = n.new("ShaderNodeRGB")
-    base.outputs[0].default_value = rgb(colour)
-    tint = base.outputs[0]
-    if grain:
-        coordinates = n.new("ShaderNodeTexCoord")
-        fibers = n.new("ShaderNodeVectorMath")
-        fibers.operation = "MULTIPLY"
-        fibers.inputs[1].default_value = (12, 42, 48)
-        link(coordinates.outputs["Object"], fibers.inputs[0])
-        tex = n.new("ShaderNodeTexNoise")
-        link(fibers.outputs[0], tex.inputs[0])
-        tex.inputs["Scale"].default_value = 1
-        texture = n.new("ShaderNodeMapRange")
-        link(tex.outputs["Fac"], texture.inputs[0])
-        texture.inputs[1].default_value = 0.28
-        texture.inputs[2].default_value = 0.72
-        texture.inputs[3].default_value = 0.72
-        texture.inputs[4].default_value = 1.28
-        mul = n.new("ShaderNodeVectorMath")
-        mul.operation = "SCALE"
-        link(tint, mul.inputs[0])
-        link(texture.outputs[0], mul.inputs["Scale"])
-        tint = mul.outputs[0]
-        contact = n.new("ShaderNodeAmbientOcclusion")
-        contact.samples = 2
-        contact.inputs["Distance"].default_value = 0.18
-        link(tint, contact.inputs[0])
-        tint = contact.outputs[0]
-    emission = n.new("ShaderNodeEmission")
-    link(tint, emission.inputs[0])
-    link(level.outputs[0], emission.inputs[1])
-    link(emission.outputs[0], n.new("ShaderNodeOutputMaterial").inputs[0])
-    return m
-
-
 def cord(i, f):
     x, y, _, _ = FLEET[i]
     q, a = displacement(i, f)
@@ -168,92 +115,102 @@ def cord(i, f):
 
 class BoatSet:
     def __init__(self, preview):
-        from studio import B
+        import numpy as np
 
-        old = set(B.data.objects)
-        from glazes import wet
-        from studio import ball, bar, group, loop, rings, tube
+        from studio import ball, bar, group, loop, material, rings, tube
         from water import boat, rectangle, tray
 
-        g = group()
-        g.scale = (1.22, 1.42, 1)
-        tray(g, empty=True)
-        glass = wet("Water", 0.127)
-        rings(
-            "Surface",
-            [
-                rectangle(4.29, 3.24, 0.61, 0.24),
-                rectangle(4.31, 3.26, 0.62, 0.681),
-                rectangle(4.28, 3.23, 0.60, 0.702),
-                rectangle(4.17, 3.12, 0.58, 0.69),
-            ],
-            glass,
-        )
-        self.fixed = set(B.data.objects) - old
-        paper = [cotton("Matte paper", k, True) for k in COLOURS]
-        threads = [cotton("Thread", k) for k in ("cc3018", "1743bc", "df8002")]
-        white = cotton("Lining", "fffdf6", True)
-        edge = cotton("Cut edge", "fff6e1")
-        brass = cotton("Pins", "dba34d")
+        glass = group()
+        glass.scale = (1.22, 1.42, 1)
+        tray(glass, empty=True)
+        water = material("Water", "f6fcff", 0.041, trans=0.995, ior=1.333, through=0.984)
+
+        # Make the meniscus and the free surface part of one closed volume.
+        # The field inside the rim is evaluated afresh at each absolute time.
+        def outline(x, y, r, z):
+            return rectangle(x, y, r, z, 12, 48)
+
+        rows = [
+            outline(4.16, 3.02, 0.54, 0.185),
+            outline(4.24, 3.18, 0.61, 0.31),
+            outline(4.33, 3.27, 0.68, 0.718),
+            outline(4.30, 3.24, 0.67, 0.724),
+        ]
+        edge = np.array(outline(4.27, 3.21, 0.65, SURFACE))
+        self.start = len(rows) * len(edge)
+        self.depth = 164
+        for j in range(self.depth, 0, -1):
+            row = edge.copy()
+            row[:, :2] *= j / self.depth
+            rows.append(row.tolist())
+        self.surface = rings("Surface", rows, water).data
+        self.vertices = np.asarray(rows, dtype=np.float32).reshape(-1, 3)
+        x, y = self.vertices[self.start :, :2].T
+        self.rest = SURFACE + 0.0018 * np.sin(x * 6 + y * 11) + 0.001 * np.cos(x * 11 - y * 6)
+        self.weight = np.minimum(np.arange(len(x)) / (len(edge) * 5), 1.0)
+        paper = [material("Dyed paper", k, 0.77, bump=(106, 0.002)) for k in COLOURS]
+        threads = [
+            material("Cotton thread", k, 0.67, bump=(140, 0.0006))
+            for k in ("cd2d16", "133bab", "da7906")
+        ]
+        white = material("Paper inside", "fffdf8", 0.81, bump=(114, 0.0017))
+        edge = material("Cut fibre", "f1dfbc", 0.86, bump=(96, 0.002))
+        brass = material("Tack", "ebb764", 0.24, 0.91)
         self.hulls = []
         self.strings = []
-        self.wakes = []
         for i, (x, y, c, _) in enumerate(FLEET):
             ob = group(scale=hull_scale(i))
             boat(ob, paper[c], edge, False, white)
             self.hulls.append(ob)
-            bar((x, y, 0.597), (x, y, 0.725), 0.025, brass, None, 12)
-            ball((x, y, 0.728), 0.068, threads[c], None, 12)
-            loop((x, y, 0.71), 0.083, 0.012, brass, None, n=22)
-            rope = tube([cord(i, 0)], 0.026 if i == 0 else 0.021, threads[c], None, res=1)
+            bar((x, y, 0.17), (x, y, 0.725), 0.019, brass, None, 16)
+            ball((x, y, 0.727), 0.067, threads[c], None, 18)
+            loop((x, y, 0.716), 0.078, 0.011, brass, None, n=26)
+            rope = tube([cord(i, 0)], 0.026 if i == 0 else 0.022, threads[c], None, res=2)
             self.strings.append(rope.data.splines[0].points)
-            self.wakes.append(
-                [loop((x, y, 0.708), 1, 0.017, wet("Wake", 0.42), None, n=42) for j in range(2)]
-            )
-        self.end = ball((0, 0, 0), 0.066, threads[0], None, 14)
-
-        self.moving = set(B.data.objects) - old - self.fixed
-
-    def back(self, scene, path):
-        from PIL import Image
-
-        from studio import B
-
-        saved = scene.cycles.samples
-        for ob in self.moving:
-            ob.hide_render = True
-        scene.cycles.samples = 32
-        scene.cycles.use_denoising = True
-        scene.render.filepath = str(path.resolve())
-        B.ops.render.render(write_still=True)
-        with Image.open(path) as image:
-            self.fixed_image = image.copy()
-        path.unlink()
-        scene.cycles.use_denoising = False
-        scene.cycles.samples = saved
-        for ob in self.moving:
-            ob.hide_render = False
-        for ob in self.fixed:
-            ob.hide_render = True
+        self.end = ball((0, 0, 0), 0.056, threads[0], None, 18)
 
     def pose(self, f):
-        shadows = [(x, y, 0.02, 1.2, 0.07) for x in range(-4, 5, 2) for y in (-3, 0, 3)]
-        self.end.location = cord(0, f)[-1]
-        self.end.hide_render = not 53 <= f < 249
-        for i, ob in enumerate(self.hulls):
+        import numpy as np
+
+        x, y = self.vertices[self.start :, :2].T
+        level = self.rest.copy()
+        for i, hull in enumerate(self.hulls):
             pos, turn = pose(i, f)
-            ob.location = pos
-            ob.rotation_euler = turn
-            ob.hide_render = False
-            self.strings[i].foreach_set("co", [a for p in cord(i, f) for a in (*p, 1)])
-            x, y, z = pos
-            if z < 2:
-                shadows.append((x, y, 0.02, 0.62, 0.37 * min(1, 2 - z)))
-            for j, wake in enumerate(self.wakes[i]):
-                start = (55 if f < 100 else 245) if not i else 101 + i % 3 * 3
-                k = bounded((f - start - 5 * j) / (13 if i == 0 else 44))
-                wake.hide_render = not 0 < k < 1
-                r = 0.29 + 0.69 * k
-                wake.scale = (r, r * 0.85, 0.018)
-                wake.location = (*location(i, max(0, f - 5)), 0.702)
-        return shadows
+            hull.location = pos
+            hull.rotation_euler = turn
+            dx, dy = x - pos[0], y - pos[1]
+            a = turn[2]
+            k = hull_scale(i)
+            u = np.abs(dx * cos(a) + dy * sin(a)) / (0.62 * k)
+            v = np.abs(dy * cos(a) - dx * sin(a)) / (0.277 * k)
+            d = (u**3 + v**3) ** (1 / 3) - 1
+            wet = 1 - ease((pos[2] - SURFACE - 0.03) / 0.16)
+            level += wet * (0.026 * np.exp(-24 * d * d) - 0.008 * np.exp(-19 * (d - 0.29) ** 2))
+            # The disturbance starts at the hull and propagates outwards.
+            events = (
+                [(4, 28, 0.009), (101 + 5 * (i % 3), 48, 0.024)]
+                if i
+                else [(4, 28, 0.01), (55, 24, 0.034), (245, 18, 0.044)]
+            )
+            for start, duration, height in events:
+                t = f - start
+                if 0 < t < duration:
+                    cx, cy = location(i, f - 4)
+                    r = np.hypot(x - cx, y - cy)
+                    wave = r - 0.25 - 0.055 * t
+                    level += (
+                        height
+                        * sin(pi * t / duration) ** 2
+                        * np.cos(19 * wave)
+                        * np.exp(-5 * wave**2)
+                    )
+        self.vertices[self.start :, 2] = SURFACE + (level - SURFACE) * self.weight
+        self.surface.vertices.foreach_set("co", self.vertices.ravel())
+        self.surface.update()
+        for i, points in enumerate(self.strings):
+            rope = cord(i, f)
+            points.foreach_set("co", [a for p in rope for a in (*p, 1)])
+            if not i:
+                self.end.location = rope[-1]
+                self.end.hide_render = not 53 <= f < 249
+        return camera(f)

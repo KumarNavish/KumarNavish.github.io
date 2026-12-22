@@ -6,6 +6,24 @@ const files = slug => ({
   phonePoster: `./table/${slug}-phone.webp`
 });
 export const films = {
+  'majority': {
+    ...files('majority'),
+    steps: [
+      {until: 3.5, title: 'Three models vote.', line: 'Two are right, one is wrong. The vote comes out right.'},
+      {until: 7, title: 'Ten questions.', line: 'Every model is right six times in ten. Count any colour.'},
+      {until: 9, title: 'The vote is right four times.', line: 'Worse than each of the three models that voted.'},
+      {until: 13, title: 'Same marbles, moved. Now nine.', line: 'Each model is still right six times in ten. Only where they are wrong together has changed.'}
+    ]
+  },
+  'signed-drift': {
+    ...files('signed-drift'),
+    steps: [
+      {until: 2, title: 'What a network knows.', line: 'Each boat is one example. Each colour is one class.'},
+      {until: 4, title: 'One is no longer kept.', line: 'Where would it be later?'},
+      {until: 7, title: 'The network learns on.', line: 'Everything it knew drifts.'},
+      {until: 11.5, title: 'Do not ask the neighbour.', line: 'Ask those of its own kind. They show where it went.'}
+    ]
+  },
   'silent-memory': {
     ...files('silent-memory'),
     steps: [
