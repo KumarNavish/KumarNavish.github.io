@@ -30,6 +30,7 @@ function unpack(buffer) {
         color: 'COLOR_0',
       }))
         g.setAttribute(key, attribute(p.attributes[kind]))
+      if (p.attributes.TEXCOORD_0 !== undefined) g.setAttribute('uv', attribute(p.attributes.TEXCOORD_0))
       g.setIndex(attribute(p.indices))
       return [name, g]
     }),
@@ -143,7 +144,12 @@ function audioFocus(stage) {
   stage.append(live)
   return live
 }
-export function room(stage, host, { width, angle, center = 0, spacing, face = false, props }, build) {
+export function room(
+  stage,
+  host,
+  { width, angle, center = 0, spacing, face = false, props, images = [], yaw = 0 },
+  build,
+) {
   const off = new AbortController(),
     { signal } = off
   const sound = instrument(host.sound)
@@ -304,6 +310,7 @@ export function room(stage, host, { width, angle, center = 0, spacing, face = fa
     }
     resolution(active ? quality : 1)
     focus()
+    game.beforeDraw?.(renderer, camera)
     renderer.render(scene, camera)
     if (active) wake()
     else last = 0
@@ -348,7 +355,11 @@ export function room(stage, host, { width, angle, center = 0, spacing, face = fa
     renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true })
     renderer.setClearColor(0xffffff)
     renderer.transmissionResolutionScale = 0.48
-    const [data, env, portrait, ground, extra] = await Promise.all([
+    const art = (name) =>
+      asset(name + '.webp').then((b) =>
+        createImageBitmap(new Blob([b], { type: 'image/webp' }), { imageOrientation: 'flipY' }),
+      )
+    const [data, env, portrait, ground, extra, artFiles] = await Promise.all([
       asset('objects.glb'),
       asset('window.webp').then((b) =>
         createImageBitmap(new Blob([b], { type: 'image/webp' }), { imageOrientation: 'flipY' }),
@@ -360,10 +371,12 @@ export function room(stage, host, { width, angle, center = 0, spacing, face = fa
             createImageBitmap(new Blob([b], { type: 'image/webp' }), { imageOrientation: 'flipY' }),
           ),
       props ? asset(props) : null,
+      Promise.all(images.map(art)),
     ])
     if (signal.aborted) {
       env.close()
       ground?.close()
+      artFiles.forEach((art) => art.close())
       return
     }
     const models = { ...unpack(data), ...(extra ? unpack(extra) : {}) }
@@ -383,6 +396,19 @@ export function room(stage, host, { width, angle, center = 0, spacing, face = fa
       texture.colorSpace = T.SRGBColorSpace
       resources.add(texture)
       scene.background = texture
+    }
+    const textures = Object.fromEntries(
+      artFiles.map((im, i) => {
+        const texture = new T.Texture(im)
+        texture.needsUpdate = true
+        texture.colorSpace = T.SRGBColorSpace
+        resources.add(texture)
+        return [images[i], texture]
+      }),
+    )
+    if (images.length) {
+      sheet.visible = false
+      scene.background = textures[images[0]]
     }
     const smudge = painted(128, 128, (p) => {
       const g = p.createRadialGradient(64, 64, 0, 64, 64, 64)
@@ -413,7 +439,11 @@ export function room(stage, host, { width, angle, center = 0, spacing, face = fa
       const z = face ? 0 : 10 * (1 - t)
       const dist = T.MathUtils.lerp(face ? 5 : (15.38 * 0.99 * 70) / 36, d, t)
       const a = T.MathUtils.lerp(face ? tilt : Math.PI / 6, tilt, t)
-      camera.position.set(0, target + dist * Math.sin(a), z + dist * Math.cos(a))
+      camera.position.set(
+        Math.sin(yaw) * dist * Math.cos(a),
+        target + dist * Math.sin(a),
+        z + Math.cos(yaw) * dist * Math.cos(a),
+      )
       camera.lookAt(0, target, z)
       camera.updateMatrixWorld()
       if (stands) {
@@ -427,6 +457,7 @@ export function room(stage, host, { width, angle, center = 0, spacing, face = fa
       map,
       models,
       portrait,
+      textures,
       host,
       lens,
       stands,
@@ -537,6 +568,7 @@ export function room(stage, host, { width, angle, center = 0, spacing, face = fa
     off.abort()
     observer?.disconnect()
     cancelAnimationFrame(raf)
+    game?.dispose?.()
     sound.close()
     scene.traverse((o) => {
       if (o.isInstancedMesh) resources.add(o)

@@ -3,7 +3,7 @@
 Serve the repository root over HTTP. The standalone checks are
 [The vote](demo.html?game=majority&seed=7),
 [Save the face](demo.html?game=silent-memory&seed=7),
-[Under the cloth](demo.html?game=sparse-cache&seed=7) and
+[Which lasts longer?](demo.html?game=sparse-cache&seed=7) and
 [Where is it now?](demo.html?game=signed-drift&seed=7).
 Omit the seed to draw fresh arrangements and folds. The demo uses the same
 bundle, fonts and breakpoints as the page. On the page open
@@ -24,26 +24,45 @@ sheet swells, each press recalls the longest resting pin. Flick across
 the silk when chance takes over. Under reduced motion, each press in
 the middle round advances the sheet by a second.
 
-Move the brass lamp toward the beam or away from it. Lift the cloth
-over the lighter side. Touch the pivot for a tie in the final round.
-The lamp changes the power continuously. A cube's edge follows the cube
-root of its weight. Reversing the lamp retraces the drops and pools too.
-Use `python -B table/play/bake.py --ice` to export `thaw.glb`.
-On a browser without WebGL the host's video control steps through three
-still pictures from the game. Each picture occupies three seconds.
+Bet with the red pin. Move the lamp close and take it away to reverse
+the melt. Leave it at full warmth to continue. A heap and a uniform load
+trade places in the second round. Only draws with a crossing between
+exponents 1.35 and 1.9 are kept. At the covered pans, use the lamp before
+placing the pin. Each edge follows the cube root of the current mass.
+A separate render of the metal behind the ice supplies the refraction.
 
-Lift the red boat with the loop. When the other boats stop, drag it from
-the foreground, or tap its new position. The ring marks the guess. The
-red thread leads to the real landing and the white boat marks the estimate.
-Use `python -B table/play/bake.py --boats` to export `water.glb`.
+Use `python -B table/play/bake.py --ice` for the sieve, ice and lamp.
+Render the fixed stand and warm pool of light with
+`python -B table/play/plates.py --stand --glow`. Add `--quick` for proofs.
+For the games without a film the fallback player steps through stills.
+Each picture occupies three seconds.
 
-The wind draws independent Gaussian pairs for each colour and each
-individual gust, with standard deviations 0.51 and 0.51 times the square
-root of two. The first two rounds select whole examples for the indicated
-neighbour and witness stories. Layout also rejects collisions and escapes.
-The white boat always uses the sum of the observed red displacements
-divided by their count plus two. Its average advantage is a property of
-the unconditioned distribution. It need not win a particular tray.
+One red boat leaves the tray before the wind blows. Drag it back from
+the sheet or tap its predicted landing. With a keyboard, pick it up,
+move it with arrows and drop it. The title names the closest of four
+guesses using Euclidean distance from the release point. The boat then
+moves to the true position. Only the last round shows a white estimate.
+
+Each colour shares a Gaussian drift with standard deviation 1.22 in
+each axis. Independent gusts have variance `q` times the shared variance.
+The three rounds use `q = 0.08, 0.6, 1`. The estimate is the sum of
+the other red displacements divided by the witness count plus `q`.
+The generator selects complete draws for each story and rejects
+obstructions. The mean squared error comparison in the tests uses
+unselected draws. A particular landing can always favour another guess.
+
+Bake the boat texture and glass plate with the following commands.
+The same camera, water height and tray geometry must be used for both
+the full bake and the proof. Add `--quick` to either command for proofs.
+
+```sh
+python -B table/play/bake.py --boats
+python -B table/play/plates.py --water
+```
+
+The scripts write `water.glb`, `fold.webp` and `morning.webp`.
+The moving surface samples the plate through a changing normal field.
+A separate small reflection texture keeps the hull reflections soft.
 
 Tab focuses objects. Space or Enter picks up and drops. Arrows move a
 pin or select the pan. Space also flicks the cloth in the last round.
@@ -59,8 +78,7 @@ Each source module exports `play(stage,host)`. Both return
 [0,1), and optional `sound` with `on` and `onchange`. See
 `modules/game.mjs` for the film fallback and the stage dimensions.
 
-The public files are the bundle, `table/portrait.gray`, and
-`objects.glb`, `window.webp` and `paper.webp` under `table/play/`.
+The public files are the bundle, `table/portrait.gray`, and the WebP and GLB files under `table/play/`.
 Keep these relative paths. Only an opened game requests its artwork.
 The included glTF reader is specific to the packed, unskinned assets
 from `bake.py`. The drawing uses the phone square of the shifted film

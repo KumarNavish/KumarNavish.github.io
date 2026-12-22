@@ -1,379 +1,349 @@
 import * as T from 'three'
-import { room, vec, clamp, ease, painted } from './room.mjs'
-import { pressed, folded } from './finish.mjs'
-import { boatRound } from './rules.mjs'
+import { room, vec, clamp, ease } from './room.mjs'
+import { folded } from './finish.mjs'
+import { boatRound, hullLength, readMove } from './rules.mjs'
 
-const colors = [0xe43417, 0x174bb7, 0xf8a314, 0xfffdf4]
-const level = 0.68
+const level = 0.697,
+  radius = hullLength / 2
+const colors = [0xdf331b, 0x1647cc, 0xff9707, 0xfffcf1]
 const pt = ([x, z], y = level) => vec(x, y, z)
-const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y)
-const carry = vec(0, 0.15, 5.14)
-function tray(r) {
-  const rim = new T.Mesh(r.models.tray, pressed(r.map))
-  rim.scale.set(1.29, 1, 1.53)
-  r.scene.add(rim)
-  const floor = r.flat(
-    11.55,
-    10,
-    new T.MeshBasicMaterial({
-      transparent: true,
-      depthWrite: false,
-      map: painted(1024, 880, (p) => {
-        p.shadowColor = '#436a9d85'
-        p.shadowOffsetX = 16
-        p.shadowOffsetY = 10
-        p.shadowBlur = 27
-        p.fillStyle = '#c1ebe8'
-        p.beginPath()
-        p.roundRect(106, 114, 810, 640, 83)
-        p.fill()
-        p.shadowColor = 'transparent'
-        p.globalCompositeOperation = 'destination-out'
-        p.fillStyle = 'rgba(0,0,0,.72)'
-        p.fill()
-        p.globalCompositeOperation = 'source-over'
-        p.strokeStyle = '#398a9b82'
-        p.lineWidth = 6
-        p.stroke()
-        p.clip()
-        const g = p.createLinearGradient(155, 195, 710, 490)
-        g.addColorStop(0, '#ffffff10')
-        g.addColorStop(0.28, '#ffffffec')
-        g.addColorStop(0.34, '#ffffff95')
-        g.addColorStop(0.52, '#ffffffcc')
-        g.addColorStop(0.55, '#ffffff09')
-        p.fillStyle = g
-        p.fillRect(0, 0, 1024, 880)
-      }),
-    }),
-  )
-  floor.position.y = 0.005
+const front = vec(0.72, 0.089, 4.98)
+
+// The glass never moves. Perturb the window on the free surface only.
+// Accumulate short waves and contact darkening at the actual hulls.
+function water(r) {
+  const size = new T.Vector2()
+  const time = { value: 0 }
+  const hulls = Array.from({ length: 9 }, () => new T.Vector4())
+  const mirror = new T.Scene()
+  const target = new T.WebGLRenderTarget(320, 320)
+  const mat = new T.ShaderMaterial({
+    uniforms: {
+      mirrored: { value: target.texture },
+      plate: { value: r.textures.morning },
+      time,
+      size: { value: size },
+      hulls: { value: hulls },
+    },
+    vertexShader: `varying vec2 p;
+    void main(){
+      vec4 w=modelMatrix*vec4(position,1.);p=w.xz;
+      gl_Position=projectionMatrix*viewMatrix*w;
+    }`,
+    fragmentShader: `
+    varying vec2 p;uniform sampler2D plate,mirrored;uniform float time;
+    uniform vec4 hulls[9];uniform vec2 size;
+    void main(){
+      vec2 uv=gl_FragCoord.xy/size;
+      vec2 corner=abs(p)-vec2(3.59,2.54);
+      float edge=length(max(corner,0.))-.62;
+      vec3 plateLight=texture2D(plate,uv).rgb;
+      // The broad face is nearly colourless. Retain the darker, longer
+      // optical paths in the rolled rim instead of lifting all the glass.
+      float contrast=smoothstep(.12,.46,edge);
+      vec3 rim=pow(plateLight,vec3(1.75,2.13,2.22));
+      rim=mix(rim,vec3(dot(rim,vec3(.22,.66,.12))),.31);
+      float glass=contrast*(1.-smoothstep(.87,.99,plateLight.r));
+      vec3 still=mix(plateLight,rim,glass);
+
+      if(edge>=0.){
+        gl_FragColor=vec4(still,1.);
+        #include <colorspace_fragment>
+        return;
+      }
+      float fade=1.-smoothstep(-.28,0.,edge);
+      vec2 slope=vec2(sin(8.*p.y+time+sin(5.*p.x)),cos(6.*p.x-time*.71+2.*sin(4.*p.y)))*.068;
+      float occlusion=0.,lip=0.;
+      for(int i=0;i<9;i++){
+        vec4 h=hulls[i];vec2 q=p-h.xy;
+        if(dot(q,q)>3.24)continue;
+        vec2 a=vec2(cos(h.z),-sin(h.z));
+        vec2 b=vec2(dot(q,a),dot(q,vec2(-a.y,a.x)));
+        float d=length(b*vec2(.68,1.16));
+        float wave=exp(-max(.0,d-.21)*4.);
+        slope+=h.w*wave*sin(31.*d-1.75*time)*q/(.25+d);
+        occlusion+=h.w*.51*exp(-d*d*10.);
+        lip+=h.w*exp(-abs(d-.235)*63.);
+      }
+      vec2 q=uv+slope*.016;
+      vec2 b=vec2(.0019,.0033);
+      vec4 reflection=(texture2D(mirrored,q+b)+texture2D(mirrored,q-b)
+        +texture2D(mirrored,q+vec2(-b.x,b.y))+texture2D(mirrored,q+vec2(b.x,-b.y)))*.25;
+      vec3 dry=still;
+      vec3 wet=texture2D(plate,uv+slope*.108).rgb;
+      float shine=smoothstep(.16,.35,slope.y-.44*slope.x);
+      wet=wet*(1.-min(.78,occlusion))+shine*.42+lip*.29;
+      wet=mix(wet,vec3(dot(wet,vec3(.26,.58,.16))),.29);
+      wet=wet*(1.-reflection.a)+reflection.rgb;
+      gl_FragColor=vec4(mix(dry,wet,fade),1.);
+      #include <colorspace_fragment>
+    }`,
+  })
+  const surface = r.flat(17, 27, mat)
+  surface.position.y = level - 0.018
+  surface.renderOrder = -10
+  mat.depthWrite = false
+  return { size, time, hulls, mirror, target }
 }
-function cord(r, color) {
-  const geo = new T.PlaneGeometry(1, 1, 36, 1)
-  const mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ color, side: T.DoubleSide }))
-  mesh.frustumCulled = false
-  r.scene.add(mesh)
-  const vertices = geo.attributes.position
-  return (start, end, slack, wide) => {
-    if (!start) {
-      mesh.visible = false
-      return
-    }
-    mesh.visible = true
-    const x = end.x - start.x,
-      z = end.z - start.z,
-      m = Math.hypot(x, z) || 1
-    for (let i = 0; i <= 36; i++) {
-      const u = i / 36,
-        bend = Math.sin(u * Math.PI) * slack
-      const cx = start.x + x * u - (z / m) * bend,
-        cz = start.z + z * u + (x / m) * bend
-      const y = level + 0.013 + 0.007 * Math.sin(9 * u)
-      for (let j = 0; j < 2; j++) {
-        const w = (j - 0.5) * wide
-        vertices.setXYZ(i + j * 37, cx + (w * z) / m, y, cz - (w * x) / m)
+
+// A short curve of slack is taken up from the pin. The final segment is straight
+// from the old coordinate to the new one, without a decorative extension.
+function thread(r) {
+  const geo = new T.PlaneGeometry(1, 1, 32, 4)
+  const pos = geo.attributes.position
+  const mat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.48 })
+  const cord = new T.Mesh(geo, mat)
+  cord.frustumCulled = false
+  r.scene.add(cord)
+  return (origin, dest, c, slack) => {
+    mat.color.setHex(colors[c])
+    const dx = dest.x - origin.x,
+      dz = dest.z - origin.z
+    for (let i = 0; i <= 32; i++) {
+      const t = i / 32,
+        a = t * Math.PI * 2
+      const x = origin.x + t * dx + slack * 0.17 * Math.sin(a),
+        z = origin.z + t * dz + slack * 0.132 * (1 - Math.cos(a))
+      const tangent = Math.atan2(dz + slack * 0.829 * Math.sin(a), dx + slack * 1.068 * Math.cos(a))
+      for (let j = 0; j <= 4; j++) {
+        const q = (j * Math.PI) / 4,
+          w = 0.037 * Math.cos(q)
+        pos.setXYZ(
+          i + j * 33,
+          x + w * Math.sin(tangent),
+          level + 0.008 + 0.036 * Math.sin(q) + Math.max(0, dest.y - level) * t ** 3,
+          z - w * Math.cos(tangent),
+        )
       }
     }
-    vertices.needsUpdate = true
+    pos.needsUpdate = true
+    geo.computeVertexNormals()
   }
 }
 export function play(stage, host) {
   return room(
     stage,
     host,
-    { width: 11.55, center: 0.53, angle: 43, spacing: 0.281, props: 'water.glb' },
+    {
+      width: 11.55,
+      angle: 39,
+      yaw: 0.155,
+      center: 0.53,
+      spacing: 0.281,
+      props: 'water.glb',
+      images: ['morning', 'fold'],
+    },
     game,
   )
 }
 function game(r) {
-  const { random, project, reduced } = r
-  tray(r)
-  const material = colors.map((color) => folded(r.map, color))
-  const boats = Array.from({ length: 11 }, () => {
-    const boat = new T.Mesh(r.models.hull, material[0])
-    r.scene.add(boat)
-    return boat
-  })
-  const shadows = r.contacts(11, 0.49)
-  const reflections = boats.map((_, i) =>
-    r.flat(
-      1,
-      1,
-      new T.MeshBasicMaterial({
-        transparent: true,
-        depthWrite: false,
-        map: painted(128, 128, (p) => {
-          const g = p.createRadialGradient(64, 64, 0, 64, 64, 63)
-          g.addColorStop(0, '#134658d9')
-          g.addColorStop(0.46, '#347f9977')
-          g.addColorStop(1, '#50c8cb00')
-          p.fillStyle = g
-          p.fillRect(0, 0, 128, 128)
-        }),
-      }),
-    ),
-  )
-  const outline = new T.LineSegments(
-    new T.EdgesGeometry(r.models.hull, 26),
-    new T.LineBasicMaterial({ color: 0x476c89, transparent: true, opacity: 0.69 }),
-  )
-  r.scene.add(outline)
-  const anchors = r.batch(
-    new T.SphereGeometry(0.063, 12, 8),
-    new T.MeshPhongMaterial({ color: 0xab641e, shininess: 42 }),
+  const { project, reduced, random } = r
+  const sea = water(r)
+  const stock = colors.map((c) => folded(r.textures.fold, c))
+  const reflected = colors.map((c) => folded(r.textures.fold, c, true))
+  const shadows = r.contacts(10, 0.74)
+  const heads = colors.map((c) => new T.MeshPhongMaterial({ color: c, shininess: 72 }))
+  const stems = r.batch(
+    new T.CylinderGeometry(0.021, 0.021, 0.155, 12),
+    new T.MeshPhongMaterial({ color: 0xc18e46 }),
     9,
   )
-  const ripples = Array.from({ length: 9 }, () => {
-    const m = new T.Mesh(
-      new T.TorusGeometry(1, 0.016, 6, 64),
-      new T.MeshBasicMaterial({ transparent: true, depthWrite: false, color: 0x66bbb8 }),
-    )
-    m.rotation.x = -Math.PI / 2
-    r.scene.add(m)
-    return m
+  const pins = Array.from({ length: 9 }, () => {
+    const pin = new T.Mesh(new T.SphereGeometry(0.087, 18, 12), heads[0])
+    r.scene.add(pin)
+    return pin
   })
-  const threads = Array.from({ length: 9 }, (_, i) =>
-    cord(r, i === 0 ? 0xdf3619 : i === 1 ? 0x2248ac : 0x9c7944),
-  )
-  const loop = new T.Mesh(
-    new T.TorusGeometry(0.32, 0.034, 8, 54),
-    new T.MeshPhongMaterial({ color: 0xe73820 }),
-  )
-  r.scene.add(loop)
-  const control = r.control('Lift the red boat with the loop', 'red')
+  const cords = pins.map(() => thread(r))
+  const boats = Array.from({ length: 10 }, () => {
+    const hull = new T.Mesh(r.models.hull, stock[0]),
+      reflection = new T.Mesh(r.models.hull, reflected[0])
+    r.scene.add(hull)
+    sea.mirror.add(reflection)
+    return { hull, reflection }
+  })
+  // These materials are shared, including the white boat that only appears
+  // in the last round. Retain and release even those not currently drawn.
+  const button = r.control('Put the missing boat back. Use the arrows to move and Enter to drop.', 'red')
   let round = 0,
-    fleet,
-    goal,
+    draw,
     home,
-    truth,
     phase,
     age,
+    clock = 0,
     held,
-    focused = false,
-    bump = null
+    focus = false
   const guess = vec()
-  const start = () => {
-    const { boats, white } = boatRound(round, random)
-    fleet = boats
-    home = pt(fleet[0].start)
-    truth = pt(fleet[0].end)
-    goal = pt(white)
-    guess.copy(home)
-    held = null
-    bump = null
-    phase = 'remember'
+  let overWater = false
+  function begin() {
+    draw = boatRound(round, random)
+    home = pt(draw.boats[0].start)
+    phase = 'waiting'
     age = 0
-    control.disabled = false
-    control.setAttribute('aria-label', 'Lift the red boat with the loop')
-    r.say(
-      round === 0 ? 'Remember the red boat.' : round === 1 ? 'A different breeze.' : 'One red witness.',
-      'Lift the boat with the loop.',
-    )
+    held = false
+    guess.copy(front)
+    button.disabled = true
+    r.say('One boat sits out the wind.', '')
+    r.hold(2.1, () => {
+      if (reduced) place()
+      else {
+        phase = 'wind'
+        age = 0
+        r.hit('water', 0.94, 0.52)
+      }
+    })
   }
-  const place = () => {
+  function place() {
     phase = 'place'
     age = 0
-    guess.copy(carry)
-    control.setAttribute('aria-label', 'Return the red boat. Pick it up and use the arrows to place it.')
-    r.say(round === 2 ? 'How far do you trust it?' : 'Where is it now?', 'Put it where it would be now.')
-  }
-  function lift() {
-    if (phase !== 'remember') return
-    r.hit('water', 1.43)
-    held = null
-    phase = 'breeze'
-    age = 0
-    if (reduced) place()
+    button.disabled = false
+    r.say('Where would it be now?', 'Put it back.')
   }
   function answer() {
-    phase = 'show'
+    phase = 'answer'
     age = 0
-    held = null
+    held = false
     r.refocus()
-    control.disabled = true
-    r.hit('drop', 0.91)
-    r.say(
-      'The thread leads to the red boat.',
-      round === 2
-        ? 'White went a third of the way.'
-        : 'White followed the other reds. Your spot is circled.',
-    )
-    r.announce(
-      'Your position is circled. The red thread marks the true drift. The white boat shows the estimate.',
-    )
-    r.hold(6, () => {
+    button.disabled = true
+    r.hit('drop', 1.04)
+    const title = readMove(draw, [guess.x - home.x, guess.z - home.z])
+    r.say(title, round === 2 ? 'White goes halfway with the other red boat.' : '')
+    r.hold(5.6, () => {
       if (round === 2) {
         phase = 'end'
         r.done('Do not ask its neighbours. Ask its own kind.')
       } else {
         round++
-        start()
+        begin()
       }
     })
   }
-  function limit() {
-    guess.x = clamp(guess.x, -4.02, 4.02)
-    guess.z = clamp(guess.z, -3.02, 3.02)
+  function constrain() {
+    guess.x = clamp(guess.x, -3.8, 3.8)
+    guess.z = clamp(guess.z, -2.91, 2.91)
     guess.y = level
   }
-  const inWater = (p) => Math.abs(p.x) < 4.67 && Math.abs(p.z) < 3.6
-  const nearest = (p) => fleet.findIndex((b, i) => dist(p, project(boats[i].position)) < 0.069)
   function down(p) {
-    if (phase === 'remember') {
-      if (dist(p, project(home)) < 0.11) held = { p }
-      else {
-        const i = nearest(p)
-        if (i >= 0) {
-          bump = { i, t: 0 }
-          r.hit('water', 1 + i * 0.1, 0.3)
-        }
-      }
-    } else if (phase === 'place') {
-      held = { p }
-      move(p)
-    }
+    if (phase !== 'place') return
+    held = true
+    move(p)
   }
   function move(p) {
     if (!held) return
-    if (phase === 'remember') {
-      if (dist(p, held.p) > 0.047) lift()
-    } else if (phase === 'place') {
-      guess.copy(r.planeAt(p, level))
-      if (inWater(guess)) limit()
-      else guess.copy(carry)
-    }
+    const q = r.planeAt(p, level)
+    overWater = Math.abs(q.x) < 4.35 && Math.abs(q.z) < 3.3
+    if (overWater) {
+      guess.copy(q)
+      constrain()
+    } else guess.copy(r.planeAt(p, level + 0.32))
   }
   function up(p, cancel) {
     if (!held) return
-    if (cancel) {
-      held = null
-      guess.copy(phase === 'remember' ? home : carry)
-      return
-    }
-    if (phase === 'remember') lift()
-    else if (phase === 'place') {
-      move(p)
-      held = null
-      if (inWater(guess)) answer()
-    }
+    move(p)
+    held = false
+    if (!cancel && overWater) answer()
+    else guess.copy(front)
   }
   function key(k) {
-    const enter = k === 'Enter' || k === ' '
-    if (phase === 'remember') {
-      lift()
-      return
-    }
     if (phase !== 'place') return
-    if (held && enter) {
+    if (held && (k === 'Enter' || k === ' ')) {
       answer()
       return
     }
     if (!held) guess.copy(home)
-    held = { keyboard: true }
+    held = true
     guess.x += 0.16 * ((k === 'ArrowRight') - (k === 'ArrowLeft'))
     guess.z += 0.16 * ((k === 'ArrowDown') - (k === 'ArrowUp'))
-    limit()
+    constrain()
     r.announce('Across ' + Math.round(guess.x * 10) + ', down ' + Math.round(guess.z * 10))
   }
-  function draw(i, p, c, yaw, scale, rock = 0) {
-    const boat = boats[i]
-    boat.visible = !!scale
-    boat.position.copy(p)
-    boat.position.y -= 0.134 * scale
-    boat.material = material[c]
-    boat.scale.setScalar(scale)
-    boat.rotation.set(0.08 * rock, yaw, 0.11 * rock, 'YXZ')
-    const lift = Math.max(0, p.y - level)
-    shadows(i, p.x + 0.105 + lift * 0.29, p.z + 0.08, 3.25 * scale, 1.9 * scale, 0.035)
-    const mirrored = reflections[i]
-    mirrored.visible = scale > 0 && p.y >= level - 0.08 && lift < 0.22
-    mirrored.position.set(p.x + 0.02, level - 0.065, p.z + 0.085)
-    mirrored.rotation.order = 'YXZ'
-    mirrored.rotation.y = yaw
-    mirrored.scale.set(2.26 * scale, 1.13 * scale, 1)
-    mirrored.material.opacity = clamp(1 - lift * 5)
-    if (i === 10) {
-      outline.visible = !!scale
-      outline.position.copy(boat.position)
-      outline.rotation.copy(boat.rotation)
-      outline.scale.copy(boat.scale)
-    }
+  function paint(i, p, c, yaw, scale, rock = 0) {
+    const { hull, reflection } = boats[i]
+    const wet = clamp(1 - Math.abs(p.y - level) * 4)
+    hull.visible = scale > 0
+    hull.material = stock[c]
+    reflection.material = reflected[c]
+    hull.position.copy(p).y -= 0.126 * scale
+    hull.scale.set(scale, scale * 1.11, scale)
+    hull.rotation.set(0.097 * rock, yaw, 0.12 * rock, 'YXZ')
+    reflection.visible = wet > 0.8 && hull.visible
+    reflection.position.copy(hull.position)
+    reflection.scale.copy(hull.scale)
+    reflection.rotation.copy(hull.rotation)
+    if (i < 9) sea.hulls[i].set(p.x, p.z, yaw, wet)
+    shadows(i, p.x + 0.102, p.z + 0.075, scale * 3.3, scale * 1.74, 0.036)
   }
   function update(dt, elapsed) {
     age += elapsed
-    let moving = false
-    if (phase === 'breeze' && age >= 2.7) place()
-    const show = phase === 'show' || phase === 'end'
-    const drift = phase === 'remember' ? 0 : phase === 'breeze' ? ease((age - 0.56) / 1.86) : 1
-    if (phase === 'breeze') moving = true
-    const arrival = show ? (reduced || phase === 'end' ? 1 : ease(age / 1.15)) : 0
-    const rule = show ? (reduced || phase === 'end' ? 1 : ease((age - 1.17) / 1.17)) : 0
-    if (show && rule < 1) moving = true
-    if (bump) {
-      bump.t += dt
-      if (reduced || bump.t > 0.86) bump = null
-      else moving = true
-    }
-    fleet.forEach(({ c, start, end, d, yaw }, i) => {
+    if (phase === 'wind' && age > 3.51) place()
+    const over = phase === 'answer' || phase === 'end'
+    const answerTime = reduced || phase === 'end' ? 1 : ease((age - 0.43) / 1.06)
+    const gust = phase === 'waiting' ? 0 : phase === 'wind' ? ease((age - 1.32) / 2.04) : 1
+    const movement =
+      phase === 'wind' ||
+      (phase === 'answer' && age < 2.38) ||
+      (!reduced && phase === 'place' && age < 1.3)
+    if (!reduced && movement) clock += dt
+    sea.time.value = clock
+    for (const [i, { start, end, d, c, yaw }] of draw.boats.entries()) {
       const origin = pt(start)
-      anchors(i, origin)
-      const t = i ? drift : arrival
-      const rock =
-        Math.sin(t * Math.PI) * Math.sin(22 * t + i) +
-        (bump?.i === i ? Math.sin(bump.t * 15) * (1 - bump.t / 0.86) : 0)
-      const p = origin.clone().lerp(pt(end), t)
-      p.y += 0.055 * rock
+      pins[i].material = heads[c]
+      pins[i].position.copy(origin).y += 0.131
+      stems(i, origin.clone().add(vec(0, 0.058, 0)))
+      let p = origin.clone().lerp(pt(end), gust)
+      const t = i ? gust : over ? answerTime : 0
       let direction = Math.atan2(-d[1], d[0])
       if (Math.abs(direction - yaw) > Math.PI / 2) direction -= Math.sign(direction - yaw) * Math.PI
-      if (i) draw(i, p, c, yaw * (1 - t) + direction * t, 0.659, rock)
-      else draw(9, p, 0, direction, show ? 0.625 : 0, rock)
-      const wake = ripples[i]
-      wake.visible = Math.abs(rock) > 0.01
-      wake.position.set(p.x, level, p.z)
-      wake.scale.set(0.76 + 0.24 * t, 0.51 + 0.15 * t, 1)
-      wake.material.opacity = Math.abs(rock) * 0.31
-      let endPoint = p
-      if (!i && !show) endPoint = origin.clone().add(vec(-0.63, 0, 0.48))
-      threads[i](
-        t > 0 || (!i && phase !== 'remember') ? origin : null,
-        endPoint,
-        !i && !show ? 0.29 : 0.094 * (1 - t) + 0.018,
-        i ? 0.048 : 0.078,
-      )
-    })
-    draw(10, home.clone().lerp(goal, rule), 3, fleet[0].yaw, rule * 0.605)
-    let p = guess.clone()
-    let bob = 0
-    if (phase === 'remember' && !reduced && age < 2) {
-      bob = Math.sin(Math.PI * ease(age / 2)) * 0.31
-      moving = true
+      const slack = 1 - t
+      if (!i) {
+        if (phase === 'waiting') p.copy(home)
+        else if (phase === 'wind') {
+          const rise = ease(age / 1.21)
+          p.copy(home).lerp(front, rise)
+          p.y += Math.sin(rise * Math.PI) * 2.14
+        } else {
+          p.copy(guess)
+          if (over) {
+            p.lerp(pt(end), answerTime)
+            p.y += 0.38 * Math.sin(answerTime * Math.PI)
+          } else if (held && p.y === level) p.y += 0.324
+          else if (!held && !reduced && age < 1.3) p.y += 0.18 * Math.sin(Math.PI * ease(age / 1.3))
+        }
+        if (!over && !held) {
+          const free = phase === 'waiting' ? 0 : phase === 'wind' ? ease(age / 0.94) : 1
+          const tip = home.clone().add(vec(-0.67 * free, 0, 0.33 * free))
+          cords[i](origin, tip, c, 1)
+        } else cords[i](origin, p, c, 0)
+      } else cords[i](origin, p, c, slack)
+      const rock = Math.sin(t * Math.PI) * Math.sin(21 * t + i)
+      paint(i, p, c, yaw * (1 - t) + direction * t, radius, rock)
     }
-    if (phase === 'breeze') {
-      const u = ease(age / 1.08)
-      p.copy(home).lerp(carry, u)
-      p.y += 2.44 * Math.sin(Math.PI * u)
-    } else if (held) p.y += 0.5
-    p.y += bob
-    const yaw = fleet[0].yaw
-    draw(0, p, 0, yaw, show ? 0 : 0.804)
-    loop.position.copy(p)
-    loop.rotation.set(show ? Math.PI / 2 : 0, 0, 0)
-    loop.position.y = show ? level + 0.03 : p.y + 0.677
-    loop.scale.setScalar(show ? 1.36 : 1)
-    return moving
+    const white = round === 2 && over ? (reduced || phase === 'end' ? 1 : ease((age - 1.3) / 0.98)) : 0
+    paint(9, home.clone().lerp(pt(draw.white), white), 3, draw.boats[0].yaw, white * 0.46)
+    return movement && !reduced
   }
-  start()
+  begin()
   return {
+    update,
     down,
     move,
     up,
     key,
-    update,
-    select: (k) => {
-      focused = k != null
+    beforeDraw(renderer, camera) {
+      renderer.getDrawingBufferSize(sea.size)
+      renderer.setRenderTarget(sea.target)
+      renderer.setClearColor(0, 0)
+      renderer.render(sea.mirror, camera)
+      renderer.setRenderTarget(null)
+      renderer.setClearColor(0xffffff)
     },
-    focus: () => (focused && !control.disabled ? project(guess) : null),
-    hover: (p) => (phase === 'place' || (phase === 'remember' && nearest(p) >= 0) ? 'grab' : 'default'),
+    dispose() {
+      sea.target.dispose()
+      for (const m of [...heads, ...stock, ...reflected]) m.dispose()
+    },
+    select(i) {
+      focus = i != null
+    },
+    focus: () => (focus && phase === 'place' ? project(guess) : null),
+    hover: () => (phase === 'place' ? 'grab' : 'default'),
   }
 }

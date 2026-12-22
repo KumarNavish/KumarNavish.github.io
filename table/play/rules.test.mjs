@@ -57,16 +57,20 @@ test('two equal totals at the stored temperature can separate', () => {
 test('shrinkage beats the plain mean across independently drawn gusts', () => {
   const rng = seed(77),
     normal = () => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng())
-  for (const n of [1, 2]) {
+  for (const [n, q] of [
+    [1, 1],
+    [2, 0.6],
+    [2, 0.08],
+  ]) {
     let raw = 0,
       adjusted = 0
     for (let j = 0; j < 30000; j++) {
       const x = normal(),
-        boat = () => x + Math.SQRT2 * normal(),
+        boat = () => x + Math.sqrt(q) * normal(),
         truth = boat()
       const samples = Array.from({ length: n }, boat)
       raw += (samples.reduce((a, b) => a + b) / n - truth) ** 2
-      adjusted += (drift(samples) - truth) ** 2
+      adjusted += (drift(samples, q) - truth) ** 2
     }
     assert.ok(adjusted < raw)
   }
@@ -108,28 +112,62 @@ test('the pan with more marbles hangs lower in every possible vote', () => {
   }
 })
 
-import { iceRound, lighter, temperature } from './rules.mjs'
-test('the lamp is reversible, each reveal agrees with the measured load and both ties and near misses exist', () => {
-  const random = seed(24),
-    seen = new Set()
-  for (let i = 0; i < 300; i++) {
-    const loads = iceRound(i % 3, random)
-    const answer = lighter(loads)
-    if (i % 3 === 2) seen.add(answer)
-    for (const p of loads) assert.ok(Math.abs(weight(p, temperature(0)) - 1) < 1e-12)
-    for (const h of [0.001, 0.03, 0.5, 0.85, 1]) {
-      const [l, r] = loads.map((p) => weight(p, temperature(h)))
-      assert.equal(l === r ? 2 : l < r ? 0 : 1, answer)
+import { iceRound, temperature, iceMoment, iceAngle } from './rules.mjs'
+test('the mixed heap starts lighter, crosses in the specified interval and lasts longer', () => {
+  const random = seed(245)
+  const sample = [[0.35, ...Array(65).fill(0.01)], Array(12).fill(1 / 12)]
+  assert.deepEqual(
+    sample.map((p) => +weight(p, 1 / 1.3).toFixed(3)),
+    [0.419, 0.475],
+  )
+  assert.deepEqual(
+    sample.map((p) => +weight(p, 1 / 2.5).toFixed(3)),
+    [0.073, 0.024],
+  )
+  const kinds = new Set(),
+    patterns = new Set()
+  for (let round = 0; round < 3; round++)
+    for (let i = 0; i < 180; i++) {
+      const loads = iceRound(round, random)
+      const big = Number(Math.max(...loads[1]) > Math.max(...loads[0]))
+      const ordered = [loads[big], loads[1 - big]]
+      for (const p of loads) assert.ok(Math.abs(weight(p, 1) - 1) < 1e-12)
+      assert.equal(iceAngle(loads, 0), 0)
+      if (round === 0)
+        assert.deepEqual(
+          ordered.map((p) => p.length),
+          [2, 30],
+        )
+      if (round === 1) {
+        assert.equal(ordered[0].length, 66)
+        assert.ok(ordered[0][0] >= 0.3 && ordered[0][0] <= 0.4)
+        assert.ok(ordered[1].length >= 10 && ordered[1].length <= 14)
+        assert.ok(iceMoment(ordered, 1.35) < 0 && iceMoment(ordered, 1.9) > 0)
+        patterns.add(ordered[1].length)
+      }
+      if (round === 2) kinds.add(big + ':' + Math.sign(iceMoment(ordered, 1.15)))
+      assert.ok(iceMoment(ordered, 2.5) > 0)
+      for (const h of [0.05, 0.5, 0.82, 1]) {
+        const [l, r] = loads.map((p) => weight(p, temperature(h)))
+        assert.ok(Math.abs(iceAngle(loads, h) - 0.303 * Math.tanh((12 * (l - r)) / (l + r))) < 1e-12)
+      }
     }
-  }
-  assert.equal(seen.size, 3)
+  assert.equal(kinds.size, 4)
+  assert.equal(patterns.size, 5)
 })
-
-import { boatRound, estimate, wind } from './rules.mjs'
+import { boatRound, estimate, wind, gust, hullLength, readMove } from './rules.mjs'
 test('each fleet stays afloat and the white boat uses only the other reds', () => {
   const random = seed(7)
   for (let i = 0; i < 120; i++) {
-    const { boats, white } = boatRound(i % 3, random)
+    const tray = boatRound(i % 3, random)
+    const { boats, white, guide } = tray
+    assert.equal(readMove(tray, [0, 0]), 'You left it where it was.')
+    assert.equal(readMove(tray, boats[1].d), 'You asked its neighbour.')
+    assert.equal(readMove(tray, boats[2].d), 'You trusted one friend.')
+    assert.equal(readMove(tray, guide), 'You asked its own kind.')
+    if (i % 3 === 0)
+      for (const { d } of boats)
+        assert.ok(Math.hypot(...d) / hullLength >= 1.2 && Math.hypot(...d) / hullLength <= 2.4)
     const witnesses = boats.slice(1).filter((b) => b.c === 0)
     assert.equal(witnesses.length, i % 3 === 2 ? 1 : 2)
     assert.equal(boats.length, 9)
@@ -143,27 +181,29 @@ test('each fleet stays afloat and the white boat uses only the other reds', () =
     assert.deepEqual(
       white,
       boats[0].start.map(
-        (v, k) => v + witnesses.reduce((x, b) => x + b.d[k], 0) / (witnesses.length + 2),
+        (v, k) => v + witnesses.reduce((x, b) => x + b.d[k], 0) / (witnesses.length + gust[i % 3]),
       ),
     )
     assert.notDeepEqual(boats, boatRound(i % 3, random).boats)
   }
-  assert.deepEqual(estimate([[3, -6]]), [1, -2])
+  assert.deepEqual(estimate([[3, -6]], 1), [1.5, -3])
 })
 test('unselected winds have the stated shared and independent variances', () => {
   const random = seed(421)
-  let same = 0,
-    all = 0,
-    other = 0
-  for (let i = 0; i < 10000; i++) {
-    const [a, b, c] = wind(random, 0, 1).map((v) => v.d[0])
-    same += a * c
-    other += a * b
-    all += a * a
+  for (let j = 0; j < 3; j++) {
+    let same = 0,
+      all = 0,
+      other = 0
+    for (let i = 0; i < 10000; i++) {
+      const [a, b, c] = wind(random, j, 1).map((v) => v.d[0])
+      same += a * c
+      other += a * b
+      all += a * a
+    }
+    assert.ok(
+      Math.abs(same / 10000 - 1) < 0.12 &&
+        Math.abs(other / 10000) < 0.12 &&
+        Math.abs(all / 10000 - 1 - gust[j]) < 0.16,
+    )
   }
-  assert.ok(
-    Math.abs(same / 10000 - 1) < 0.12 &&
-      Math.abs(other / 10000) < 0.12 &&
-      Math.abs(all / 10000 - 3) < 0.16,
-  )
 })

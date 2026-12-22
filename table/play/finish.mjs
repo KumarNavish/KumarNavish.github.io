@@ -172,65 +172,126 @@ export function bowl(map, dish = false) {
   return mat
 }
 
-export function frost(map) {
-  return shader(
+// Sample the actual sieve behind each chip. The exit point is the first
+// crossing of a face of the unit cube, with dents from the carved normal.
+export function frost(map, plate, viewport) {
+  const mat = shader(
     map,
     `
-  void main(){
-    vec3 n=normalize(normalW),v=normalize(cameraPosition-world);
-    float f=pow(1.-abs(dot(v,n)),2.);
-    vec3 ray=reflect(-v,n);
-    vec3 shine=windowLight(ray,.8);
-    vec3 through=windowLight(refract(-v,n,1./1.31),1.8);
-    float air=pow(.5+.5*sin(32.*world.y+sin(31.*world.z)+50.*world.x),14.);
-    vec3 ice=mix(vec3(.68,.89,.98),vec3(.26,.59,.73),f);
-    vec3 rgb=ice*(.48+.35*through+.28*max(n.y,0.)+air*.09)+shine*(.07+.33*f)+glint(ray);
-    gl_FragColor=vec4(rgb,1.);
-  `,
+ uniform sampler2D plate;
+ uniform vec2 viewport;
+ varying vec3 local;
+ varying float edge;
+ varying mat3 frameDir;
+ float line(float d,float width){
+   return 1.-smoothstep(0.,width+fwidth(d)*.5,abs(d));
+ }
+ void main(){
+   vec3 n=normalize(normalW), v=normalize(cameraPosition-world);
+   float cosine=clamp(dot(v,n),.0,1.);
+   vec3 incident=refract(-v,n,1./1.31);
+   vec3 ray=transpose(frameDir)*incident;
+   vec3 depth=(.501-sign(ray)*local)/max(abs(ray),vec3(.0001));
+   float travel=max(.0,min(depth.x,min(depth.y,depth.z)));
+   vec3 back=local+travel*ray;
+   vec3 exitNormal=normalize(sign(back)*pow(abs(back)*2.,vec3(14.)));
+   vec3 outRay=refract(incident,-frameDir*exitNormal,1.31);
+   bool trapped=dot(outRay,outRay)<.02;
+   vec2 uv=gl_FragCoord.xy/viewport;
+   vec3 bend=mat3(viewMatrix)*((incident+v)*travel+(outRay+v)*.63);
+   vec2 offset=bend.xy*edge*.132;
+   vec3 behind=texture2D(plate,uv+offset).rgb;
+   vec3 refl=reflect(-v,n);
+   vec3 env=windowLight(refl,.7);
+   vec3 inner=windowLight(reflect(incident,frameDir*exitNormal),1.6);
+   vec3 aqua=vec3(.35,.75,.77);
+   vec3 body=behind*exp(-vec3(.38,.12,.09)*travel*edge);
+   if(trapped){
+    vec3 internal=reflect(incident,frameDir*exitNormal);
+    vec2 shift=(mat3(viewMatrix)*internal).xy*edge*.065;
+    body=(inner*.4+texture2D(plate,uv+shift).rgb*.52)*vec3(.6,.86,.9)+.04;
+   }
+   body=mix(body,vec3(.78,.954,1.),.105);
+   float fres=.022+.79*pow(1.-cosine,3.);
+   vec3 rgb=mix(body,env*.76,fres);
+   vec3 u=local+ray*travel*.52;
+   vec2 vein=sin(18.*u.xy+2.*sin(u.yx*17.));
+   float bubbles=1.-smoothstep(.067,.18,length(vein));
+   rgb*=.93+.065*vein.x*vein.y;
+   rgb+=.34*bubbles;
+   float wav=.013*sin(22.*u.y+sin(63.*u.z))+.007*sin(81.*u.x);
+   float cut=line(u.x+.37*u.y-.2*u.z+.14+wav,.006)*(1.-smoothstep(-.25,.18,u.y));
+   cut+=line(u.z-.52*u.x+.07+wav,.009)*smoothstep(.19,.4,u.x);
+   cut+=line(u.y+.78*u.x-.11+wav,.004)*smoothstep(.05,.38,u.y);
+   float glint2=pow(max(.0,dot(refl,normalize(vec3(-.25,.84,.47)))),90.);
+   float ridge=pow(max(.0,1.-max(max(abs(n.x),abs(n.y)),abs(n.z))),.65);
+   rgb=mix(rgb,aqua,.29*ridge)+.69*cut+glint2*1.46+glint(refl)*1.3;
+   gl_FragColor=vec4(rgb,1.);
+ `,
+    { plate: { value: plate }, viewport: { value: viewport } },
   )
+  mat.vertexShader =
+    'varying vec3 local; varying float edge; varying mat3 frameDir;\n' +
+    mat.vertexShader.replace(
+      'base=color.rgb;',
+      `
+  base=color.rgb;
+  local=position;
+  edge=length(frame[0].xyz);
+  frameDir=mat3(frame)/max(.00001,edge);
+ `,
+    )
+  return mat
 }
 
-export function folded(map, color) {
-  const m = shader(
-    map,
-    `
- uniform vec3 stock;
- void main(){
-  vec3 n=normalize(cross(dFdx(world),dFdy(world)));
-  float light=dot(n,normalize(vec3(-.44,.8,.32)));
-  vec3 paper=mix(stock,vec3(1.,.973,.88),base.r);
-  float grain=fract(sin(dot(floor(world.xz*460.),vec2(5.18,1.46)))*14742.);
-  vec3 tint=paper*(.45+.60*light+.14*abs(n.y))+.021+grain*.011;
-  if(stock.b>.85){
-    tint=mix(vec3(.19,.34,.46),vec3(1.,.99,.94),smoothstep(-.19,.75,light));
-    if(base.r>.5)tint*=vec3(.77,.89,.99);
-  }
-  tint=mix(tint*.68+vec3(.036,.071,.08),tint,smoothstep(.62,.77,world.y));
-  gl_FragColor=vec4(tint,1.);
- `,
-    { stock: { value: new T.Color(color) } },
-  )
-  m.side = T.DoubleSide
-  return m
-}
-export function pressed(map) {
-  const m = shader(
-    map,
-    `
- void main(){
-   if(world.y<.19)discard;
-   vec3 n=normalize(normalW),v=normalize(cameraPosition-world);
-   float f=pow(1.-abs(dot(n,v)),2.);
-   vec3 ray=reflect(-v,n);
-   float band=smoothstep(.17,.85,abs(ray.y));
-   vec3 glass=mix(vec3(.14,.46,.49),vec3(.68,.945,.96),band);
-   vec3 sky=windowLight(ray,1.6);
-   vec3 glints=sky*.19+.7*glint(ray);
-   gl_FragColor=vec4(glass+glints,.47+.43*f);
- `,
-  )
-  m.transparent = true
-  m.depthWrite = false
-  m.side = T.DoubleSide
-  return m
+// Joined paper faces have individual UV islands with diffuse light, fibre
+// and occlusion from Cycles. Undyed returns follow the same folds.
+export function folded(folds, color, reflection = false) {
+  return new T.ShaderMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+    transparent: reflection,
+    depthWrite: !reflection,
+    uniforms: {
+      folds: { value: folds },
+      dye: { value: new T.Color(color) },
+      mirror: { value: reflection },
+    },
+    vertexShader: `
+     varying vec3 w,n;varying vec2 st;varying float inside, afloat;
+     uniform bool mirror;
+     void main(){
+       st=uv; inside=color.r;afloat=step(.42,modelMatrix[3].y);
+       w=(modelMatrix*vec4(position,1.)).xyz;
+       n=normalize(mat3(modelMatrix)*normal);
+       if(mirror){
+         float h=w.y-.697;
+         w.y-=1.78*h;
+         w.x+=.033*sin(105.*w.y+9.*w.x);
+       }
+       gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
+     }`,
+    fragmentShader: `
+     varying vec3 w,n;varying vec2 st;varying float inside, afloat;
+     uniform vec3 dye;uniform sampler2D folds;uniform bool mirror;
+     void main(){
+       vec3 tint=mix(dye,mix(vec3(.97,.923,.838),dye,.29),inside);
+       vec3 light=texture2D(folds,st).rgb;
+       float l=dot(normalize(n),normalize(vec3(-.56,.81,.32)));
+       float fibres=fract(sin(dot(floor(st*1740.),vec2(19.24,28.13)))*4671.);
+       vec3 rgb=tint*(.13+.88*light)*(.82+.32*l+.07*fibres)+.006;
+       if(mirror){
+         if(w.y>.695)discard;
+         gl_FragColor=vec4(rgb,.58*smoothstep(.35,.693,w.y));
+       }else{
+         if(afloat>.5 && w.y>.38 && w.y<.83){
+           float wet=smoothstep(.69,.742,w.y);
+           rgb*=.58+.42*wet;
+           if(w.y<.688)rgb=mix(rgb,vec3(.44,.77,.8),.68);
+         }
+         gl_FragColor=vec4(rgb,1.);
+       }
+       #include <colorspace_fragment>
+     }`,
+  })
 }
