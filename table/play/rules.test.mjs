@@ -124,3 +124,46 @@ test('the lamp is reversible, each reveal agrees with the measured load and both
   }
   assert.equal(seen.size, 3)
 })
+
+import { boatRound, estimate, wind } from './rules.mjs'
+test('each fleet stays afloat and the white boat uses only the other reds', () => {
+  const random = seed(7)
+  for (let i = 0; i < 120; i++) {
+    const { boats, white } = boatRound(i % 3, random)
+    const witnesses = boats.slice(1).filter((b) => b.c === 0)
+    assert.equal(witnesses.length, i % 3 === 2 ? 1 : 2)
+    assert.equal(boats.length, 9)
+    for (const { start, end, d } of boats) {
+      assert.ok(Math.abs(end[0]) < 3.85 && Math.abs(end[1]) < 2.89)
+      assert.deepEqual(
+        end,
+        start.map((v, k) => v + d[k]),
+      )
+    }
+    assert.deepEqual(
+      white,
+      boats[0].start.map(
+        (v, k) => v + witnesses.reduce((x, b) => x + b.d[k], 0) / (witnesses.length + 2),
+      ),
+    )
+    assert.notDeepEqual(boats, boatRound(i % 3, random).boats)
+  }
+  assert.deepEqual(estimate([[3, -6]]), [1, -2])
+})
+test('unselected winds have the stated shared and independent variances', () => {
+  const random = seed(421)
+  let same = 0,
+    all = 0,
+    other = 0
+  for (let i = 0; i < 10000; i++) {
+    const [a, b, c] = wind(random, 0, 1).map((v) => v.d[0])
+    same += a * c
+    other += a * b
+    all += a * a
+  }
+  assert.ok(
+    Math.abs(same / 10000 - 1) < 0.12 &&
+      Math.abs(other / 10000) < 0.12 &&
+      Math.abs(all / 10000 - 3) < 0.16,
+  )
+})

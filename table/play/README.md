@@ -2,11 +2,12 @@
 
 Serve the repository root over HTTP. The standalone checks are
 [The vote](demo.html?game=majority&seed=7),
-[Save the face](demo.html?game=silent-memory&seed=7) and
-[Under the cloth](demo.html?game=sparse-cache&seed=7).
+[Save the face](demo.html?game=silent-memory&seed=7),
+[Under the cloth](demo.html?game=sparse-cache&seed=7) and
+[Where is it now?](demo.html?game=signed-drift&seed=7).
 Omit the seed to draw fresh arrangements and folds. The demo uses the same
 bundle, fonts and breakpoints as the page. On the page open
-`#work/majority`, `#work/silent-memory` or `#work/sparse-cache`.
+`#work/majority`, `#work/silent-memory`, `#work/sparse-cache` or `#work/signed-drift`.
 
 ## Play
 
@@ -30,6 +31,19 @@ root of its weight. Reversing the lamp retraces the drops and pools too.
 Use `python -B table/play/bake.py --ice` to export `thaw.glb`.
 On a browser without WebGL the host's video control steps through three
 still pictures from the game. Each picture occupies three seconds.
+
+Lift the red boat with the loop. When the other boats stop, drag it from
+the foreground, or tap its new position. The ring marks the guess. The
+red thread leads to the real landing and the white boat marks the estimate.
+Use `python -B table/play/bake.py --boats` to export `water.glb`.
+
+The wind draws independent Gaussian pairs for each colour and each
+individual gust, with standard deviations 0.51 and 0.51 times the square
+root of two. The first two rounds select whole examples for the indicated
+neighbour and witness stories. Layout also rejects collisions and escapes.
+The white boat always uses the sum of the observed red displacements
+divided by their count plus two. Its average advantage is a property of
+the unconditioned distribution. It need not win a particular tray.
 
 Tab focuses objects. Space or Enter picks up and drops. Arrows move a
 pin or select the pan. Space also flicks the cloth in the last round.

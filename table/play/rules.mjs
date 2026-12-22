@@ -93,3 +93,90 @@ export function lighter(loads) {
   const diff = weight(loads[0], 0.4) - weight(loads[1], 0.4)
   return Math.abs(diff) < 1e-12 ? 2 : diff < 0 ? 0 : 1
 }
+
+// Each coordinate has shared variance s² and independent variance 2s².
+// Keep the raw draws. Choose a tabletop realisation of each story by
+// rejection, never by clipping a gust or moving an answer after a guess.
+const distance2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+const at = (p, d, t = 1) => p.map((v, i) => v + d[i] * t)
+export const estimate = (witnesses) => [0, 1].map((i) => drift(witnesses.map((v) => v[i])))
+export function wind(random, round, s = 0.51) {
+  function pair() {
+    const length = s * Math.sqrt(-2 * Math.log(1 - random())),
+      a = 2 * Math.PI * random()
+    return [Math.cos(a) * length, Math.sin(a) * length]
+  }
+  const centres = [pair(), pair(), pair()]
+  const colours = [0, 1, 0, round === 2 ? 1 : 0, 1, 1, 2, 2, 2]
+  return colours.map((c) => ({ c, d: at(centres[c], pair(), Math.SQRT2) }))
+}
+const inside = ([x, z]) => Math.abs(x) < 3.85 && Math.abs(z) < 2.89
+const length = ([x, z]) => Math.hypot(x, z)
+function matches(fleet, round, guide) {
+  const [target, near, a, b] = fleet.map((row) => row.d)
+  if (round === 2) return true
+  const miss = distance2(target, near)
+  if (length(target) < 0.67 || length(guide) < 0.4) return false
+  if (round === 0)
+    return (
+      miss > 1.3 &&
+      near[0] * target[0] + near[1] * target[1] < 0 &&
+      distance2(guide, target) < miss * 0.67 &&
+      a[0] * target[0] + a[1] * target[1] > 0 &&
+      b[0] * target[0] + b[1] * target[1] > 0
+    )
+  return (
+    miss < 1.06 &&
+    length(near) > 0.42 &&
+    near[0] * target[0] + near[1] * target[1] > 0 &&
+    distance2(a, b) > 1.35 &&
+    distance2(target, guide) < miss &&
+    distance2(target, guide) < Math.min(distance2(a, target), distance2(b, target))
+  )
+}
+function separated(start, d, other, radius) {
+  // Minimum distance over the whole passage, not just the two endpoints.
+  const [x, y] = at(start, other.start, -1),
+    [u, v] = at(d, other.d, -1)
+  const t = Math.min(1, Math.max(0, -(x * u + y * v) / (u * u + v * v || 1)))
+  return Math.hypot(x + t * u, y + t * v) > radius
+}
+export function boatRound(round, random) {
+  for (let deal = 0; deal < 50000; deal++) {
+    const boats = wind(random, round)
+    const guide = estimate(
+      boats
+        .slice(1)
+        .filter((b) => !b.c)
+        .map((b) => b.d),
+    )
+    if (!matches(boats, round, guide)) continue
+    const home = [random() * 1.12 - 0.56, random() * 1.06 - 0.53]
+    const white = at(home, guide)
+    if (!inside(white) || !inside(at(home, boats[0].d))) continue
+    let i = 0
+    for (; i < boats.length; i++) {
+      const boat = boats[i]
+      for (let k = 0; k < 90; k++) {
+        const a = random() * Math.PI * 2
+        const start =
+          i === 0
+            ? home
+            : i === 1
+              ? at(home, [Math.cos(a), Math.sin(a)], 1.41)
+              : [(random() - 0.5) * 7.64, (random() - 0.5) * 5.72]
+        const end = at(start, boat.d)
+        if (!inside(start) || !inside(end)) continue
+        if (i > 1 && distance2(home, start) < (boat.c === 0 ? 2.34 : 1.68)) continue
+        if (i && (distance2(white, end) < 1.07 || distance2(home, end) < 0.95)) continue
+        if (boats.slice(0, i).some((b, j) => !separated(start, boat.d, b, j === 0 ? 1.16 : 1.32)))
+          continue
+        Object.assign(boat, { start, end, yaw: (random() - 0.5) * 1.94 })
+        break
+      }
+      if (!boat.start) break
+    }
+    if (i === boats.length) return { boats, white }
+  }
+  throw Error('No navigable tray')
+}

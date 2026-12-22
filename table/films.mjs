@@ -7,6 +7,15 @@ const files = slug => ({
 });
 export const films = {
   // Three stills held for the player’s step controls.
+  'signed-drift': {
+    ...files('signed-drift'),
+    steps: [
+      {until: 2, title: 'Remember the red boat.', line: 'Watch where the other red boats start.'},
+      {until: 5, title: 'The breeze moves the boats.', line: 'Each colour shares a drift. Each boat also catches its own gust.'},
+      {until: 8, title: 'Where would it be now?', line: 'The white boat shows the estimate from the other reds. The thread leads to the true position.'}
+    ]
+  },
+  // Three stills held for the player’s step controls.
   'sparse-cache': {
     ...files('sparse-cache'),
     steps: [
@@ -37,15 +46,6 @@ export const films = {
 // Scenes whose films are not in this folder yet; each moves up with its files.
 export const awaited = {
   opening: files('opening'),
-  'signed-drift': {
-    ...files('signed-drift'),
-    steps: [
-      {until: 2, title: 'What a network knows.', line: 'Each boat is one example. Each colour is one class.'},
-      {until: 4, title: 'One is no longer kept.', line: 'Where would it be later?'},
-      {until: 7, title: 'The network learns on.', line: 'Everything it knew drifts.'},
-      {until: 11.5, title: 'Do not ask the neighbour.', line: 'Ask those of its own kind. They show where it went.'}
-    ]
-  },
   'natural-gradient': {
     ...files('natural-gradient'),
     steps: [

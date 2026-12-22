@@ -189,3 +189,48 @@ export function frost(map) {
   `,
   )
 }
+
+export function folded(map, color) {
+  const m = shader(
+    map,
+    `
+ uniform vec3 stock;
+ void main(){
+  vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+  float light=dot(n,normalize(vec3(-.44,.8,.32)));
+  vec3 paper=mix(stock,vec3(1.,.973,.88),base.r);
+  float grain=fract(sin(dot(floor(world.xz*460.),vec2(5.18,1.46)))*14742.);
+  vec3 tint=paper*(.45+.60*light+.14*abs(n.y))+.021+grain*.011;
+  if(stock.b>.85){
+    tint=mix(vec3(.19,.34,.46),vec3(1.,.99,.94),smoothstep(-.19,.75,light));
+    if(base.r>.5)tint*=vec3(.77,.89,.99);
+  }
+  tint=mix(tint*.68+vec3(.036,.071,.08),tint,smoothstep(.62,.77,world.y));
+  gl_FragColor=vec4(tint,1.);
+ `,
+    { stock: { value: new T.Color(color) } },
+  )
+  m.side = T.DoubleSide
+  return m
+}
+export function pressed(map) {
+  const m = shader(
+    map,
+    `
+ void main(){
+   if(world.y<.19)discard;
+   vec3 n=normalize(normalW),v=normalize(cameraPosition-world);
+   float f=pow(1.-abs(dot(n,v)),2.);
+   vec3 ray=reflect(-v,n);
+   float band=smoothstep(.17,.85,abs(ray.y));
+   vec3 glass=mix(vec3(.14,.46,.49),vec3(.68,.945,.96),band);
+   vec3 sky=windowLight(ray,1.6);
+   vec3 glints=sky*.19+.7*glint(ray);
+   gl_FragColor=vec4(glass+glints,.47+.43*f);
+ `,
+  )
+  m.transparent = true
+  m.depthWrite = false
+  m.side = T.DoubleSide
+  return m
+}

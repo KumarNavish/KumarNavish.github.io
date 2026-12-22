@@ -184,6 +184,23 @@ def ice_props():
     pack({"meshPan": pans[1], "ice": cube, "lamp": lamp}, "thaw.glb")
 
 
+def boat_props():
+    import water
+
+    studio.setup(18.9, (0, 0, 0.85), 35)
+    tray = group()
+    water.tray(tray, small=True, empty=True)
+    hull = group()
+    water.boat(
+        hull,
+        material("Stock", "ffffff"),
+        material("Cut", "faffff"),
+        False,
+        material("Lining", "fff5df"),
+    )
+    pack({"tray": tray, "hull": hull}, "water.glb")
+
+
 def pack(roots, filename):
     for ob in B.context.scene.objects:
         if ob.type == "CURVE":
@@ -242,6 +259,14 @@ def pack(roots, filename):
             )
             if name == "marble" and ob.active_material.name.startswith("Seed"):
                 continue
+            if name == "hull":
+                # The shader takes the colour of the paper from the game.
+                # White inside, ink on the outer folds.
+                colour = (
+                    [1, 1, 1]
+                    if ob.active_material.name.startswith("Lining")
+                    else [0, 0, 0]
+                )
             for v in mesh.vertices:
                 x, y, z = v.co
                 points.append((x, z, -y))
@@ -319,6 +344,9 @@ def plate():
 
 
 if __name__ == "__main__":
+    if "--boats" in sys.argv:
+        boat_props()
+        sys.exit(0)
     if "--ice" in sys.argv:
         ice_props()
         sys.exit(0)
