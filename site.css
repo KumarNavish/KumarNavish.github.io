@@ -214,10 +214,13 @@ body:not([data-view=home]) .site-footer{border-top:1px solid var(--rule);margin-
 }
 @media(max-width:560px){
  .email a{font-size:min(19px,5vw)}
- /* The large coils hang out into the margin, so that one axis serves both sizes; their words follow below them. */
- :root{--coil:84px;--large:150px;--axis:calc(75px - var(--gutter));--text:calc(var(--axis) + 60px)}
- #research>.name,.lead{padding-left:0}
- #research .row{padding:calc(var(--large) + 14px) 0 0 calc(var(--axis) + 24px)}
+ /* Each coil takes the middle of the page with its words below; the line passes behind the words. */
+ :root{--coil:132px;--large:240px;--axis:50%;--text:0px}
+ .row{padding:calc(var(--coil) + 18px) 0 0;background:linear-gradient(var(--paper),var(--paper)) 0 calc(var(--coil) + 12px)/100% 100% no-repeat}
+ .row+.row{margin-top:56px}
+ .thread>.name{background:var(--paper)}
+ #background,[data-view=home] .site-footer{--axis:5px;--text:28px}
+ #background>.name,[data-view=home] .site-footer h2{background:none}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
