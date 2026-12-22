@@ -1,6 +1,6 @@
-/** One record per piece of work, in the order home shows them; #work/<id> is its address. Every fact comes from
+/** One record per piece of work, in the order home shows them. #work/<id> opens its story, #read/<id> its text. Every fact comes from
  * the earlier records in this repository or from the paper's public record (author order from arXiv).
- * kind: current (a film and a short text, four-works.mjs), paper, or system (applied work). */
+ * kind: current (four-works.mjs), paper (sentence: home's plain one; finding: its page's exact one), or system. */
 import {four} from './four-works.mjs';
 import {v,up,n,o,row,sub,sup,paren,bracket,space,$,display} from './math.mjs';
 export const me='Navish Kumar';
@@ -12,6 +12,7 @@ export const works=[...current,
   authors:['Navish Kumar','Thomas Möllenhoff','Mohammad Emtiyaz Khan','Aurelien Lucchi'],
   venue:'Transactions on Machine Learning Research (TMLR)',
   links:[['PDF on OpenReview','https://openreview.net/pdf/3da75e8a611992da2d33233fc5bfa44e66728d85.pdf'],['arXiv','https://arxiv.org/abs/2507.07853']],
+  sentence:'A middle and a spread can stand in for everything a model believes. This proves that improving them step by step arrives, under stated conditions.',
   finding:'Proves convergence of natural-gradient flow and of square-root natural-gradient Gaussian variational inference when the log-likelihood is strongly concave, under stated regularity and step-size assumptions.',
   brief:['A Gaussian approximation to a posterior carries a best guess and a measure of how uncertain it is, and one update has to improve both while keeping the covariance valid. The paper asks when a particular way of making that update, the square-root natural-gradient step, is guaranteed to converge.',
    'It gives a convergence analysis of natural-gradient flow and of the square-root update (Algorithm 1) for strongly concave log-likelihoods, under additional regularity and step-size assumptions. It does not introduce natural gradients or claim an unconditional guarantee.'],
@@ -28,6 +29,7 @@ export const works=[...current,
   venue:'NeurIPS 2022 workshop; arXiv preprint 2023',
   links:[['arXiv','https://arxiv.org/abs/2301.12887']],
   bib:{type:'inproceedings',key:'schrader2022modelling',booktitle:'NeurIPS 2022 Workshop on Tackling Climate Change with Machine Learning',year:'2022',eprint:'2301.12887'},
+  sentence:'The streets around a door say how long a delivery will take.',
   finding:'Introduces delivery datasets and initial service-time models over H3 micro-regions with aggregated OpenStreetMap context, identifying urban context as a predictor of delivery performance.',
   brief:['A delivery vehicle has reached the right street, and finding somewhere to stop and carrying the parcel to the door can still take longer than the drive. A single city-wide average hides the local conditions that matter when planning the move to cargo bikes.',
    'The work introduces delivery datasets and initial service-time modelling over H3 micro-regions, using aggregated OpenStreetMap context, and identifies urban context as a predictor of delivery performance.']},
@@ -37,6 +39,7 @@ export const works=[...current,
   venue:'American Journal of Combinatorics',
   links:[['arXiv','https://arxiv.org/abs/2009.13788']],
   bib:{type:'article',key:'rajeshkannan2022normalized',journal:'American Journal of Combinatorics',volume:'1',pages:'20--39',year:'2022',eprint:'2009.13788'},
+  sentence:'Every link is a turn. The network’s tones tell whether every loop comes home.',
   finding:'Defines the normalized Laplacian of a complex unit gain graph and proves spectral bounds with their equality cases, and relations to balance, bipartiteness and edge interlacing.',
   related:'spectral-bounds',
   brief:['A complex unit gain graph labels every edge with a rotation. Following the rotations around a cycle should bring you back to where you started; when a cycle does not close, the graph is unbalanced, and the contradiction only appears once the loop is complete.',
@@ -53,6 +56,7 @@ export const works=[...current,
    reason:`Deleting a vertex lowers the smallest eigenvalue of the gain Laplacian by at most one: what remains of the matrix can only raise it, by interlacing, and each neighbour loses one unit of degree. A balanced graph has smallest eigenvalue 0, so if deleting ${$(v('ν'))} vertices balances the graph, the eigenvalue started at most ${$(v('ν'))}. Deleting one end of each of the ${$(v('ε'))} edges whose removal balances it also balances it, so ${$(v('ν'),o('≤'),v('ε'))}.`,
    math:display(sub(v('λ'),up('min')),paren(v('L')),o('≤'),v('ν'),o('≤'),v('ε')),
    example:`A triangle whose signs multiply to −1 has Laplacian eigenvalues 1, 1 and 4. One vertex, or one edge, balances it, so here the floor is reached: ${$(sub(v('λ'),up('min')),o('='),v('ν'),o('='),v('ε'),o('='),n(1))}.`},
+  sentence:'One number of a network says how many links, at least, must be cut before the rest can agree.',
   finding:'Connects the smallest eigenvalue of a gain Laplacian to the frustration of the graph and develops gain-dependent bounds on its extremal eigenvalues.',
   related:'gain-graphs',
   brief:['In a signed or gain graph each edge carries a relationship: agree, oppose, or turn by an angle. A spectrum can show that no assignment satisfies them all, but detecting a contradiction is different from knowing how much of the network must be revised.',
@@ -65,6 +69,7 @@ export const works=[...current,
   venue:'Proceedings of the 7th ACM IKDD CoDS and 25th COMAD, pages 116–124',
   links:[['DOI','https://doi.org/10.1145/3371158.3371172']],
   bib:{type:'inproceedings',key:'mathew2020interaction',booktitle:'Proceedings of the 7th ACM IKDD CoDS and 25th COMAD',pages:'116--124',year:'2020',publisher:'ACM',doi:'10.1145/3371158.3371172'},
+  sentence:'Hate and the people who answer it, studied in pairs of post and reply.',
   finding:'Compares lexical, linguistic and psycholinguistic characteristics of hate and counter users in tweet–reply conversations.',
   brief:['Two groups can post the same number of messages and still take part in very different conversations: counting posts loses who replies to whom.',
    'This joint empirical study analyses paired tweet–reply interactions and compares the lexical, linguistic and psycholinguistic characteristics of hate and counter users.'],
@@ -72,22 +77,18 @@ export const works=[...current,
  {id:'safepin',kind:'system',year:'2026',
   title:'SafePin',subtitle:'A safety layer for maps',venue:'Prototype',
   links:[['Demo','https://huggingface.co/spaces/Navish/SafePin']],
-  finding:'Turns scattered hazard reports into one pin: the risk, a safer route or a place to stop, and the evidence behind it.',
-  brief:['During a flood or a landslide a map still finds a route. It cannot say whether that route is safe.',
-   'SafePin reads hazard feeds, scores the route and shows one pin with the risk, a safer route or a place to stop, and the evidence for each decision. It is a working demo on open map data.']},
+  finding:'Turns scattered hazard reports into one pin: the risk, a safer route or a place to stop, and the evidence behind it.'},
  {id:'cl-plo',kind:'system',year:'2026',
   title:'CL-PLO',subtitle:'Continual learning for a portfolio',venue:'Prototype',
   links:[['Demo','https://kumarnavish.github.io/CL-PLO/'],['Code','https://github.com/KumarNavish/CL-PLO']],
-  finding:'Keeps a portfolio model learning as markets change, without forgetting what past crises taught it.',
-  brief:['Markets change, so the model that sets portfolio weights has to be updated. Tuned only to recent data, it can forget how to behave under stress.',
-   'CL-PLO compares three ways to update the same transformer on the same stream of data: on new data alone, with old stress periods replayed, and with replay plus a step kept inside the risk limits.']}
+  finding:'Keeps a portfolio model learning as markets change, without forgetting what past crises taught it.'}
 ];
 export const byId=Object.fromEntries(works.map(w=>[w.id,w]));
 export const papers=works.filter(w=>w.kind==='paper');
 export const applied=works.filter(w=>w.kind==='system');
-// Earlier addresses, and the section that answers for each now.
+// Earlier addresses, and the place on home that answers for each now.
 const to=(section,list)=>list.split(' ').map(old=>[old,section]);
-export const moved=new Map([['opening','top'],
+export const moved=new Map([['opening','top'],['work/safepin','safepin'],['work/cl-plo','cl-plo'],
  ...to('research','timeline now past frontier work/experience-replay project/replay work/rank-feasibility project/adaptation work/tic-lm project/time project/forgetting project/influence'),
  ...to('applied','built work/casepath project/casepath project/sciescape work/spatial-world project/einstein'),
  ...to('background','about path path-basel path-copenhagen path-espoo path-zurich path-fukuoka path-bergen path-chennai path-kharagpur')]);

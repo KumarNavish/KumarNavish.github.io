@@ -1,16 +1,12 @@
-import {headline,masthead,beat,email,profiles} from './fieldnotes.mjs';
+import {headline,masthead,email,profiles} from './fieldnotes.mjs';
 import {works,moved,me} from './content.mjs';
 import {home,page,notFound,authors,cv} from './render.mjs';
 import {mountDemo} from './figures.mjs';
-import {mountPrints} from './prints.mjs';
 const main=document.querySelector('main'),site='https://kumarnavish.github.io/';
 const meta={description:document.querySelector('meta[name=description]')?.content||''};
-// origin: the place on home a page was opened from, so Back returns to the link that was followed.
-let dispose=()=>{},view='',sequence=0,origin=null,landing=null;
-try{history.scrollRestoration='manual';origin=JSON.parse(sessionStorage.getItem('origin'));}catch{}
-// Several links on home can lead to one page; n tells them apart.
-const same=href=>[...main.querySelectorAll(`a[href="${CSS.escape(href)}"]`)];
-function save(){try{sessionStorage.setItem('origin',JSON.stringify(origin));}catch{}}
+history.scrollRestoration='manual';
+// view: what main shows. at: the address of home as the reader left it for a story or a page, y its scroll position.
+let dispose=()=>{},view='',sequence=0,at='',y=0,story=null,opener=null;
 // One polite live region for what a click did that the eye sees elsewhere (a copied citation).
 const status=Object.assign(document.createElement('p'),{className:'visually-hidden'});
 status.setAttribute('role','status');document.body.append(status);
@@ -36,60 +32,67 @@ document.addEventListener('click',e=>{
  const a=e.target.closest('a[href^="#"]');
  if(!a||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
  if(a.classList.contains('skip-link')){e.preventDefault();skip();return;}
- if(a.matches('.identity,[data-name]')){
-  // The name is home, a fresh start: only a return from a page restores its position.
-  e.preventDefault();origin=null;save();
-  const to=a.getAttribute('href');
-  if(location.hash===to)window.scrollTo({top:0,behavior:'instant'});else location.hash=to;
-  return;
- }
- // The navigation goes to the section itself, not back to a link followed earlier.
- if(a.closest('nav[aria-label=Primary]')){origin=null;save();}
- // From a page, back to the link on home it was opened from.
- if(a.hasAttribute('data-back')&&origin||a.hasAttribute('data-return')&&origin?.href===location.hash){e.preventDefault();location.hash='#'+origin.hash;return;}
- if(a.dataset.work&&view==='home'){
-  const href=a.getAttribute('href');
-  origin={hash:location.hash.slice(1)||'top',top:a.getBoundingClientRect().top,href,n:same(href).indexOf(a)};save();
- }
+ if(a.dataset.work)opener=a;
+ // From a story to its text: the text takes the story's place in the history, so Back returns to home.
+ if(story&&a.hash.startsWith('#read/')){e.preventDefault();history.replaceState(null,'',a.hash);route();}
 });
 window.addEventListener('hashchange',()=>route());
 function skip(){
- const target=main.querySelector('#research h2, .work-text h2')||main.querySelector('h1')||main;
+ const target=main.querySelector('#research h2')||main.querySelector('h1')||main;
  if(!target.hasAttribute('tabindex'))target.tabIndex=-1;
  target.focus({preventScroll:true});target.scrollIntoView({behavior:'instant'});
 }
+const row=slug=>document.getElementById(slug);
 function land(hash){
- const target=!hash||hash==='top'?null:document.getElementById(hash)||main;
- if(!target){window.scrollTo({top:0,behavior:'instant'});return;}
- target.scrollIntoView({behavior:'instant'});
+ const target=hash&&hash!=='top'?row(hash):null;
+ if(target)target.scrollIntoView({behavior:'instant'});else window.scrollTo({top:0,behavior:'instant'});
 }
-// hero/ draws; this page starts it and stops it. load() brings the module and returns its start. ready resolves once
-// the section has its final height, so anchors and Back land in the right place. Without the module the section
-// stays as it is written.
-function mountStage(section,load){
- let live=null,gone=false;
- const ready=load().then(start=>{
-  if(gone)return;
-  live=start(section);section.dataset.heroState='live';
-  return document.fonts.ready;
- }).catch(error=>{if(!gone){console.error(error);section.dataset.heroState='still';}});
- return {ready,light(ids){live?.light?.(ids);},dispose(){gone=true;live?.dispose?live.dispose():live?.();}};
+// canvas/ draws the opening and the sketches, each sketch from when it first comes near the screen. Without a module the
+// words and the stills stand.
+function mountCanvas(){
+ const live=[];let gone=false,near;
+ const use=(module,start)=>module.then(m=>{if(!gone)start(m);}).catch(error=>console.warn(error));
+ use(import('../canvas/opening.mjs'),m=>live.push(m.mountOpening(row('top'))));
+ use(import('../canvas/sketch.mjs'),m=>{
+  near=new IntersectionObserver(list=>{for(const {isIntersecting,target} of list)if(isIntersecting){near.unobserve(target);live.push(m.mountSketch(target,target.dataset.sketch));}},{rootMargin:'400px 0px'});
+  for(const el of main.querySelectorAll('[data-sketch]'))near.observe(el);
+ });
+ return ()=>{gone=true;near?.disconnect();for(const x of live)x?.dispose?.();};
 }
-const line=()=>import('../hero/line.mjs').then(m=>m.mountLine);
-// A phrase in the first screen's paragraph lights its pictures and places, under a pointer or keyboard focus.
-function phrases(section,stage){
- for(const a of section.querySelectorAll('[data-light]')){
-  const on=()=>stage.light(a.dataset.light.split(' ')),off=()=>stage.light(null);
-  a.addEventListener('pointerenter',on);a.addEventListener('pointerleave',off);
-  a.addEventListener('focus',on);a.addEventListener('blur',off);
- }
+// Words that outgrow their sketch differ from it by whole cells of the 24 px grid on both sides, so that the sketch in
+// their middle, and what follows, still stand on it.
+const snap=new ResizeObserver(list=>{for(const {target,contentRect:{height}} of list){
+ const over=(height-target.previousElementSibling.offsetHeight)%48;target.style.paddingBottom=target.style.paddingTop='';
+ if(over)target.style.paddingBlock=`${(48-over)%48/2}px`;
+}});
+// The stories: canvas/story.mjs, or null while it is missing.
+const stories=()=>import('../canvas/story.mjs').catch(error=>{console.warn(error);return null;});
+async function unfold(w,seq,back){
+ const m=await stories();if(seq!==sequence)return;
+ const instead=()=>{history.replaceState(null,'','#read/'+w.id);route();};
+ if(!m?.stories?.[w.id]){instead();return;}
+ const under=[...document.body.children].filter(e=>e!==status);
+ const s=story={slug:w.id,under};
+ y=scrollY;for(const e of under)e.inert=true;document.activeElement?.blur();document.documentElement.classList.add('unfolding');
+ // Closed by the reader: the address goes back to home's, and route() does the rest.
+ const onClose=()=>{if(story!==s||s.closed)return;s.closed=true;if(back)history.back();else{at=w.id;history.replaceState(null,'','#'+w.id);route();}};
+ try{
+  s.live=m.openStory(w.id,{from:row(w.id).querySelector('.sketch'),onClose});
+  await s.live.ready;
+ }catch(error){console.error(error);if(story===s)instead();return;}
+ // The rest of the page is inert; focus belongs in the story.
+ if(story===s&&document.activeElement===document.body)document.querySelector('body>:not([inert]) :is(button,a[href],[tabindex])')?.focus();
 }
-// A work's sentences are its film's, so they join the stage with the module that shows them. rest: one screen,
-// the finished picture, the film only on Play.
-const work=slug=>()=>import('../hero/films.mjs').then(({films,mountFilm})=>section=>{
- section.querySelector('.ns-stage').insertAdjacentHTML('beforeend',films[slug].captions.map(beat).join(''));
- return mountFilm(section,slug,{rest:true});
-});
+// Escape closes a story that has not taken the key itself.
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!story?.closed)story?.live?.close();});
+// Whatever closed it, the page is as it was left, with focus on the link that opened the story.
+function fold(){
+ const s=story;if(!s)return;story=null;
+ if(!s.closed){s.closed=true;s.live?.close?.();}
+ for(const e of s.under)e.inert=false;
+ document.documentElement.classList.remove('unfolding');window.scrollTo({top:y,behavior:'instant'});
+ (opener?.isConnected&&opener.dataset.work===s.slug&&!opener.matches('.open')?opener:row(s.slug)?.querySelector('.watch'))?.focus({preventScroll:true});
+}
 // Title, description, Open Graph and structured data follow the route.
 function describe(title,description,hash,data){
  document.title=title;
@@ -114,51 +117,51 @@ async function route(initial=false){
  let hash;try{hash=decodeURIComponent(location.hash.slice(1));}catch{hash='work/invalid';}
  // An earlier address becomes the one that answers for it. #chapter/<slug> was a current work's.
  const now=moved.get(hash)||hash.replace(/^chapter\//,'work/');
- if(now!==hash){hash=now;history.replaceState(history.state,'','#'+hash);}
- const deep=/^(work|project)\//.test(hash),w=works.find(w=>'work/'+w.id===hash);
- const next=deep?hash:hash==='cv'?'cv':'home';
- // Still home, another anchor: land now, or, while home is still being set up, let that land here instead.
- if(!initial&&next===view&&next==='home'){if(landing!==null)landing=hash;else land(hash);return;}
- const seq=++sequence;landing=hash;
- dispose();dispose=()=>{};
- const returning=!initial&&next==='home'&&origin?.hash===(hash||'top');
- view=next;document.body.dataset.view=w?.work?'film':deep?'page':next;
- // Home and the four works have one name and one navigation, inside their first screen. Every other route has the masthead.
- // It marks the section the route belongs to.
- document.querySelector('.site-header')?.remove();
- if(next!=='home'&&!w?.work)main.insertAdjacentHTML('beforebegin',masthead(next==='cv'?'background':{paper:'papers',system:'applied'}[w?.kind]));
- if(next==='cv'){
-  main.innerHTML=cv();main.querySelector('[data-print-page]').hidden=false;
-  describe('CV · Navish Kumar','Navish Kumar, PhD researcher at the University of Basel: education, current research, publications and applied work.','cv',null);
-  window.scrollTo({top:0,behavior:'instant'});main.querySelector('h1')?.focus({preventScroll:true});
+ if(now!==hash){hash=now;history.replaceState(null,'','#'+hash);}
+ const [kind,slug]=hash.split('/'),w=/^(work|read)$/.test(kind)?works.find(w=>w.id===slug&&w.kind!=='system'):null;
+ const next=w?kind==='read'?hash:'home':slug!==undefined?'lost':hash==='cv'?'cv':'home',seq=++sequence,was=view,told=!!story;
+ fold();
+ if(was==='home'&&next!=='home'&&!told)y=scrollY;
+ view=next;
+ if(w)describe(`${w.title} · Navish Kumar`,plain(w.kind==='paper'?`${w.title}. ${plain(authors(w))}. ${w.venue}, ${w.year}. ${w.finding}`:`${w.title}. ${w.finding}`),hash,article(w,hash));
+ else if(next==='cv')describe('CV · Navish Kumar','Navish Kumar, PhD researcher at the University of Basel: education, current research, publications and applied work.','cv',null);
+ else describe(next==='lost'?'Not found · Navish Kumar':headline,meta.description,'',null);
+ if(next!=='home'){
+  dispose();document.body.dataset.view=next==='cv'?'cv':'page';
+  main.innerHTML=masthead(next==='cv'?'background':w&&(w.work?'research':'papers'))+(next==='cv'?cv():w?page(w):notFound());
+  const demo=main.querySelector('[data-demo]'),print=main.querySelector('[data-print-page]');
+  dispose=demo?mountDemo(demo):()=>{};if(print)print.hidden=false;
+  window.scrollTo({top:0,behavior:'instant'});main.querySelector('h1').focus({preventScroll:true});
+  if(w)tell(w,seq);
   return;
  }
- if(deep){
-  main.innerHTML=w?page(w):notFound();
-  if(w)describe(`${w.title} · Navish Kumar`,plain(w.kind==='paper'?`${w.title}. ${plain(authors(w))}. ${w.venue}, ${w.year}. ${w.finding}`:`${w.title}${w.work?'.':':'} ${w.finding}`),hash,article(w,hash));
-  else describe('Not found · Navish Kumar',meta.description,'',null);
-  if(origin)for(const a of main.querySelectorAll('[data-back]'))a.textContent='Back';
-  window.scrollTo({top:0,behavior:'instant'});main.querySelector('h1')?.focus({preventScroll:true});
-  const demo=main.querySelector('[data-demo]');
-  if(w?.work){const film=mountStage(main.querySelector('.night-sky'),work(w.id)),prints=mountPrints(main);dispose=()=>{film.dispose();prints();};}
-  else if(demo)dispose=mountDemo(demo);
+ if(was!=='home'){
+  dispose();document.body.dataset.view='home';
+  if(!initial||!main.querySelector('#top'))main.innerHTML=home();
+  // Where stories can open, a link's address is the story's.
+  for(const a of main.querySelectorAll('[data-work]'))a.href='#work/'+a.dataset.work;
+  for(const el of main.querySelectorAll('.words'))snap.observe(el);
+  dispose=mountCanvas();
+  // Land once the words have their height, so nothing moves under the anchor.
+  await document.fonts.ready;for(let i=0;i<2;i++)await new Promise(requestAnimationFrame);if(seq!==sequence)return;
+ }
+ if(w){
+  if(was!=='home')land(slug);
+  await unfold(w,seq,was==='home'&&!told);
   return;
  }
- if(!initial||!main.querySelector('#top'))main.innerHTML=home();
- describe(headline,meta.description,'',null);
- const section=main.querySelector('#top'),stage=mountStage(section,line);phrases(section,stage);
- dispose=stage.dispose;
- // Land once the first screen has its height, so nothing moves under the anchor.
- await stage.ready;if(seq!==sequence)return;
- requestAnimationFrame(()=>{
-  if(seq!==sequence)return;
-  const to=landing;landing=null;
-  if(!returning||to!==hash)land(to);
-  else{
-   const links=same(origin.href),link=links[origin.n]||links[0];
-   window.scrollTo({top:link?link.getBoundingClientRect().top+scrollY-origin.top:0,behavior:'instant'});
-   link?.focus({preventScroll:true});
-  }
- });
+ // Back from a story or a page, home is where it was left; back to a row, its link has the focus.
+ if(told&&hash===at)return;
+ if(was!=='home'&&!initial&&hash===at)window.scrollTo({top:y,behavior:'instant'});else land(hash);
+ if(was!=='home'&&!initial)row(hash)?.querySelector('.watch')?.focus({preventScroll:true});
+ at=hash;
+}
+// A work's text lists the sentences of its story, where there is one.
+async function tell(w,seq){
+ const steps=(await stories())?.stories?.[w.id]?.steps;if(!steps||seq!==sequence)return;
+ const section=document.createElement('section');section.setAttribute('aria-labelledby','steps');
+ section.innerHTML=`<h2 id="steps" class="field">Step by step</h2><div><ol class="steps"></ol><a class="watch" href="#work/${w.id}">Watch it unfold</a></div>`;
+ section.querySelector('ol').append(...steps.map(s=>Object.assign(document.createElement('li'),{textContent:s})));
+ main.querySelector('.page>header').after(section);
 }
 route(true);

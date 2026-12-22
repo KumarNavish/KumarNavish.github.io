@@ -1,126 +1,104 @@
-/* Paper and ink. One display face, one text face, hairlines, nothing else. */
+/* White canvas, dots 24 px apart (canvas/canvas.css), ink, and one red. Text blocks, sketches and gaps stand on the
+   dots' grid: widths and heights are whole cells, and app.mjs rounds up the words that outgrow their sketch. */
 @font-face{font-family:Fraunces;src:url(./assets/Fraunces_400Regular.woff) format('woff');font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:Fraunces;src:url(./assets/Fraunces_400Regular_Italic.woff) format('woff');font-weight:400;font-style:italic;font-display:swap}
 @font-face{font-family:'DM Sans';src:url(./assets/DMSans_400Regular.woff) format('woff');font-weight:400;font-style:normal;font-display:swap}
 :root{
- --paper:#f3eee4;--ink:#17182c;--ink-2:color-mix(in srgb,var(--blue) 45%,var(--ink));--rule:color-mix(in srgb,var(--ink) 15%,transparent);--wash:color-mix(in srgb,var(--ink) 5%,transparent);
- --pin:#e0452b; /* one meaning everywhere: kept (the opening's kept stars, a figure's kept summary) */
+ --paper:#ffffff;--ink:#14182b;--ink-2:color-mix(in srgb,var(--blue) 40%,var(--ink));--rule:color-mix(in srgb,var(--ink) 26%,transparent);--wash:color-mix(in srgb,var(--ink) 5%,transparent);
+ --pin:#e0452b;--blue:#4b64b3;
  --display-font:Fraunces,'Iowan Old Style',Georgia,serif;--text-font:'DM Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;
- --small:14px;--body:17px;--title:clamp(23px,2.35vw,31px);--display:clamp(34px,4.7vw,66px);
- --gutter:max(20px,4.76vw);--page:1740px;--head:72px;--coil:132px;--large:260px;--axis:calc(var(--large)/2);--text:calc(var(--large) + var(--gap));--gap:clamp(20px,3.3vw,48px);--drop:clamp(88px,9.5vw,152px); /* the gutter is the film's own margin, so a page keeps its left edge */
- --nav:min(14px,4.1vw);--between:clamp(8px,(100vw - 2*var(--gutter) - 287px)/4,28px); /* on a phone the five links fill one row */
- --blue:#4b64b3;
- color-scheme:light;font-family:var(--text-font);color:var(--ink);background:var(--paper);font-synthesis:none;-webkit-text-size-adjust:100%;text-rendering:optimizeLegibility
+ --small:15px;
+ /* A sketch is 16:10, so its width is a multiple of 192 px. */
+ --margin:72px;--content:1296px;--large:768px;--sketch:576px;--gap:72px;
+ --left:max(var(--margin),round(down,(100vw - var(--content))/2,24px));
+ color-scheme:light;font-synthesis:none;-webkit-text-size-adjust:100%;text-rendering:optimizeLegibility
 }
+@media(min-width:1700px){:root{--content:1536px;--large:960px;--sketch:768px;--gap:96px}}
+@media(max-width:1439px){:root{--content:round(down,100vw - 2*var(--margin),24px);--large:576px;--left:var(--margin)}}
+@media(max-width:1199px){:root{--large:384px;--sketch:384px;--margin:48px;--gap:48px}}
+@media(max-width:699px){:root{--margin:24px;--large:100%;--sketch:100%}}
 *{box-sizing:border-box}
-html{background:var(--paper);scroll-padding-top:56px}
-html:has(.site-header){scroll-padding-top:calc(var(--head) + 16px)}
-body{margin:0;font-size:var(--body);line-height:1.6;background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased}
-h1,h2,h3,h4,p{margin:0}
-h1,h2,h3,h4{font-weight:400}
+html{background:var(--paper)}
+/* Behind a story the page keeps its place. */
+html.unfolding{overflow:hidden;scrollbar-gutter:stable}
+body{margin:0;font:400 17px/24px var(--text-font);color:var(--ink);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ol,ul{margin:0;padding:0;font-weight:400;list-style:none}
 a{color:inherit;text-decoration:none}
-button,input,select,textarea{font:inherit;color:inherit}
+button,input{font:inherit;color:inherit}
 button,summary{cursor:pointer}
 button,a,summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-button:disabled{opacity:.42;cursor:default}
 [hidden]{display:none!important}
 svg{display:block}
-:focus-visible{outline:1.5px solid var(--ink);outline-offset:4px;border-radius:1px}
-:where(h1,h2,h3,section,main)[tabindex="-1"]:focus{outline:none}
+:focus-visible{outline:2px solid var(--ink);outline-offset:4px;border-radius:1px}
+:where(h1,h2,main)[tabindex="-1"]:focus{outline:none}
 ::selection{background:color-mix(in srgb,var(--ink) 16%,transparent)}
 .visually-hidden{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
-.skip-link{position:fixed;top:12px;left:var(--gutter);z-index:40;padding:10px 14px;background:var(--paper);border:1px solid var(--ink);font-size:var(--small)}
+[role=status]{top:0}
+.skip-link{position:fixed;top:12px;left:var(--left);z-index:40;padding:10px 14px;background:var(--paper);border:1px solid var(--ink);font-size:var(--small)}
 /* Invisible, not just off screen, until it has focus: no scroll position or capture can reveal it. */
 .skip-link:not(:focus){clip-path:inset(50%);width:1px;height:1px;padding:0;border:0;overflow:hidden;white-space:nowrap}
-.label{font:400 var(--small)/1.5 var(--text-font);color:var(--ink-2);letter-spacing:.01em}
 
-/* The masthead of every route but home, where the first screen carries the name and navigation. */
-.site-header{display:flex;align-items:center;justify-content:space-between;gap:20px;height:var(--head);padding:0 var(--gutter);position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:1px solid var(--rule)}
-.identity{font:400 21px/1 var(--display-font);letter-spacing:-.01em;padding:13px 0}
-.site-header nav{display:flex;gap:clamp(14px,2.4vw,34px)}
-.site-header nav a{font-size:15px;padding:10px 0}
-.site-header nav a:hover,.identity:hover,.site-header nav a[aria-current]{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
-.site-header nav a[aria-current]{text-decoration-color:var(--ink-2)}
+/* The name and the navigation, at the top of every route. */
+.masthead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;width:var(--content);margin-left:var(--left);padding-top:24px}
+.masthead a{display:block;line-height:24px;padding:12px 0;text-underline-offset:6px;text-decoration-thickness:1px}
+.masthead a:hover,.masthead a[aria-current]{text-decoration-line:underline}
+.identity{font-family:var(--display-font);font-size:22px;letter-spacing:-.01em}
+.masthead nav{display:flex;gap:24px;font-size:var(--small)}
 
-main{display:block}
-.part{width:min(100% - 2 * var(--gutter),var(--page));margin-inline:auto}
+/* The opening: one screen, its words on the left; the right half, or on a narrow screen the lower part, is the
+   drawing's. */
+#top{position:relative;display:flex;flex-direction:column;min-height:max(600px,round(down,100svh,24px))}
+#top>:is(h1,p){position:relative;z-index:1;margin-left:var(--left);max-width:calc(var(--content)/2 - 24px)}
+#top h1{margin-top:auto;font:400 clamp(72px,6.67vw,120px)/1 var(--display-font);letter-spacing:-.03em}
+#top h1+p{margin-top:48px}
+#top p{font-size:21px;line-height:32px;text-wrap:pretty}
+#top p a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;text-decoration-color:color-mix(in srgb,var(--pin) 70%,transparent)}
+#top p a:hover{text-decoration-color:var(--pin);text-decoration-thickness:2px}
+#top .who{margin:auto 0 48px var(--left);font-size:17px;line-height:24px;max-width:min(var(--content),27em)}
 
-/* The films are hero/'s (hero.css); their small type is ink, not the page's blue. */
-.night-sky{--ink-2:var(--ink)}
-.ns-stage nav a[aria-current]{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.35em}
-.night-sky .ns-stage nav{gap:2.2vw}
-.night-sky .ns-stage nav a{padding:12px 0}
-@media(max-aspect-ratio:1/1){.night-sky .ns-stage header{flex-wrap:wrap}.night-sky .ns-stage nav{flex-basis:100%;gap:var(--between);font-size:max(var(--nav),1em)}.night-sky .ns-stage [data-name]{padding:11px 0}}
-
-/* The first screen is hero/line.css's; its links get room for a finger, and on a phone the navigation its own row. */
-.ln[data-line] header{gap:2.6cqw}
-.ln[data-line] nav{gap:1.25cqw}
-.ln[data-line] nav a{padding:15px 0}
-@media(max-width:1000px){
- .ln[data-line] header{flex-wrap:wrap;gap:4px}
- .ln[data-line] nav{flex-basis:100%;gap:var(--between);font-size:max(var(--nav),3cqw)}
-}
-
-/* Every part shares one left edge: its label hangs in the margin on wide screens, the content reads beside it. */
-.part{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);column-gap:clamp(24px,4vw,64px);align-content:start;margin-top:clamp(72px,9vw,128px)}
-.part>.label{grid-column:1;padding-top:.3em}
-.part>:where(:not(.label)){grid-column:2;min-width:0}
-.part>section{grid-column:1/-1;display:grid;grid-template-columns:subgrid;margin-top:clamp(40px,5vw,64px)}
-.part>section>.label{grid-column:1;padding-top:.2em}
-.part>section>div{grid-column:2;min-width:0}
-
-/* Links in text: ink, a faint underline that darkens on hover. */
-.links{display:flex;flex-wrap:wrap;gap:0 24px;margin-top:2px;font-size:var(--small)}
-.links a,.back a{display:block;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:var(--rule);padding:12px 0}
-.links a:hover,.back a:hover{text-decoration-color:currentColor}
-.meta,.venue,.authors{font-size:var(--small);line-height:1.5;color:var(--ink-2)}
+/* Sections and their rows: the sketch left, its words right, on the middle of the sketch. */
+.part{width:var(--content);margin-left:var(--left);padding-top:168px}
+.name{font:400 28px/48px var(--display-font);letter-spacing:-.012em}
+.rows,.pair{margin-top:48px}
+.row{display:grid;grid-template-columns:var(--sketch) minmax(0,1fr);column-gap:var(--gap);align-items:center;scroll-margin-top:48px}
+.row+.row{margin-top:120px}
+#research .row{grid-template-columns:var(--large) minmax(0,1fr)}
+.open{display:block}
+.sketch{position:relative;aspect-ratio:16/10}
+.sketch img{display:block;width:100%;height:100%;object-fit:contain}
+h3{font:400 30px/36px var(--display-font);letter-spacing:-.016em;text-wrap:balance}
+.rows h3{font-size:clamp(23px,1.95vw,30px);line-height:1.2}
+#research h3{font-size:clamp(27px,2.8vw,48px);line-height:1.12;letter-spacing:-.022em}
+.field{color:var(--ink-2);font-size:var(--small)}
+#research .field{margin-bottom:12px}
+.sentence{font-size:clamp(17px,1.3vw,21px);line-height:1.5;text-wrap:pretty}
+h3~.sentence{margin-top:16px}
+.meta{font-size:var(--small);line-height:24px;color:var(--ink-2);text-wrap:pretty}
+h3~.meta,.sentence~.meta{margin-top:12px}
+.meta+.meta{margin-top:0}
 .me{color:var(--ink)}
-.question{font:italic 400 clamp(17px,1.35vw,19px)/1.4 var(--display-font);color:var(--ink);text-wrap:pretty}
-
-/* Home below the first screen: the line runs down through the coil of every row, then the two knots of Background,
-   to Contact. Each section draws its own length of it, --axis from the column's edge; a coil sits on it, on the page's
-   paper, and every line of words starts at --text. The current research is twice the size of the rest. */
-.thread,[data-view=home] .site-footer{position:relative;isolation:isolate;margin-top:0;padding-top:var(--drop)}
-.thread>.name,.site-footer h2{grid-column:1;padding-top:.1em;font:400 clamp(21px,1.75vw,26px)/1.25 var(--display-font);letter-spacing:-.012em}
-.thread:not(#research)::before,.coils::before,[data-view=home] .site-footer::before{content:'';position:absolute;z-index:-1;grid-column:2;top:0;bottom:0;left:calc(var(--axis) - .5px);width:1px;background:var(--ink)}
-.coils,.knots{position:relative;list-style:none;margin:0;padding:0}
-.lead h2{font:400 clamp(31px,3.6vw,58px)/1.09 var(--display-font);letter-spacing:-.024em;max-width:15em;text-wrap:balance}
-.lead p{margin:20px 0 clamp(56px,6vw,92px)}
-.row{position:relative;display:grid;align-content:center;min-height:var(--coil);padding-left:var(--text)}
-.row+.row{margin-top:clamp(40px,4vw,60px)}
-.coil{display:block;width:var(--coil);aspect-ratio:1;background:var(--paper)}
-.coil img{display:block;width:100%;height:100%}
-.coil:has([hidden]){background:none}
-.row .coil{position:absolute;left:calc(var(--axis) - var(--coil)/2);top:0}
-.row h3,.knots h3{font:400 clamp(20px,1.6vw,25px)/1.27 var(--display-font);letter-spacing:-.011em;max-width:29em;text-wrap:pretty}
-.open:hover h3{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.16em}
-.open:focus-visible .coil{outline:1.5px solid var(--ink);outline-offset:4px}
-.row>p{margin-top:8px;max-width:38em;text-wrap:pretty}
-.row .meta+.meta{margin-top:1px}
-.row .question{margin-top:4px}
-.row>.links{margin-bottom:-12px}
-#research .row{--coil:var(--large)}
-#research .row+.row{margin-top:clamp(64px,7vw,112px)}
-#research .row .field{margin:0 0 8px}
-#research .row h3{font-size:clamp(25px,2.25vw,36px);line-height:1.16;letter-spacing:-.018em;max-width:18em;text-wrap:balance}
-#research .open~p{margin-top:16px;max-width:33em;font-size:clamp(17px,1.25vw,20px)}
-.field{font-size:15px;line-height:1.4}
-/* A place is a knot. */
-.knots li{position:relative;padding-left:var(--text)}
-.knots li+li{margin-top:clamp(36px,3.6vw,56px)}
-.knots h3{font-size:clamp(25px,2.25vw,36px);line-height:1.16;letter-spacing:-.018em}
-.knots li::before{content:'';position:absolute;left:calc(var(--axis) - 5.5px);top:calc(.58 * clamp(25px,2.25vw,36px) - 5.5px);width:11px;height:11px;border-radius:50%;background:var(--ink)}
-.knots .meta{margin-top:4px;font-size:15px}
-.knots p:last-child{margin-top:6px;max-width:33em;font-size:clamp(17px,1.25vw,20px);text-wrap:pretty}
-.aside{margin:20px 0 0 var(--text);max-width:42em;font-size:15px;text-wrap:pretty}
-.knots+.aside{margin-top:clamp(48px,5vw,72px)}
-/* The line ends in a last knot, at Contact. */
-[data-view=home] .site-footer>div{padding-left:var(--text)}
-[data-view=home] .site-footer{--end:calc(var(--drop) + 17px)}
-[data-view=home] .site-footer::before{bottom:auto;height:var(--end)}
-[data-view=home] .site-footer::after{content:'';position:absolute;grid-column:2;top:calc(var(--end) - 5.5px);left:calc(var(--axis) - 5.5px);width:11px;height:11px;border-radius:50%;background:var(--ink)}
-.email a{display:inline-block;padding:9px 0;margin-top:-9px;font:400 clamp(21px,1.75vw,26px)/1.3 var(--display-font);letter-spacing:-.012em}
+/* Small text on plain white: a dot of the canvas between two words would read as a full stop. */
+.part :is(.field,.sentence,.meta),#top p{background:var(--paper)}
+/* The one control: a red dot, as in the sketches, and what it does. */
+.watch{display:flex;align-items:center;gap:12px;width:max-content;min-height:48px;margin-top:12px;text-decoration-thickness:1px;text-underline-offset:6px}
+.watch::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--pin);transition:scale .3s}
+.watch:hover,.open:hover~.words .watch{text-decoration-line:underline}
+.watch:hover::before,.open:hover~.words .watch::before{scale:1.6}
+.links~.watch{margin-top:0}
+/* Links in text: ink, a faint underline that darkens on hover. */
+.links{display:flex;flex-wrap:wrap;gap:0 24px;font-size:var(--small)}
+h3~.links{margin-top:8px}
+.links a,.cite summary{display:block;padding:12px 0;line-height:24px}
+.links a,.cite summary,.related a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;text-decoration-color:var(--rule)}
+.links a:hover,.cite summary:hover,.related a:hover{text-decoration-color:currentColor}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:48px var(--gap)}
+.pair>*{max-width:576px;scroll-margin-top:48px}
+.pair .field{margin-top:4px}
+.email{margin-top:24px}
+.email a{display:inline-block;padding:12px 0;font:400 clamp(24px,3vw,44px)/48px var(--display-font);letter-spacing:-.018em}
 .email a:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.16em}
+footer.part{padding-bottom:120px}
+
 sub,sup{line-height:0}
 /* Mathematics: MathML Core. Variables in the display face's italic, as in the text around them; operators,
    radicals and large symbols from a math font where there is one. A displayed line never widens the page:
@@ -130,40 +108,42 @@ math mi,math mn,math mtext{font-family:Fraunces,'STIX Two Math','Cambria Math',m
 math mi{text-transform:none;font-style:italic}
 math mi.up,math mtext{font-style:normal}
 math mo,math mn{font-style:normal}
-math[display=block]{display:block math;margin:16px 0;padding:4px 0;font-size:1.12em;overflow-x:auto;overflow-y:hidden;max-width:100%;text-align:center}
+math[display=block]{display:block math;margin:16px 0;padding:4px 0;font-size:1.12em;overflow-x:auto;overflow-y:hidden;max-width:100%}
 /* A displayed formula: its pieces share a line where there is room and break between pieces where there is not. */
-.formula{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:.5em .32em;margin:clamp(26px,2.8vw,38px) 0}
+.formula{display:flex;flex-wrap:wrap;align-items:baseline;gap:.5em .32em;margin:36px 0}
 .formula math[display=block]{flex:0 1 auto;margin:0;font-size:1.24em}
 .formula span{margin:0 1em}
 
-/* Contact, at the foot of every route. */
-.site-footer{padding-bottom:clamp(64px,9vw,120px)}
-.site-footer .links{margin-top:8px}
-body:not([data-view=home]) .site-footer{border-top:1px solid var(--rule);margin-top:clamp(56px,7vw,96px);padding-top:clamp(40px,5vw,64px)}
-
-/* One template for the papers and the applied work: the record, In brief, one figure, limits, the neighbouring work. */
-.page{margin-top:clamp(28px,4vw,56px)}
-.back{grid-column:1;grid-row:1;font-size:var(--small);align-self:start;margin-top:-6px}
-.page>.coil{grid-column:1;grid-row:1;width:min(100%,300px);align-self:start;margin-top:60px}
-.head{grid-row:1}
-.head h1{font:400 clamp(30px,3.3vw,46px)/1.12 var(--display-font);letter-spacing:-.02em;max-width:21em;margin-top:6px;text-wrap:balance}
-.head .question{margin-top:12px}
-.head .authors{margin-top:18px;font-size:15px}
-.head .venue{font-size:15px}
-.head .links{margin-top:6px}
-.brief p,.limits p{max-width:36em;text-wrap:pretty}
-.brief p+p{margin-top:14px}
-.demo-row{margin-top:clamp(36px,4.5vw,56px)}
-.pager{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:clamp(56px,7vw,96px);padding-top:20px;border-top:1px solid var(--rule)}
-.pager a{display:block;font:400 18px/1.3 var(--display-font);text-wrap:balance}
-.pager a[rel=next]{text-align:right;grid-column:2}
-.pager .label{display:block;margin-bottom:6px}
+/* A work's text, on plain white: the still and the record as its row on home, then blocks, each beside its label. */
+[data-view=page],[data-view=cv]{min-height:100vh;background:var(--paper)}
+.page{display:grid;grid-template-columns:var(--sketch) minmax(0,1fr);column-gap:var(--gap);width:var(--content);margin-left:var(--left);padding-top:24px}
+.page>*{grid-column:1/-1}
+.page>.sketch{grid-column:1;margin-top:12px}
+.page>header{grid-column:2;align-self:center}
+.page h1{font:400 clamp(30px,2.9vw,46px)/1.12 var(--display-font);letter-spacing:-.022em;text-wrap:balance}
+.page h1~.meta{margin-top:16px}
+.page h1~.meta+.meta{margin-top:0}
+.page header .field{margin-bottom:12px}
+.page header .sentence{margin-top:16px}
+.page>section{display:grid;grid-template-columns:subgrid;margin-top:72px}
+.page>section>div{grid-column:2;max-width:36em;font-size:18px;line-height:1.6}
+.page>section p{text-wrap:pretty}
+.page>section p+p{margin-top:16px}
+.steps{counter-reset:step}
+.steps li{position:relative;padding-left:36px;counter-increment:step}
+.steps li+li{margin-top:12px}
+.steps li::before{content:counter(step);position:absolute;left:0;color:var(--ink-2)}
+.page>:is(.demo,.related,.pager){grid-column:2;margin-top:72px}
+.pager{display:grid;grid-template-columns:1fr 1fr;gap:24px 48px}
+.pager a{padding:10px 0;font:400 19px/1.3 var(--display-font);text-wrap:balance}
+.pager .field{display:block;margin-bottom:6px;font-family:var(--text-font)}
 .pager a:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.15em}
-.pager a:hover .label{text-decoration:none}
-.not-found{min-height:50vh}
+/* Without JavaScript a text shows when its address is followed. */
+noscript .page{padding-top:168px}
+noscript .page:not(:target){display:none}
 
 /* A computed figure: ink on paper, vermilion for the result, one control. */
-.demo{margin:0;padding-top:16px;border-top:1px solid var(--ink);max-width:44rem}
+.demo{margin:0;max-width:54rem}
 .plots{display:grid;grid-template-columns:1fr 1fr;gap:16px 28px}
 .plots.one{grid-template-columns:minmax(0,26rem)}
 .demo svg{width:100%;height:auto;overflow:visible;font:400 12px/1 var(--text-font);fill:var(--ink-2)}
@@ -186,85 +166,24 @@ body:not([data-view=home]) .site-footer{border-top:1px solid var(--rule);margin-
 .controls output{font-variant-numeric:tabular-nums;color:var(--ink)}
 .demo figcaption{margin-top:10px;font-size:var(--small);color:var(--ink-2);max-width:40em;text-wrap:pretty}
 
-@media(max-aspect-ratio:1/1){:root{--gutter:max(20px,6vw)}}
-/* Narrower: a section's name moves into the text column, beside the line. */
-@media(max-width:1000px){
- :root{--large:200px}
- .thread,[data-view=home] .site-footer{display:block}
- .thread>.name{padding:0 0 clamp(22px,4vw,34px) var(--text)}
- #research>.name{padding-bottom:12px}
- [data-view=home] .site-footer h2{padding-left:var(--text);margin-bottom:6px}
- [data-view=home] .site-footer{--end:calc(var(--drop) + 15px)}
- .lead{padding-left:var(--text)}
-}
-@media(max-width:780px){
- :root{--head:92px;--body:16px}
- .part,.part>section{display:block}
- .part>.label,.part>section>.label{padding:0 0 14px}
- .back{padding:0 0 18px}
- .identity{font-size:19px}
- .site-header{flex-wrap:wrap;gap:0;align-content:center}
- .site-header .identity{padding:14px 0 11px}
- .site-header nav{flex-basis:100%;gap:var(--between)}
- .site-header nav a{font-size:var(--nav);padding:11px 0}
- .page>.coil{width:min(56vw,220px);margin:0 0 24px}
- .plots{grid-template-columns:1fr}
- .pager{grid-template-columns:1fr}
- .pager a[rel=next]{grid-column:1;text-align:left}
-}
-@media(max-width:560px){
- .email a{font-size:min(19px,5vw)}
- /* Each coil takes the middle of the page with its words below; the line passes behind the words. */
- :root{--coil:132px;--large:240px;--axis:50%;--text:0px}
- .row{padding:calc(var(--coil) + 18px) 0 0;background:linear-gradient(var(--paper),var(--paper)) 0 calc(var(--coil) + 12px)/100% 100% no-repeat}
- .row+.row{margin-top:56px}
- .thread>.name{background:var(--paper)}
- #background,[data-view=home] .site-footer{--axis:5px;--text:28px}
- #background>.name,[data-view=home] .site-footer h2{background:none}
-}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
-
-.why-holds{margin-top:clamp(36px,4.5vw,56px)}
-.why-holds p{max-width:36em;text-wrap:pretty}
-.why-holds math[display=block]{max-width:36em}
-
-/* A work's page: the film, then a few short blocks, the way back and the next work's print. */
-.work-text{margin-top:clamp(80px,9vw,150px)}
-.work-text>section:first-child{margin-top:0}
-.work-text>section{margin-top:clamp(48px,5vw,80px)}
-.work-text>section p{font-size:clamp(17px,1.3vw,20px);line-height:1.65;max-width:34em;text-wrap:pretty}
-.work-text .formula{justify-content:flex-start;max-width:calc(34 * clamp(17px,1.3vw,20px))}
-.work-text .formula:last-child{margin-bottom:0}
-/* The field, over a work's title. */
-.ns-stage h1 .field{display:block;margin-bottom:1.1em;font:400 clamp(15px,1.13vw,18px)/1.4 var(--text-font);letter-spacing:0}
-@media(max-aspect-ratio:1/1){.night-sky .ns-stage h1{margin-top:clamp(12px,2.7svh,26px)}.ns-stage h1 .field{margin-bottom:.35em;font-size:clamp(15px,2vw,20px)}}
-.onward{margin-top:clamp(72px,8vw,128px)}
-.onward .next{display:grid;grid-template-columns:clamp(150px,13vw,210px) minmax(0,1fr);grid-template-rows:1fr auto auto 1fr;column-gap:clamp(20px,2.4vw,40px);max-width:38em;margin-top:clamp(28px,3vw,44px)}
-.onward .ns-print{grid-row:1/-1}
-.onward .label{grid-row:2;grid-column:2}
-.onward .title{grid-row:3;grid-column:2;margin-top:4px;font:400 clamp(20px,1.9vw,30px)/1.2 var(--display-font);letter-spacing:-.014em;text-wrap:balance}
-.onward .next:hover .title{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.16em}
-.onward .links{margin-top:0}
-
-/* Related work, one line. */
-.related{margin-top:clamp(36px,4.5vw,56px);font-size:15px}
-.related .label{margin-right:.4em}
-.related a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:var(--rule)}
-.related a:hover{text-decoration-color:currentColor}
 /* Cite: a link-like control; the entry, when shown, in a quiet monospace block. */
 .cite{display:block}
 .cite[open]{flex-basis:100%}
-.cite summary{display:block;width:max-content;list-style:none;padding:12px 0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:var(--rule)}
+.cite summary{width:max-content;list-style:none}
 .cite summary::-webkit-details-marker{display:none}
-.cite summary:hover{text-decoration-color:currentColor}
 .cite summary[data-copied]::after{content:'Copied';margin-left:.6em;color:var(--ink-2);text-decoration:none;display:inline-block}
 .cite pre{flex-basis:100%;margin:6px 0 4px;padding:10px 0 10px 14px;border-left:1px solid var(--rule);font:12.5px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-width:44em}
 
-/* The CV: the same records, ink on paper; printed, ink on white on one or two pages. */
-.cv .head h1{font-size:clamp(34px,4vw,56px)}
+/* The CV: the same records, printed on one or two pages. */
+.cv{width:var(--content);margin:48px 0 0 var(--left)}
+.cv>*{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);column-gap:clamp(24px,4vw,64px)}
+.cv>*>:not(.label){grid-column:2;min-width:0}
+.cv>section{margin-top:clamp(40px,5vw,64px)}
+.cv .label{padding-top:.2em;font:400 var(--small)/1.5 var(--text-font);color:var(--ink-2)}
+.cv h1{font:400 clamp(34px,4vw,56px)/1.12 var(--display-font);letter-spacing:-.02em}
 .cv-role{margin-top:10px;font-size:var(--body)}
-[data-view=cv] .site-footer{display:none}
-.cv{margin-bottom:clamp(64px,9vw,120px)}
+[data-view=cv]>footer{display:none}
+.cv{padding-bottom:120px}
 .cv-print{margin-top:4px}
 .cv-print button{min-height:44px;padding:0;border:0;background:none;font-size:var(--small);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:var(--rule)}
 .cv-print button:hover{text-decoration-color:currentColor}
@@ -272,7 +191,7 @@ body:not([data-view=home]) .site-footer{border-top:1px solid var(--rule);margin-
 .cv-statement{font:400 clamp(19px,1.6vw,22px)/1.4 var(--display-font)}
 .cv-list{list-style:none;margin:0;padding:0}
 .cv-list li+li{margin-top:12px}
-.cv-steps li{display:grid;grid-template-columns:min(24%,7em) minmax(0,1fr)}
+.cv-steps li{display:grid;grid-template-columns:min(28%,7em) minmax(0,1fr);column-gap:8px}
 .cv .cv-steps .meta{margin:0;padding-top:.2em}
 .cv-steps a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:var(--rule)}
 .cv-title{font:400 18px/1.35 var(--display-font)}
@@ -284,15 +203,53 @@ body:not([data-view=home]) .site-footer{border-top:1px solid var(--rule);margin-
 .cv-contact li{overflow-wrap:anywhere}
 .cv-refs i{font:italic 400 1.04em/1 var(--display-font)}
 .cv-contact a{display:inline-block;padding:11px 0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:var(--rule)}
+@media(max-width:699px){.cv>*{display:block}.cv .label{padding:0 0 12px}}
+
+@media(max-width:1199px){
+ .pair{gap:48px}
+ .sentence{font-size:17px;line-height:24px}
+}
+/* Narrow: the drawing under the words. Every line here is 24 px or a multiple, so the page below keeps the grid. */
+@media(max-width:999px){
+ #top{padding-bottom:432px}
+ #top>:is(h1,p){max-width:min(var(--content),576px)}
+ #top h1{margin-top:96px;font-size:88px;line-height:96px}
+ #top p{font-size:19px;line-height:24px}
+ #top h1+p{margin-top:24px}
+ #top p+p{margin-top:12px}
+ #top .who{margin:12px 0 0 var(--left);padding:0;font-size:17px}
+ .page{column-gap:24px}
+ .page>section>div,.page>:is(.demo,.related,.pager){grid-column:1/-1}
+ .page>section>.field{grid-column:1/-1;margin-bottom:12px}
+}
+@media(max-width:699px){
+ .masthead{padding-top:12px}
+ .masthead nav{flex-basis:100%;justify-content:space-between;gap:0;font-size:min(15px,4vw)}
+ #top{padding-bottom:312px}
+ #top h1{margin-top:48px;font-size:48px;line-height:48px}
+ #top p{font-size:17px}
+ .part{padding-top:120px}
+ .row,#research .row,.pair,.page,.pager{display:block}
+ .row+.row{margin-top:96px}
+ /* A whole number of cells under a sketch whose height is not one. */
+ .open{height:round(up,var(--content)*.625,24px)}
+ .words{padding-top:24px}
+ .pair.pair>*+*{margin-top:48px}
+ .page>header{margin-top:24px}
+ .pager a{display:block}
+ .plots{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
 @media print{
  @page{margin:16mm 18mm}
- :root{--paper:white;--ink:#0d0e1a;--ink-2:#2c3350;--rule:color-mix(in srgb,#0d0e1a 22%,transparent);--body:10.5pt;--small:9pt;--gutter:0px}
- html,body{background:white}
+ :root{--paper:white;--ink:#0d0e1a;--ink-2:#2c3350;--rule:color-mix(in srgb,#0d0e1a 22%,transparent);--body:10.5pt;--small:9pt;--content:100%;--left:0px}
+ html,body{background:white!important}
  body{font-size:10.5pt;line-height:1.45}
- .site-header,.skip-link,.site-footer,.pager,.back,[data-print-page],.cv-print{display:none!important}
- .part{width:100%;margin-block:0;column-gap:8mm}
- .cv .head h1{font-size:24pt;margin-top:0}
+ .masthead,.skip-link,footer,[data-print-page],.cv-print{display:none!important}
+ .cv{margin-block:0;padding:0}
+ .cv>*{column-gap:8mm}
+ .cv h1{font-size:24pt}
  .cv-role{font-size:11pt;margin-top:2pt}
  .cv>section{margin-top:6mm;break-inside:avoid}
  .cv>section:has(.cv-refs){break-inside:auto}
