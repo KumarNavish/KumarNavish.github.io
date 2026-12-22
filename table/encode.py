@@ -10,7 +10,10 @@ from votes import FPS, STEPS
 def encode(frames, output, stops, phone=False):
     output.parent.mkdir(exist_ok=True, parents=True)
     starts = ",".join(str(t / FPS) for t in stops[:-1])
-    crop = ["-vf", "crop=ih:ih:iw-ih:0"] if phone else []
+    # White paper must stay exactly white, and brass the colour it was lit.
+    colour = "format=rgb24,scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p"
+    look = ("crop=ih:ih:iw-ih:0," if phone else "") + colour
+    tags = [w for k in ("colorspace", "color_primaries", "color_trc") for w in (f"-{k}", "bt709")]
     run(
         [
             "ffmpeg",
@@ -24,7 +27,9 @@ def encode(frames, output, stops, phone=False):
             "-frames:v",
             str(stops[-1]),
             "-an",
-            *crop,
+            "-vf",
+            look,
+            *tags,
             "-c:v",
             "libx264",
             "-pix_fmt",
@@ -34,7 +39,7 @@ def encode(frames, output, stops, phone=False):
             "-threads",
             "4",
             "-crf",
-            "13",
+            "18",
             "-force_key_frames",
             starts,
             "-x264-params",

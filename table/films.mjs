@@ -6,6 +6,15 @@ const files = slug => ({
   phonePoster: `./table/${slug}-phone.webp`
 });
 export const films = {
+  'majority': {
+    ...files('majority'),
+    steps: [
+      {until: 3.5, title: 'Three models vote.', line: 'Two are right, one is wrong. The vote comes out right.'},
+      {until: 7, title: 'Ten questions.', line: 'Every model is right six times in ten. Count any colour.'},
+      {until: 9, title: 'The vote is right four times.', line: 'Worse than each of the three models that voted.'},
+      {until: 13, title: 'Same marbles, moved. Now nine.', line: 'Each model is still right six times in ten. Only where they are wrong together has changed.'}
+    ]
+  },
   'silent-memory': {
     ...files('silent-memory'),
     steps: [
@@ -19,15 +28,6 @@ export const films = {
 // Scenes whose films are not in this folder yet; each moves up with its files.
 export const awaited = {
   opening: files('opening'),
-  'majority': {
-    ...files('majority'),
-    steps: [
-      {until: 3.5, title: 'Three models vote.', line: 'Two are right, one is wrong. The vote comes out right.'},
-      {until: 7, title: 'Ten questions.', line: 'Every model is right six times in ten. Count any colour.'},
-      {until: 9, title: 'The vote is right four times.', line: 'Worse than each of the three models that voted.'},
-      {until: 13, title: 'Same marbles, moved. Now nine.', line: 'Each model is still right six times in ten. Only where they are wrong together has changed.'}
-    ]
-  },
   'signed-drift': {
     ...files('signed-drift'),
     steps: [
