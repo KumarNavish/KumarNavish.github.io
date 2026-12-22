@@ -114,16 +114,44 @@ def cord(i, f):
 
 
 class BoatSet:
-    def __init__(self, preview):
+    def __init__(self, preview, morning=True):
         import numpy as np
 
-        from studio import ball, bar, group, loop, material, rings, tube
+        from studio import B, ball, bar, group, loop, material, rings, tube
         from water import boat, rectangle, tray
 
+        if morning:
+            # Take the flags and sill out of the room. Leave only sky,
+            # the two windows and the paper in the reflected hemisphere.
+            for ob in B.context.scene.objects:
+                if ob.name.startswith("Stock") and not ob.visible_camera:
+                    ob.hide_render = True
+            world = B.context.scene.world.node_tree.nodes.get("Background")
+            world.inputs[0].default_value = (0.88, 0.97, 1, 1)
+            world.inputs[1].default_value = 0.80
+            # The paper has to read through both the water and the thick base.
+            from studio import rgb
+
+            tree = B.data.objects["Page"].active_material.node_tree
+            dot = next(n for n in tree.nodes if n.type == "VALTORGB")
+            dot.color_ramp.elements[0].color = rgb("aabde3")
+            dot.color_ramp.elements[0].position = 0.052
+            dot.color_ramp.elements[1].position = 0.071
+        cycles = B.context.scene.cycles
+        cycles.max_bounces = 16
+        cycles.transmission_bounces = 15
+        cycles.glossy_bounces = 9
         glass = group()
         glass.scale = (1.22, 1.42, 1)
         tray(glass, empty=True)
-        water = material("Water", "f6fcff", 0.041, trans=0.995, ior=1.333, through=0.984)
+        if morning:
+            # The broad window is high enough that its specular image
+            # clears the threads on the flat part of the water.
+            from studio import aim
+            high = B.data.objects["Window.002"]
+            high.location = (-5, 5, 10)
+            aim(high, (0, 0, 0))
+        water = material("Water", "f6fcff", 0.055, trans=0.995, ior=1.333, through=0.984)
 
         # Make the meniscus and the free surface part of one closed volume.
         # The field inside the rim is evaluated afresh at each absolute time.
@@ -144,10 +172,14 @@ class BoatSet:
             row[:, :2] *= j / self.depth
             rows.append(row.tolist())
         self.surface = rings("Surface", rows, water).data
+        # The base is ground flat. Interpolating the curved rim normals
+        # across either broad face would make the whole tray act as a lens.
+        for mesh in (glass.children[0].data, self.surface):
+            for face in mesh.polygons[-2:]:
+                face.use_smooth = False
         self.vertices = np.asarray(rows, dtype=np.float32).reshape(-1, 3)
-        x, y = self.vertices[self.start :, :2].T
-        self.rest = SURFACE + 0.0018 * np.sin(x * 6 + y * 11) + 0.001 * np.cos(x * 11 - y * 6)
-        self.weight = np.minimum(np.arange(len(x)) / (len(edge) * 5), 1.0)
+        self.rest = np.full(len(self.vertices) - self.start, SURFACE, dtype=np.float32)
+        self.weight = np.minimum(np.arange(len(self.rest)) / (len(edge) * 5), 1.0)
         paper = [material("Dyed paper", k, 0.77, bump=(106, 0.002)) for k in COLOURS]
         threads = [
             material("Cotton thread", k, 0.67, bump=(140, 0.0006))
@@ -165,7 +197,7 @@ class BoatSet:
             bar((x, y, 0.17), (x, y, 0.725), 0.019, brass, None, 16)
             ball((x, y, 0.727), 0.067, threads[c], None, 18)
             loop((x, y, 0.716), 0.078, 0.011, brass, None, n=26)
-            rope = tube([cord(i, 0)], 0.026 if i == 0 else 0.022, threads[c], None, res=2)
+            rope = tube([cord(i, 0)], (0.026 if i == 0 else 0.022) * 4 / 3, threads[c], None, res=2)
             self.strings.append(rope.data.splines[0].points)
         self.end = ball((0, 0, 0), 0.056, threads[0], None, 18)
 
@@ -185,7 +217,7 @@ class BoatSet:
             v = np.abs(dy * cos(a) - dx * sin(a)) / (0.277 * k)
             d = (u**3 + v**3) ** (1 / 3) - 1
             wet = 1 - ease((pos[2] - SURFACE - 0.03) / 0.16)
-            level += wet * (0.026 * np.exp(-24 * d * d) - 0.008 * np.exp(-19 * (d - 0.29) ** 2))
+            level += wet * (0.006 * np.exp(-24 * d * d) - 0.002 * np.exp(-19 * (d - 0.29) ** 2))
             # The disturbance starts at the hull and propagates outwards.
             events = (
                 [(4, 28, 0.009), (101 + 5 * (i % 3), 48, 0.024)]
@@ -197,9 +229,10 @@ class BoatSet:
                 if 0 < t < duration:
                     cx, cy = location(i, f - 4)
                     r = np.hypot(x - cx, y - cy)
-                    wave = r - 0.25 - 0.055 * t
+                    wave = r - 0.25 - 0.023 * t
                     level += (
-                        height
+                        0.26
+                        * height
                         * sin(pi * t / duration) ** 2
                         * np.cos(19 * wave)
                         * np.exp(-5 * wave**2)
