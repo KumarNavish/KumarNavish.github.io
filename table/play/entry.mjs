@@ -1,8 +1,10 @@
+import { play as thaw } from './sparse-cache.mjs'
 import { play as vote } from './majority.mjs'
 import { play as silk } from './silent-memory.mjs'
 const scenes = new Map([
   ['majority', vote],
   ['silent-memory', silk],
+  ['sparse-cache', thaw],
 ])
 export const games = [...scenes.keys()]
 export function openGame(slug, stage, host) {

@@ -37,7 +37,9 @@ def window():
             # The dark muntins between the four panes stay visible in the brass.
             for i in [-1, 1]:
                 for j in [-1, 1]:
-                    card = studio.box((0, 0, 0), (light.size * 0.47, light.size_y * 0.47, 0.01), m)
+                    card = studio.box(
+                        (0, 0, 0), (light.size * 0.47, light.size_y * 0.47, 0.01), m
+                    )
                     card.rotation_euler = ob.rotation_euler
                     card.location = ob.location + ob.rotation_euler.to_matrix() @ V(
                         (light.size * i / 4, light.size_y * j / 4, 0)
@@ -68,7 +70,9 @@ def props():
 
     balance.loop = wire
     original_ball = studio.ball
-    balance.ball = lambda pos, r, m, g, n=36: original_ball(pos, r, m, g, 18 if n > 40 else 7)
+    balance.ball = lambda pos, r, m, g, n=36: original_ball(
+        pos, r, m, g, 18 if n > 40 else 7
+    )
     balance.mark = lambda *a: None
     stand = group()
     beam, pans = balance.balance(stand, small=True, loaded=False)
@@ -102,6 +106,85 @@ def props():
         "pin": pin,
         "dish": dish,
     }
+    pack(roots, "objects.glb")
+
+
+def ice_props():
+    import balance
+    import frost
+
+    studio.setup(15.38, (0, 0, 1.57))
+
+    # Thin hanger wires and every second crossing of the screen at game scale.
+    def screen(paths, r, m, g, *args):
+        return studio.tube(
+            [row[::4] for row in paths][::4] + [row[::4] for row in paths][1::4],
+            r * 1.32,
+            m,
+            g,
+            False,
+            0,
+        )
+
+    frost.tube = screen
+    _, pans = balance.balance(group(), ice=True, small=True, loaded=False)
+    cube = frost.cube(
+        group(), (0, 0, 0), (1, 1, 1), (0, 0, 0), material("Ice", "ccedff"), None, False
+    )
+    lamp = group()
+    brass = material("Lamp", "c88d45")
+    light = material("Lip", "e4b362")
+    studio.lathe(
+        [
+            (0.001, 0.012),
+            (0.50, 0.012),
+            (0.525, 0.04),
+            (0.52, 0.078),
+            (0.48, 0.10),
+            (0.46, 0.135),
+            (0.32, 0.16),
+            (0.28, 0.19),
+            (0.38, 0.24),
+            (0.44, 0.33),
+            (0.435, 0.385),
+            (0.386, 0.45),
+            (0.265, 0.49),
+            (0.24, 0.51),
+            (0.24, 0.55),
+            (0.16, 0.57),
+            (0.15, 0.615),
+            (0.07, 0.64),
+            (0.056, 0.74),
+            (0.001, 0.74),
+        ],
+        brass,
+        lamp,
+        n=56,
+    )
+    for radius, h in [(0.49, 0.091), (0.44, 0.365), (0.25, 0.535), (0.27, 1.34)]:
+        studio.loop((0, 0, h), radius, 0.019, light, lamp)
+    studio.loop((0.495, 0, 0.39), 0.224, 0.038, brass, lamp, studio.Y)
+    studio.lathe(
+        [
+            (0.24, 1.305),
+            (0.31, 1.328),
+            (0.29, 1.38),
+            (0.15, 1.42),
+            (0.12, 1.49),
+            (0.085, 1.51),
+            (0.001, 1.51),
+        ],
+        brass,
+        lamp,
+        n=56,
+    )
+    for x in (-0.31, 0.31):
+        studio.bar((x, 0, 0.45), (x * 0.84, 0, 1.35), 0.022, light, lamp)
+    studio.loop((0, 0, 1.54), 0.098, 0.019, brass, lamp, studio.Y)
+    pack({"meshPan": pans[1], "ice": cube, "lamp": lamp}, "thaw.glb")
+
+
+def pack(roots, filename):
     for ob in B.context.scene.objects:
         if ob.type == "CURVE":
             ob.data.bevel_resolution = 0
@@ -173,7 +256,9 @@ def props():
                 "POSITION": attr(points, "VEC3", 5126),
                 "NORMAL": attr(normals, "VEC3", 5126),
                 "COLOR_0": attr(
-                    np.round(np.column_stack((colours, np.ones(len(points)))) * 255), "VEC4", 5121
+                    np.round(np.column_stack((colours, np.ones(len(points)))) * 255),
+                    "VEC4",
+                    5121,
                 ),
             },
             "indices": attr(indices, "SCALAR", 5123),
@@ -185,8 +270,10 @@ def props():
     doc["buffers"] = [{"byteLength": len(blob)}]
     meta = json.dumps(doc, separators=(",", ":")).encode()
     meta += b" " * (-len(meta) % 4)
-    (HERE / "objects.glb").write_bytes(
-        struct.pack("<4sIII4s", b"glTF", 2, 28 + len(meta) + len(blob), len(meta), b"JSON")
+    (HERE / filename).write_bytes(
+        struct.pack(
+            "<4sIII4s", b"glTF", 2, 28 + len(meta) + len(blob), len(meta), b"JSON"
+        )
         + meta
         + struct.pack("<I4s", len(blob), b"BIN\0")
         + blob
@@ -232,6 +319,9 @@ def plate():
 
 
 if __name__ == "__main__":
+    if "--ice" in sys.argv:
+        ice_props()
+        sys.exit(0)
     if "--plate" not in sys.argv:
         props()
         window()

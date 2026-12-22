@@ -171,3 +171,21 @@ export function bowl(map, dish = false) {
     )
   return mat
 }
+
+export function frost(map) {
+  return shader(
+    map,
+    `
+  void main(){
+    vec3 n=normalize(normalW),v=normalize(cameraPosition-world);
+    float f=pow(1.-abs(dot(v,n)),2.);
+    vec3 ray=reflect(-v,n);
+    vec3 shine=windowLight(ray,.8);
+    vec3 through=windowLight(refract(-v,n,1./1.31),1.8);
+    float air=pow(.5+.5*sin(32.*world.y+sin(31.*world.z)+50.*world.x),14.);
+    vec3 ice=mix(vec3(.68,.89,.98),vec3(.26,.59,.73),f);
+    vec3 rgb=ice*(.48+.35*through+.28*max(n.y,0.)+air*.09)+shine*(.07+.33*f)+glint(ray);
+    gl_FragColor=vec4(rgb,1.);
+  `,
+  )
+}

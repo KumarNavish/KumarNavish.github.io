@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>The vote · Save the face</title>
+    <title>Experiments on paper</title>
     <link rel="icon" href="../../favicon.svg" />
     <link rel="stylesheet" href="../../site.css" />
   </head>
@@ -26,18 +26,16 @@
       </button>
     </main>
     <script type="module">
-      import { openGame } from '../play.mjs'
+      import { games,openGame } from '../play.mjs'
       import { seed } from './rules.mjs'
       const $ = (s) => document.querySelector(s),
         params = new URLSearchParams(location.search)
-      const memory = params.get('game') === 'silent-memory'
-      const slug = memory ? 'silent-memory' : 'majority',
-        stage = $('.stage')
-      $('#next').textContent = memory ? 'The vote' : 'Save the face'
-      $('#next').href =
-        '?game=' +
-        (memory ? 'majority' : 'silent-memory') +
-        (params.has('seed') ? '&seed=' + Number(params.get('seed')) : '')
+      const slug = games.includes(params.get('game')) ? params.get('game') : 'majority'
+      const stage = $('.stage')
+      const next = games[(games.indexOf(slug) + 1) % games.length]
+      const titles = {majority:'The vote','silent-memory':'Save the face','sparse-cache':'Under the cloth'}
+      $('#next').textContent = titles[next]
+      $('#next').href = '?game=' + next + (params.has('seed') ? '&seed=' + Number(params.get('seed')) : '')
       const sound = { on: false }
       $('.sound').onclick = (e) => {
         sound.on = !sound.on
@@ -68,14 +66,17 @@
         $('main').prepend(box)
         const phone = matchMedia('(max-aspect-ratio:1/1),(max-width:699px)').matches
         const file = '../' + slug + (phone ? '-phone' : '')
-        if (memory) say('The network will learn something new.', 'Twelve pins. Save what you can.')
-        else say('Three models. Each is right six times in ten.', 'How often will their vote be right?')
+        const {films} = await import('../films.mjs')
+        const steps=films[slug].steps
+        const describe=()=>{ const step=steps.find(s=>s.until>box.querySelector('video').currentTime) || steps.at(-1);say(step.title,step.line) }
         box.innerHTML =
           '<video muted playsinline controls data-ready poster="' +
           file +
           '.webp" src="' +
           file +
           '.mp4"></video>'
+        box.querySelector('video').ontimeupdate=describe
+        describe()
       }
     </script>
   </body>

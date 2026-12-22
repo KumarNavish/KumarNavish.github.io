@@ -64,26 +64,43 @@ function instrument(sound) {
     if (!audio) return
     const t = audio.currentTime
     const tones =
-      kind === 'pin'
+      kind === 'drop'
         ? [
-            [418, 0.055],
-            [2100, 0.026],
-            [870, 0.034],
+            [460, 0.14],
+            [930, 0.08],
+            [1820, 0.04],
           ]
-        : kind === 'bead'
+        : kind === 'water'
           ? [
-              [1270, 0.12],
-              [2800, 0.055],
+              [180, 0.31],
+              [343, 0.23],
+              [531, 0.18],
             ]
-          : [
-              [962, 0.32],
-              [2266, 0.17],
-              [3950, 0.081],
-            ]
+          : kind === 'pin'
+            ? [
+                [418, 0.055],
+                [2100, 0.026],
+                [870, 0.034],
+              ]
+            : kind === 'bead'
+              ? [
+                  [1270, 0.12],
+                  [2800, 0.055],
+                ]
+              : [
+                  [962, 0.32],
+                  [2266, 0.17],
+                  [3950, 0.081],
+                ]
     tones.forEach(([f, length], i) => {
       const osc = audio.createOscillator(),
         env = audio.createGain()
       osc.frequency.value = f * pitch
+      if (kind === 'drop' || kind === 'water')
+        osc.frequency.exponentialRampToValueAtTime(
+          f * pitch * (kind === 'drop' ? 2.8 : 0.45),
+          t + length,
+        )
       env.gain.setValueAtTime(0, t)
       env.gain.linearRampToValueAtTime((0.048 * gain) / (1 + i), t + 0.002)
       env.gain.exponentialRampToValueAtTime(0.00001, t + length)
@@ -126,7 +143,7 @@ function audioFocus(stage) {
   stage.append(live)
   return live
 }
-export function room(stage, host, { width, angle, center = 0, spacing, face = false }, build) {
+export function room(stage, host, { width, angle, center = 0, spacing, face = false, props }, build) {
   const off = new AbortController(),
     { signal } = off
   const sound = instrument(host.sound)
@@ -331,24 +348,25 @@ export function room(stage, host, { width, angle, center = 0, spacing, face = fa
     renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true })
     renderer.setClearColor(0xffffff)
     renderer.transmissionResolutionScale = 0.48
-    const [data, env, portrait, ground] = await Promise.all([
+    const [data, env, portrait, ground, extra] = await Promise.all([
       asset('objects.glb'),
       asset('window.webp').then((b) =>
         createImageBitmap(new Blob([b], { type: 'image/webp' }), { imageOrientation: 'flipY' }),
       ),
       face ? asset('../portrait.gray') : null,
-      face
+      face || props
         ? null
         : asset('paper.webp').then((b) =>
             createImageBitmap(new Blob([b], { type: 'image/webp' }), { imageOrientation: 'flipY' }),
           ),
+      props ? asset(props) : null,
     ])
     if (signal.aborted) {
       env.close()
       ground?.close()
       return
     }
-    const models = unpack(data)
+    const models = { ...unpack(data), ...(extra ? unpack(extra) : {}) }
     for (const g of Object.values(models)) resources.add(g)
     const map = new T.Texture(env)
     map.needsUpdate = true
@@ -412,7 +430,7 @@ export function room(stage, host, { width, angle, center = 0, spacing, face = fa
       host,
       lens,
       stands,
-      approach: !host.reduced && !!stage.parentElement?.querySelector('.film picture'),
+      approach: !props && !host.reduced && !!stage.parentElement?.querySelector('.film picture'),
       random: host.random || Math.random,
       reduced: !!host.reduced,
       say: host.say,

@@ -6,6 +6,15 @@ const files = slug => ({
   phonePoster: `./table/${slug}-phone.webp`
 });
 export const films = {
+  // Three stills held for the player’s step controls.
+  'sparse-cache': {
+    ...files('sparse-cache'),
+    steps: [
+      {until: 2, title: 'Two leftovers, one weight.', line: 'A large model saves its few best guesses, and only the total of all the others. The others can be two big ones or thirty tiny ones.'},
+      {until: 5, title: 'Change the temperature.', line: 'Cooling a model does what warmth does to ice: the small ones go first.'},
+      {until: 8, title: 'The same total hid different pieces.', line: 'Two big pieces and thirty crumbs weigh the same at first. After a change, the crumbs lose more.'}
+    ]
+  },
   'majority': {
     ...files('majority'),
     steps: [
@@ -35,14 +44,6 @@ export const awaited = {
       {until: 4, title: 'One is no longer kept.', line: 'Where would it be later?'},
       {until: 7, title: 'The network learns on.', line: 'Everything it knew drifts.'},
       {until: 11.5, title: 'Do not ask the neighbour.', line: 'Ask those of its own kind. They show where it went.'}
-    ]
-  },
-  'sparse-cache': {
-    ...files('sparse-cache'),
-    steps: [
-      {until: 2, title: 'Two leftovers, one weight.', line: 'A large model saves its few best guesses, and only the total of all the others. The others can be two big ones or thirty tiny ones.'},
-      {until: 6.5, title: 'Change the temperature.', line: 'Cooling a model does what warmth does to ice: the small ones go first.'},
-      {until: 10, title: 'The total was right once.', line: 'What was saved is exact at the temperature it was saved at, and at no other.'}
     ]
   },
   'natural-gradient': {

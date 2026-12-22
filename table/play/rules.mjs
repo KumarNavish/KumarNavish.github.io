@@ -65,3 +65,31 @@ export function seed(n) {
 // Positive rotation about +Z lifts the right end of a beam in the XY plane.
 export const tilt = (mask) => (size(mask) > 1 ? 1 : -1) * 0.297
 export const panHeight = (angle, side, scale = 1) => (1.365 + side * 2.44 * Math.sin(angle)) * scale
+
+// The lamp has a continuous range. Both loads start at the same mass.
+export const temperature = (heat) => 1 - 0.6 * heat
+export function iceRound(round, random) {
+  const equal = (n) => Array(n).fill(1 / n)
+  let a = equal(2),
+    b = equal(30)
+  if (round === 1) {
+    if (random() < 0.5) {
+      a = equal(3)
+      b = equal(5)
+    } else {
+      const big = 0.19 + random() * 0.065
+      a = equal(6)
+      b = [big, ...Array(10).fill((1 - big) / 10)]
+    }
+  }
+  if (round === 2) {
+    const n = 3 + Math.floor(random() * 4)
+    a = equal(n)
+    b = random() < 0.5 ? a.slice() : equal(n + 1)
+  }
+  return random() < 0.5 ? [a, b] : [b, a]
+}
+export function lighter(loads) {
+  const diff = weight(loads[0], 0.4) - weight(loads[1], 0.4)
+  return Math.abs(diff) < 1e-12 ? 2 : diff < 0 ? 0 : 1
+}

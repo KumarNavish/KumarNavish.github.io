@@ -1,11 +1,12 @@
-# The vote and Save the face
+# Experiments on paper
 
-Serve the repository root over HTTP. The two standalone checks are
-[The vote](demo.html?game=majority&seed=7) and
-[Save the face](demo.html?game=silent-memory&seed=7).
+Serve the repository root over HTTP. The standalone checks are
+[The vote](demo.html?game=majority&seed=7),
+[Save the face](demo.html?game=silent-memory&seed=7) and
+[Under the cloth](demo.html?game=sparse-cache&seed=7).
 Omit the seed to draw fresh arrangements and folds. The demo uses the same
 bundle, fonts and breakpoints as the page. On the page open
-`#work/majority` or `#work/silent-memory`.
+`#work/majority`, `#work/silent-memory` or `#work/sparse-cache`.
 
 ## Play
 
@@ -21,6 +22,14 @@ Press the silk to place pins, or lift them from the dish. After the
 sheet swells, each press recalls the longest resting pin. Flick across
 the silk when chance takes over. Under reduced motion, each press in
 the middle round advances the sheet by a second.
+
+Move the brass lamp toward the beam or away from it. Lift the cloth
+over the lighter side. Touch the pivot for a tie in the final round.
+The lamp changes the power continuously. A cube's edge follows the cube
+root of its weight. Reversing the lamp retraces the drops and pools too.
+Use `python -B table/play/bake.py --ice` to export `thaw.glb`.
+On a browser without WebGL the host's video control steps through three
+still pictures from the game. Each picture occupies three seconds.
 
 Tab focuses objects. Space or Enter picks up and drops. Arrows move a
 pin or select the pan. Space also flicks the cloth in the last round.

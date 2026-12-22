@@ -107,3 +107,20 @@ test('the pan with more marbles hangs lower in every possible vote', () => {
     }
   }
 })
+
+import { iceRound, lighter, temperature } from './rules.mjs'
+test('the lamp is reversible, each reveal agrees with the measured load and both ties and near misses exist', () => {
+  const random = seed(24),
+    seen = new Set()
+  for (let i = 0; i < 300; i++) {
+    const loads = iceRound(i % 3, random)
+    const answer = lighter(loads)
+    if (i % 3 === 2) seen.add(answer)
+    for (const p of loads) assert.ok(Math.abs(weight(p, temperature(0)) - 1) < 1e-12)
+    for (const h of [0.001, 0.03, 0.5, 0.85, 1]) {
+      const [l, r] = loads.map((p) => weight(p, temperature(h)))
+      assert.equal(l === r ? 2 : l < r ? 0 : 1, answer)
+    }
+  }
+  assert.equal(seen.size, 3)
+})
