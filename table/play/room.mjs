@@ -204,8 +204,42 @@ export function room(stage, host, { width, angle, center = 0, spacing, face = fa
   function wake() {
     if (!raf && !signal.aborted && !document.hidden && game) raf = requestAnimationFrame(step)
   }
+  // Start a hold on the frame after the words change. A queued frame may
+  // predate that change by seconds on a busy GPU. Sleep during a still hold
+  // and exclude time spent in a background tab.
+  let timer, waitFrame, remaining, started, resume
+  function pauseHold() {
+    clearTimeout(timer)
+    cancelAnimationFrame(waitFrame)
+    if (started != null) remaining = Math.max(0, remaining - (performance.now() - started))
+    started = null
+  }
+  function runHold() {
+    if (!resume || signal.aborted || document.hidden) return
+    waitFrame = requestAnimationFrame(() => {
+      started = performance.now()
+      timer = setTimeout(() => {
+        const then = resume
+        resume = started = null
+        then()
+        wake()
+      }, remaining)
+    })
+  }
+  function hold(seconds, then) {
+    pauseHold()
+    resume = then
+    remaining = seconds * 1000
+    runHold()
+  }
   function resolution(q = quality) {
-    const size = Math.max(2, Math.round(Math.min(1250, side * Math.min(2, devicePixelRatio || 1)) * q))
+    // Preserve a CSS pixel per sample on small screens so numerals survive.
+    const size = Math.max(
+      2,
+      Math.round(
+        Math.max(Math.min(480, side), Math.min(1250, side * Math.min(2, devicePixelRatio || 1)) * q),
+      ),
+    )
     if (canvas.width !== size) renderer.setSize(size, size, false)
   }
   function resize() {
@@ -385,6 +419,7 @@ export function room(stage, host, { width, angle, center = 0, spacing, face = fa
       done: host.done,
       hit: sound.hit,
       wake,
+      hold,
       control,
       project,
       planeAt,
@@ -465,7 +500,11 @@ export function room(stage, host, { width, angle, center = 0, spacing, face = fa
     on(document, 'visibilitychange', () => {
       cancelAnimationFrame(raf)
       raf = last = 0
-      if (!document.hidden) wake()
+      if (document.hidden) pauseHold()
+      else {
+        runHold()
+        wake()
+      }
     })
     observer = new ResizeObserver(resize)
     observer.observe(stage)
@@ -476,6 +515,7 @@ export function room(stage, host, { width, angle, center = 0, spacing, face = fa
   function dispose() {
     if (signal.aborted) return
     stage.style.outline = originalOutline
+    pauseHold()
     off.abort()
     observer?.disconnect()
     cancelAnimationFrame(raf)

@@ -1,6 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { deal, left, size, votes, swap, jump, partners, seed, weight, drift } from './rules.mjs'
+import {
+  tilt,
+  panHeight,
+  deal,
+  left,
+  size,
+  votes,
+  swap,
+  jump,
+  partners,
+  seed,
+  weight,
+  drift,
+} from './rules.mjs'
 import { fabric, count, nx } from './cloth.mjs'
 function verify(board) {
   assert.equal(board.length, 10)
@@ -81,4 +94,16 @@ test('pins constrain the actual sheet, changing positions restores the print', (
     fabricA.step()
   }
   assert.ok(fabricA.error() < 0.05)
+})
+
+test('the pan with more marbles hangs lower in every possible vote', () => {
+  for (let mask = 0; mask < 8; mask++) {
+    for (const scale of [0.99, 1.04, 1.25]) {
+      const heavy = size(mask) > 1 ? -1 : 1
+      const a = tilt(mask)
+      assert.ok(panHeight(a, heavy, scale) < panHeight(a, -heavy, scale))
+      assert.ok(panHeight(a, heavy, scale) > 0.451 * scale)
+      assert.equal(panHeight(0, heavy, scale), panHeight(0, -heavy, scale))
+    }
+  }
 })
