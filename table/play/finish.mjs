@@ -172,22 +172,76 @@ export function bowl(map, dish = false) {
   return mat
 }
 
-export function frost(map) {
-  return shader(
+// Sample the actual sieve behind each chip. The exit point is the first
+// crossing of a face of the unit cube, with dents from the carved normal.
+export function frost(map, plate, viewport) {
+  const mat = shader(
     map,
     `
-  void main(){
-    vec3 n=normalize(normalW),v=normalize(cameraPosition-world);
-    float f=pow(1.-abs(dot(v,n)),2.);
-    vec3 ray=reflect(-v,n);
-    vec3 shine=windowLight(ray,.8);
-    vec3 through=windowLight(refract(-v,n,1./1.31),1.8);
-    float air=pow(.5+.5*sin(32.*world.y+sin(31.*world.z)+50.*world.x),14.);
-    vec3 ice=mix(vec3(.68,.89,.98),vec3(.26,.59,.73),f);
-    vec3 rgb=ice*(.48+.35*through+.28*max(n.y,0.)+air*.09)+shine*(.07+.33*f)+glint(ray);
-    gl_FragColor=vec4(rgb,1.);
-  `,
+ uniform sampler2D plate;
+ uniform vec2 viewport;
+ varying vec3 local;
+ varying float edge;
+ varying mat3 frameDir;
+ float line(float d,float width){
+   return 1.-smoothstep(0.,width+fwidth(d)*.5,abs(d));
+ }
+ void main(){
+   vec3 n=normalize(normalW), v=normalize(cameraPosition-world);
+   float cosine=clamp(dot(v,n),.0,1.);
+   vec3 incident=refract(-v,n,1./1.31);
+   vec3 ray=transpose(frameDir)*incident;
+   vec3 depth=(.501-sign(ray)*local)/max(abs(ray),vec3(.0001));
+   float travel=max(.0,min(depth.x,min(depth.y,depth.z)));
+   vec3 back=local+travel*ray;
+   vec3 exitNormal=normalize(sign(back)*pow(abs(back)*2.,vec3(14.)));
+   vec3 outRay=refract(incident,-frameDir*exitNormal,1.31);
+   bool trapped=dot(outRay,outRay)<.02;
+   vec2 uv=gl_FragCoord.xy/viewport;
+   vec3 bend=mat3(viewMatrix)*((incident+v)*travel+(outRay+v)*.63);
+   vec2 offset=bend.xy*edge*.132;
+   vec3 behind=texture2D(plate,uv+offset).rgb;
+   vec3 refl=reflect(-v,n);
+   vec3 env=windowLight(refl,.7);
+   vec3 inner=windowLight(reflect(incident,frameDir*exitNormal),1.6);
+   vec3 aqua=vec3(.35,.75,.77);
+   vec3 body=behind*exp(-vec3(.38,.12,.09)*travel*edge);
+   if(trapped){
+    vec3 internal=reflect(incident,frameDir*exitNormal);
+    vec2 shift=(mat3(viewMatrix)*internal).xy*edge*.065;
+    body=(inner*.4+texture2D(plate,uv+shift).rgb*.52)*vec3(.6,.86,.9)+.04;
+   }
+   body=mix(body,vec3(.78,.954,1.),.105);
+   float fres=.022+.79*pow(1.-cosine,3.);
+   vec3 rgb=mix(body,env*.76,fres);
+   vec3 u=local+ray*travel*.52;
+   vec2 vein=sin(18.*u.xy+2.*sin(u.yx*17.));
+   float bubbles=1.-smoothstep(.067,.18,length(vein));
+   rgb*=.93+.065*vein.x*vein.y;
+   rgb+=.34*bubbles;
+   float wav=.013*sin(22.*u.y+sin(63.*u.z))+.007*sin(81.*u.x);
+   float cut=line(u.x+.37*u.y-.2*u.z+.14+wav,.006)*(1.-smoothstep(-.25,.18,u.y));
+   cut+=line(u.z-.52*u.x+.07+wav,.009)*smoothstep(.19,.4,u.x);
+   cut+=line(u.y+.78*u.x-.11+wav,.004)*smoothstep(.05,.38,u.y);
+   float glint2=pow(max(.0,dot(refl,normalize(vec3(-.25,.84,.47)))),90.);
+   float ridge=pow(max(.0,1.-max(max(abs(n.x),abs(n.y)),abs(n.z))),.65);
+   rgb=mix(rgb,aqua,.29*ridge)+.69*cut+glint2*1.46+glint(refl)*1.3;
+   gl_FragColor=vec4(rgb,1.);
+ `,
+    { plate: { value: plate }, viewport: { value: viewport } },
   )
+  mat.vertexShader =
+    'varying vec3 local; varying float edge; varying mat3 frameDir;\n' +
+    mat.vertexShader.replace(
+      'base=color.rgb;',
+      `
+  base=color.rgb;
+  local=position;
+  edge=length(frame[0].xyz);
+  frameDir=mat3(frame)/max(.00001,edge);
+ `,
+    )
+  return mat
 }
 
 export function folded(map, color) {

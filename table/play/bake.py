@@ -83,7 +83,7 @@ def props():
     studio.ball(PIN, 0.0125, material("Red", "e0452b"), pin, 16)
     studio.bar((0, 0, 0), PIN, 0.0018, steel, pin, 10)
     dish = group()
-    turn(
+    old(
         [
             (0.001, 0),
             (0.7, 0),
@@ -97,6 +97,7 @@ def props():
         ],
         material("Dish", "dca45b"),
         dish,
+        n=112,
     )
     roots = {
         "stand": stand,

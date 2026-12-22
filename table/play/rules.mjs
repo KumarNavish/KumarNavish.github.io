@@ -68,30 +68,32 @@ export const panHeight = (angle, side, scale = 1) => (1.365 + side * 2.44 * Math
 
 // The lamp has a continuous range. Both loads start at the same mass.
 export const temperature = (heat) => 1 - 0.6 * heat
-export function iceRound(round, random) {
-  const equal = (n) => Array(n).fill(1 / n)
-  let a = equal(2),
-    b = equal(30)
-  if (round === 1) {
-    if (random() < 0.5) {
-      a = equal(3)
-      b = equal(5)
-    } else {
-      const big = 0.19 + random() * 0.065
-      a = equal(6)
-      b = [big, ...Array(10).fill((1 - big) / 10)]
-    }
-  }
-  if (round === 2) {
-    const n = 3 + Math.floor(random() * 4)
-    a = equal(n)
-    b = random() < 0.5 ? a.slice() : equal(n + 1)
-  }
-  return random() < 0.5 ? [a, b] : [b, a]
+const even = (n) => Array(n).fill(1 / n)
+const heap = (big, n) => [big, ...Array(n).fill((1 - big) / n)]
+export const iceMoment = ([l, r], e) => {
+  if (e === 1) return 0
+  const a = weight(l, 1 / e),
+    b = weight(r, 1 / e)
+  return (a - b) / (a + b)
 }
-export function lighter(loads) {
-  const diff = weight(loads[0], 0.4) - weight(loads[1], 0.4)
-  return Math.abs(diff) < 1e-12 ? 2 : diff < 0 ? 0 : 1
+export const iceAngle = (loads, heat) => 0.303 * Math.tanh(12 * iceMoment(loads, 1 / temperature(heat)))
+export function reversal(random) {
+  // The log ratio against an even load is strictly convex (log sum
+  // exp minus a straight line). A sign change brackets its unique
+  // crossing above one. Reject the entire pair if it falls outside.
+  for (let i = 0; i < 4096; i++) {
+    const loads = [heap(0.3 + 0.1 * random(), 65), even(10 + Math.floor(random() * 5))]
+    if (iceMoment(loads, 1.35) < 0 && iceMoment(loads, 1.9) > 0) return loads
+  }
+  throw Error('Cannot draw a crossing')
+}
+export function iceRound(round, random) {
+  let loads
+  if (round === 0) loads = [even(2), even(30)]
+  else if (round === 1 || random() < 0.5) loads = reversal(random)
+  else if (random() < 0.5) loads = [heap(0.42 + 0.09 * random(), 12), even(16)]
+  else loads = [heap(0.38 + 0.07 * random(), 22), even(14)]
+  return random() < 0.5 ? loads : loads.reverse()
 }
 
 // Each coordinate has shared variance s² and independent variance 2s².

@@ -19,9 +19,9 @@ export const films = {
   'sparse-cache': {
     ...files('sparse-cache'),
     steps: [
-      {until: 2, title: 'Two leftovers, one weight.', line: 'A large model saves its few best guesses, and only the total of all the others. The others can be two big ones or thirty tiny ones.'},
-      {until: 5, title: 'Change the temperature.', line: 'Cooling a model does what warmth does to ice: the small ones go first.'},
-      {until: 8, title: 'The same total hid different pieces.', line: 'Two big pieces and thirty crumbs weigh the same at first. After a change, the crumbs lose more.'}
+      {until: 2, title: 'Both weigh the same.', line: 'Which side will last longer in the warmth?'},
+      {until: 5, title: 'Move the lamp closer.', line: 'The smaller pieces shrink faster.'},
+      {until: 8, title: 'One total hid different shapes.', line: 'At one temperature nobody can tell them apart. That is the one everyone saves.'}
     ]
   },
   'majority': {
