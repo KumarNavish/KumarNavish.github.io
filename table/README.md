@@ -1,6 +1,6 @@
 # Table studies
 
-The shots use a 70 mm lens, a shifted camera and a dot-grid paper plate.
+The shots use a 70 mm lens, a shifted camera and a physical sheet of dot-grid paper.
 The visitor sees the rightmost square on phones. The host supplies the
 words and holds playback at the times in `films.mjs`.
 
@@ -19,10 +19,10 @@ python -B table/test_votes.py
 
 Frames are zero-based and ranges include both ends. For a split job use
 `--frames 40-80,109,125` on either machine. Each frame is evaluated at
-its absolute time, independent of render order. Copy the numbered PNGs
-together before encoding. Keep those frames and the EXR lighting cache
-out of Git. Each worker can generate the cache or copy it from the other
-worker. Use a separate folder for each shot and resolution.
+its absolute time, independent of render order. The order may also be reversed, for example
+`--frames 311-168` to start the second part at the end. Copy the numbered
+PNGs together before encoding. Keep the sequence outside Git and use a
+separate folder for each shot and resolution.
 
 The release command writes the master, its right-hand square crop and
 both first-frame posters. Neither file has audio. Step starts are closed
@@ -30,10 +30,10 @@ GOP keyframes at 24 fps. The player holds occur within still intervals.
 For a smaller motion proof, omit `--release` and render at 40 percent.
 
 ```sh
-python -B table/render.py sparse-cache --scale 40 --samples 4 --frames 0-239 --out /tmp/thaw
-python -B table/encode.py /tmp/thaw table/tests/sparse-cache.mp4
-python -B table/render.py signed-drift --scale 40 --samples 6 --frames 0-275 --out /tmp/fleet
-python -B table/encode.py /tmp/fleet table/tests/signed-drift.mp4
+python -B table/render.py sparse-cache --frames 0-239 --out /tmp/thaw
+python -B table/encode.py /tmp/thaw table/sparse-cache.mp4 --release
+python -B table/render.py signed-drift --frames 0-275 --out /tmp/fleet
+python -B table/encode.py /tmp/fleet table/signed-drift.mp4 --release
 ```
 
 ## Motion and lighting
@@ -43,18 +43,17 @@ python -B table/encode.py /tmp/fleet table/tests/signed-drift.mp4
   contact positions are authored. A temporary level hold allows a count
   before the first group tips. The tests check the actual landing positions,
   clearances, final inclinations and holds.
-- `kinetic.py` instances the rigid parts and renders the moving geometry
-  over paper. Static holds reuse one image. `glazes.py` renders a denoised
-  Cycles lighting study of the materials once and samples it by surface
-  normal. This approximates moving reflections. The master uses a 48-sample
-  lighting bake and a 40-sample adaptive cap per frame. Denoising the bake
-  keeps the fine moving chains sharp.
+- `kinetic.py` renders the entire scene in Cycles for each distinct pose.
+  The paper, lights and objects share one world. A single process keeps
+  scene data between frames, reuses each stationary hold and renders at
+  a fixed seed with adaptive sampling, a 24-sample cap and OpenImageDenoise.
+  The moving parts of the balances share geometry.
 - `melt.py` matches the measured mesh volumes at the start and drives the
   beam from the remaining volumes. Each falling drop has a release point,
   flight and impact. The melt rates are staged for the shot.
 - `sail.py` sets the pin and thread for each folded hull. Loose threads curl
   up and unroll to their common reach. The breeze and the placement of
-  the returning boat are choreographed. The glass tray is a separate plate.
+  the returning boat are choreographed.
 
 ## Render stills
 

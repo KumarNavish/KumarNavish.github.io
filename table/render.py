@@ -55,7 +55,9 @@ def trim(path):
 def parse_frames(text):
     for item in text.split(","):
         a, _, b = item.partition("-")
-        yield from range(int(a), int(b or a) + 1)
+        start, end = int(a), int(b or a)
+        step = 1 if end >= start else -1
+        yield from range(start, end + step, step)
 
 
 def main():
