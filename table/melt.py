@@ -203,7 +203,6 @@ class IceSet:
 
         self.pools = {}
         self.crests = {}
-        self.spray = {}
         self.dew = []
         for pan_root in self.pans.values():
             for _ in range(27):
@@ -241,14 +240,6 @@ class IceSet:
             pool.location = (side * 2.41, -0.38, 0)
             self.pools[side] = pool
             self.crests[side] = np.array([v.co[:] for v in pool.data.vertices], dtype=np.float32)
-            self.spray[side] = []
-            for _ in range(17):
-                a = rng.uniform(0, 2 * pi)
-                d = rng.uniform(1.15, 1.39)
-                r = rng.uniform(0.018, 0.063)
-                self.spray[side].append(
-                    (ball((0, 0, 0), 1, water, None, 10), d * cos(a), d * sin(a) * 0.78, r)
-                )
         self.drops = []
         for k, spec in enumerate(drops):
             droplet = ball((0, 0, 0), 1, water, None, 18)
@@ -315,8 +306,4 @@ class IceSet:
                 top[:, 2] += 0.016 * sin(pi * t / 9) * np.cos(26 * d) * np.exp(-55 * d * d)
             ob.data.vertices.foreach_set("co", points.ravel())
             ob.data.update()
-            for bead, x, y, r in self.spray[side]:
-                bead.hide_render = k < 0.2
-                bead.location = (ob.location.x + x * k, ob.location.y + y * k, 0.001)
-                bead.scale = (r * k, r * k, 0.56 * r * k)
         return camera(f)
