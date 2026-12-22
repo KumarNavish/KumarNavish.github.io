@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {four,status} from '../modules/four-works.mjs';
+import {four,status,citation} from '../modules/four-works.mjs';
 import {byId} from '../modules/content.mjs';
 import {home,page,cv} from '../modules/render.mjs';
 import * as M from './reference/silent-memory.mjs';
@@ -19,22 +19,18 @@ const says=(slug,s)=>assert.ok(text(page(byId[slug])).includes(s),`${slug}: “$
 // The nth displayed formula of a work, as its symbols read from left to right.
 const formula=(slug,i,s)=>assert.equal(text(page(byId[slug]).split('<div class="formula">')[i+1].split('</div>')[0]).replace(/\s/g,''),s,slug);
 
-test('each work: its film’s stage, then short labelled blocks, where the proof stops, the way back and the next',()=>{
+test('each work: the still, field, title, citation and sentence, then its labelled blocks and where the proof stops',()=>{
  assert.deepEqual(four.map(f=>f.slug),['majority','sparse-cache','silent-memory','signed-drift']);
  assert.deepEqual(four.map(f=>f.field),['Language models','Language models','Continual learning','Continual learning']);
  assert.equal(status,'Under review, 2026. The main theorems are machine-checked in Lean\u00a04.');
- for(const [i,f] of four.entries()){
-  const body=page(byId[f.slug]),next=four[(i+1)%4];
-  assert.ok(body.startsWith(`<section class="night-sky" data-film="${f.slug}"`),f.slug);
-  assert.ok(body.includes('<div class="ns-stage')&&body.includes('<div class="ns-plate"')&&body.includes('<a href="#top" data-name>Navish Kumar</a>')&&body.includes('<a href="#research" aria-current="true">Research</a>'));
-  assert.equal(count(body,'<h1'),1);assert.ok(body.includes(`tabindex="-1"><span class="field">${f.field}</span> ${f.title}</h1>`));
-  assert.ok(f.blocks.length>=3&&f.blocks.length<=4,f.slug);
-  assert.deepEqual([...body.matchAll(/<h2 id="[^"]+" class="label">([^<]+)<\/h2>/g)].map(m=>m[1]),[...f.blocks.map(b=>b.label),'Proved, and where it stops']);
+ assert.equal(citation,'Navish Kumar and co-authors. Under review, 2026. Main theorems machine-checked in Lean\u00a04.');
+ for(const f of four){
+  const body=page(byId[f.slug]),at=[`<a href="#${f.slug}">Back</a>`,`./canvas/stills/${f.slug}.webp`,`<p class="field">${f.field}</p>`,`<h1 tabindex="-1">${f.title}</h1>`,citation,f.sentence,...f.blocks.map(b=>`>${b.label}</h2>`),'>Proved, and where it stops</h2>',f.stops].map(x=>body.indexOf(x));
+  assert.ok(at.every((x,i)=>x>0&&(!i||x>at[i-1])),f.slug+' '+at);
+  assert.equal(count(body,'<h2'),f.blocks.length+1);assert.equal(count(body,'<h1'),1);assert.equal(count(body,'<img'),1);
   for(const b of f.blocks)assert.ok(b.body.filter(x=>x.math).length<=1,b.label);
-  const stop=body.indexOf(f.stops),back=body.indexOf('<a href="#research" data-return>Back to the four</a>');
-  assert.ok(stop>0&&back>stop&&body.indexOf(`href="#work/${next.slug}"`)>back,f.slug);
-  // No figure but the film: the only pictures are its plate and the next work's print.
-  assert.doesNotMatch(body,/<figure|<svg|data-figure|undefined|null|NaN|\[object/);assert.equal(count(body,'<img'),2);
+  // The page has no film: nothing speaks of one.
+  assert.doesNotMatch(body,/<figure|<svg|film|slider|undefined|null|NaN|\[object/);
  }
 });
 test('the titles and sentences are the same on home and in the CV',()=>{
@@ -82,7 +78,7 @@ test('class averages: h/(h + 2)² is largest at two arrows, and the direct weigh
  for(const h of hs){close(D.ownLeverage(h,2),h/(h+2)**2);assert.ok(D.ownWeight(h+1,2)>D.ownWeight(h,2)&&D.ownWeight(h,2)<1);}
 });
 test('cached distribution: the two ends of the one-number interval meet at a = 1 and part elsewhere',()=>{
- says('sparse-cache','that interval closes only at a=1.');says('sparse-cache','In her left half it sat on two words, in her right half on a hundred thousand.');
+ says('sparse-cache','that interval closes only at a=1.');
  formula('sparse-cache',0,'d1−amaand⌊m/h⌋ha+(m−⌊m/h⌋h)a:');
  const ends=(m,h,d,a)=>{const k=Math.floor(m/h);return [d**(1-a)*m**a,k*h**a+(m-k*h)**a];};
  for(const [m,h,d] of [[.3,.15,1e5],[.3,.07,40],[.12,.05,9]]){

@@ -9,6 +9,7 @@ import {masthead,contact,statement,background,stays} from '../modules/fieldnotes
 import {bibtex} from '../modules/cite.mjs';
 import {eigenvaluesSymmetric} from '../modules/mechanisms.mjs';
 import {rng} from './reference/random.mjs';
+const read=works.filter(w=>w.kind!=='system');
 const text=s=>{let p;do{p=s;s=s.replace(/<[^>]+>/g,'')}while(s!==p);return s.replace(/\s+/g,' ')};
 const count=(s,x)=>s.split(x).length-1;
 const close=(a,b,tol=1e-12)=>assert.ok(Math.abs(a-b)<=tol,`${a} vs ${b}`);
@@ -17,7 +18,7 @@ const says=(w,s)=>assert.ok(squash(text(w.why.example)).includes(squash(s)),`${w
 
 test('two papers say why their result holds, on their own page, with one displayed line',()=>{
  assert.deepEqual(works.filter(w=>w.why).map(w=>w.id),['natural-gradient','spectral-bounds']);
- for(const w of works)assert.equal(count(page(w),'Why it holds'),w.why?1:0,w.id);
+ for(const w of read)assert.equal(count(page(w),'Why it holds'),w.why?1:0,w.id);
  for(const w of works.filter(w=>w.why)){assert.equal(count(w.why.math,'<math display="block">'),1);assert.ok(page(w).includes(w.why.math));}
 });
 
@@ -104,6 +105,6 @@ test('the CV, Related and the masthead’s current section',()=>{
  assert.ok(masthead('papers').includes('href="#papers" aria-current="true"'));assert.equal(count(masthead('research'),'aria-current'),1);assert.equal(count(masthead(),'aria-current'),0);
  // The two papers on gain Laplacians name each other, and only they.
  assert.deepEqual(works.filter(w=>w.related).map(w=>[w.id,w.related]),[['gain-graphs','spectral-bounds'],['spectral-bounds','gain-graphs']]);
- for(const w of works)assert.equal(count(page(w),'class="related"'),w.related?1:0,w.id);
+ for(const w of read)assert.equal(count(page(w),'class="related meta"'),w.related?1:0,w.id);
  assert.ok(me==='Navish Kumar');
 });
