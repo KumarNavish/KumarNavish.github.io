@@ -92,9 +92,18 @@ class IceSet:
     def __init__(self, preview):
         from balance import balance
         from frost import cube
-        from glazes import wet
         from kinetic import freeze
-        from studio import ball, group, loop, material, rings, skylight, tube
+        from studio import (
+            B,
+            ball,
+            clear,
+            group,
+            material,
+            rings,
+            skylight,
+            tube,
+            window,
+        )
 
         rng = Random(23)
         base = group()
@@ -102,31 +111,39 @@ class IceSet:
         self.base, self.arm, left, right = freeze([base, beam, pans[-1], pans[1]])
         self.pans = {-1: left, 1: right}
         skylight()
-        ice = material(
-            "Clear ice", "dbf5ff", 0.068, trans=0.99, ior=1.31, bump=(8, 0.012), coat=0.34
+        window((6.12, 7.1, 5.6), (2.5, 3.8), 320, (0.9, 0.97, 1))
+        # A second broad window behind the sieve. Keep the room bright
+        # through the ice, including along internally reflected paths.
+        window((2.5, 4.5, 2.1), (4.6, 2.8), 170, (0.94, 0.98, 1))
+        self.day = B.data.lights["Day"]
+        self.day.energy = 2.14
+        self.room = B.context.scene.world.node_tree.nodes.get("Background")
+        self.room.inputs[1].default_value = 0.78
+        for ob in B.context.scene.objects:
+            if ob.name.startswith("Stock") and not ob.visible_camera:
+                ob.visible_transmission = False
+        cycles = B.context.scene.cycles
+        cycles.max_bounces = 15
+        cycles.transmission_bounces = 14
+        cycles.transparent_max_bounces = 20
+        ice = material("Ice", "d6f2ff", 0.094, trans=0.96, ior=1.31, bump=(8, 0.013), coat=0.41)
+        air = material("Trapped air", "fafcff", 0.08, trans=1, ior=0.76)
+        # A wet film optically couples the touching chips. The unscattered
+        # part sees the next interface. The rest refracts and scatters.
+        chips = clear(
+            material(
+                "Crushed ice",
+                "e1f6ff",
+                0.115,
+                trans=0.91,
+                ior=1.22,
+                bump=(11, 0.007),
+                coat=0.26,
+                through=0.987,
+            ),
+            0.32,
         )
-        air = material("Trapped air", "f4fdff", 0.055, trans=1, ior=0.76)
-        # Reflected rays still see the window at the depth limit.
-        for m in (ice, air):
-            nodes = m.node_tree.nodes
-            link = m.node_tree.links.new
-            output = nodes.get("Material Output").inputs[0]
-            mix = nodes.new("ShaderNodeMixShader")
-            depth = nodes.new("ShaderNodeMath")
-            depth.operation = "GREATER_THAN"
-            depth.inputs[1].default_value = 2.5
-            link(nodes.new("ShaderNodeLightPath").outputs["Ray Depth"], depth.inputs[0])
-            link(depth.outputs[0], mix.inputs[0])
-            link(output.links[0].from_socket, mix.inputs[1])
-            sky = nodes.new("ShaderNodeEmission")
-            sky.inputs[0].default_value = (0.51, 0.77, 0.91, 1)
-            link(sky.outputs[0], mix.inputs[2])
-            link(mix.outputs[0], output)
-        # Thin chips pass light through several overlapping layers. Resolve
-        # their surface reflections separately so the bounce cap cannot turn
-        # the centre of the heap opaque. The two large cubes refract the wire.
-        chips = wet("Ice chips", 0.27, True)
-        fracture = wet("Hairline", 0.62)
+        fracture = material("Hairline", "fcffff", 0.16, trans=0.93, ior=0.81)
         self.pieces = []
         for x, y, a in [(-0.5, -0.13, -0.19), (0.495, 0.15, 0.14)]:
             ob = cube(left, (x, y, 0), (0.91, 0.89, 0.94), (0.02, -0.22 * x, a), ice, air, True)
@@ -178,9 +195,22 @@ class IceSet:
         self.ratio = (sum(v for _, v in self.pieces[:2]) / sum(v for _, v in self.pieces[2:])) ** (
             1 / 3
         )
-        water = wet("Droplet", 0.92)
-        film = wet("Thin water", 0.37)
+        from frost import melt
+
+        water = melt()
+        film = clear(melt(), 0.82)
+        import numpy as np
+
         self.pools = {}
+        self.crests = {}
+        self.spray = {}
+        self.dew = []
+        for pan_root in self.pans.values():
+            for _ in range(27):
+                a = rng.uniform(0, 2 * pi)
+                radius = rng.uniform(0.45, 1.15)
+                pos = (radius * cos(a), radius * sin(a), -0.23 + 0.136 * radius**2)
+                self.dew.append((ball(pos, 1, water, pan_root, 9), rng.uniform(0.012, 0.046)))
         for side in (-1, 1):
 
             def row(d, h, side=side):
@@ -188,7 +218,8 @@ class IceSet:
                     r = d * (
                         1 + 0.08 * sin(3 * t + side) + 0.049 * sin(7 * t) + 0.033 * sin(t * 12)
                     )
-                    return r * cos(t), r * sin(t) * 0.78, h
+                    z = h + (0.0011 * sin(6 * r * sin(t) + 3 * r * cos(t)) if h > 0.025 else 0)
+                    return r * cos(t), r * sin(t) * 0.78, z
 
                 return [rim(2 * pi * j / 120) for j in range(120)]
 
@@ -197,33 +228,43 @@ class IceSet:
                 [
                     row(d, h)
                     for d, h in [
-                        (0.95, 0.002),
-                        (1, 0.018),
-                        (0.99, 0.04),
-                        (0.94, 0.048),
-                        (0.86, 0.05),
-                        (0.1, 0.05),
+                        (0.32, 0.001),
+                        (0.96, 0.001),
+                        (1, 0.006),
+                        (0.993, 0.021),
+                        (0.97, 0.032),
                     ]
+                    + [(0.94 - j * 0.018, 0.038) for j in range(52)]
                 ],
                 film,
             )
             pool.location = (side * 2.41, -0.38, 0)
             self.pools[side] = pool
+            self.crests[side] = np.array([v.co[:] for v in pool.data.vertices], dtype=np.float32)
+            self.spray[side] = []
+            for _ in range(17):
+                a = rng.uniform(0, 2 * pi)
+                d = rng.uniform(1.15, 1.39)
+                r = rng.uniform(0.018, 0.063)
+                self.spray[side].append(
+                    (ball((0, 0, 0), 1, water, None, 10), d * cos(a), d * sin(a) * 0.78, r)
+                )
         self.drops = []
         for k, spec in enumerate(drops):
             droplet = ball((0, 0, 0), 1, water, None, 18)
             trail = ball((0, 0, 0), 1, water, None, 10)
-            wave = loop((0, 0, 0.052), 1, 0.032, water, None)
-            self.drops.append((droplet, trail, wave))
+            self.drops.append((droplet, trail))
 
     def pose(self, f):
         a = tilt(f)
         self.arm.location = (0, 0, PIVOT)
         self.arm.rotation_euler.y = a
-        shadows = [(0, 0, 0.08, 0.91, 0.51)]
+        warm = ease((f - 52) / 54)
+        self.day.color = (1, 0.942 - 0.025 * warm, 0.84 - 0.077 * warm)
+        self.day.energy = 2.14 + 0.17 * warm
+        self.room.inputs[1].default_value = 0.78 + 0.018 * warm
         for side, part in self.pans.items():
             part.location = pan(HERO, side, a)
-            shadows.append((*part.location, 1.04, 0.21))
         for i, (ob, vol) in enumerate(self.pieces):
             q = fraction(i, f)
             k = q * (1 if i < 2 else self.ratio)
@@ -231,11 +272,18 @@ class IceSet:
             x, y = ob.location.xy
             ob.location.z = -0.188 + 0.135 * (x * x + y * y) + (0.47 if i < 2 else 0.18) * k
             ob.location.z += ob.get("layer", 0) * fraction(16, f)
+        import numpy as np
+
+        for bead, r in self.dew:
+            bead.hide_render = not warm
+            r *= warm
+            bead.scale = (r, r, 1.28 * r)
         area = {1: 0, -1: 0}
+        waves = {1: [], -1: []}
         for j, spec in enumerate(drops):
             side, t, _, _ = spec
             x, y, z, k = drop(spec, f)
-            d, trail, wave = self.drops[j]
+            d, trail = self.drops[j]
             impact = t + sqrt(origin(*spec, t)[2] / 0.048)
             u = f - impact
             r = (0.151 / 5 if t == 209 else 0.075) * max(0.0001, k)
@@ -250,24 +298,25 @@ class IceSet:
                 trail.hide_render = False
                 trail.location = x, y, z + 0.059
                 trail.scale = (0.39 * r, 0.39 * r, 0.059)
-            wave.hide_render = u < 0 or u >= 9
-            wave.location = (x, y, 0.061)
-            w = (0.08 + 0.084 * max(u, 0)) * (0.6 if t == 209 else 1)
-            wave.scale = (w, w, max(0.001, 0.48 - u / 18))
-            area[side] += 0.18 * ease((u + 1) / 4)
+            if 0 < u < 9:
+                waves[side].append((x, y, u))
+            area[side] += (0.025 if t == 209 else 0.18) * ease((u + 1) / 4)
         for side, ob in self.pools.items():
             k = sqrt(area[side])
             ob.hide_render = k == 0
-            ob.scale = (k, k, 1)
-        return shadows
-
-    def finish(self, page, f):
-        import numpy as np
-        from PIL import Image
-
-        a = np.asarray(page, dtype=np.float32)
-        strength = ease((f - 52) / 54)
-        tint = 255 - 255 * ((255 - a) / 255) ** np.array(
-            [1.13 + 0.12 * strength, 1.15 + 0.032 * strength, 1.10 - 0.042 * strength]
-        )
-        return Image.fromarray(tint.astype("uint8"))
+            ob.scale = (max(k, 0.0001), max(k, 0.0001), 1)
+            points = self.crests[side].copy()
+            top = points[600:]
+            for x, y, t in waves[side]:
+                radius = np.hypot(
+                    ob.location.x + k * top[:, 0] - x, ob.location.y + k * top[:, 1] - y
+                )
+                d = radius - 0.086 * t
+                top[:, 2] += 0.016 * sin(pi * t / 9) * np.cos(26 * d) * np.exp(-55 * d * d)
+            ob.data.vertices.foreach_set("co", points.ravel())
+            ob.data.update()
+            for bead, x, y, r in self.spray[side]:
+                bead.hide_render = k < 0.2
+                bead.location = (ob.location.x + x * k, ob.location.y + y * k, 0.001)
+                bead.scale = (r * k, r * k, 0.56 * r * k)
+        return camera(f)

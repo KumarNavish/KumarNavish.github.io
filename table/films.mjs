@@ -24,6 +24,14 @@ export const films = {
       {until: 11.5, title: 'Do not ask the neighbour.', line: 'Ask those of its own kind. They show where it went.'}
     ]
   },
+  'sparse-cache': {
+    ...files('sparse-cache'),
+    steps: [
+      {until: 2, title: 'Two leftovers, one weight.', line: 'A large model saves its few best guesses, and only the total of all the others. The others can be two big ones or thirty tiny ones.'},
+      {until: 6.5, title: 'Change the temperature.', line: 'Cooling a model does what warmth does to ice: the small ones go first.'},
+      {until: 10, title: 'The total was right once.', line: 'What was saved is exact at the temperature it was saved at, and at no other.'}
+    ]
+  },
   'silent-memory': {
     ...files('silent-memory'),
     steps: [
