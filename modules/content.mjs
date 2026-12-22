@@ -91,6 +91,12 @@ export const works=[...current,
   finding:'A voice companion that ties a spoken explanation to its source passage; it followed marked steps but lost the thread when a reader interrupted, and the evaluation documents where.',
   brief:['A reader stops a derivation to ask where a term came from. The guide has to find the relevant line, answer, and return to the point where the reader stopped.',
    'Einstein Lab connects a spoken explanation to a source passage. The prototype could follow marked steps but struggled when a reader interrupted; the evaluation documents where it lost the thread.']},
+ {id:'safepin',kind:'system',routes:['work/safepin'],year:'2026',sort:2026,
+  title:'SafePin',subtitle:'A safety layer for maps',venue:'Prototype',
+  links:[['Demo','https://huggingface.co/spaces/Navish/SafePin']],
+  finding:'Turns scattered hazard reports into one pin: the risk, a safer route or a place to stop, and the evidence behind it.',
+  brief:['During a flood or a landslide a map still finds a route. It cannot say whether that route is safe.',
+   'SafePin reads hazard feeds, scores the route and shows one pin with the risk, a safer route or a place to stop, and the evidence for each decision. It is a working demo on open map data.']},
  {id:'experience-replay',kind:'note',routes:['work/experience-replay','project/replay'],year:'2026',sort:2026,
   title:'Experience replay',question:'Which parts of an update can a stored example correct?',venue:'Earlier question',
   links:[],
@@ -131,4 +137,4 @@ export const relations=[['spectral-bounds','gain-graphs'],['silent-memory','expe
 for(const [a,b] of relations){(byId[a].related??=[]).push(b);(byId[b].related??=[]).push(a);}
 export const byRoute=Object.fromEntries(works.flatMap(w=>w.routes.map(r=>[r,w])));
 export const papers=ordered.filter(w=>w.kind==='paper');
-export const built=works.filter(w=>w.kind==='system');
+export const built=['sciescape','casepath','einstein','safepin'].map(id=>byId[id]);

@@ -11,7 +11,6 @@ const off=paren(one,minus,sup(v('e'),row(minus,ell))),packs=floor(m,slash,h);
 export const four=[
  {slug:'silent-memory',title:'A memory learned perfectly cannot defend itself',
   sentence:'Once it is learned by heart, practise beside it.',
-  alt:'An engraved face, torn into fragments between small red points',
   blocks:[
    {label:'Silence',body:[
     `A replayed example sends back only what it still gets wrong. With ${$(ell)} its loss and ${$(C)} the number of classes, that push, the prediction ${$(v('p'))} minus the label ${$(sub(v('e'),v('y')))}, is trapped between two multiples of one quantity:`,
@@ -26,7 +25,6 @@ export const four=[
   stops:'Both results are machine-checked in Lean\u00a04. The first holds for any softmax classifier. The second is proved in a deliberately simple model: a quadratic loss, one class direction, an isotropic accident. Still open: whether a learner can tell from its memory alone when to begin.'},
  {slug:'signed-drift',title:'What looked like locality was a label',
   sentence:'When the network moves, follow what shares her name, not what was nearby.',
-  alt:'The same engraved face printed twice, its red plate out of register under the dark one',
   blocks:[
    {label:'The credit',body:[
     'The local correction changed three things at once: which arrows share the label, a slope for each class, and a weight that falls with distance. Switch off the distance, keep the labels, and almost all of the gain remains.']},
@@ -43,7 +41,6 @@ export const four=[
   stops:'The three statements are machine-checked in Lean\u00a04, for exact arithmetic before clamping. They rule explanations out. They do not predict the number of arrows at which the ranking reverses. A switching rule calibrated on a proxy failed when carried to new data, and that failure is part of the result.'},
  {slug:'sparse-cache',title:'A cached distribution is exact at one temperature only',
   sentence:'Two teachers, one record. Change the temperature and they part.',
-  alt:'The same engraved face with a seam straight down the nose, one half dark and the other almost blank',
   blocks:[
    {label:'What the record leaves open',body:[
     `Changing the temperature raises every probability to a power ${$(a)} and renormalises. What was left over, ${$(m)}, then depends on how it was spread, and the record does not say. Over every spread it allows, with ${$(d)} words left over and smallest kept probability ${$(h)}, the sum of their powers runs between`,
@@ -56,7 +53,6 @@ export const four=[
   stops:`Machine-checked in Lean\u00a04. The one-number interval is sharp. The two-number bounds are sound, and reached exactly when the implied counts are whole numbers; otherwise rounding costs at most ${$(sup(h,a))}. Hotter than both stored temperatures the rounding guarantee is lost, and I record a concrete failure.`},
  {slug:'majority',title:'A majority can be worse than every voter in it',
   sentence:'Each is right six times in ten. The vote is right nine times, or four, depending on when they are wrong together.',
-  alt:'The same engraved face lost in noise',
   blocks:[
    {label:'What decides',body:[
     'Three voters, each right with probability 0.6. Nothing about any one of them fixes the vote: it is right anywhere from 40% to 90% of the time. What decides is when they are wrong together.']},
