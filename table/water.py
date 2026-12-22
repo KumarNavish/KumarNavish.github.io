@@ -29,7 +29,7 @@ def boat(g, m, edge, small, lining=None):
     def sheet(v, faces, stock=m):
         ob = mesh("Fold", v, faces, stock, g)
         mod = ob.modifiers.new("Stock thickness", "SOLIDIFY")
-        mod.thickness = 0.019 if lining else 0.009
+        mod.thickness = 0.026 if lining else 0.009
         mod.offset = 0
         roundover(ob, 0.003, 2)
 
@@ -47,11 +47,11 @@ def boat(g, m, edge, small, lining=None):
             (0, s * 0.258, -0.046),
         ]
         sheet(v, [(0, 1, 5), (5, 1, 7, 4), (4, 7, 2, 6), (6, 2, 3)])
-        tube([[v[k] for k in (0, 5, 4, 6, 3)]], 0.006, edge, g)
+        tube([[v[k] for k in (0, 5, 4, 6, 3)]], 0.011 if lining else 0.006, edge, g)
         # A return fold tucked inside the gunwale
         sheet(
             [
-                (x, y * (0.92 if lining else 0.96), z - 0.006)
+                (x, y * (0.89 if lining else 0.96), z - 0.006)
                 for x, y, z in (v[0], v[5], v[4], v[6], v[3])
             ]
             + [(-0.44, 0.075 * s, 0.066), (0.44, 0.075 * s, 0.066)],
@@ -74,7 +74,7 @@ def boat(g, m, edge, small, lining=None):
     )
     sail = [(-0.56, 0, 0.028), (0, -0.232, 0.038), (0.575, 0, 0.028), (0, 0.237, 0.038), peak]
     sheet(sail, [(i, (i + 1) % 4, 4) for i in range(4)])
-    tube([[sail[0], peak, sail[2]]], 0.006, edge, g)
+    tube([[sail[0], peak, sail[2]]], 0.011 if lining else 0.006, edge, g)
     sheet(
         [
             (-0.55, -0.18, -0.041),

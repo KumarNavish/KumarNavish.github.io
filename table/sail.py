@@ -6,20 +6,24 @@ from votes import bounded, ease
 
 STEPS = (0, 48, 96, 168, 276)
 FLEET = [
-    (0, -0.38, 0, 14),
+    (0, -0.38, 0, 30),
     (-1.62, -0.15, 1, -18),
     (-3.12, -0.91, 2, 62),
     (2.72, 1.91, 1, -7),
     (-2.87, 1.58, 0, 36),
     (3.13, -2.40, 1, -34),
     (-1.46, -2.24, 0, 6),
-    (0.16, 2.56, 2, 66),
+    (0.16, 2.56, 2, 39),
     (3.27, 0.59, 2, 54),
 ]
 COLOURS = ("e0452b", "204fc0", "f09c13")
 ANGLES = (radians(22), radians(158), radians(-116))
 REACH = 1.28
 SURFACE = 0.697
+
+
+def hull_scale(i):
+    return 1.35 * (0.735 if i == 0 else 0.68)
 
 
 def stationary(f):
@@ -46,7 +50,7 @@ def bob(i, f):
 
 
 def location(i, f):
-    x, y, c, angle = FLEET[i]
+    x, y, _, _ = FLEET[i]
     u, a = displacement(i, f)
     return x + u * REACH * cos(a), y + u * REACH * sin(a)
 
@@ -91,7 +95,7 @@ def cotton(name, colour, grain=False):
     link(dot.outputs["Value"], level.inputs[0])
     level.inputs[1].default_value = -1
     level.inputs[2].default_value = 1
-    level.inputs[3].default_value = 0.34 if grain else 0.68
+    level.inputs[3].default_value = 0.81 if colour == "fffdf6" else (0.34 if grain else 0.68)
     level.inputs[4].default_value = 1.28
     base = n.new("ShaderNodeRGB")
     base.outputs[0].default_value = rgb(colour)
@@ -195,7 +199,7 @@ class BoatSet:
         self.strings = []
         self.wakes = []
         for i, (x, y, c, _) in enumerate(FLEET):
-            ob = group(scale=0.735 if i == 0 else 0.68)
+            ob = group(scale=hull_scale(i))
             boat(ob, paper[c], edge, False, white)
             self.hulls.append(ob)
             bar((x, y, 0.597), (x, y, 0.725), 0.025, brass, None, 12)
