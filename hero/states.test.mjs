@@ -115,7 +115,7 @@ test('the opening, prints, backgrounds, fonts and code fit the home budget',()=>
       const data=read(name)
       assert.equal(data.toString('ascii',12,16),'VP8L')
       const header=data.readUInt32LE(21)
-      assert.deepEqual([1+(header&16383),1+((header>>>14)&16383),(header>>>28)&1],[840,960,1])
+      assert.deepEqual([1+(header&16383),1+((header>>>14)&16383),(header>>>28)&1],suffix?[840,960,1]:[700,700,1])
     }
   }
   const bytes=files.reduce((n,file)=>n+statSync(new URL(file,import.meta.url)).size,0)
