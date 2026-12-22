@@ -69,9 +69,13 @@ class Scarf:
         smoothing.levels = smoothing.render_levels = 1
         self.cloth.modifiers.new("Selvedge", "SOLIDIFY").thickness = 0.0013
         fabric, tree, shader = silk.material(
-            "Silk", Roughness=0.38, Sheen_Weight=0.35, Sheen_Roughness=0.3, Specular_IOR_Level=0.45
+            "Silk", Roughness=0.38, Sheen_Weight=0.23, Sheen_Roughness=0.3, Specular_IOR_Level=0.31
         )
-        tree.links.new(silk.picture(tree, silk.halftone()).outputs[0], shader.inputs["Base Color"])
+        # Match the navy density under the extra light for the glass.
+        print_rgb = silk.halftone()
+        ink = (0.97 - print_rgb[..., :1]) / 0.87
+        print_rgb = (1 - ink) * (0.97, 0.955, 0.93) + ink * (0.026, 0.058, 0.226)
+        tree.links.new(silk.picture(tree, print_rgb).outputs[0], shader.inputs["Base Color"])
         self.cloth.data.materials.append(fabric)
         red = silk.material("Red", (0.7454, 0.0595, 0.0242), Roughness=0.18, Coat_Weight=0.6)[0]
         metal = silk.material("Steel", (0.75, 0.77, 0.82), Metallic=1, Roughness=0.2)[0]
@@ -123,6 +127,13 @@ class Opening:
                 marble((0, 0, 0), colour, group())
 
             self.balls.append(Prop(sphere, 0.844, 0))
+        # Light on the paper has crossed both surfaces of the marble.
+        # Match their combined transmission to the amber of the glass.
+        from studio import rgb
+
+        glass = max(self.balls[-1].parts, key=lambda q: len(q.data.vertices)).active_material
+        shadow = next(n for n in glass.node_tree.nodes if n.type == "BSDF_TRANSPARENT")
+        shadow.inputs[0].default_value = tuple(0.92 * v**0.5 for v in rgb("ffbd29")[:3]) + (1,)
         self.scarf = Prop(lambda: Scarf(cloth), 3.86, -4)
         self.tray = Prop(lambda: BoatSet(preview, morning=False), 0.54, -5)
         s = B.context.scene
