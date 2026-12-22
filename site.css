@@ -110,7 +110,10 @@ a.watch:not([data-other])::before{content:'';width:9px;height:12px;margin-right:
 .player>.close{position:absolute;top:24px;right:var(--left);margin:0}
 /* A game: its stage lies over the poster, which leaves once the game is there; no steps, and one control for its sound. */
 .stage{position:absolute;inset:0;overflow:hidden;opacity:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-.stage:focus-visible{outline-offset:-8px}
+/* The focus shows on the object in hand (room.mjs); while none is, after a first key, a short line under them says
+   that the keys are theirs. The game holds the line back with its outline until then. */
+.stage{outline:none}
+.stage:focus-visible:not([style*='outline: none'])::after{content:'';position:absolute;bottom:20px;left:calc(50% + min(100vw,100dvh*16/9)*.22);width:32px;height:2px;translate:-50% 0;background:var(--ink)}
 .playing>.stage{opacity:1;transition:opacity .5s}
 .playing>.film{opacity:0;transition:opacity .4s .4s}
 .game>.controls-of{pointer-events:none}
@@ -275,7 +278,14 @@ noscript .page:not(:target){display:none}
  .player{height:100dvh;padding:0}
  .player>.words{position:absolute;top:max(64px,8dvh);left:0}
  .player>.film{position:absolute;top:auto;bottom:164px;left:50%;translate:-50% 0;margin:0;--w:min(100vw,100dvh - 350px - 9vw)}
- .player>.stage{inset:auto auto 164px 50%;translate:-50% 0;width:min(100%,100dvh - 350px - 9vw);aspect-ratio:1}
+ /* A game keeps room for four large lines or three and two small ones, so its square never moves; three quarters of the
+    height left over go above the words. */
+ .player.game{--huge:min(10vw,5dvh,76px);--words:calc(4.16*var(--huge) + 48px);--foot:116px;--w:min(100vw,100dvh - 60px - var(--words) - var(--foot));--over:calc(100dvh - 60px - var(--words) - var(--foot) - var(--w))}
+ .game>.words{top:calc(60px + .75*var(--over))}
+ .game .huge{font-size:var(--huge)}
+ .game>:is(.film,.stage){--w:inherit;bottom:calc(var(--foot) + .25*var(--over))}
+ .player>.stage{inset:auto auto calc(var(--foot) + .25*var(--over)) 50%;translate:-50% 0;width:var(--w);aspect-ratio:1}
+ .stage:focus-visible:not([style*='outline: none'])::after{left:50%;bottom:0}
  .player .sentence{margin-top:12px}
  .player>:is(.close,.sound){top:12px}
  .controls-of{right:var(--left);bottom:max(20px,env(safe-area-inset-bottom))}

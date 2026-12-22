@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync,existsSync} from 'node:fs';
-import {home,page,publications,research,systems,origins,texts,films} from '../modules/render.mjs';
+import {home,page,publications,research,systems,origins,texts,films,games} from '../modules/render.mjs';
 import {contact,first,headline,aim,role,background,stays,visited} from '../modules/fieldnotes.mjs';
 import {four,citation} from '../modules/four-works.mjs';
 import {works,byId,moved,papers,applied,me} from '../modules/content.mjs';
@@ -43,6 +43,8 @@ test('the opening: his name, who he is and one aim beside the opening film, whos
  assert.match(html,/<script>if\([^<]+prefers-reduced-motion[^<]+waiting[^<]+2500\)}<\/script><\/head>/);
 });
 test('the page names the works that have a game, and only then',()=>{
+ assert.equal(count(write([]),'Play the experiment'),0);if(films.majority)assert.equal(count(write(['majority']),'>Play the experiment'),1);
+ if(films.majority)assert.ok(write(['majority']).includes('aria-label="Play the experiment: '+byId.majority.title));
  assert.ok(write([]).includes('<body data-view="home">'));assert.ok(write(['majority','silent-memory']).includes('<body data-view="home" data-games="majority silent-memory">'));
  for(const [,list] of html.matchAll(/data-games="([^"]+)"/g))for(const id of list.split(' '))assert.ok(films[id],id+' has a film to fall back on');
 });
@@ -57,11 +59,11 @@ test('Applied: two systems in words; Background: two places, then the research s
  assert.equal(stays.length,6);for(const [,place] of stays)assert.ok(visited.includes(place.split(', ')[0]),place);
 });
 test('what was taken down is gone from the page',()=>assert.doesNotMatch(html,/CasePath|Sciescape|Einstein|PromoPilot|MechanismFigures|All work/));
-test('one scene or row for every work: with a film its poster and “Watch the experiment”, without one its words and “Read the details”',()=>{
+test('one scene or row for every work: with a film its poster and “Watch the experiment”, or “Play” where it has a game, without one its words and “Read the details”',()=>{
  for(const [list,kind,records] of [[research(),'scene',four.map(f=>byId[f.slug])],[publications(),'row',papers]]){
   const items=list.split(/(?=<li class="(?:scene|row))/).slice(1);assert.equal(items.length,records.length);
   for(const [i,w] of records.entries()){
-   const f=films[w.id],control=f?'Watch the experiment':'Read the details';
+   const f=films[w.id],control=f?`${games.has(w.id)?'Play':'Watch'} the experiment`:'Read the details';
    assert.ok(items[i].startsWith(`<li class="${kind}${f?'':' bare'}" id="${w.id}">`),w.id);
    assert.equal(count(items[i],'<img'),f?1:0,w.id);if(f)assert.ok(items[i].includes(f.poster)&&items[i].includes(f.phonePoster),w.id);
    assert.ok(items[i].includes(`<a class="${f?'watch':'more'}" href="#read/${w.id}" data-work="${w.id}">${control}<span class="visually-hidden">: ${w.title}</span></a>`),w.id);
@@ -96,7 +98,7 @@ test('metadata: description, canonical, Open Graph and a Person with the profile
 });
 test('Research: the four works, numbered, each its field, title, sentence, citation and control',()=>{
  const scenes=research().split('<div class="words">').slice(1);
- for(const [i,f] of four.entries())assert.equal(text(scenes[i].replace(/<span class="visually.+?<\/span>/,'')),`0${i+1}${f.field}${f.title}${f.sentence}${text(citation)}${films[f.slug]?'Watch the experiment':'Read the details'}`);
+ for(const [i,f] of four.entries())assert.equal(text(scenes[i].replace(/<span class="visually.+?<\/span>/,'')),`0${i+1}${f.field}${f.title}${f.sentence}${text(citation)}${films[f.slug]?`${games.has(f.slug)?'Play':'Watch'} the experiment`:'Read the details'}`);
 });
 test('red is the pins: in the page’s own styles the numbers, the ticks, a touched control and a figure’s kept result',()=>{
  const css=readFileSync(new URL('../site.css',import.meta.url),'utf8');

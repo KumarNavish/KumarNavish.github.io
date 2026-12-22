@@ -14,11 +14,13 @@ const links=(list,more='')=>`<div class="links">${list.map(([label,url])=>`<a hr
 export const cite=w=>`<details class="cite" data-cite="${w.id}"><summary>Cite<span class="visually-hidden">: BibTeX for ${esc(w.title)}</span></summary><pre tabindex="0" aria-label="BibTeX for ${esc(w.title)}">${esc(bibtex(w))}</pre></details>`;
 // The films of the works, each an experiment with its steps (table/films.mjs); a work without one shows its words only.
 export const films=await import('../table/films.mjs').then(m=>({...m.films}),()=>({}));
+// The works that have a game (game.mjs), as build.mjs wrote them into the page.
+export const games=new Set(globalThis.document?.body.dataset.games?.split(' '));
 export const narrow='(max-aspect-ratio:1/1),(max-width:699px)';
 export const poster=(id,first)=>films[id]?`<picture><source media="${narrow}" srcset="${films[id].phonePoster}" width="900" height="900"><img src="${films[id].poster}" alt="" width="1600" height="900" ${first?'fetchpriority="high"':'loading="lazy"'}></picture>`:'';
 // A work on home: its film's first frame, and one control. Both are written as links to its text, which needs no film;
 // app.mjs turns them into #work/<id>.
-const label=id=>films[id]?'Watch the experiment':'Read the details';
+const label=id=>films[id]?`${games.has(id)?'Play':'Watch'} the experiment`:'Read the details';
 const picture=w=>films[w.id]?`<a class="film" href="#read/${w.id}" data-work="${w.id}" tabindex="-1" aria-label="${label(w.id)}: ${esc(w.title)}">${poster(w.id)}</a>`:'';
 const watch=w=>`<a class="${films[w.id]?'watch':'more'}" href="#read/${w.id}" data-work="${w.id}">${label(w.id)}<span class="visually-hidden">: ${esc(w.title)}</span></a>`;
 const item=(kind,w,body)=>`<li class="${kind}${films[w.id]?'':' bare'}" id="${w.id}">${picture(w)}
@@ -41,7 +43,7 @@ const read=works.filter(w=>w.kind!=='system');
 export function page(w){
  const i=read.indexOf(w),near=(n,rel,label)=>n?`<a href="#read/${n.id}" rel="${rel}"><span class="field">${label}</span>${esc(n.title)}</a>`:'';
  const block=(id,label,body)=>`<section aria-labelledby="${w.id}-${id}"><h2 id="${w.id}-${id}">${label}</h2><div>${body}</div></section>`;
- const film=films[w.id],steps=film?[block('steps','The experiment',`<ol class="steps">${film.steps.map(s=>`<li><b>${esc(s.title)}</b> ${esc(s.line)}</li>`).join('')}</ol><p class="again"><a class="watch" href="#work/${w.id}">Watch the experiment</a></p>`)]:[];
+ const film=films[w.id],steps=film?[block('steps','The experiment',`<ol class="steps">${film.steps.map(s=>`<li><b>${esc(s.title)}</b> ${esc(s.line)}</li>`).join('')}</ol><p class="again"><a class="watch" href="#work/${w.id}">${label(w.id)}</a></p>`)]:[];
  const text=w.work?[...w.work.blocks.map((b,k)=>block('b'+k,b.label,b.body.map(x=>typeof x==='string'?`<p>${x}</p>`:lines(x.math)).join('\n '))),block('stops','Proved, and where it stops',`<p>${w.work.stops}</p>`)]
   :[w.why&&block('why','Why it holds',`<p>${w.why.reason}</p>${w.why.math}<p>${w.why.example}</p>`),
    block('brief','In brief',w.brief.map(p=>`<p>${esc(p)}</p>`).join('')),

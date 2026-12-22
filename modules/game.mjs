@@ -1,5 +1,5 @@
 // The host of the games, experiments played by hand. table/play.mjs is one bundled file, loaded only when a scene that
-// has a game is open or near. It exports
+// has a game is open, or about to be (player.mjs). It exports
 //   games = [slug, ...]                  build.mjs writes these into index.html; build again after changing them
 //   openGame(slug, stage, host) -> {ready: Promise, dispose()}
 // stage: an empty element that takes the focus, the pointer and every key but Escape. It covers the whole scene, behind
@@ -11,14 +11,17 @@
 // dispose() stops everything, takes back listeners outside the stage and frees the WebGL context. The page then removes
 //   the stage. If WebGL2 or the file is missing, or `ready` fails or takes more than 12 s, the film plays instead, so a
 //   slug needs its film in films.mjs too.
-const games=new Set((document.body.dataset.games||'').split(' '));
+import {games} from './render.mjs';
 let gl;
 const webgl=()=>{
  if(gl===undefined){const c=document.createElement('canvas').getContext('webgl2');gl=!!c;c?.getExtension('WEBGL_lose_context')?.loseContext();}
  return gl;
 };
 export const playable=slug=>games.has(slug)&&webgl();
-export const load=()=>import('../table/play.mjs');
+const load=()=>import('../table/play.mjs');
+// The bundle, and what the game will ask for (room.mjs), into the browser's cache.
+export const ahead=slug=>Promise.all([load(),...['play/objects.glb','play/window.webp',slug==='silent-memory'?'portrait.gray':'play/paper.webp']
+ .map(f=>fetch(new URL('../table/'+f,import.meta.url)).then(r=>r.arrayBuffer()))]);
 export const sound={on:false,onchange:null};
 export function open(slug,stage,{say,done,reduced}){
  let game,over=false,timer;

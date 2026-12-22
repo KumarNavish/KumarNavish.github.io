@@ -1,9 +1,9 @@
 // The films. The opening's runs once from empty paper to its poster. An experiment fills the screen over the page and goes
 // step by step; its first frame is its poster, so the video lies on that and shows once it has a picture. Where there is
 // a game (game.mjs), it takes the film's place.
-import {films,narrow,poster} from './render.mjs';
+import {films,games,narrow,poster} from './render.mjs';
 import {byId} from './content.mjs';
-import {playable,load as bundle,open,sound} from './game.mjs';
+import {playable,ahead as bundle,open,sound} from './game.mjs';
 const calm=matchMedia('(prefers-reduced-motion:reduce)'),small=matchMedia(narrow),kept=new Map();
 const source=id=>films[id][small.matches?'phone':'src'];
 // Held whole in memory: every step starts at once, on any server.
@@ -36,14 +36,20 @@ function begin(box){
  video.onended=async()=>{await box.querySelector('img').decode().catch(()=>{});over();};video.onerror=over;video.src=source('opening');
  return over;
 }
+// A game is loaded once its scene has been in view for a second, unless the reader saves data, or once a link to it is
+// under the pointer, the finger or the focus.
+const wanted=new Set();
+function prepare(id){if(!games.has(id)||wanted.has(id))return;wanted.add(id);(playable(id)?bundle(id):load(source(id))).catch(error=>{wanted.delete(id);console.warn(error);});}
+for(const type of ['pointerover','touchstart','focusin'])document.addEventListener(type,e=>{const a=e.target.closest?.('[data-work],a[href^="#work/"]');if(a)prepare(a.dataset.work||a.hash.slice(6));},{passive:true});
 // Mounts the films of home; returns what takes them away again.
 export function mount(home){
  const gone=new AbortController(),near=new Set(),over=begin(home.querySelector('#top>.film'));let busy=false;
- // The film or the game of a scene that comes near is loaded ahead, one at a time.
- const ahead=async()=>{if(busy)return;busy=true;for(let id;!gone.signal.aborted&&(id=[...near].pop());){near.delete(id);await (playable(id)?bundle():load(source(id))).catch(console.warn);}busy=false;};
- const eye=new IntersectionObserver(list=>{for(const {isIntersecting,target:{id}} of list)near[isIntersecting?'add':'delete'](id);ahead();},{rootMargin:'50% 0px'});
- for(const el of home.querySelectorAll('li:has(>.film)'))eye.observe(el);
- return ()=>{gone.abort();eye.disconnect();over();};
+ // The film of a scene that comes near is loaded ahead, one at a time.
+ const ahead=async()=>{if(busy)return;busy=true;for(let id;!gone.signal.aborted&&(id=[...near].pop());){near.delete(id);await load(source(id)).catch(console.warn);}busy=false;};
+ const eye=new IntersectionObserver(list=>{for(const {isIntersecting,target:{id}} of list)near[isIntersecting?'add':'delete'](id);ahead();},{rootMargin:'50% 0px'}),timers=new Map();
+ const stay=new IntersectionObserver(list=>{for(const {isIntersecting,target:{id}} of list){clearTimeout(timers.get(id));if(isIntersecting&&!navigator.connection?.saveData)timers.set(id,setTimeout(prepare,1000,id));}},{threshold:.5});
+ for(const el of home.querySelectorAll('li:has(>.film)'))(games.has(el.id)?stay:eye).observe(el);
+ return ()=>{gone.abort();eye.disconnect();stay.disconnect();timers.forEach(clearTimeout);over();};
 }
 
 let dialog,video,id='',steps=[],at=0,turn=0,run=0,game=null,leave=()=>{};
@@ -133,7 +139,7 @@ export async function show(slug,{from,close,other}){
  const box=$('.film');box.querySelector('picture')?.remove();box.insertAdjacentHTML('afterbegin',poster(id,true));
  await box.querySelector('img').decode().catch(()=>{});if(now!==turn)return;
  steps=films[id].steps;$('[data-details]').href='#read/'+id;$('[data-other]').hidden=!other;$('[data-do=again]').className=other?'more':'watch';if(other)$('[data-other]').href='#work/'+other;
- let grown;
+ let grown;dialog.classList.toggle('game',plays);
  if(!dialog.open){
   dialog.showModal();
   const a=from.getBoundingClientRect(),b=box.getBoundingClientRect(),x=a.right-b.right,y=a.top-b.top,s=a.height/b.height;

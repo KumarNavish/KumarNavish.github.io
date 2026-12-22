@@ -13,7 +13,7 @@ import {four} from '../modules/four-works.mjs';
 import {bibtex} from '../modules/cite.mjs';
 import {works,papers,byId,moved} from '../modules/content.mjs';
 import {films} from '../modules/render.mjs';
-import {html} from './build.mjs';;
+import {html,games} from './build.mjs';
 const fake=readFileSync(new URL('./fake_game.mjs',import.meta.url),'utf8');
 const {chromium}=createRequire(import.meta.url)('playwright');
 const arg=(name,fallback)=>{const i=process.argv.indexOf('--'+name);return i>0?process.argv[i+1]:fallback;};
@@ -25,7 +25,7 @@ const slugs=works.filter(w=>w.kind!=='system').map(w=>w.id),filmed=slugs.filter(
 let failures=0;
 function check(name,ok,detail=''){console.log(`${ok?'PASS':'FAIL'} ${name}${ok||!detail?'':' — '+(typeof detail==='string'?detail:JSON.stringify(detail))}`);if(!ok)failures++;}
 
-const played='silent-memory',withGame=html([played]),withFilms=html([]),kept={...films};
+const played='silent-memory',withGame=html([played]),withFilms=html([]),withAll=html(),kept={...films};
 for(const id in films)delete films[id];
 const inWords=html([]);Object.assign(films,kept);
 const type={mjs:'text/javascript',mp4:'video/mp4',webm:'video/webm',webp:'image/webp'};
@@ -39,8 +39,8 @@ async function open(browser,{size:[width,height],plain=!has,game,...options}){
   });
  }
  // The films are checked without the games, a game with a stand-in: its script, or what else its request meets.
- await page.route(url=>url.href.split('#')[0]===base,r=>r.fulfill({contentType:'text/html',body:plain?inWords:game?withGame:withFilms}));
- if(game)await page.route('**/table/play.mjs',game===true?r=>r.fulfill({contentType:type.mjs,body:fake}):game);
+ await page.route(url=>url.href.split('#')[0]===base,r=>r.fulfill({contentType:'text/html',body:plain?inWords:game==='real'?withAll:game?withGame:withFilms}));
+ if(game&&game!=='real')await page.route('**/table/play.mjs',game===true?r=>r.fulfill({contentType:type.mjs,body:fake}):game);
  page.on('pageerror',e=>problems.push('pageerror: '+e.message));
  page.on('response',r=>{if(r.status()>=400)problems.push(`HTTP ${r.status()} ${r.url()}`);});
  page.on('requestfailed',r=>/ERR_ABORTED/.test(r.failure()?.errorText)||problems.push(`failed ${r.url()}`));
@@ -204,7 +204,7 @@ const parts={
   await page.go();const early=asked.length;
   const at=page.locator(`#${played} .watch`);await at.scrollIntoViewIfNeeded();await at.click();
   await page.waitForFunction(()=>window.fake?.opened&&document.querySelector('.player .stage canvas'));let s=await state(page);
-  check(`${name} game: loaded only near its scene; the poster stands until it is ready`,(films.opening&&early===0||early<=1)&&asked.length===1&&s.shown===0&&s.poster===1,{early,asked,s});
+  check(`${name} game: not loaded with the page; the poster stands until it is ready`,early===0&&asked.length===1&&s.shown===0&&s.poster===1,{early,asked,s});
   await playing(page);s=await state(page);
   check(`${name} game: its words, its canvas, no steps and no film`,s.title==='Take the square.'&&s.line==='Put it where you like.'&&s.can==='Sound,Close'&&s.played===0&&s.canvases===1&&s.inStage&&s.fake.reduced===false&&s.fake.quiet===false,s);
   check(`${name} game: the stage is ${phone?'the square of the film':'the whole scene'}`,phone?s.stage.join()===s.film.join():s.stage.join()===[0,0,w,h].join(),s);
@@ -235,6 +235,20 @@ const parts={
    check(`${name} game: the next project disposes and plays its film`,s.fake.disposed===4&&!s.stages&&s.poster===1&&await rest(page,films[other].steps[0].until),s);
   }
   await page.done(name+' game');
+  // Words of one to four lines, at every screen: they never move the stage or lie on its object, and the ending fits under it.
+  if(phone){
+   const page=await open(browser,{size,game:true});await page.go('work/'+played);await playing(page);
+   for(const [w,h] of [[360,640],[390,664],[390,844],[430,932],[844,390],[820,1180],[1024,768],[1920,1080]]){
+    await page.setViewportSize({width:w,height:h});const seen=[];
+    for(const [title,line,end] of [['Four of ten.',''],['Now you may move them.','Press the cloth to step through twenty whole seconds.'],['Three of them vote. Each is right six times in ten.','How often will their vote be right?'],['Here is a title that takes all of the four lines it may.','And one line.'],['You never made one of them any better.','',true]])
+     seen.push(await page.evaluate(([title,line,end])=>{end?fake.host.done(title):fake.host.say(title,line);const b=e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom].map(Math.round);},r=document.createRange();r.selectNodeContents(document.querySelector('.player .words'));
+      return {stage:b(document.querySelector('.stage')),words:b(r),controls:end?b(document.querySelector('.player .do')):null};},[title,line,end]));
+    const upright=w<=h,object=w/2-Math.min(w,h*16/9)*.03,s0=seen[0].stage;
+    check(`${w}x${h} game: the words stay clear of the stage, which stays`,seen.every(s=>s.stage.join()===s0.join()&&(upright?s.words[3]<=s0[1]&&s.words[1]>=50:s.words[2]<=object&&s.words[1]>=0)&&(!s.controls||(upright?s.controls[1]>=s0[3]:s.controls[1]>=s.words[3])&&s.controls[3]<=h)),seen);
+    if(shots)await page.screenshot({path:`${shots}/room-${w}x${h}.png`});
+   }
+   await page.done(name+' game, every screen');
+  }
   // What fails gives the film.
   const broken={'its file is missing':[r=>r.abort()],'its file is broken':[r=>r.fulfill({contentType:type.mjs,body:'throw Error("x")'})],
    'it is never ready':[r=>r.fulfill({contentType:type.mjs,body:fake.replace('setTimeout(()=>{draw();ok();},400)','0')})],
@@ -247,6 +261,34 @@ const parts={
   }
   const calm=await open(browser,{size,game:true,reducedMotion:'reduce'});await calm.go('work/'+played);await playing(calm);
   check(`${name} game: it knows of reduced motion`,(await state(calm)).fake.reduced===true);await calm.done(name+' game, reduced motion');
+ },
+ // The real bundle: each game opens, draws, says nothing in the console and goes.
+ async play(browser,size,name){
+  if(table)return;
+  for(const id of games){
+   const page=await open(browser,{size,game:'real'}),asked=[];page.on('request',r=>{const f=/\/table\/(play.*|portrait\.gray)$/.exec(new URL(r.url()).pathname);if(f)asked.push(f[1]);});
+   await page.go();const early=asked.length,link=page.locator(`#${id} .watch`),can=await page.evaluate(()=>{const c=document.createElement('canvas').getContext('webgl2');c?.getExtension('WEBGL_lose_context')?.loseContext();return !!c;});
+   check(`${name} play ${id}: nothing of it comes with the page, its link says Play`,!early&&/^Play the experiment/.test(await link.textContent()),asked);
+   await link.focus();for(let i=0;i<60&&new Set(asked).size<4;i++)await page.waitForTimeout(250);const before=[...new Set(asked)];
+   await link.press('Enter');await opened(page);
+   if(!can){
+    console.log(`NOTE ${name} play ${id}: no WebGL2 in this browser, so the game was NOT checked, only its film`);
+    check(`${name} play ${id}: without WebGL2 its film plays`,await rest(page,films[id].steps[0].until));
+   }else{
+    const on=await page.waitForFunction(()=>{const f=document.querySelector('.player .film');return document.querySelector('.playing .stage canvas')&&+getComputedStyle(f).opacity===0;},null,{timeout:20000}).then(()=>true,()=>false);
+    check(`${name} play ${id}: the game opens`,on);
+    if(on){
+     const picture=(await page.locator('.stage canvas').screenshot()).toString('base64');
+     const drawn=await page.evaluate(async data=>{const b=await createImageBitmap(await (await fetch('data:image/png;base64,'+data)).blob()),c=new OffscreenCanvas(b.width,b.height).getContext('2d');c.drawImage(b,0,0);const d=c.getImageData(0,0,b.width,b.height).data;let n=0,all=0;for(let i=0;i<d.length;i+=68){all++;if(Math.min(d[i],d[i+1],d[i+2])<200)n++;}return n/all;},picture);
+     check(`${name} play ${id}: its canvas is not blank`,drawn>.01,drawn);
+     check(`${name} play ${id}: all it needs was loaded when its link had the focus`,[...new Set(asked)].every(f=>before.includes(f)),{before,asked});
+     if(shots)await page.screenshot({path:`${shots}/play-${id}-${size[0]}.png`});
+    }
+    await page.keyboard.press('Escape');await shut(page);
+    check(`${name} play ${id}: Escape disposes`,await page.locator('.stage,canvas').count()===0);
+   }
+   await page.done(`${name} play ${id}`);
+  }
  },
  async addresses(browser,size,name){
   const page=await open(browser,{size});
@@ -327,7 +369,7 @@ const parts={
  }
 };
 const some=arg('only',null)?.split(','),width=arg('size',null),only=(part,size)=>(!some||some.includes(part))&&(!width||+width===size[0]);
-const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']}),jobs=[];
+const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),jobs=[];
 for(const size of [[1440,900],[820,1180],[390,844]])for(const [part,run] of Object.entries(parts))if((size[0]!==820||part==='layout')&&only(part,size))
  jobs.push(()=>run(browser,size,size.join('x')).catch(e=>check(`${size.join('x')} ${part} ran to its end`,false,e.message)));
 await Promise.all(Array.from({length:6},async()=>{while(jobs.length)await jobs.shift()();}));
