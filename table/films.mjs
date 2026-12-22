@@ -6,6 +6,7 @@ const files = slug => ({
   phonePoster: `./table/${slug}-phone.webp`
 });
 export const films = {
+  opening: {...files('opening'), steps: []},
   // Three stills held for the player’s step controls.
   'signed-drift': {
     ...files('signed-drift'),
@@ -45,7 +46,6 @@ export const films = {
 };
 // Scenes whose films are not in this folder yet; each moves up with its files.
 export const awaited = {
-  opening: files('opening'),
   'natural-gradient': {
     ...files('natural-gradient'),
     steps: [

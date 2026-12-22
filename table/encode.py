@@ -55,7 +55,9 @@ def encode(frames, output, stops, phone=False):
 def release(frames, output, stops):
     from PIL import Image
 
-    with Image.open(frames / "0000.png") as poster:
+    # The opening ends on its picture; every other film starts from it.
+    still = stops[-1] - 1 if output.stem == "opening" else 0
+    with Image.open(frames / f"{still:04d}.png") as poster:
         if poster.size != (1600, 900):
             raise ValueError("Release requires a 1600 by 900 master")
         for phone in (False, True):
