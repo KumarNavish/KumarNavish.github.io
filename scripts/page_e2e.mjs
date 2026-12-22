@@ -111,6 +111,7 @@ const parts={
   }
   s=await player(page);
   check(`${name} at the end: the next experiment, again, the details`,s.can.join()===(filmed.length>1?'Next experiment,':'')+'Again,Read the details'&&s.inside,s);
+  check(`${name} the first of them is the filled button`,await page.evaluate(()=>[...document.querySelectorAll('.player .do>*')].filter(e=>e.checkVisibility({visibilityProperty:true})).map(e=>e.matches('.watch')).join())===(filmed.length>1?'true,false,false':'true,false'));
   await page.locator('[data-do=again]').click();await page.waitForTimeout(80);s=await player(page);
   check(`${name} Again starts at step 1, second 0`,s.title===steps[0].title&&s.t<steps[0].until&&s.inside,s);
   // Ahead of the film: the words go on at once, the film catches up.

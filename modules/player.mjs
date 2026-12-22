@@ -101,7 +101,7 @@ export async function show(slug,{from,close,other}){
  const reeled=thread(video,id).catch(error=>{console.warn(error);return false;});
  const box=$('.film');box.querySelector('picture')?.remove();box.insertAdjacentHTML('afterbegin',poster(id,true));
  await box.querySelector('img').decode().catch(()=>{});if(now!==turn)return;
- steps=films[id].steps;$('[data-details]').href='#read/'+id;$('[data-other]').hidden=!other;if(other)$('[data-other]').href='#work/'+other;
+ steps=films[id].steps;$('[data-details]').href='#read/'+id;$('[data-other]').hidden=!other;$('[data-do=again]').className=other?'more':'watch';if(other)$('[data-other]').href='#work/'+other;
  let grown;
  if(!dialog.open){
   dialog.showModal();

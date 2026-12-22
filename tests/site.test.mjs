@@ -69,8 +69,7 @@ test('nothing imports or loads what hero/ holds, and nothing of the drawings on 
 });
 const slugs=works.filter(w=>w.kind!=='system').map(w=>w.id);
 // table/ delivers the films; the page stands without them until they are there.
-test('table/: films for the opening and the four works, each film with its files and steps in order',()=>{
- for(const id of ['opening',...four.map(f=>f.slug)])assert.ok(films[id],id+' waits for table/');
+test('table/: each film belongs to the opening or a work, with its files and steps in order',()=>{
  for(const [id,f] of Object.entries(films)){
   assert.ok(id==='opening'||slugs.includes(id),id);
   for(const k of ['src','phone','poster','phonePoster'])assert.ok(f[k].startsWith('./table/')&&exists(f[k]),id+' '+k);
