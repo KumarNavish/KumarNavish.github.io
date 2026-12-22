@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>When is a little enough? · Navish Kumar</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./canvas.css"><link rel="stylesheet" href="./proof.css">
+</head><body>
+<main>
+<section id="top" data-opening>
+<header><div><a href="#top">Navish Kumar</a><p>PhD researcher in machine learning, University of Basel</p></div><a href="#research">Research</a></header>
+<h1>When is a<br>little enough?</h1>
+<p data-count>Thirteen dots, and you see someone walking.</p>
+<p>Models live on little too: a few examples, a few landmarks, a few numbers, a few votes. I study when that is enough.</p>
+</section>
+<section id="research" aria-labelledby="research-title"><h2 id="research-title">Current research</h2>
+<!-- projects -->
+<article id="majority"><a href="#work/majority"><div><p class="field">Language models</p><h3>A majority can be worse than every voter in it</h3><p>Three models each answer six questions out of ten correctly. How many can they get right together?</p><span class="link">Play</span></div>
+ <div class="sketch" data-sketch="majority"><img src="./stills/majority.webp" alt="Knowing how good each one is does not tell you about the vote." width="1120" height="700"></div></a>
+ <noscript><ol><li>Ten questions.</li><li>A language model answers. Six right, four wrong.</li><li>Two more models. Each also gets six right.</li><li>Let them vote on every question.</li><li>Four right. Worse than any of them alone.</li><li>Change only when they are wrong.</li><li>Now nine.</li><li>Knowing how good each one is does not tell you about the vote.</li></ol></noscript></article>
+<article id="sparse-cache"><a href="#work/sparse-cache"><div><p class="field">Language models</p><h3>A cached distribution is exact at one temperature only</h3><p>Two teachers leave the same record. What changes when a student asks for a more confident answer?</p><span class="link">Play</span></div>
+ <div class="sketch" data-sketch="sparse-cache"><img src="./stills/sparse-cache.webp" alt="The record cannot tell which. It is exact at one temperature only." width="1120" height="700"></div></a>
+ <noscript><ol><li>A large model guesses the next word.</li><li>A hundred dots, shared out by how likely each word is.</li><li>A small model will learn from these guesses. Only the top four are saved, and how much was left over.</li><li>Two teachers can save exactly the same record.</li><li>Make both surer of themselves: likely words gain, unlikely ones lose.</li><li>One still leaves 27 aside. The other, 2.</li><li>The record cannot tell which. It is exact at one temperature only.</li></ol></noscript></article>
+</section>
+</main><script type="module" src="./proof.mjs"></script></body></html>

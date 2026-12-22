@@ -16,3 +16,57 @@ export const films = {
     ]
   }
 };
+// Scenes whose films are not in this folder yet; each moves up with its files.
+export const awaited = {
+  opening: files('opening'),
+  'majority': {
+    ...files('majority'),
+    steps: [
+      {until: 3.5, title: 'Three models vote.', line: 'Two are right, one is wrong. The vote comes out right.'},
+      {until: 7, title: 'Ten questions.', line: 'Every model is right six times in ten. Count any colour.'},
+      {until: 9, title: 'The vote is right four times.', line: 'Worse than each of the three models that voted.'},
+      {until: 13, title: 'Same marbles, moved. Now nine.', line: 'Each model is still right six times in ten. Only where they are wrong together has changed.'}
+    ]
+  },
+  'signed-drift': {
+    ...files('signed-drift'),
+    steps: [
+      {until: 2, title: 'What a network knows.', line: 'Each boat is one example. Each colour is one class.'},
+      {until: 4, title: 'One is no longer kept.', line: 'Where would it be later?'},
+      {until: 7, title: 'The network learns on.', line: 'Everything it knew drifts.'},
+      {until: 11.5, title: 'Do not ask the neighbour.', line: 'Ask those of its own kind. They show where it went.'}
+    ]
+  },
+  'sparse-cache': {
+    ...files('sparse-cache'),
+    steps: [
+      {until: 2, title: 'Two leftovers, one weight.', line: 'A large model saves its few best guesses, and only the total of all the others. The others can be two big ones or thirty tiny ones.'},
+      {until: 6.5, title: 'Change the temperature.', line: 'Cooling a model does what warmth does to ice: the small ones go first.'},
+      {until: 10, title: 'The total was right once.', line: 'What was saved is exact at the temperature it was saved at, and at no other.'}
+    ]
+  },
+  'natural-gradient': {
+    ...files('natural-gradient'),
+    steps: [
+      {until: 2, title: 'A belief has a middle and a spread.', line: 'Where a model puts its guess, and how sure it is.'},
+      {until: 4, title: 'Each step improves both.', line: 'The guess moves and the doubt shrinks, together.'},
+      {until: 7, title: 'From anywhere, it arrives.', line: 'Proved for a bowl that curves everywhere, with steps that are not too long.'}
+    ]
+  },
+  'urban-microregions': {
+    ...files('urban-microregions'),
+    steps: [
+      {until: 2, title: 'How long will this delivery take?', line: 'Not the ride. The minutes at the door.'},
+      {until: 4, title: 'Look around the door.', line: 'Shops, crossings, houses: the map already knows them.'},
+      {until: 7, title: 'The streets help to predict it.', line: 'Other surroundings, another service time.'}
+    ]
+  },
+  'gain-graphs': {
+    ...files('gain-graphs'),
+    steps: [
+      {until: 2, title: 'Every link is a turn.', line: 'Going from one point to the next rotates what you carry.'},
+      {until: 4, title: 'Go round once. Does it close?', line: 'Here the turns do not cancel.'},
+      {until: 7, title: "The network's lowest tone knows.", line: 'It is zero exactly when every loop closes.'}
+    ]
+  }
+};
