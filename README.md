@@ -1,14 +1,14 @@
 # Navish Kumar · Machine learning
 
-[Research](https://kumarnavish.github.io/#research) · [Papers](https://kumarnavish.github.io/#papers) · [All work](https://kumarnavish.github.io/#timeline)
+[Research](https://kumarnavish.github.io/#research) · [Papers](https://kumarnavish.github.io/#papers) · [Applied](https://kumarnavish.github.io/#applied)
 
 The personal research site of Navish Kumar, PhD researcher at the University of Basel.
 
 ## Structure
 
-- **Home** is a profile drawn as one line. The first screen says who he is; `hero/line.mjs` draws the line behind it, through a picture of every work. Below, the same line runs down the margin through **Research**, **Papers**, **Built** and **Path** to **Contact**, each work a row with its picture. The page is written as HTML by the build, so it reads without JavaScript. Names, places and the path live in [modules/fieldnotes.mjs](modules/fieldnotes.mjs).
+- **Home** is a profile drawn as one line. The first screen says who he is; `hero/line.mjs` draws the line behind it, through a picture of every work. Below, the same line runs down the margin through **Research**, whose rows are the largest, **Papers**, **Applied** and **Background** to **Contact**, each work a row with its picture. The page is written as HTML by the build, so it reads without JavaScript. Names, places and the background live in [modules/fieldnotes.mjs](modules/fieldnotes.mjs).
 - **A work**, `#work/<slug>`, is its film (`hero/films.mjs`) and then a few short blocks and where the proof stops. The text lives in [modules/four-works.mjs](modules/four-works.mjs); formulas are MathML ([modules/math.mjs](modules/math.mjs)) and break between their pieces on a narrow screen. `#chapter/<slug>` opens the same page.
-- **Every other route** is one page template ([modules/render.mjs](modules/render.mjs)): title, authors, venue, links, *Why it holds* where the paper has it, *In brief*, at most one figure that computes an exact example of the paper ([modules/figures.mjs](modules/figures.mjs), [modules/mechanisms.mjs](modules/mechanisms.mjs)), *Limits*, and the neighbouring work. `#work/<id>` and `#project/<id>` resolve through each record's `routes` ([modules/content.mjs](modules/content.mjs)); `#timeline` (and `#now`, `#past`, `#frontier`) is the index of all work by year.
+- **A paper or an applied project**, `#work/<id>`, is one page template ([modules/render.mjs](modules/render.mjs)): title, authors, venue, links, *Why it holds* where the paper has it, *In brief*, at most one figure that computes an exact example of the paper ([modules/figures.mjs](modules/figures.mjs), [modules/mechanisms.mjs](modules/mechanisms.mjs)), *Limits*, and the neighbouring work. The records live in [modules/content.mjs](modules/content.mjs), with `moved`: the earlier addresses and the section of home that answers for each.
 - One accent, vermilion (`--pin`), with one meaning: kept.
 
 ## Films and prints
