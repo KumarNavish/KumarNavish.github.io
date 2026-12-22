@@ -6,22 +6,19 @@ The personal research site of Navish Kumar, PhD researcher at the University of 
 
 ## Structure
 
-- **Home** is a profile drawn as one line. The first screen says who he is; `hero/line.mjs` draws the line behind it, through a picture of every work. Below, the same line runs down the margin through **Research**, whose rows are the largest, **Papers**, **Applied** and **Background** to **Contact**, each work a row with its picture. The page is written as HTML by the build, so it reads without JavaScript. Names, places and the background live in [modules/fieldnotes.mjs](modules/fieldnotes.mjs).
-- **A work**, `#work/<slug>`, is its film (`hero/films.mjs`) and then a few short blocks and where the proof stops. The text lives in [modules/four-works.mjs](modules/four-works.mjs); formulas are MathML ([modules/math.mjs](modules/math.mjs)) and break between their pieces on a narrow screen. `#chapter/<slug>` opens the same page.
-- **A paper or an applied project**, `#work/<id>`, is one page template ([modules/render.mjs](modules/render.mjs)): title, authors, venue, links, *Why it holds* where the paper has it, *In brief*, at most one figure that computes an exact example of the paper ([modules/figures.mjs](modules/figures.mjs), [modules/mechanisms.mjs](modules/mechanisms.mjs)), *Limits*, and the neighbouring work. The records live in [modules/content.mjs](modules/content.mjs), with `moved`: the earlier addresses and the section of home that answers for each.
-- One accent, vermilion (`--pin`), with one meaning: kept.
-
-## Films and prints
-
-Both are drawn by `hero/` from its trained portrait. A work's page supplies the stage, mounts its film and disposes it on every route change; without the module the title and the plate stay. [modules/prints.mjs](modules/prints.mjs) mounts the next work's print when it comes near the viewport and resolves it under a pointer, on keyboard focus, or, on a touch screen, once as it passes the middle; without the module the still stays.
+- **Home** opens on his name beside a film. The four current works follow as scenes, each a screen high, with the first frame of its film as the ground; then the papers as rows, on white paper with a dot every 24 px. The build writes the page as HTML, so it reads without JavaScript.
+- **An experiment**, `#work/<slug>`, is the scene's film on the whole screen, step by step ([modules/player.mjs](modules/player.mjs)): it plays to the end of a step and rests until the reader goes on. A work without a film gives its text.
+- **A text**, `#read/<slug>`: the record, the film's steps, a few short blocks, limits, and for three papers a figure that computes an exact example ([modules/figures.mjs](modules/figures.mjs), [modules/mechanisms.mjs](modules/mechanisms.mjs)).
+- The words live in [modules/fieldnotes.mjs](modules/fieldnotes.mjs) (the opening, Background, Contact), [modules/four-works.mjs](modules/four-works.mjs) (the current works, formulas in MathML from [modules/math.mjs](modules/math.mjs)) and [modules/content.mjs](modules/content.mjs) (the papers and the applied work, and `moved`: earlier addresses and the place that answers for each). [modules/render.mjs](modules/render.mjs) turns them into markup, [modules/app.mjs](modules/app.mjs) follows the address.
+- `table/` holds the films, named in `table/films.mjs`: `films = {<slug>: {src, phone, poster, phonePoster, steps: [{until, title, line}]}, opening: {…, steps: []}}`. Films are 16:9 with the object between 47% and 98% of the width, square for phones, white at every edge, and begin with their poster. `until` is the second at which a step rests. Run the build after changing it: the posters and steps are part of the page.
 
 ## Development
 
 ```bash
 npm run build   # writes index.html; commit it
-npm test        # unit tests, the reference mathematics and the opening's own checks
+npm test        # the page, every number and formula in the texts, the reference mathematics
 npm run serve   # http://127.0.0.1:8765
-node scripts/page_e2e.mjs --shots /tmp/review   # browser checks at 1440 and 390 against npm run serve
+node scripts/page_e2e.mjs --shots /tmp/review   # browser checks against npm run serve, about a minute and a half
 ```
 
-The site is static, with no dependencies. [Reference mathematics](tests/reference) for the four current works are small modules with seeded property tests. [tests/site.test.mjs](tests/site.test.mjs) checks the page, the publication list against the data and every published address; [tests/four-works.test.mjs](tests/four-works.test.mjs) pins every number and formula in the works' text; [scripts/page_e2e.mjs](scripts/page_e2e.mjs) checks the first screen, the rows and their line, the works and their films, every route, navigation, focus, reduced motion, no WebGL and no JavaScript in Chromium (Playwright).
+The site is static, with no dependencies. [Reference mathematics](tests/reference) for the four current works are small modules with seeded property tests. The browser checks run in Chromium (Playwright) at 1440, 820 and 390 px; `--table <folder>` checks the page with other films than those in `table/`.
