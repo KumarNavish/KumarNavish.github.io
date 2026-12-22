@@ -66,6 +66,8 @@ if __name__ == "__main__":
     cli.add_argument("output", type=Path)
     cli.add_argument("--release", action="store_true")
     args = cli.parse_args()
+    if args.output.stem == "opening":
+        from arrival import STEPS
     if args.output.stem == "sparse-cache":
         from melt import STEPS
     if args.output.stem == "signed-drift":

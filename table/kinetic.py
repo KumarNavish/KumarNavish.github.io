@@ -110,7 +110,15 @@ def pose_camera(s, camera):
 
 
 def render_frames(name, frames, out, scale, samples):
-    if name == "majority":
+    if name == "opening":
+        import arrival
+
+        cloth = arrival.prepare(out)
+        scene = arrival
+
+        def build(preview):
+            return arrival.Opening(preview, cloth)
+    elif name == "majority":
         scene, build = v, VoteSet
     elif name == "sparse-cache":
         import melt
@@ -130,6 +138,7 @@ def render_frames(name, frames, out, scale, samples):
     c = s.cycles
     c.seed = 25
     c.use_animated_seed = False
+    c.use_adaptive_sampling = True
     c.samples = samples or 24
     c.adaptive_threshold = 0.10
     c.use_denoising = True

@@ -6,6 +6,7 @@ const files = slug => ({
   phonePoster: `./table/${slug}-phone.webp`
 });
 export const films = {
+  opening: files('opening'),
   'majority': {
     ...files('majority'),
     steps: [

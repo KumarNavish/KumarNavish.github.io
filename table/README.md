@@ -30,6 +30,8 @@ GOP keyframes at 24 fps. The player holds occur within still intervals.
 For a smaller motion proof, omit `--release` and render at 40 percent.
 
 ```sh
+python -B table/render.py opening --frames 0-119 --out /tmp/arrival
+python -B table/encode.py /tmp/arrival table/opening.mp4 --release
 python -B table/render.py sparse-cache --frames 0-239 --out /tmp/thaw
 python -B table/encode.py /tmp/thaw table/sparse-cache.mp4 --release
 python -B table/render.py signed-drift --frames 0-275 --out /tmp/fleet
@@ -38,6 +40,11 @@ python -B table/encode.py /tmp/fleet table/signed-drift.mp4 --release
 
 ## Motion and lighting
 
+- `arrival.py` sets down each experiment. On the first run it calls
+  `silk.py` to simulate the early folds and saves the result under the
+  output directory as `cloth.npy`. Use a fresh directory for this shot.
+  The print and pins come from the same portrait and cloth as the longer
+  silk film. The empty sheet opens the film, which rests on the full table.
 - `votes.py` evaluates the lift paths, free fall, rebounds and damped
   beam response. The pan supports remain vertical. Release times and
   contact positions are authored. A temporary level hold allows a count
