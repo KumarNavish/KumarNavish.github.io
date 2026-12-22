@@ -105,7 +105,14 @@ fleet = [
 
 def tray(g, small=False, empty=False):
     skylight()
-    glass = material("Pressed glass", "eafafb", 0.043, trans=1, ior=1.49, through=0.966)
+    glass = material(
+        "Pressed glass",
+        "f9ffff" if empty else "eafafb",
+        0.043,
+        trans=1,
+        ior=1.49,
+        through=0.998 if empty else 0.966,
+    )
     profile = [
         (-0.49, 0.012),
         (-0.32, 0.012),

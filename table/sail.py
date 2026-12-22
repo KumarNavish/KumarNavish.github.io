@@ -69,7 +69,7 @@ def pose(i, f):
     if i == 0:
         t = max(0, f - 249)
         rock -= 1.38 * exp(-0.23 * t) * sin(0.72 * t) * (1 - ease((t - 8) / 6))
-    z = SURFACE + lift + 0.041 * pulse + 0.052 * rock
+    z = SURFACE - 0.148 * hull_scale(i) + lift + 0.028 * pulse + 0.032 * rock
     target = ANGLES[c] + (pi if c == 2 else -pi if c == 1 else 0)
     yaw = radians(heading) * (1 - drift) + target * drift + 0.07 * pulse + 0.06 * rock
     return (x, y, z), (
@@ -145,13 +145,16 @@ class BoatSet:
         glass.scale = (1.22, 1.42, 1)
         tray(glass, empty=True)
         if morning:
-            # The broad window is high enough that its specular image
-            # clears the threads on the flat part of the water.
+            # A broad low-intensity window falls across the shallow water.
             from studio import aim
+
             high = B.data.objects["Window.002"]
-            high.location = (-5, 5, 10)
+            high.location = (-1.83, 9.1, 6.6)
+            high.data.energy = 340
+            high.data.size = 4.55
+            high.data.size_y = 3.45
             aim(high, (0, 0, 0))
-        water = material("Water", "f6fcff", 0.055, trans=0.995, ior=1.333, through=0.984)
+        water = material("Water", "fdffff", 0.050, trans=0.999, ior=1.333, through=0.999)
 
         # Make the meniscus and the free surface part of one closed volume.
         # The field inside the rim is evaluated afresh at each absolute time.
@@ -213,11 +216,11 @@ class BoatSet:
             dx, dy = x - pos[0], y - pos[1]
             a = turn[2]
             k = hull_scale(i)
-            u = np.abs(dx * cos(a) + dy * sin(a)) / (0.62 * k)
-            v = np.abs(dy * cos(a) - dx * sin(a)) / (0.277 * k)
+            u = np.abs(dx * cos(a) + dy * sin(a)) / (0.752 * k)
+            v = np.abs(dy * cos(a) - dx * sin(a)) / (0.348 * k)
             d = (u**3 + v**3) ** (1 / 3) - 1
-            wet = 1 - ease((pos[2] - SURFACE - 0.03) / 0.16)
-            level += wet * (0.006 * np.exp(-24 * d * d) - 0.002 * np.exp(-19 * (d - 0.29) ** 2))
+            wet = 1 - ease((pos[2] + 0.148 * k - SURFACE - 0.03) / 0.16)
+            level += wet * (0.022 * np.exp(-27 * d * d) - 0.004 * np.exp(-19 * (d - 0.29) ** 2))
             # The disturbance starts at the hull and propagates outwards.
             events = (
                 [(4, 28, 0.009), (101 + 5 * (i % 3), 48, 0.024)]
