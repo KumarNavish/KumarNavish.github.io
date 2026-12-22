@@ -162,7 +162,7 @@
 }
 .ns-print > :is(img,canvas) {
   position:absolute; display:block; top:50%; left:50%; transform:translate(-50%,-50%);
-  width:80%; height:auto; aspect-ratio:7/8; pointer-events:none;
+  width:80%; height:auto; aspect-ratio:1; pointer-events:none;
 }
 .ns-print::before {
   content:""; position:absolute; inset:1.875% 0; z-index:-1; pointer-events:none;
@@ -192,4 +192,58 @@
   .works li:nth-child(2) .ns-print > * {left:calc(100% / 3 + 4.2cqw)}
   .works li:nth-child(3) .ns-print > * {left:calc(200% / 3 - 4.2cqw)}
   .works li:nth-child(4) .ns-print > * {left:calc(100% - 12.6cqw)}
+}
+
+/* One screen, user-started playback. The rest frame keeps the page title. */
+.night-sky.ns-inplace .ns-stage {position:relative}
+.night-sky.ns-landing .ns-stage h1 {
+  font:400 min(2.1vw,4svh)/1.12 var(--serif);top:26%;letter-spacing:-.02em
+}
+:is(#opening,.night-sky).ns-landing .ns-stage p#ns-question {font-size:min(3.1vw,6svh);top:48%}
+.night-sky.ns-landing .ns-distance {top:60%}
+@media(max-aspect-ratio:1/1){
+ .night-sky.ns-inplace .ns-stage header {top:1.5%;gap:0}
+ .night-sky.ns-inplace .ns-stage h1 {margin:0;top:23%;font-size:min(7.7vw,3.65svh)}
+ .night-sky.ns-inplace .ns-stage h1 .field {font-size:min(4vw,1.8svh);margin-bottom:.45em}
+ .night-sky.ns-landing .ns-stage h1 {top:13.7%;transform:none;font-size:min(5.65vw,2.6svh);width:88vw}
+ :is(#opening,.night-sky).ns-inplace .ns-stage p[data-beat] {top:22.5%;font-size:min(7.15vw,3.2svh)}
+ :is(#opening,.night-sky).ns-inplace .ns-stage p#ns-question {
+   top:27%;font:400 min(4.2vw,2svh)/1.25 var(--sans);letter-spacing:0
+ }
+ .night-sky.ns-inplace .ns-distance {top:28.5%;width:88vw;font-size:min(3.65vw,1.85svh)}
+ .night-sky.ns-inplace .ns-distance input {height:min(44px,5svh)}
+ .night-sky.ns-inplace .ns-controls {top:1.5%;right:var(--edge);left:auto;transform:none;flex-direction:row-reverse;gap:4vw}
+ .night-sky.ns-inplace .ns-dashes {position:absolute;right:0;top:30svh}
+ .night-sky.ns-inplace .ns-errors {top:26.5%}
+ .night-sky.ns-inplace .ns-result {margin-top:.1em}
+ .night-sky.ns-inplace .ns-plate {mask-image:linear-gradient(transparent 34%,#000 46%)}
+}
+@media(max-aspect-ratio:1/1) and (max-height:745px){
+ .night-sky.ns-inplace .ns-stage nav a {padding:5px 0}
+ .night-sky.ns-inplace .ns-stage [data-name] {padding:7px 0}
+ .night-sky.ns-inplace .ns-controls {top:.5%}
+}
+.ns-print.ns-day {aspect-ratio:1}
+.ns-print.ns-day::before {content:none}
+.ns-print.ns-day > :is(img,canvas) {width:100%}
+.coil > canvas {display:block;width:100%;height:100%}
+
+/* A paper route has no film script. Each stop is a projection of the
+   three beams through the same burin. Only this page requests the strip. */
+:is(.page[data-page="spectral-bounds"] > .coil,.ns-turn) {
+  background:var(--paper,#f3eee4) url(./figures/turn.webp) center top / 100% 2500% no-repeat;
+  transition:background-position-y .92s steps(24,end);
+}
+:is(.page[data-page="spectral-bounds"] > .coil,.ns-turn) img {
+  background:var(--paper,#f3eee4);transition:opacity 0s .92s;
+}
+:is(.page[data-page="spectral-bounds"] > .coil:is(:hover,:active),.ns-turn[data-resolved]) {
+  background-position-y:100%;
+}
+:is(.page[data-page="spectral-bounds"] > .coil:is(:hover,:active),.ns-turn[data-resolved]) img {
+  opacity:0;transition-delay:0s
+}
+@media(prefers-reduced-motion:reduce){
+ :is(.page[data-page="spectral-bounds"] > .coil,.ns-turn),
+ :is(.page[data-page="spectral-bounds"] > .coil,.ns-turn) img {transition:none}
 }

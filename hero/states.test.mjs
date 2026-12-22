@@ -78,7 +78,8 @@ test('each title, beat and question has a fully visible hold in both directions'
   for(const [slug,film] of Object.entries(films)){
     const {scene,stops,initial}=scores[slug]
     assert.equal(stops.length,film.captions.length+2)
-    assert.ok(stops.at(-1)>=14&&stops.at(-1)<=18)
+    if(slug==='silent-memory')assert.equal(stops.at(-1),32)
+    else assert.ok(stops.at(-1)>=14&&stops.at(-1)<=18)
     for(const i of stops.keys()){
       const s=scene(stops[i],initial)
       assert.equal(s.i,i,slug)
@@ -86,8 +87,8 @@ test('each title, beat and question has a fully visible hold in both directions'
     }
   }
   const cut=scores['silent-memory']
-  assert.equal(cut.scene(cut.stops[1],recovered).a,torn)
-  assert.equal(cut.scene(cut.stops[2],recovered).a,torn+recovered)
+  assert.equal(cut.scene(cut.stops[5],recovered).a,torn)
+  assert.equal(cut.scene(cut.stops[6],recovered).a,torn+recovered)
 })
 test('every interactive scalar is the answer shown on its plate',()=>{
   const ballot=scores.majority
@@ -106,7 +107,7 @@ test('every interactive scalar is the answer shown on its plate',()=>{
 })
 test('the opening, prints, backgrounds, fonts and code fit the home budget',()=>{
   const files=['hero.css','hero.mjs','recollection.mjs','spiral.mjs','resources.mjs','states.mjs',
-    'exposures.mjs','prints.mjs','register.mjs','exposure.bin','arrows.bin','hill.webp',
+    'exposures.mjs','prints.mjs','burin.mjs','register.mjs','exposure.bin','arrows.bin','hill.webp',
     'DMSans_400Regular.woff','Fraunces_400Regular.woff']
   for(const slug in films){
     for(const suffix of ['','-resolved']){
@@ -115,7 +116,7 @@ test('the opening, prints, backgrounds, fonts and code fit the home budget',()=>
       const data=read(name)
       assert.equal(data.toString('ascii',12,16),'VP8L')
       const header=data.readUInt32LE(21)
-      assert.deepEqual([1+(header&16383),1+((header>>>14)&16383),(header>>>28)&1],suffix?[840,960,1]:[700,700,1])
+      assert.deepEqual([1+(header&16383),1+((header>>>14)&16383),(header>>>28)&1],[700,700,1])
     }
   }
   const bytes=files.reduce((n,file)=>n+statSync(new URL(file,import.meta.url)).size,0)
@@ -127,24 +128,23 @@ test('the opening, prints, backgrounds, fonts and code fit the home budget',()=>
   assert.ok(total<1500000,total)
 })
 
-import {press} from './prints.mjs'
+import {exposure} from './burin.mjs'
 test('the prints use the film exposures, including the local fit under the cream plate',()=>{
   const table=neighbourhood(samples)
   for(const slug of ['signed-drift','sparse-cache','majority']){
     const score=scores[slug]
-    let impression
-    const draw=press({getContext:()=>({})},slug,{face,samples},310,{
-      draw(plane,second,f,progress,warp){impression={plane,warp}}
-    })
+    const draw=exposure(slug,face,{samples})
     for(const t of [0,1]){
-      draw(t)
+      const {image,map}=draw(t)
       if(slug==='signed-drift'){
         const state=score.scene(t?score.stops[3]:score.stops[2],100)
-        assert.deepEqual(impression,score.compute(face,state,table))
+        const expected=score.compute(face,state,table)
+        assert.deepEqual(image,expected.plane)
+        assert.deepEqual(map,expected.warp.map)
       }else if(slug==='sparse-cache'){
-        assert.deepEqual(impression.plane,seam(face,t?1:1.45))
+        assert.deepEqual(image,seam(face,t?1:1.45))
       }else{
-        assert.deepEqual(impression.plane,witness(face,t?1:.56))
+        assert.deepEqual(image,witness(face,t?1:.56))
       }
     }
   }

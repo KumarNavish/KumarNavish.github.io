@@ -1,11 +1,11 @@
 import {warp,measurements} from './register.mjs'
 import {mountStage} from './hero.mjs'
-import {span,scene as opening,captions,recovered} from './recollection.mjs'
+import {span,scene as opening,captions,recovered,stops} from './recollection.mjs'
 import {witness,vote,seam,cool} from './states.mjs'
 
 export const films={
   'silent-memory':{
-    captions:captions.slice(4,6),
+    captions:captions.slice(0,-1),
     gesture:{label:captions[6],from:'on the points',to:'too far'}
   },
   'sparse-cache':{
@@ -45,13 +45,7 @@ const result=n=>'Each witness 60% · the vote '+Number((vote(n/80).accuracy*100)
 export const power=n=>1+(60-n)*(n<60?(cool-1)/60:1/200)
 export const scores={
   'silent-memory':{
-    stops:[0,6,12,15.5],memory:true,errorBeat:1,initial:recovered,
-    scene(t,n){
-      // Begin with the first portrait and its retained samples. Then use
-      // the opening's actual practice sequence, recovery and last control.
-      const s=opening(Math.min(32,17.3+Math.max(0,t-.8)),n)
-      return {...s,i:Math.max(0,s.i-4)}
-    }
+    stops,memory:true,errorBeat:5,initial:recovered,scene:opening
   },
   'sparse-cache':{
     stops:[0,4.5,9,14.2,16.5],initial:0,maximum:120,
@@ -88,9 +82,9 @@ export const scores={
   }
 }
 
-export function mountFilm(section,slug){
+export function mountFilm(section,slug,{rest=true}={}){
   if(!scores[slug])throw new RangeError('Unknown film')
-  const stage=mountStage(section,{...films[slug],...scores[slug]})
+  const stage=mountStage(section,{...films[slug],...scores[slug],rest})
   // The handle can be called directly or disposed like the home opening.
   return Object.assign(stage.dispose,stage)
 }

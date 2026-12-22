@@ -44,3 +44,12 @@ test('one convex passage leaves and meets each rim tangentially',()=>{
     }
   }
 })
+test('the paper turn has a complete square for every stop',()=>{
+  const data=read('figures/turn.webp')
+  const bits=data.readUInt32LE(21)
+  assert.equal(data.toString('ascii',12,16),'VP8L')
+  assert.deepEqual([1+(bits&16383),1+((bits>>>14)&16383)],[512,25*512])
+  const span=angle=>project(beams.at(-1),angle)[0]-project(beams[0],angle)[0]
+  assert.equal(span(0),0)
+  assert.ok(span(.252)>240)
+})

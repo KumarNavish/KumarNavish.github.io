@@ -105,6 +105,13 @@ function engrave(canvas){
   const loaded=[]
   return {
     draw(a,b,f,progress,warp,density=turns){
+      // A square print can use this same context between film frames.
+      gl.disable(gl.BLEND)
+      gl.useProgram(program)
+      for(const [i,t] of [...textures,positions].entries()){
+        gl.activeTexture(gl.TEXTURE0+i)
+        gl.bindTexture(gl.TEXTURE_2D,t)
+      }
       gl.uniform1f(coils,density)
       gl.uniform1i(plates,warp?1:0)
       gl.uniform2fv(current,warp?warp.offset:[0,0])
@@ -187,20 +194,30 @@ export function surface(canvas,onLoss){
   const pool=shared,{sheet,gpu}=pool,ctx=canvas.getContext('2d')
   pool.users++
   sheet.addEventListener('webglcontextlost',onLoss)
+  function transfer(paint){
+    if(sheet.width!==canvas.width)sheet.width=canvas.width
+    if(sheet.height!==canvas.height)sheet.height=canvas.height
+    paint()
+    ctx.globalCompositeOperation='copy'
+    ctx.drawImage(sheet,0,0)
+    ctx.globalCompositeOperation='source-over'
+  }
   return {
     live:true,
-    draw(...args){
-      if(sheet.width!==canvas.width)sheet.width=canvas.width
-      if(sheet.height!==canvas.height)sheet.height=canvas.height
-      gpu.draw(...args)
-      ctx.globalCompositeOperation='copy'
-      ctx.drawImage(sheet,0,0)
-      ctx.globalCompositeOperation='source-over'
+    draw(...args){transfer(()=>gpu.draw(...args))},
+    print(factory,id,data,day){
+      const diameter=day?238:224,r=diameter/2
+      const press=(pool.press??=factory(sheet))
+      transfer(()=>{
+        press.begin(diameter,diameter)
+        press.draw(id,data,{x:r,y:r,r,day})
+      })
     },
     dispose(){
       sheet.removeEventListener('webglcontextlost',onLoss)
       if(--pool.users===0){
         shared=null
+        pool.press?.dispose(false)
         gpu.dispose()
       }
     }

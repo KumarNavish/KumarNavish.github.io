@@ -17,15 +17,19 @@ export async function plate(id){
     return ()=>({image})
   }
   const image=await first()
+  const data=id==='silent-memory'?await training():id==='signed-drift'?{samples:await arrows()}:{}
+  return exposure(id,image,data)
+}
+
+export function exposure(id,image,{planes,points,samples}={}){
   if(id==='silent-memory'){
-    const {planes,points}=await training()
     return t=>{
       const u=t*recovered,k=Math.floor(u),a=planes[torn+k],b=planes[torn+Math.ceil(u)]
       return {image:u===k?a:Uint8Array.from(a,(v,i)=>Math.round(v+(b[i]-v)*(u-k))),points,red:1-span(t,.05,.87)}
     }
   }
   if(id==='signed-drift'){
-    const table=neighbourhood(await arrows())
+    const table=neighbourhood(samples)
     return t=>({image,map:warp(table(t),1,1,1).map})
   }
   return t=>({image:id==='majority'?witness(image,.56+.44*t):seam(image,cool+(1-cool)*t)})
@@ -163,6 +167,7 @@ export function burin(canvas){
   let W,H,lastPoints
   function begin(w,h){
     W=w;H=h
+    gl.enable(gl.BLEND)
     gl.viewport(0,0,canvas.width,canvas.height)
     gl.clear(gl.COLOR_BUFFER_BIT)
   }
@@ -193,9 +198,9 @@ export function burin(canvas){
       gl.disableVertexAttribArray(0)
     }
   }
-  return {gl,begin,draw,dispose(){
+  return {gl,begin,draw,dispose(release=true){
     gl.deleteProgram(coil.p);gl.deleteProgram(dots.p);gl.deleteBuffer(buffer)
     textures.forEach(({tex})=>gl.deleteTexture(tex))
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    if(release)gl.getExtension('WEBGL_lose_context')?.loseContext()
   }}
 }

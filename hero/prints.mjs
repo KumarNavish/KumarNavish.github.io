@@ -1,96 +1,86 @@
-import run from './exposures.mjs'
-import {first,training,arrows} from './resources.mjs'
-import {span,torn,recovered} from './recollection.mjs'
-import {witness,seam,cool} from './states.mjs'
-import {neighbourhood,warp} from './register.mjs'
-import {surface,pins} from './spiral.mjs'
+import {burin,plate,portraits,sequence} from './burin.mjs'
+import {span} from './recollection.mjs'
+import {surface} from './spiral.mjs'
 
-const {width:W,height:H}=run
-
-// The same four exposures as the films, cut a little coarser for small type.
-export function press(canvas,slug,source,cssWidth,renderer=surface(canvas)){
-  const turns=Math.min(run.spacing,Math.max(30,Math.round(cssWidth/3.8)))
-  const {face,planes,points}=source
-  const ctx=canvas.getContext('2d')
-  const table=slug==='signed-drift'&&neighbourhood(source.samples)
-  let marks
-  if(slug==='silent-memory'){
-    marks=canvas.ownerDocument.createElement('canvas')
-    marks.width=canvas.width;marks.height=canvas.height
-    pins(marks,points,'#e0452b')
-  }
-  return t=>{
-    if(slug==='silent-memory'){
-      const d=t*recovered,i=Math.floor(d)
-      renderer.draw(planes[torn+i],planes[torn+Math.ceil(d)],d-i,1,null,turns)
-      ctx.globalAlpha=1-span(t,.05,.87)
-      ctx.drawImage(marks,0,0)
-      ctx.globalAlpha=1
-    }else if(table){
-      renderer.draw(face,face,0,1,warp(table(t),1,1,1),turns)
-    }else{
-      const plane=slug==='majority'?witness(face,.56+.44*t):seam(face,cool+(1-cool)*t)
-      renderer.draw(plane,plane,0,1,null,turns)
-    }
-  }
-}
-
-export function mountPrint(element,slug){
-  const original=element.querySelector('img')
+// Leave the fallback in charge until a reader actually approaches a print.
+// The daytime ports stay fixed even as the portrait inside the line changes.
+export function mountPrint(element,slug,{day=false}={}){
+  if(!sequence.includes(slug))throw new RangeError('Unknown print')
+  const img=element.querySelector('img'),original=img.getAttribute('src')
+  const path=suffix=>new URL('figures/print-'+slug+suffix+'.webp',import.meta.url).href
+  const src=path(day?'-day':''),wasDay=element.classList.contains('ns-day')
+  if(img.src!==src)img.src=src
+  element.classList.toggle('ns-day',day)
+  if(day&&slug==='spectral-bounds')element.classList.add('ns-turn')
   const canvas=document.createElement('canvas')
   canvas.setAttribute('role','img')
-  canvas.setAttribute('aria-label',original.alt)
+  canvas.setAttribute('aria-label',img.alt)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-  let renderer,dead=false,visible=false,source,draw,frame=0,last=0,t=0,target=0,width=0
-  function lost(){
-    renderer.dispose()
-    renderer=surface(canvas)
-    width=0
-    resume()
-  }
-  function resize(){
-    const css=(canvas.parentNode?canvas:original).clientWidth
-    const w=Math.min(840,Math.round(css*Math.min(devicePixelRatio,2)))
-    if(!source||!visible||!w||dead||width===css&&canvas.width===w)return
-    width=css
-    canvas.width=w;canvas.height=Math.round(w*H/W)
-    renderer??=surface(canvas,lost)
-    draw=press(canvas,slug,source,css,renderer)
-    draw(span(t,0,1))
-    if(original.parentNode===element)original.replaceWith(canvas)
+  const face=portraits.includes(slug)
+  let renderer,dead=false,visible=false,art,pending=false,frame=0,last=0,t=0,target=0,flat=false
+  function fallback(){
+    flat=true
+    if(!day&&face)img.src=target?path('-resolved'):src
+    if(canvas.parentNode)canvas.replaceWith(img)
+    renderer?.dispose()
+    renderer=null
   }
   function tick(ms){
     frame=0
-    if(!visible||dead||!draw)return
-    const step=last?(ms-last)/1200:0
+    if(dead||!visible)return
+    if(flat||reduced.matches){fallback();return}
+    if(!art){
+      if(!pending&&target){
+        pending=true
+        plate(slug).then(fn=>{if(!dead){art=fn;wake()}}).catch(()=>{if(!dead)fallback()})
+      }
+      return
+    }
+    const step=last?(ms-last)/950:0
+    t=target?Math.min(1,t+step):Math.max(0,t-step)
     last=ms
-    t=reduced.matches||!renderer.live?target:t<target?Math.min(target,t+step):Math.max(target,t-step)
-    draw(span(t,0,1))
-    if(t!==target)frame=requestAnimationFrame(tick)
+    if(!t&&!target){
+      last=0
+      if(canvas.parentNode)canvas.replaceWith(img)
+      return
+    }
+    renderer??=surface(canvas,fallback)
+    if(!renderer.live){fallback();return}
+    const w=Math.min(700,Math.max(1,Math.round((canvas.parentNode?canvas:img).clientWidth*devicePixelRatio)))
+    if(canvas.width!==w||canvas.height!==w)canvas.width=canvas.height=w
+    renderer.print(burin,slug,art(span(t,0,1)),day)
+    if(img.parentNode)img.replaceWith(canvas)
+    if(t!==target)wake()
     else last=0
   }
-  function resume(){
-    resize()
-    if(draw&&visible&&t!==target&&!frame)frame=requestAnimationFrame(tick)
+  function wake(){
+    if(dead||!visible||frame||!face)return
+    if(target||t||canvas.parentNode||flat)frame=requestAnimationFrame(tick)
   }
-  const observer=new IntersectionObserver(([entry])=>{
-    visible=entry.isIntersecting
-    if(!visible){cancelAnimationFrame(frame);frame=last=0;return}
-    resume()
+  const bounds=new IntersectionObserver(([e])=>{
+    visible=e.isIntersecting
+    if(visible)wake()
+    else{cancelAnimationFrame(frame);last=frame=0}
   })
-  observer.observe(element)
-  const sizes=new ResizeObserver(resize)
+  bounds.observe(element)
+  const sizes=new ResizeObserver(wake)
   sizes.observe(element)
-  const ready=slug==='silent-memory'?training():
-    Promise.all([first(),slug==='signed-drift'?arrows():null]).then(([face,samples])=>({face,samples}))
-  ready.then(data=>{if(!dead){source=data;resume()}}).catch(()=>{/* Keep the static print. */})
-  return {
-    resolve(on){if(dead)return;target=+!!on;resume()},
-    dispose(){
-      dead=true;observer.disconnect();sizes.disconnect();cancelAnimationFrame(frame)
-      if(canvas.parentNode===element)canvas.replaceWith(original)
-      renderer?.dispose()
-      source=draw=null
-    }
-  }
+  reduced.addEventListener('change',wake)
+  return {resolve(on){
+    if(dead)return
+    target=+!!on
+    element.toggleAttribute('data-resolved',!!on)
+    wake()
+  },dispose(){
+    if(dead)return
+    dead=true
+    bounds.disconnect();sizes.disconnect();cancelAnimationFrame(frame)
+    reduced.removeEventListener('change',wake)
+    renderer?.dispose()
+    if(canvas.parentNode)canvas.replaceWith(img)
+    if(img.getAttribute('src')!==original)img.setAttribute('src',original)
+    element.classList.toggle('ns-day',wasDay)
+    if(day&&slug==='spectral-bounds')element.classList.remove('ns-turn')
+    element.removeAttribute('data-resolved')
+  }}
 }

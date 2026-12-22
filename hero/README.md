@@ -1,6 +1,6 @@
 # The night sky
 
-Serve this repository over HTTP and open [the opening and research column](demo.html) or [the cut without prose](demo.html?clean). The clean cut hides the opening prose and keeps its playback controls. Research jumps straight to the four questions. Papers and About link to the author’s site. The host owns the actual destination IDs.
+Serve the repository root over HTTP and open [the integrated page](../index.html). The site build owns the links, profile text, work titles and field names. The earlier [opening](demo.html) remains available for reference.
 
 ## Profile on one line
 
@@ -25,12 +25,13 @@ To regenerate after a change to the layout or art, serve the repository root at 
 
 ```sh
 node hero/train/coils.cjs
+node hero/train/turn.cjs
 node hero/train/plates.cjs
 node hero/train/profile.mjs --live
 npm test
 ```
 
-## Opening contract
+## Earlier standalone opening
 
 Load `./hero/hero.css` after the host stylesheet. Keep the page's Fraunces and DM Sans, both at weight 400, and the paper, ink and pin tokens. Use this opening instead of the previous home masthead and opening together, so there is only one name and one navigation. Keep the masthead on other routes. Remove the former chapter mounts and the corresponding imports on the host side.
 
@@ -78,7 +79,7 @@ await opening.ready
 opening.dispose()
 ```
 
-The section is sized synchronously to 716 small viewport heights. Do not smooth the native scroll. The promise covers the frames, hill, fonts and initial layout. Disposal is idempotent. The seven dashes share one Tab stop. Use Left and Right to change scenes. Skip goes to the distance control, and Replay resets the distance. The slider accepts the arrow keys, Home and End. Its accessible value gives the distance in picture widths. Reduced motion and unavailable WebGL2 use the same seven stops without interpolation. The latter renders static images from the same bytes in a 2D canvas.
+The standalone opening is sized synchronously to 716 small viewport heights. Do not smooth the native scroll. The promise covers the frames, hill, fonts and initial layout. Disposal is idempotent. The seven dashes share one Tab stop. Use Left and Right to change scenes. Skip goes to the distance control, and Replay resets the distance. The slider accepts the arrow keys, Home and End. Its accessible value gives the distance in picture widths. Reduced motion and unavailable WebGL2 use the same seven stops without interpolation. The latter renders static images from the same bytes in a 2D canvas.
 
 ## The face in the sky
 
@@ -107,40 +108,42 @@ python3 -B hero/train/export.py --check
 
 ## Work pages and prints
 
-`hero/films.mjs` exports `films` and `mountFilm(section, slug)`. Use the keys `silent-memory`, `signed-drift`, `sparse-cache` and `majority`. For each work, render the same stage, header and responsive picture as on home. Use `<section class="night-sky">` around it, the work title as its h1, then exactly one `p[data-beat]` for each string in `films[slug].captions`. The module adds the question from `gesture.label` and the endpoints from `gesture.from` and `gesture.to`. Leave the question out of the paragraph list.
+`hero/films.mjs` exports `films` and `mountFilm(section, slug, {rest: true})`. Use the keys `silent-memory`, `signed-drift`, `sparse-cache` and `majority`. For each work, render the same stage, header and responsive picture as on home. Use `<section class="night-sky">` around it, the work title as its h1, then exactly one `p[data-beat]` for each string in `films[slug].captions`. The module adds the question from `gesture.label` and the endpoints from `gesture.from` and `gesture.to`. Leave the question out of the paragraph list.
 
 ```js
 import {films, mountFilm} from './hero/films.mjs'
 import {mountPrint} from './hero/prints.mjs'
 
-const film = mountFilm(section, slug)
+const film = mountFilm(section, slug, {rest: true})
 // The scroll height is now final. Navigation need not wait for film.ready.
 // Before the host replaces the page, call film.dispose() or film().
 ```
 
-The stage uses the opening’s scroll engine. Its height is 100 small viewport heights plus 88 for each stop after the title, including the gesture. During review, `scores[slug].stops` gives the times in seconds. Divide by the last time to get the fraction of the sticky travel. Use the native range control with the keyboard or pointer. The short cut starts with her retained points and plays the last part of the opening. The other films and their controls evaluate the following changes in the browser.
+The default is one small viewport height, with the title, question, finished image and native range control available immediately. Play runs in place. Pause, the scene marks and Skip work without moving the page. The end and Skip both restore the chosen slider value. Leaving the viewport pauses playback. Reduced motion and the 2D fallback hold individual frames. Memory uses all 32 seconds of the original sequence.
 
 - Three witnesses each miss four points in every shuffled group of ten. A change in agreement switches entire groups, keeping every individual count exact. The first reveal changes the reader of each group from a witness to the vote. The slider has 80 intervals, each moving 28 groups. The larger native portrait grid avoids the fractional counts in the reference preview.
 - The stored plate is projected by inverting the fitted motion. The current plate moves first, then the camera follows it. The log control increases the relative weight of her arrows, gradually broadens the neighbourhood and ends at the global fit on her arrows alone. The print starts with the same local fit as the second beat, with the cream plate above the displaced vermilion plate. It follows the same path to the global fit. The residual remains in the coordinates. A registration tolerance of about half a turn’s spacing hides the last sliver of overprint. The marks at the two ends of the control describe whose movements enter the fit.
 - For tone `p`, store the best guess with mass `1 − m` and the remainder `m = (2/3)p`. Split the remainder equally over two words on the left and 100,000 on the right. Even on the left each word gets at most `m/2 ≤ 1 − m`. At power `a` the new remainder is `F / ((1 − m)^a + F)`, with `F = d^(1 − a) m^a` for `d` words. Display 1.5 times that share, clipped at one. Power one restores the original plane byte for byte. The print starts at the cold end, power 1.45, and returns to one.
 
-### One sky across the row
+### Square prints
 
-Keep the existing `ol.works > li > a` grid. Place the print first inside the link, followed by the host’s h3 and paragraph. The same print markup works inside the Next link. The background lives in `hero.css` and works before JavaScript loads. No new mount or grid changes are needed.
-
-- Above 1000 CSS pixels, the 2000 × 690 sky spans 110% of the list width, centred on it. The face boxes are 21.636% of the sky width by 71.67% of its height. Their centres are at 16%, 38⅔%, 61⅓% and 84% across, all halfway down. Titles begin 6 px below the asset, including its paper fringe. At 1440 px this leaves roughly 40 px from the last hatching to the letters.
-- At 1000 px and below and in every Next link, the 760 × 836 sky is centred in the existing 7:8 print box and fills its width. The face takes 80% of the sky width and 83.12% of its height. The four skies use the original, horizontal reflection, half turn and vertical reflection. Only the ground turns. Titles begin 12 px after the box, about 19 px after the asset at 390 px.
-
-Substitute the matching slug and description in each link.
+All eleven IDs in `sequence` have 700 × 700 transparent stills. A day print is ink only. Its two ends are at the top and bottom centre. The site’s ordinary `.coil` rows can use the day image without JavaScript. Use the unsuffixed cream print in the Next link.
 
 ```html
-<div class="ns-print" data-print="majority">
-  <img src="hero/figures/print-majority.webp" alt="Three witnesses can recover a face from noise." width="840" height="960">
+<div class="ns-print ns-day" data-print="majority">
+  <img src="./hero/figures/print-majority-day.webp" width="700" height="700" alt="">
 </div>
 ```
 
-Call `const print = mountPrint(element, element.dataset.print)`. The host calls `print.resolve(true)` on approach or keyboard focus, `print.resolve(false)` on departure, and supplies its own one-time crossing signal for touch devices. Call `print.dispose()` before removal. The original image stays in place until the canvas is drawn. The eight static engravings include optional `-resolved.webp` companions. The live code does not request the companions. The opening and prints share the same face and cached training responses. `answers.pack` is a lossless deflate stream of `answers.bin`, which remains available for older browsers.
+```js
+const print = mountPrint(element, element.dataset.print, {day: true})
+print.resolve(true)  // focus or approach
+print.resolve(false) // leave
+print.dispose()      // before removal
+```
 
-The first print starts at the torn frame with all the kept points. The last starts at a nominal 56% of groups apart, rounded to a whole group, and resolves to all groups apart. The films and prints share one WebGL2 drawing buffer. Each canvas keeps its last impression. Offscreen prints suspend playback. Reduced motion and the 2D fallback go directly to the requested end. The stills have a transparent background and use the same spiral at a representative row width.
+Omit `ns-day`, the filename suffix and the option for night. Portraits share the film’s drawing buffer and fetch their answers only on approach. Offscreen prints suspend drawing. Reduced motion and unavailable WebGL2 keep the day image still and use the companion resolved image at night. The first portrait starts torn with the kept points. The last starts at a nominal 56% of groups apart, rounded to a whole group.
 
-For the arrows run `python3 -B hero/train/states.py --arrows`. For the transparent stills run `node hero/train/prints.mjs` with sharp and @napi-rs/canvas available. Check the new code with `node --test hero/states.test.mjs`.
+On the spectral-bounds paper page, the existing `.page[data-page="spectral-bounds"] > .coil` turns on hover or touch. A mounted day print of the same work turns on `resolve(true)`. The 25 frames in `figures/turn.webp` project the three perpendicular beams from successively different viewpoints. Reduced motion switches directly between views. The other six illustrations remain still.
+
+Run the export commands above to reproduce the prints. For the arrows run `python3 -B hero/train/states.py --arrows`.

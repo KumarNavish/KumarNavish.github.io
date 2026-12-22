@@ -32,6 +32,12 @@ export function triangle(g,angle=0){
     }
   }
   for(let i=0;i<3;i++)for(let j=0;j<6;j++)piece(i,j)
+  // The exposed end of the nearest beam faces the viewer as it turns.
+  if(angle){
+    g.save();g.globalAlpha=Math.min(1,Math.abs(angle)*22)
+    polygon(g,[[5.5,5.5],[6.5,5.5],[6.5,6.5],[5.5,6.5]].map(([x,y])=>project([x,y,5.5],angle)),69)
+    g.restore()
+  }
 }
 // A circuit of four flights. Endpoints coincide only in the chosen
 // projection. Each unit step rises by the same amount, including the turn.

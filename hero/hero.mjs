@@ -5,7 +5,7 @@ import run from './exposures.mjs'
 
 const homeLabels=['One face','Another face','Ask again','Keep points','Practise on them','Practise beside them','Try it']
 const icons={
-  'Auto-play':'M4 3L16 10L4 17Z',Pause:'M6 4V16M14 4V16',
+  Play:'M4 3L16 10L4 17Z','Auto-play':'M4 3L16 10L4 17Z',Pause:'M6 4V16M14 4V16',
   Skip:'M3 4L13 10L3 16Z M16 4V16',Replay:'M3 3V10H10M3 10A7 7 0 1 1 6 16',
   'Scroll to start':'M10 2V18M3 11L10 18L17 11'
 }
@@ -18,8 +18,10 @@ export function mountHero(section){
 }
 
 export function mountStage(section,work){
+  const rest=!!work?.rest
   const steps=work?.stops??stops
   const duration=steps.at(-1)
+  const holds=rest?steps.slice(0,-1):steps
   const words=work?[...work.captions,work.gesture.label]:captions
   const labels=work?words:homeLabels
   const initial=work?.initial??recovered
@@ -28,16 +30,25 @@ export function mountStage(section,work){
   const memory=!work||work.memory
   const stage=section.querySelector('.ns-stage')
   const plate=stage.querySelector('.ns-plate'),image=plate.querySelector('img')
+  const added=[]
+  if(work){
+    for(let i=stage.querySelectorAll('p[data-beat]').length;i<work.captions.length;i++){
+      const slot=document.createElement('p')
+      slot.dataset.beat=''
+      stage.append(slot);added.push(slot)
+    }
+  }
   const prompt=work&&document.createElement('p')
   if(work){
     section.classList.add('ns-work')
+    if(rest)section.classList.add('ns-inplace')
     prompt.dataset.beat=''
     stage.append(prompt)
   }
   const lines=[stage.querySelector('h1'),...stage.querySelectorAll('p[data-beat]')]
   const role=stage.querySelector('header [data-role]')
   const oldHeight=section.style.height
-  section.style.height=100+88*(steps.length-1)+(CSS.supports('height','100svh')?'svh':'vh')
+  section.style.height=(rest?100:100+88*(steps.length-1))+(CSS.supports('height','100svh')?'svh':'vh')
   const abort=new AbortController()
   const on=(target,type,handler)=>target.addEventListener(type,handler,{signal:abort.signal})
   const pin=getComputedStyle(section).getPropertyValue('--pin').trim()||'#e0452b'
@@ -96,12 +107,12 @@ export function mountStage(section,work){
   })
 
   let sky,dead=false,playing=false,frame=0,alarm=0,finish
-  let top=0,length=0,w,h,last=0,expected=null,now=0,drawn=-1
+  let top=0,length=0,w,h,last=0,expected=null,now=rest?duration:0,drawn=-1
   let reveal=work?1:0,pen=0,penLast=0,slide=0,distance=initial
   let points,flat=motion.matches
   const planes=[]
   let extra,computed,key
-  const timeAt=y=>y>=top+length-.75?duration:clamp((y-top)/length)*duration
+  const timeAt=y=>rest?now:y>=top+length-.75?duration:clamp((y-top)/length)*duration
   const visible=()=>!document.hidden&&scrollY+innerHeight>top&&scrollY<top+section.offsetHeight
   function size(){
     const box=section.getBoundingClientRect()
@@ -117,10 +128,14 @@ export function mountStage(section,work){
   }
   function buttonsAt(t){
     const current=Math.max(1,read(t,distance).i)
-    nameButton(play,playing?'Pause':t===duration?'Replay':'Auto-play')
+    nameButton(play,playing?'Pause':rest?'Play':t===duration?'Replay':'Auto-play')
+    if(rest){
+      section.classList.toggle('ns-finished',t===duration)
+      section.classList.toggle('ns-landing',current===words.length)
+    }
     skip.hidden=t===duration
-    cue.hidden=t>0||playing
-    dashes.hidden=!cue.hidden||t===duration
+    cue.hidden=rest||t>0||playing
+    dashes.hidden=!cue.hidden||t===duration||(rest&&current===words.length)
     buttons.forEach((b,i)=>{
       b.style.setProperty('--lit',clamp((t-steps[i])/(steps[i+1]-steps[i])))
       b.tabIndex=current===i+1?0:-1
@@ -146,13 +161,13 @@ export function mountStage(section,work){
     if(!sky)sky=portrait(field,pin,lost)
     flat=sky.flat||motion.matches
     if(flat||now>0)closePen()
-    const t=flat?steps.reduce((a,b)=>Math.abs(b-now)<Math.abs(a-now)?b:a):now
+    const t=flat&&now<duration?holds.reduce((a,b)=>Math.abs(b-now)<Math.abs(a-now)?b:a):now
     if(drawn===t&&!force)return
     drawn=t
-    const s=read(t,distance)
+    const s=read(t,rest?+input.value:distance)
     buttonsAt(t)
     lines.forEach((line,j)=>{
-      const show=s.i===j
+      const show=s.i===j||(rest&&s.i===words.length&&j===0)
       line.style.opacity=show?s.opacity:0
       line.setAttribute('aria-hidden',String(!show))
       line.style.pointerEvents=show?'':'none'
@@ -182,20 +197,25 @@ export function mountStage(section,work){
     if(!pen&&reveal<1)pen=requestAnimationFrame(trace)
   }
   function place(t){
+    if(rest){render(t);return}
     expected=Math.round(top+length*t/duration)
     window.scrollTo({top:expected,behavior:'instant'})
     render(t)
   }
   function go(t){
     stop();expected=null
-    if(t===0){closePen();distance=initial;input.value=initial;sync();reveal=work?1:0}
+    if(t===0){
+      closePen();distance=initial;reveal=work?1:0
+      if(!rest){input.value=initial;sync()}
+    }
     if(t===duration)distance=+input.value
     place(t);buttonsAt(t)
   }
   function tick(ms){
     frame=0
     if(dead||!visible()){last=0;return}
-    const dt=last?Math.max(0,Math.min((ms-last)/1000,.1)):0
+    const elapsed=last?Math.max(0,(ms-last)/1000):0
+    const dt=rest?elapsed:Math.min(elapsed,.1)
     last=ms
     if(playing){
       if(reveal<1){frame=requestAnimationFrame(tick);return}
@@ -280,7 +300,19 @@ export function mountStage(section,work){
   on(play,'click',start)
   on(skip,'click',()=>go(duration))
   on(cue,'click',()=>{stop();if(flat)go(steps[1]);else complete()})
-  on(window,'scroll',scroll)
+  if(!rest)on(window,'scroll',scroll)
+  else{
+    // Stop drawing off screen without ever writing the page's scroll.
+    const bounds=new IntersectionObserver(([e])=>{
+      if(dead)return
+      if(!e.isIntersecting){
+        if(playing)stop()
+        buttonsAt(now)
+      }else render(now,true)
+    })
+    bounds.observe(stage)
+    abort.signal.addEventListener('abort',()=>bounds.disconnect())
+  }
   on(window,'resize',()=>{size();render(timeAt(scrollY),true)})
   on(document,'visibilitychange',()=>{
     if(document.hidden){
@@ -342,7 +374,7 @@ export function mountStage(section,work){
       line.removeAttribute('aria-hidden')
       line.style.removeProperty('pointer-events');line.style.removeProperty('opacity')
     })
-    if(work){prompt.remove();section.classList.remove('ns-work')}
+    if(work){prompt.remove();added.forEach(n=>n.remove());section.classList.remove('ns-work','ns-inplace','ns-finished','ns-landing')}
     if(oldId)question.id=oldId
     else question.removeAttribute('id')
     role?.style.removeProperty('opacity')
