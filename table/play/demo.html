@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The vote · Save the face</title>
+    <link rel="icon" href="../../favicon.svg" />
+    <link rel="stylesheet" href="../../site.css" />
+  </head>
+  <body>
+    <main class="player scene game" open>
+      <div class="stage" role="application" aria-labelledby="step" tabindex="0"></div>
+      <div class="words" aria-live="polite">
+        <h1 id="step" class="huge"></h1>
+        <p class="sentence"></p>
+      </div>
+      <div class="controls-of">
+        <div class="do"><a class="more" id="next"></a><a class="more" href="">Play again</a></div>
+      </div>
+      <button class="sound" type="button" aria-pressed="false" aria-label="Sound">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
+          <path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" />
+          <path class="off" d="m16 9.5 5 5m0-5-5 5" />
+        </svg>
+      </button>
+    </main>
+    <script type="module">
+      import { openGame } from '../play.mjs'
+      import { seed } from './rules.mjs'
+      const $ = (s) => document.querySelector(s),
+        params = new URLSearchParams(location.search)
+      const memory = params.get('game') === 'silent-memory'
+      const slug = memory ? 'silent-memory' : 'majority',
+        stage = $('.stage')
+      $('#next').textContent = memory ? 'The vote' : 'Save the face'
+      $('#next').href =
+        '?game=' +
+        (memory ? 'majority' : 'silent-memory') +
+        (params.has('seed') ? '&seed=' + Number(params.get('seed')) : '')
+      const sound = { on: false }
+      $('.sound').onclick = (e) => {
+        sound.on = !sound.on
+        sound.onchange?.(sound.on)
+        e.currentTarget.setAttribute('aria-pressed', sound.on)
+      }
+      const say = (title, line = '') => {
+        $('#step').textContent = title
+        $('.sentence').textContent = line
+      }
+      const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
+      const game = openGame(slug, stage, {
+        say,
+        done: say,
+        sound,
+        reduced,
+        random: params.has('seed') ? seed(Number(params.get('seed'))) : Math.random,
+      })
+      addEventListener('pagehide', () => game.dispose(), { once: true })
+      try {
+        await game.ready
+        $('main').classList.add('playing')
+      } catch (e) {
+        game.dispose()
+        stage.remove()
+        const box = document.createElement('div')
+        box.className = 'film'
+        $('main').prepend(box)
+        const phone = matchMedia('(max-aspect-ratio:1/1),(max-width:699px)').matches
+        const file = '../' + slug + (phone ? '-phone' : '')
+        if (memory) say('The network will learn something new.', 'Twelve pins. Save what you can.')
+        else say('Three models. Each is right six times in ten.', 'How often will their vote be right?')
+        box.innerHTML =
+          '<video muted playsinline controls data-ready poster="' +
+          file +
+          '.webp" src="' +
+          file +
+          '.mp4"></video>'
+      }
+    </script>
+  </body>
+</html>

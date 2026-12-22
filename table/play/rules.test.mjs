@@ -1,0 +1,84 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { deal, left, size, votes, swap, jump, partners, seed, weight, drift } from './rules.mjs'
+import { fabric, count, nx } from './cloth.mjs'
+function verify(board) {
+  assert.equal(board.length, 10)
+  for (let c = 0; c < 3; c++) assert.equal(board.filter((row) => left(row, c)).length, 6)
+  assert.ok(votes(board) >= 4 && votes(board) <= 9)
+}
+test('deal each attainable result, including both extremes', () => {
+  const rng = seed(7)
+  for (let wins = 4; wins <= 9; wins++) {
+    const a = deal(rng, wins),
+      b = deal(rng, wins)
+    verify(a)
+    verify(b)
+    assert.notDeepEqual(a, b)
+    assert.equal(votes(a), wins)
+    if (wins === 4) assert.deepEqual(a.map(size).sort(), [1, 1, 1, 1, 1, 1, 3, 3, 3, 3])
+    if (wins === 9) assert.deepEqual(a.map(size).sort(), [0, 2, 2, 2, 2, 2, 2, 2, 2, 2])
+  }
+  const histogram = Array(6).fill(0)
+  for (let j = 0; j < 6000; j++) histogram[votes(deal(rng)) - 4]++
+  for (const n of histogram) assert.ok(Math.abs(n - 1000) < 110)
+})
+test('every legal partner preserves each model, across repeated swaps', () => {
+  const random = seed(1)
+  let b = deal(random)
+  for (let k = 0; k < 500; k++) {
+    const i = Math.floor(random() * 10),
+      c = k % 3
+    for (const j of partners(b, i, c)) verify(swap(b, i, j, c))
+    assert.throws(() => swap(b, i, i, c))
+    b = swap(b, i, jump(b, i, c, k % 2 ? 4 : 9, random), c)
+    verify(b)
+  }
+})
+test('two equal totals at the stored temperature can separate', () => {
+  const a = [0.5, 0.5],
+    b = Array(30).fill(1 / 30)
+  assert.ok(Math.abs(weight(a, 1) - weight(b, 1)) < 1e-12)
+  assert.ok(weight(a, 0.4) > weight(b, 0.4))
+})
+test('shrinkage beats the plain mean across independently drawn gusts', () => {
+  const rng = seed(77),
+    normal = () => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng())
+  for (const n of [1, 2]) {
+    let raw = 0,
+      adjusted = 0
+    for (let j = 0; j < 30000; j++) {
+      const x = normal(),
+        boat = () => x + Math.SQRT2 * normal(),
+        truth = boat()
+      const samples = Array.from({ length: n }, boat)
+      raw += (samples.reduce((a, b) => a + b) / n - truth) ** 2
+      adjusted += (drift(samples) - truth) ** 2
+    }
+    assert.ok(adjusted < raw)
+  }
+})
+test('pins constrain the actual sheet, changing positions restores the print', () => {
+  const rng = seed(2)
+  const fabricA = fabric(rng),
+    fabricB = fabric(rng)
+  const ids = Array.from({ length: 12 }, (_, i) => 5 + 12 * (i % 4) + (6 + 16 * Math.floor(i / 4)) * nx)
+  for (const sheet of [fabricA, fabricB]) {
+    sheet.pins(ids)
+    for (let i = 0; i < 232; i++) sheet.step()
+    for (const j of ids)
+      assert.deepEqual(sheet.p.slice(3 * j, 3 * j + 3), sheet.rest.slice(3 * j, 3 * j + 3))
+    assert.ok(sheet.error() > 0.18)
+  }
+  assert.notDeepEqual(fabricA.p, fabricB.p)
+  for (let i = 0; i < 120; i++) {
+    const j = Math.floor(rng() * count)
+    ids.shift()
+    ids.push(j)
+    fabricA.pins(ids)
+    fabricA.press(j)
+    fabricA.step()
+    fabricA.step()
+  }
+  assert.ok(fabricA.error() < 0.05)
+})
