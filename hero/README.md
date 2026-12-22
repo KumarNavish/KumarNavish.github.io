@@ -2,7 +2,35 @@
 
 Serve this repository over HTTP and open [the opening and research column](demo.html) or [the cut without prose](demo.html?clean). The clean cut hides the opening prose and keeps its playback controls. Research jumps straight to the four questions. Papers and About link to the author’s site. The host owns the actual destination IDs.
 
-## Host contract
+## Profile on one line
+
+[The profile proof](profile.html) contains the full host markup. The host supplies the name, navigation, role, h1, paragraph, and both ordered lists. Keep work links in the order of `sequence` in `burin.mjs`. The last four labels use the field in `small`. Only the two places in `line-layout.mjs` are knots. The demo uses short descriptions for the two applied projects. The host supplies their final destinations.
+
+Load `line.css` after the page stylesheet. Keep the three `picture` sources and the `ln-plate` wrapper. Asset URLs in the proof are relative to `hero/`. The CSS positions links using the generated `line-positions.css`. No coordinates, role or statement are inserted at runtime. The section and its stills work without scripting.
+
+```js
+import {mountLine} from './hero/line.mjs'
+const line = mountLine(document.querySelector('[data-line]'))
+await line.ready
+line.light(['spectral-bounds','gain-graphs'])
+line.light(null)
+line.dispose() // before removing this page
+```
+
+Paragraph links may carry `data-light` with one or several space-separated work or place IDs. The first visit is recorded locally. Any input completes the trace. Reduced motion and missing WebGL2 retain the still. No page scroll is driven by this module.
+
+Every passage is a quadratic arc tangent at both ends. The same construction runs as a coil opens. The two arms meet in the centre. At the rim the first two revolutions adjust the phase to meet the two tangent points. A day print always has the two opposite ports at 12 and 6 o’clock. The 8-bit single-channel paintings live in `tones/`, the projected solids in `train/solids.mjs`. The other four images use the same answers and fits as the films.
+
+To regenerate after a change to the layout or art, serve the repository root at 127.0.0.1 on port 3469. The export scripts use Playwright, Chromium and sharp. Override `PORT` and `CHROME` if needed. Run from the repository root.
+
+```sh
+node hero/train/coils.cjs
+node hero/train/plates.cjs
+node hero/train/profile.mjs --live
+npm test
+```
+
+## Opening contract
 
 Load `./hero/hero.css` after the host stylesheet. Keep the page's Fraunces and DM Sans, both at weight 400, and the paper, ink and pin tokens. Use this opening instead of the previous home masthead and opening together, so there is only one name and one navigation. Keep the masthead on other routes. Remove the former chapter mounts and the corresponding imports on the host side.
 

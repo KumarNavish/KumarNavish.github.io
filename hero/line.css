@@ -25,19 +25,18 @@
 .ln-works b,.ln-works small {display:block;position:absolute;left:50%;transform:translateX(-50%);font-weight:400}
 .ln-works b {top:calc(100% + .66cqw)}
 .ln-works small {top:calc(100% + 2.28cqw);font:400 max(11px,.83cqw)/1.2 var(--text-font);opacity:.78}
-.ln-works li:nth-child(n+6),.ln-places li:nth-child(n+7) {color:var(--cream)}
-.ln-works li:nth-child(n+6):nth-child(-n+9) a {font-size:max(15px,1.39cqw)}
-.ln-works li:nth-child(n+6):nth-child(-n+9) small {top:calc(100% + 2.65cqw)}
+.ln-works li:nth-child(n+6) {color:var(--cream)}
+.ln-works li:nth-child(n+8) a {font-size:max(16px,1.58cqw)}
+.ln-works li:nth-child(n+8) small {top:calc(100% + 2.86cqw);font-size:max(12px,1cqw)}
 .ln-places li {font:400 max(11px,.87cqw)/1.3 var(--text-font)}
 .ln-places b {font-weight:400}
 .ln-places small {display:block;font-size:.94em}
-.ln-places li:is(:nth-child(2),:nth-child(3),:nth-child(4),:nth-child(6)){opacity:0}
 .ln-places li[data-bright]{opacity:1}
 .ln-works a:focus-visible {outline:1px dashed currentColor;outline-offset:5px}
-.ln+dialog {width:min(90%,450px);border:0;background:var(--paper);color:var(--ink);padding:32px}
-.ln+dialog img {width:65%;display:block;margin:auto}
-.ln+dialog form {text-align:right}
-.ln+dialog button {color:inherit;background:none;border:0;cursor:pointer}
+.ln~dialog {width:min(90%,450px);border:0;background:var(--paper);color:var(--ink);padding:32px}
+.ln~dialog img {width:65%;display:block;margin:auto}
+.ln~dialog form {text-align:right}
+.ln~dialog button {color:inherit;background:none;border:0;cursor:pointer}
 @media(min-aspect-ratio:5/3){
  .ln {aspect-ratio:1440/810}
  .ln-words {top:14%}
@@ -57,23 +56,43 @@
  .ln-plate {position:relative;order:3;flex:none;width:100%;margin-top:0}
  .ln-plate::before {top:0;width:100%;aspect-ratio:390/1200;background-image:url(./line-hill.webp);mask-image:none}
  .ln-works a {font-size:4.1cqw}
- .ln-works li:nth-child(n+6):nth-child(-n+9) a {font-size:4.62cqw}
+ .ln-works li:nth-child(n+8) a {font-size:4.62cqw}
  .ln-works b {top:calc(100% + 2.1cqw)}
- .ln-works li a small,.ln-works li:nth-child(n+6):nth-child(-n+9) small {top:calc(100% + 8.2cqw);font-size:3.2cqw}
+ .ln-works li a small,.ln-works li:nth-child(n+8) small {top:calc(100% + 8.2cqw);font-size:3.2cqw}
  .ln-places li {font-size:3.25cqw}
 }
 .ln-places,.ln-works{z-index:1}
 @media(min-width:1001px){
  .ln-plate::before {mask-image:linear-gradient(90deg,transparent,#000 14%),radial-gradient(ellipse 46% 45% at left bottom,transparent 58%,#000 95%);mask-composite:intersect}
- .ln-places li[data-place="copenhagen"] {color:var(--ink)}
 }
 @media(max-width:1000px){
  .ln-words {padding-bottom:clamp(32px,6svh,68px)}
- .ln-places li[data-place="copenhagen"] {color:var(--ink)}
 }
 @media(min-width:1001px){
- .ln [data-work="einstein"] b{top:auto;bottom:calc(100% + .65cqw)}
+ .ln-works li:nth-child(9) :is(b,small),.ln-works li:nth-child(10) :is(b,small) {margin-top:.48cqw}
+}
+@media(max-width:1000px){
+ .ln [data-work="urban-microregions"] :is(b,small) {left:60%}
+ .ln [data-work="sparse-cache"] :is(b,small) {left:44%}
 }
 @media(min-width:1001px){
- .ln [data-work="signed-drift"] :is(b,small){left:64%}
+ .ln [data-work="signed-drift"] :is(b,small){left:67%}
+ .ln [data-work="sparse-cache"] :is(b,small){left:31%}
+ .ln [data-work="majority"] :is(b,small){left:-16%}
+ .ln [data-work="majority"] b{top:103%}
+ .ln li [data-work="majority"] small{top:calc(103% + 2.04cqw)}
+ .ln [data-work="cl-plo"] b,.ln [data-work="safepin"] b{bottom:calc(100% + .66cqw);top:auto}
+ .ln [data-work="safepin"] b{left:66%}
+ .ln-places [data-place="basel"]{transform:translate(-50%,-30%)}
 }
+@media(max-width:1000px){
+ .ln [data-work="spectral-bounds"] b{left:32%;width:100%;white-space:normal}
+ .ln li [data-work="spectral-bounds"] small{left:32%;top:calc(100% + 13.5cqw)}
+}
+@media(min-width:1001px) and (min-aspect-ratio:5/3){
+ .ln [data-work="majority"] b{top:91%}
+ .ln li [data-work="majority"] small{top:calc(91% + 2.04cqw)}
+}
+.ln-plate[data-drawn] picture{visibility:hidden}
+.ln-places li[data-bright] b {text-decoration:underline;text-underline-offset:.25em}
+.ln-words a[data-light]:is(:hover,:focus-visible){text-decoration-color:currentColor}

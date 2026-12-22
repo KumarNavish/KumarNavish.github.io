@@ -4,7 +4,7 @@ import {torn,recovered,span} from './recollection.mjs'
 import {warp,neighbourhood} from './register.mjs'
 
 export const portraits=['silent-memory','signed-drift','sparse-cache','majority']
-export const sequence=['interaction-dynamics','spectral-bounds','gain-graphs','urban-microregions','natural-gradient',...portraits,'safepin','casepath','sciescape','einstein']
+export const sequence=['interaction-dynamics','spectral-bounds','gain-graphs','urban-microregions','natural-gradient','safepin','cl-plo',...portraits]
 const files=new Map()
 export async function plate(id){
   if(!portraits.includes(id)){
@@ -35,7 +35,7 @@ precision highp float;
 uniform vec2 size;
 uniform vec4 box;
 uniform vec3 paperInk;
-uniform float pitch,origin,spin,reveal,alpha,zoom;
+uniform float pitch,origin,split,spin,reveal,alpha,zoom;
 uniform bool day,face,drift;
 `
 const vertex=common+`
@@ -62,6 +62,13 @@ float stroke(vec2 p,float light){
   float r=length(p);
   float R=box.z/pitch;
   float angle=spin*(atan(p.y,p.x)-origin)/pi;
+  // Match the connector tangents at the two ports, then return
+  // to diametrically opposed arms over the first two revolutions.
+  if(abs(split-1.)>.0001){
+    float a=mod(angle,2.);
+    float port=a<split?a/split:1.+(a-split)/(2.-split);
+    angle=mix(port,a+.5*(1.-split),smoothstep(0.,3.5,(1.-r)*R));
+  }
   float phase=(1.-r)*R-angle;
   float index=floor(phase+.5);
   float arm=index+angle;
@@ -159,7 +166,7 @@ export function burin(canvas){
     gl.viewport(0,0,canvas.width,canvas.height)
     gl.clear(gl.COLOR_BUFFER_BIT)
   }
-  function draw(id,data,{x,y,r,day=false,angle=-90,spin=1,alpha=1,reveal=1,pitch=2.8,zoom=1}){
+  function draw(id,data,{x,y,r,day=false,angle=-90,exit=90,spin=1,alpha=1,reveal=1,pitch=2.8,zoom=1}){
     const {image,map,points,red}=data
     function setup({p,loc:l},opacity){
       gl.useProgram(p)
@@ -170,7 +177,7 @@ export function burin(canvas){
     }
     const l=setup(coil,alpha)
     gl.uniform1f(l.origin,angle*Math.PI/180);gl.uniform1f(l.spin,spin)
-    gl.uniform1f(l.reveal,reveal);gl.uniform1f(l.pitch,pitch)
+    gl.uniform1f(l.split,((spin*(exit-angle)/180)%2+2)%2);gl.uniform1f(l.reveal,reveal);gl.uniform1f(l.pitch,pitch)
     gl.uniform1i(l.face,portraits.includes(id));gl.uniform1i(l.drift,!!map)
     texture(id,image,0);texture('field',map||null,1)
     gl.uniform1i(l.plane,0);gl.uniform1i(l.field,1)
