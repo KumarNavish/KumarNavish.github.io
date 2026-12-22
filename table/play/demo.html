@@ -33,7 +33,7 @@
       const slug = games.includes(params.get('game')) ? params.get('game') : 'majority'
       const stage = $('.stage')
       const next = games[(games.indexOf(slug) + 1) % games.length]
-      const titles = {'gain-graphs':'Make the red edge meet',majority:'The vote','silent-memory':'Save the face','sparse-cache':'Which lasts longer?','signed-drift':'Where is it now?'}
+      const titles = {'spectral-bounds':'Make it lie flat','gain-graphs':'Take out every twist',majority:'The vote','silent-memory':'Save the face','sparse-cache':'Which lasts longer?','signed-drift':'Where is it now?'}
       $('#next').textContent = titles[next]
       $('#next').href = '?game=' + next + (params.has('seed') ? '&seed=' + Number(params.get('seed')) : '')
       const sound = { on: false }

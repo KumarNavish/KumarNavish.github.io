@@ -243,3 +243,36 @@ test('agreeing witnesses count as following the colour', () => {
   draw.boats[3].d = [2, -1.6]
   for (const { d } of draw.boats.slice(2)) assert.equal(readMove(draw, d), 'You trusted one friend.')
 })
+
+import { netRound, orient, least } from './net.mjs'
+test('the shared cut releases both lobes, the highest buckle releases only one', () => {
+  const rng = seed(891)
+  const seen = new Set()
+  for (let i = 0; i < 60; i++) {
+    const g = netRound(rng)
+    const n = g.points.length
+    seen.add(n)
+    assert.ok(g.loops.every((loop) => loopSign(g.signs, loop) === -1))
+    assert.equal(g.minimum, 1)
+    assert.equal(g.lower, 1)
+    assert.equal(orient(g, 0), null)
+    const peak = g.heights.indexOf(Math.max(...g.heights))
+    assert.equal(orient(g, 1 << peak), null)
+    assert.deepEqual(
+      g.edges.flatMap((_, j) => (orient(g, 1 << j) ? [j] : [])),
+      [n],
+    )
+    // Independent minimization over every orientation, including nets
+    // outside the playable family, with zero, one and several cuts.
+    g.signs = g.edges.map(() => (rng() < 0.5 ? -1 : 1))
+    g.edges.push([0, 2])
+    g.signs.push(-1)
+    const cost = Array.from(
+      { length: 2 ** n },
+      (_, bits) =>
+        g.edges.filter(([a, b], j) => (((bits >> a) ^ (bits >> b)) & 1 ? -1 : 1) !== g.signs[j]).length,
+    )
+    assert.equal(least(g), Math.min(...cost))
+  }
+  assert.deepEqual([...seen].sort(), [6, 7])
+})

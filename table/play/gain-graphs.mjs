@@ -30,8 +30,8 @@ function build(r) {
     stake.disabled = k !== 2
     r.say(
       ...[
-        ['Make the red edge meet.', 'Turn the posts.'],
-        ['Make it meet again.', 'Turn the posts.'],
+        ['Take out every twist.', 'Turn the posts.'],
+        ['And now?', 'Turn the posts.'],
         ['Which loop can never close?', 'Pin it.'],
       ][k],
     )
@@ -44,12 +44,12 @@ function build(r) {
     r.hit('pin', 1 + i * 0.1)
     if (!round && board.signs.every((x) => x > 0)) {
       lock = true
-      r.say('The edge meets.', 'Every ribbon lies straight.')
+      r.say('Every ribbon lies straight.', '')
       r.hit('bead')
       r.hold(3, () => begin(1))
     } else if (round === 1 && ++attempts >= 6) {
       lock = true
-      r.say('It cannot be done.', 'Turning a post never changes what the whole loop says.')
+      r.say('It cannot be done.', 'Turning a post only moves the twist.')
       r.hold(4.7, () => begin(2))
     }
   }

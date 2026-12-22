@@ -370,7 +370,7 @@ export function room(
         : asset('paper.webp').then((b) =>
             createImageBitmap(new Blob([b], { type: 'image/webp' }), { imageOrientation: 'flipY' }),
           ),
-      props ? asset(props) : null,
+      props ? Promise.all([].concat(props).map(asset)) : [],
       Promise.all(images.map(art)),
     ])
     if (signal.aborted) {
@@ -379,7 +379,7 @@ export function room(
       artFiles.forEach((art) => art.close())
       return
     }
-    const models = { ...unpack(data), ...(extra ? unpack(extra) : {}) }
+    const models = Object.assign(unpack(data), ...extra.map(unpack))
     for (const g of Object.values(models)) resources.add(g)
     const map = new T.Texture(env)
     map.needsUpdate = true

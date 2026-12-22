@@ -13,9 +13,17 @@ export const films = {
   'gain-graphs': {
     ...pictures('gain-graphs'),
     steps: [
-      {title: 'Make the red edge meet.', line: 'Turning a post flips both ribbons that touch it. Two half turns can cancel.', picture: './table/gain-graphs-1.webp'},
+      {title: 'Take out every twist.', line: 'Turning a post flips both ribbons that touch it. Two half turns can cancel.', picture: './table/gain-graphs-1.webp'},
       {title: 'One twist remains.', line: 'Turn a post and the twist moves. An odd number of half turns stays odd.', picture: './table/gain-graphs-2.webp'},
       {title: 'Which loop can never close?', line: 'Follow the red edge. The shared ribbon counts once in each loop.', picture: './table/gain-graphs-3.webp'}
+    ]
+  },
+  'spectral-bounds': {
+    ...pictures('spectral-bounds'),
+    steps: [
+      {title: 'Make it lie flat.', line: 'Two loops buckle. Cut as few ribbons as you can.', picture: './table/spectral-bounds-1.webp'},
+      {title: 'Cut at the buckle.', line: 'One loop opens. The other stays twisted.', picture: './table/spectral-bounds-2.webp'},
+      {title: 'Cut the shared ribbon instead.', line: 'A single cut opens both loops. The smallest eigenvalue gives a lower bound on the number of cuts.', picture: './table/spectral-bounds-3.webp'}
     ]
   },
   opening: {...files('opening'), steps: []},

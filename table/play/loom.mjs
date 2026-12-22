@@ -19,12 +19,25 @@ export const mix = (a, b, t) => a.clone().lerp(b, t)
 export function loom(r, count, links, k = 1) {
   // Soft return from the sheet on the vertical silk.
   r.scene.add(new T.AmbientLight(0xfff6e8, 1.42))
+  // Burnished brass retains a bright reflected window along the flutes.
+  for (const g of [r.models.post, r.models.key]) {
+    const tint = g.attributes.color
+    for (let i = 0; i < tint.count; i++)
+      tint.setXYZ(i, tint.getX(i) * 0.75, tint.getY(i) * 0.68, tint.getZ(i) * 0.63)
+  }
   const brass = metal(r.map)
   const base = r.batch(r.models.post, brass, count),
     key = r.batch(r.models.key, brass, count)
   const contact = r.contacts(count * 2, 0.91),
     shade = r.contacts(links, 0.32)
-  const silk = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.46, vertexColors: true })
+  const silk = new T.MeshPhysicalMaterial({
+    side: T.DoubleSide,
+    roughness: 0.48,
+    vertexColors: true,
+    sheen: 0.42,
+    sheenColor: 0xfff6e3,
+    sheenRoughness: 0.68,
+  })
   // Two narrow woven bands in the selvage. Crosswise normals roll over each lip.
   const rows = [-0.5, -0.465, -0.415, -0.38, -0.23, 0, 0.22, 0.32, 0.38, 0.47, 0.5]
   const n = 48,
@@ -38,7 +51,7 @@ export function loom(r, count, links, k = 1) {
       for (let j = 0; j < m; j++) {
         const a = i * m + j
         if (i < n && j < m - 1) index.push(a, a + 1, a + m, a + 1, a + 1 + m, a + m)
-        const c = new T.Color(j >= 8 ? 0xe33211 : j === 0 ? 0xb37a36 : j === 1 ? 0xdcb27a : 0xffe4ae)
+        const c = new T.Color(j >= 8 ? 0xe33211 : j === 0 ? 0xb37a36 : j === 1 ? 0xf2d5a5 : 0xffefd0)
         rgb.push(...c.multiplyScalar(0.96 + 0.025 * Math.cos(i * 2.83)).toArray())
       }
     geometry.setAttribute('position', attr)
@@ -47,7 +60,7 @@ export function loom(r, count, links, k = 1) {
     const mesh = new T.Mesh(geometry, silk)
     mesh.frustumCulled = false
     r.scene.add(mesh)
-    return { mesh, attr }
+    return { mesh, attr, index, split: false }
   }
   const bands = Array.from({ length: links }, strip)
   function post(i, p, angle, raise = 0) {
@@ -70,6 +83,14 @@ export function loom(r, count, links, k = 1) {
       shade(i, 0, 0, 0, 0)
       return
     }
+    // Separate the strip into two free ends at the shears.
+    const split = fall > 0.01
+    if (split !== bands[i].split) {
+      bands[i].split = split
+      const index = bands[i].index
+      const stride = (m - 1) * 6
+      mesh.geometry.setIndex(split ? index.filter((_, j) => Math.floor(j / stride) !== n / 2) : index)
+    }
     const dx = b[0] - a[0],
       dz = b[1] - a[1],
       d = Math.hypot(dx, dz)
@@ -78,7 +99,7 @@ export function loom(r, count, links, k = 1) {
     const mid = fall * 0.61 * k
     const width = 0.98 * k
     for (let u = 0; u <= n; u++) {
-      const t = u / n,
+      const t = u / n + fall * (u <= n / 2 ? -0.045 : 0.045) * Math.sin((Math.PI * u) / n),
         h = Math.sin(Math.PI * t)
       const theta = half * Math.PI * ease(t) + 0.28 * (1 - fall) + (fall * Math.PI) / 2 + wave * h
       const height = (1 - fall) * (1.31 * k + h * (lift - 0.17 * k)) + fall * (0.047 + 0.06 * h)

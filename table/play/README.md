@@ -114,7 +114,7 @@ license in `THREE-LICENSE.txt`.
 
 ## Ribbons
 
-[Make the red edge meet](demo.html?game=gain-graphs&seed=7) uses the same
+[Take out every twist](demo.html?game=gain-graphs&seed=7) uses the same
 turned post as the Blender scene. Tap a post, or focus it and use Enter.
 Each switch changes the signs of both incident edges. Their product
 around the loop is unchanged. The third board has one odd loop and one
@@ -129,3 +129,20 @@ python -B table/play/paper_stills.py gain-graphs
 ```
 
 Use `--quick` for fewer samples. Use `--props` to regenerate the post mesh.
+
+## Scissors
+
+[Make it lie flat](demo.html?game=spectral-bounds&seed=7) draws a new
+six- or seven-post net. Drag the scissors onto a ribbon or tap it.
+Enter picks up the scissors, arrows move to another ribbon, and Enter
+cuts it. Each trial retains its layout until the fewest cuts are found.
+
+The two short cycles have negative products. The outer perimeter has a
+positive product. Every cut subset is checked for a consistent vertex
+orientation, including disconnected remainders. On this family the
+rounded-up lower bound from the smallest eigenvalue is tight. For general
+nets it need not be. The exact minimum determines the retry.
+
+```sh
+python -B table/play/net_stills.py --props
+```
