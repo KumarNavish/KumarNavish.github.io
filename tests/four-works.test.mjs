@@ -6,7 +6,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {four,status,citation} from '../modules/four-works.mjs';
 import {byId} from '../modules/content.mjs';
-import {home,page,cv} from '../modules/render.mjs';
+import {home,page,cv,films} from '../modules/render.mjs';
 import * as M from './reference/silent-memory.mjs';
 import * as D from './reference/signed-drift.mjs';
 import * as S from './reference/sparse-cache.mjs';
@@ -19,18 +19,17 @@ const says=(slug,s)=>assert.ok(text(page(byId[slug])).includes(s),`${slug}: “$
 // The nth displayed formula of a work, as its symbols read from left to right.
 const formula=(slug,i,s)=>assert.equal(text(page(byId[slug]).split('<div class="formula">')[i+1].split('</div>')[0]).replace(/\s/g,''),s,slug);
 
-test('each work: the still, field, title, citation and sentence, then its labelled blocks and where the proof stops',()=>{
+test('each work: its field, title, citation and sentence, then its labelled blocks and where the proof stops',()=>{
  assert.deepEqual(four.map(f=>f.slug),['majority','sparse-cache','silent-memory','signed-drift']);
  assert.deepEqual(four.map(f=>f.field),['Language models','Language models','Continual learning','Continual learning']);
  assert.equal(status,'Under review, 2026. The main theorems are machine-checked in Lean\u00a04.');
  assert.equal(citation,'Navish Kumar and co-authors. Under review, 2026. Main theorems machine-checked in Lean\u00a04.');
  for(const f of four){
-  const body=page(byId[f.slug]),at=[`<a href="#${f.slug}">Back</a>`,`./canvas/stills/${f.slug}.webp`,`<p class="field">${f.field}</p>`,`<h1 tabindex="-1">${f.title}</h1>`,citation,f.sentence,...f.blocks.map(b=>`>${b.label}</h2>`),'>Proved, and where it stops</h2>',f.stops].map(x=>body.indexOf(x));
+  const body=page(byId[f.slug]),at=[`<a href="#${f.slug}">Back</a>`,`<p class="field">${f.field}</p>`,`<h1 tabindex="-1">${f.title}</h1>`,citation,f.sentence,...f.blocks.map(b=>`>${b.label}</h2>`),'>Proved, and where it stops</h2>',f.stops].map(x=>body.indexOf(x));
   assert.ok(at.every((x,i)=>x>0&&(!i||x>at[i-1])),f.slug+' '+at);
-  assert.equal(count(body,'<h2'),f.blocks.length+1);assert.equal(count(body,'<h1'),1);assert.equal(count(body,'<img'),1);
+  assert.equal(count(body,'<h2'),f.blocks.length+(films[f.slug]?2:1));assert.equal(count(body,'<h1'),1);assert.equal(count(body,'<img'),films[f.slug]?1:0);
   for(const b of f.blocks)assert.ok(b.body.filter(x=>x.math).length<=1,b.label);
-  // The page has no film: nothing speaks of one.
-  assert.doesNotMatch(body,/<figure|<svg|film|slider|undefined|null|NaN|\[object/);
+  assert.doesNotMatch(body,/<figure|<svg|slider|undefined|null|NaN|\[object/);
  }
 });
 test('the titles and sentences are the same on home and in the CV',()=>{

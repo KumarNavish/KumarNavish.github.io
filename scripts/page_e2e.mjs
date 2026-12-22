@@ -1,50 +1,46 @@
 // End-to-end check of the page in a real browser.
-// Usage: node scripts/page_e2e.mjs [--url http://127.0.0.1:8765/] [--shots /tmp/review]
+// Usage: node scripts/page_e2e.mjs [--url http://127.0.0.1:8765/] [--shots /tmp/review] [--table /tmp/stand-in]
 // Needs a static server at --url (npm run serve) and Playwright with Chromium.
-// What the page does with canvas/ is checked against a small stand-in for its modules, served here in their place; the
-// last part opens the real ones. A canvas/ file that is not in this checkout yet is named at the end.
+// --table names a folder that takes the place of table/: its films.mjs and films are served instead, and the page is
+// built with them. Without films only the page of words is checked.
 import {createRequire} from 'node:module';
-import {mkdirSync,existsSync} from 'node:fs';
-import {headline,question,little} from '../modules/fieldnotes.mjs';
+import {mkdirSync,existsSync,readFileSync} from 'node:fs';
+import {resolve,basename} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {headline} from '../modules/fieldnotes.mjs';
 import {four} from '../modules/four-works.mjs';
 import {bibtex} from '../modules/cite.mjs';
 import {works,papers,byId,moved} from '../modules/content.mjs';
+import {films} from '../modules/render.mjs';
+import {html} from './build.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const arg=(name,fallback)=>{const i=process.argv.indexOf('--'+name);return i>0?process.argv[i+1]:fallback;};
 const base=arg('url','http://127.0.0.1:8765/').replace(/\/?$/,'/'),shots=arg('shots',null);
 if(shots)mkdirSync(shots,{recursive:true});
-const slugs=works.filter(w=>w.kind!=='system').map(w=>w.id),missing=new Set();
+const table=arg('table',null);
+if(table){for(const id in films)delete films[id];Object.assign(films,(await import(pathToFileURL(resolve(table,'films.mjs')))).films);}
+const slugs=works.filter(w=>w.kind!=='system').map(w=>w.id),filmed=slugs.filter(id=>films[id]),has=filmed.length>0;
 let failures=0;
 function check(name,ok,detail=''){console.log(`${ok?'PASS':'FAIL'} ${name}${ok||!detail?'':' — '+(typeof detail==='string'?detail:JSON.stringify(detail))}`);if(!ok)failures++;}
 
-const js=body=>({contentType:'text/javascript',body});
-const still=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="700"><circle cx="560" cy="350" r="120" fill="#e0452b"/></svg>');
-// The stand-in keeps to the contract and records what the page asks of it.
-const stand={
- 'canvas.css':{contentType:'text/css',body:'html{background:#fff radial-gradient(circle,#cdd3ea 1px,transparent 1.5px) 0 0/24px 24px}'},
- 'opening.mjs':js('window.log=[];export const mountOpening=s=>{log.push("opening "+s.id);return {ready:Promise.resolve(),dispose(){log.push("opening gone")}}};'),
- 'sketch.mjs':js('window.sketches=new Set();export const mountSketch=(e,s)=>{sketches.add(s);return {dispose(){sketches.delete(s)}}};'),
- 'story.mjs':js(`export const stories=Object.fromEntries(${JSON.stringify(slugs)}.map(s=>[s,{steps:['First, '+s+'.','Then it ends.']}]));
-  export function openStory(slug,{from,onClose}){
-   const d=document.createElement('div');d.id='story';d.style.cssText='position:fixed;inset:0;background:white';
-   d.innerHTML='<button>Close</button><a href="#read/'+slug+'">Read the details</a>';document.body.append(d);
-   window.opened=[slug,from.dataset.sketch];const close=()=>{d.remove();onClose()};
-   d.querySelector('button').onclick=close;return {ready:Promise.resolve(),close};}`)
-};
-const absent=url=>{const f=/\/(canvas\/[^?#]+)/.exec(url)?.[1];if(!f||existsSync(new URL('../'+f,import.meta.url)))return false;missing.add(f);return true;};
+const withFilms=html(),kept={...films};
+for(const id in films)delete films[id];
+const inWords=html();Object.assign(films,kept);
+const type={mjs:'text/javascript',mp4:'video/mp4',webm:'video/webm',webp:'image/webp'};
 // One page with its own problems list: any failed request, page error or console error is a failure.
-async function open(browser,{size:[width,height],canvas='stand',...options}){
+async function open(browser,{size:[width,height],plain=!has,...options}){
  const context=await browser.newContext({viewport:{width,height},...options}),page=await context.newPage(),problems=[];
- if(canvas!=='real')await page.route('**/canvas/**',r=>{
-  const f=new URL(r.request().url()).pathname.split('/canvas/')[1];
-  if(canvas==='none')return r.abort();
-  return r.fulfill(f.endsWith('.webp')?{contentType:'image/svg+xml',body:still}:stand[f]);
- });
- const known=url=>canvas==='none'?/\/canvas\//.test(url):absent(url);
+ if(plain||table){
+  await page.route('**/table/**',r=>{
+   const f=basename(new URL(r.request().url()).pathname);
+   return r.fulfill(plain?{contentType:type.mjs,body:'export const films={};'}:{contentType:type[f.split('.').pop()],body:readFileSync(resolve(table,f))});
+  });
+  await page.route(url=>url.href.split('#')[0]===base,r=>r.fulfill({contentType:'text/html',body:plain?inWords:withFilms}));
+ }
  page.on('pageerror',e=>problems.push('pageerror: '+e.message));
- page.on('response',r=>{if(r.status()>=400&&!known(r.url()))problems.push(`HTTP ${r.status()} ${r.url()}`);});
- page.on('requestfailed',r=>known(r.url())||/ERR_ABORTED/.test(r.failure()?.errorText)||problems.push(`failed ${r.url()}`));
- page.on('console',m=>{if(m.type()==='error'&&!known(m.location().url))problems.push('console: '+m.text());});
+ page.on('response',r=>{if(r.status()>=400)problems.push(`HTTP ${r.status()} ${r.url()}`);});
+ page.on('requestfailed',r=>/ERR_ABORTED/.test(r.failure()?.errorText)||problems.push(`failed ${r.url()}`));
+ page.on('console',m=>{if(m.type()==='error')problems.push('console: '+m.text());});
  page.go=async(hash='')=>{await page.goto('about:blank');await page.goto(base+(hash&&'#'+hash),{waitUntil:'networkidle'});await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(150);};
  page.done=async name=>{check(`${name}: no page errors, console errors or failed requests`,!problems.length,problems.join('; '));await context.close();};
  return page;
@@ -62,71 +58,112 @@ async function shot(page,name){
  await page.waitForTimeout(200);await page.screenshot({path:`${shots}/${name}.png`,fullPage:true});
 }
 
+const player=page=>page.evaluate(()=>{const d=document.querySelector('.player'),v=d?.querySelector('video'),b=e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(Math.round);};
+ return {open:!!d?.open,hash:location.hash.slice(1),y:Math.round(scrollY),on:document.activeElement?.className+' '+(document.activeElement?.dataset.work||''),inside:!!d?.contains(document.activeElement),
+  ...(d&&{title:d.querySelector('h2').textContent,number:d.querySelector('.number').textContent,film:b(d.querySelector('.film')),t:v.currentTime,paused:v.paused,ready:'ready' in v.dataset,can:[...d.querySelectorAll('.do>*')].filter(e=>e.checkVisibility({visibilityProperty:true})).map(e=>e.textContent)})};});
+const opened=page=>page.waitForSelector('.player[open]',{timeout:15000});
+const shut=async page=>{await page.waitForFunction(()=>!document.querySelector('.player[open]')&&!document.documentElement.classList.contains('locked'),null,{timeout:15000});await page.waitForTimeout(60);};
+// At rest within reach of a step's end.
+const rest=(page,until)=>page.waitForFunction(u=>{const v=document.querySelector('.player video');return v.paused&&Math.abs(v.currentTime-Math.min(u,v.duration))<.3;},until,{timeout:40000}).then(()=>true,()=>false);
+
 const parts={
  async layout(browser,size,name){
   const page=await open(browser,{size});await page.go();
-  const said=await page.evaluate(()=>({h1:[...document.querySelectorAll('h1')].map(h=>h.textContent),navs:document.querySelectorAll('nav').length,title:document.title,first:document.querySelector('#top').offsetHeight,ground:getComputedStyle(document.documentElement).backgroundColor}));
-  check(`${name} home: one h1, one navigation, its title, a white ground`,said.h1.join()===question&&said.navs===1&&said.title===headline&&said.ground==='rgb(255, 255, 255)',said);
-  check(`${name} the opening is one screen`,Math.abs(said.first-size[1])<=24,said.first);
   const g=await page.evaluate(()=>{const b=e=>{const r=e.getBoundingClientRect();return {x:r.left,y:r.top+scrollY,w:r.width,h:r.height};};
-   return {rows:[...document.querySelectorAll('.row')].map(r=>({s:b(r.querySelector('.sketch')),w:b(r.querySelector('.words'))})),edges:[...document.querySelectorAll('.name,#top h1,.identity,.email')].map(e=>b(e).x),content:b(document.querySelector('.part')).w,
-    small:[...document.querySelectorAll('nav a,.identity,.watch,.links a,summary,.email a')].filter(e=>e.getBoundingClientRect().height<44).map(e=>e.textContent)};});
-  const off=x=>Math.min(x%24,24-x%24);
-  check(`${name} every sketch is 16:10 and stands on the dots' grid`,g.rows.length===9&&g.rows.every(({s})=>Math.abs(s.w/s.h-1.6)<.01&&off(s.x)<.6&&off(s.y)<.6&&off(s.w)<.6),g.rows.map(r=>[r.s.x,r.s.y,r.s.w]));
-  check(`${name} one left edge`,new Set([...g.edges,...g.rows.map(r=>r.s.x)]).size===1,g.edges);
-  check(`${name} the words stand ${size[0]<700?'under':'beside'} the sketch`,g.rows.every(({s,w})=>size[0]<700?w.x===s.x&&w.y>=s.y+s.h:w.x>s.x+s.w&&Math.abs(w.y+w.h/2-s.y-s.h/2)<1.5));
-  if(size[0]===1440)check(`${name} the current work is the largest`,g.rows.slice(0,4).every(r=>r.s.w/g.content>.55)&&g.rows.slice(4).every(r=>r.s.w/g.content>.4&&r.s.w/g.content<.5));
+   return {h1:[...document.querySelectorAll('h1')].map(h=>h.textContent),navs:document.querySelectorAll('nav').length,title:document.title,top:b(document.querySelector('#top')),
+    scenes:[...document.querySelectorAll('.scene:not(.bare)')].map(s=>({id:s.id,box:b(s),film:b(s.querySelector('.film')),words:[...s.querySelectorAll('.words>*')].map(e=>{const r=document.createRange();r.selectNodeContents(e);return b(r);}),control:s.querySelector('.watch')&&b(s.querySelector('.watch')),ratio:s.querySelector('img').naturalWidth/s.querySelector('img').naturalHeight,huge:parseFloat(getComputedStyle(s.querySelector('h1,h2')).fontSize)})),
+    rows:[...document.querySelectorAll('.row:not(.bare) .film')].map(e=>b(e).w/e.closest('.part').offsetWidth),
+    small:[...document.querySelectorAll('nav a,.identity,.watch,.more,.links a,summary,.email a')].filter(e=>e.getBoundingClientRect().height<44).map(e=>e.textContent)};});
+  const [w,h]=size,upright=w<=h;
+  check(`${name} home: one h1, one navigation, its title`,g.h1.join()==='Navish Kumar'&&g.navs===1&&g.title===headline,g);
+  check(`${name} the opening is one screen`,Math.abs(g.top.h-h)<=(upright?40:1),g.top.h);
+  for(const s of g.scenes){
+   check(`${name} ${s.id}: ${upright?'the words above the square film':'a screen high, the words left of the object'}, large`,upright
+    ?s.film.w>=w*.7&&Math.abs(s.film.w/s.film.h-1)<.01&&s.words.every(t=>t.y+t.h<=s.film.y+s.film.h*.09)&&s.huge>=w*.09
+    :Math.abs(s.box.h-Math.min(h,1000))<1&&Math.abs(s.film.w/s.film.h-16/9)<.01&&s.words.every(t=>t.x+t.w<w*.48)&&s.huge>w*.045,s);
+   check(`${name} ${s.id}: the picture has the format of its frame`,s.id!=='top'&&!s.ratio||Math.abs(s.ratio-s.film.w/s.film.h)<.02,s.ratio);
+  }
+  if(!upright)check(`${name} a paper's film takes 45% of the row`,g.rows.every(r=>Math.abs(r-.45)<.02),g.rows);
   check(`${name} every control is 44 px high`,!g.small.length,g.small);
-  await noOverflow(page,name+' home');await shot(page,'home-'+size[0]);
-  check(`${name} the sketches came to life on the way down`,!shots||await page.evaluate(()=>sketches.size)===9);
-  for(const h of ['read/natural-gradient','read/majority','cv']){await page.go(h);await noOverflow(page,`${name} #${h}`);await shot(page,h.replace('/','-')+'-'+size[0]);}
+  await noOverflow(page,name+' home');await shot(page,'home-'+w);
+  for(const h of ['read/natural-gradient','read/silent-memory','cv']){await page.go(h);await noOverflow(page,`${name} #${h}`);await shot(page,h.replace('/','-')+'-'+w);}
   await page.done(name+' layout');
  },
- async stories(browser,size,name){
-  const page=await open(browser,{size});
-  const state=()=>page.evaluate(()=>({hash:location.hash.slice(1),y:Math.round(scrollY),story:!!document.querySelector('#story'),inert:document.querySelector('main').inert&&document.querySelector('footer').inert,on:document.activeElement?.className+' '+(document.activeElement?.dataset.work||''),opened:window.opened,inside:!!document.activeElement?.closest('#story')}));
-  // By the sketch and by the control, closed in each way.
-  for(const [id,by,how] of [['majority','.sketch','Close'],['sparse-cache','.watch','Escape'],['gain-graphs','.sketch','back'],['natural-gradient','.watch','back']]){
-   await page.go();const at=page.locator(`#${id} ${by}`);await at.scrollIntoViewIfNeeded();const y=(await state()).y;
-   await at.click();await page.waitForSelector('#story');await page.waitForTimeout(80);const s=await state();
-   check(`${name} ${by} of ${id} opens its story at #work/${id}, from its sketch, the page inert and in place`,s.hash==='work/'+id&&s.opened.join()===id+','+id&&s.inert&&s.inside&&s.y===y,s);
-   if(how==='Close')await page.locator('#story button').click();else if(how==='Escape')await page.keyboard.press('Escape');else await page.goBack();
-   await page.waitForFunction(()=>!document.querySelector('#story')&&!document.querySelector('main').inert);await page.waitForTimeout(80);const e=await state();
-   check(`${name} ${how} closes it, with focus and position as before`,e.hash===''&&e.y===y&&e.on==='watch '+id,{y,...e});
+ // One experiment from its picture to its end: the picture stays, every step plays to its rest, every control works.
+ async experiment(browser,size,name){
+  if(!has)return;
+  const page=await open(browser,{size}),id=four.map(f=>f.slug).find(id=>films[id])||filmed[0],{steps}=films[id],last=steps.length-1;
+  await page.go();
+  if(films.opening)check(`${name} the opening's film plays once and rests on its last frame`,await page.waitForFunction(()=>{const v=document.querySelector('#top video');return v&&'ready' in v.dataset&&v.paused&&v.currentTime>v.duration-.2;},null,{timeout:40000}).then(()=>true,()=>false));
+  const at=page.locator(`#${id} .film`);await at.scrollIntoViewIfNeeded();await page.evaluate(()=>scrollBy(0,-60));
+  await at.click({position:{x:size[0]*.6,y:120}});await opened(page);
+  if(size[0]>size[1])check(`${name} the scene fills the screen and its film stays where the poster was`,await page.evaluate(id=>{const a=document.querySelector('#'+id+' .film').getBoundingClientRect(),b=document.querySelector('.player .film').getBoundingClientRect();return ['left','top','width'].every(k=>Math.abs(a[k]-b[k])<1.5);},id));
+  let s=await player(page);
+  check(`${name} #work/${id}: step 1 of ${steps.length}, focus inside, on the way from the poster`,s.hash==='work/'+id&&s.title===steps[0].title&&s.number===`01 of ${String(last+1).padStart(2,'0')}`&&s.inside&&s.can.join()==='Next',s);
+  check(`${name} the film plays to the end of step 1 and rests`,await rest(page,steps[0].until)&&(await player(page)).ready,await player(page));
+  if(shots)await page.screenshot({path:`${shots}/step-${size[0]}.png`});
+  // On: the button, a click anywhere, space or the arrow, the wheel.
+  const on=[()=>page.locator('[data-do=next]').click(),()=>page.mouse.click(size[0]*.7,size[1]*.45),()=>page.keyboard.press('ArrowRight'),async()=>{for(let i=0;i<6;i++){await page.mouse.wheel(0,40);}}];
+  for(let k=1;k<=last;k++){
+   await on[(k-1)%on.length]();await page.waitForTimeout(60);s=await player(page);
+   check(`${name} way ${(k-1)%on.length+1} on leads to step ${k+1}, one step`,s.title===steps[k].title,s);
+   check(`${name} step ${k+1} rests at its end`,await rest(page,steps[k].until),await player(page));
   }
-  // The trap: Tab stays in the story.
-  await page.go('work/majority');await page.waitForSelector('#story');await page.waitForTimeout(80);let kept=true;
-  for(let i=0;i<4;i++){await page.keyboard.press('Tab');kept=kept&&await page.evaluate(()=>document.activeElement===document.body||!!document.activeElement.closest('#story'));}
-  check(`${name} Tab never reaches the page under a story`,kept);
-  // The phrases of the opening.
-  for(const [words,slug] of little){
-   await page.go();await page.getByRole('link',{name:words,exact:true}).click();await page.waitForSelector('#story');
-   const s=await state();await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('main').inert);
-   const back=await page.evaluate(()=>document.activeElement.textContent);
-   check(`${name} “${words}” opens ${slug} and takes the focus back`,s.opened[0]===slug&&back===words,back);
+  s=await player(page);
+  check(`${name} at the end: the next experiment, again, the details`,s.can.join()===(filmed.length>1?'Next experiment,':'')+'Again,Read the details'&&s.inside,s);
+  await page.locator('[data-do=again]').click();await page.waitForTimeout(80);s=await player(page);
+  check(`${name} Again starts at step 1, second 0`,s.title===steps[0].title&&s.t<steps[0].until&&s.inside,s);
+  // Ahead of the film: the words go on at once, the film catches up.
+  await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');
+  check(`${name} two steps at once end at the rest of the third`,await rest(page,steps[Math.min(2,last)].until));
+  await page.keyboard.press('ArrowLeft');await page.waitForTimeout(80);s=await player(page);const k=Math.min(2,last)-1;
+  check(`${name} Back plays the step before from its start`,s.title===steps[k].title&&s.t<steps[k].until-.05,s);
+  // Tab stays inside.
+  let inside=true;for(let i=0;i<6;i++){await page.keyboard.press('Tab');inside=inside&&await page.evaluate(()=>document.activeElement===document.body||!!document.activeElement.closest('.player'));}
+  check(`${name} Tab never reaches the page under the film`,inside);
+  if(filmed.length>1){
+   while((await player(page)).title!==steps[last].title)await page.keyboard.press('ArrowRight');
+   await page.locator('[data-other]').click();const other=filmed[(filmed.indexOf(id)+1)%filmed.length];
+   await page.waitForFunction(t=>document.querySelector('.player h2').textContent===t,films[other].steps[0].title);s=await player(page);
+   check(`${name} the next experiment opens on the same screen`,s.open&&s.hash==='work/'+other&&s.title===films[other].steps[0].title,s);
+   check(`${name} and plays its first step`,await rest(page,films[other].steps[0].until));
+   await page.locator('.close').click();await shut(page);s=await player(page);
+   check(`${name} closing it leads to its own scene`,s.hash===''&&s.on==='watch '+other&&await page.evaluate(id=>{const r=document.getElementById(id).getBoundingClientRect();return r.top<innerHeight/2&&r.bottom>innerHeight/2;},other),s);
   }
-  // Addresses: landing on a story, its text, and the way back to the row.
-  for(const id of slugs){
-   await page.go('work/'+id);await page.waitForSelector('#story');const s=await state(),y=await top(page,'#'+id),title=await page.title();
-   await page.locator('#story button').click();await page.waitForFunction(()=>!document.querySelector('main').inert);await page.waitForTimeout(60);const e=await state();
-   check(`${name} #work/${id} opens over its row and closes to it`,s.opened[0]===id&&y>=0&&y<120&&title.startsWith(byId[id].title)&&e.hash===id&&e.y===s.y&&e.on==='watch '+id,{y,title,...e});
+  await page.done(name+' experiment');
+  const calm=await open(browser,{size,reducedMotion:'reduce'});await calm.go('work/'+id);await opened(calm);
+  const stood=await rest(calm,steps[0].until);await calm.locator('[data-do=next]').click();
+  check(`${name} reduced motion: each step shows its rest and nothing plays`,stood&&await rest(calm,steps[1].until)&&await calm.evaluate(()=>document.querySelector('.player video').played.length)===0);
+  await calm.done(name+' reduced motion');
+ },
+ // Every film opens from its scene or row, by address, and closes in each way.
+ async closing(browser,size,name){
+  if(!has)return;
+  const page=await open(browser,{size}),ways=['Close','Escape','back'];
+  for(const [i,id] of filmed.entries()){
+   await page.go();const at=page.locator(`#${id} .watch`);await at.scrollIntoViewIfNeeded();const y0=(await player(page)).y;
+   await at.click();await opened(page);const y=(await player(page)).y,way=ways[i%3];
+   if(way==='Close')await page.locator('.close').click();else if(way==='Escape')await page.keyboard.press('Escape');else await page.goBack();
+   await shut(page);const e=await player(page);
+   check(`${name} ${way} closes ${id}, with focus on its control and the page in place`,e.hash===''&&e.y===y&&e.on==='watch '+id&&(byId[id].work||y===y0),{y0,y,...e});
+   await page.go('work/'+id);await opened(page);const s=await player(page),title=await page.title();await page.keyboard.press('Escape');await shut(page);const r=await player(page);
+   check(`${name} #work/${id} opens over its place and closes to it`,s.title===films[id].steps[0].title&&title.startsWith(byId[id].title)&&r.hash===id&&r.y===s.y&&r.on==='watch '+id,{title,...r});
   }
-  await page.go();await page.locator('#signed-drift .watch').click();await page.waitForSelector('#story');const y=(await state()).y;
-  await page.locator('#story a').click();await page.waitForSelector('.steps');
-  const read=await page.evaluate(()=>({hash:location.hash,steps:[...document.querySelectorAll('.steps li')].map(l=>l.textContent),story:!!document.querySelector('#story'),inert:document.querySelector('main').inert,focus:document.activeElement.tagName,y:scrollY}));
-  check(`${name} “Read the details” shows the text with the story's sentences`,read.hash==='#read/signed-drift'&&read.steps.join('|')==='First, signed-drift.|Then it ends.'&&!read.story&&!read.inert&&read.focus==='H1'&&read.y===0,read);
-  await page.goBack();await page.waitForSelector('#top');await page.waitForTimeout(150);
-  check(`${name} the browser's Back returns to home where it was`,Math.abs((await state()).y-y)<2&&!(await state()).story,{y,...await state()});
-  await page.goForward();await page.waitForSelector('.page');await page.locator('.back a').click();await page.waitForSelector('#top');await page.waitForTimeout(150);
-  const e=await state();check(`${name} the text's Back leads to the row`,e.hash==='signed-drift'&&e.on==='watch signed-drift'&&await landed(page,'signed-drift'),e);
-  await page.goto(base+'#cv');await page.waitForSelector('.cv');
-  check(`${name} leaving home disposes the opening and the sketches`,await page.evaluate(()=>log.at(-1)==='opening gone'&&!sketches.size));
-  await page.done(name+' stories');
+  const id=filmed[0];await page.go();await page.locator(`#${id} .watch`).click();await opened(page);const y=(await player(page)).y;
+  while((await player(page)).can.includes('Next'))await page.keyboard.press('ArrowRight');
+  await page.locator('[data-details]').click();await page.waitForSelector('.page');
+  const read=await page.evaluate(()=>({hash:location.hash,steps:document.querySelectorAll('.steps li').length,open:!!document.querySelector('.player[open]'),locked:document.documentElement.className,focus:document.activeElement.tagName,y:scrollY}));
+  check(`${name} “Read the details” shows the text with the steps`,read.hash==='#read/'+id&&read.steps===films[id].steps.length&&!read.open&&!read.locked&&read.focus==='H1'&&read.y===0,read);
+  await page.goBack();await page.waitForSelector('#top');await page.waitForTimeout(200);const b=await player(page);
+  check(`${name} the browser's Back returns to home where it was`,Math.abs(b.y-y)<2&&!b.open,{y,...b});
+  await page.goForward();await page.waitForSelector('.page');await page.locator('.back a').click();await page.waitForSelector('#top');await page.waitForTimeout(200);
+  const e=await player(page);check(`${name} the text's Back leads to the scene`,e.hash===id&&e.on==='watch '+id&&await landed(page,id),e);
+  await page.done(name+' closing');
  },
  async addresses(browser,size,name){
   const page=await open(browser,{size});
   for(const [old,now] of moved){await page.go(old);check(`${name} #${old} still opens, at #${now}`,page.url().endsWith('#'+now)&&await landed(page,now),page.url());}
-  for(const f of four){await page.go('chapter/'+f.slug);check(`${name} #chapter/${f.slug} opens its story`,page.url().endsWith('#work/'+f.slug)&&await page.locator('#story').count()===1);}
+  for(const f of four){await page.go('chapter/'+f.slug);check(`${name} #chapter/${f.slug} opens its film or its text`,page.url().endsWith(films[f.slug]?'#work/'+f.slug:'#read/'+f.slug)&&await page.locator(films[f.slug]?'.player[open]':'.page').count()===1);}
   for(const from of ['','read/gain-graphs'])for(const id of ['research','papers','applied','background','contact']){
    await page.go(from);await page.locator(`nav a[href="#${id}"]`).click();await page.waitForSelector('#top');await page.waitForTimeout(150);
    check(`${name} ${id} in the navigation${from?' of a page':''} lands`,await landed(page,id));
@@ -139,10 +176,10 @@ const parts={
  async texts(browser,size,name){
   const page=await open(browser,{size});
   for(const id of slugs){
-   const w=byId[id];await page.go('read/'+id);await page.waitForSelector('.steps');
-   const f=await page.evaluate(()=>({h1:[...document.querySelectorAll('h1')].map(h=>h.textContent).join(),focus:document.activeElement.tagName,current:document.querySelector('[aria-current]')?.textContent,doc:document.title,og:document.querySelector('meta[property="og:title"]').content,desc:document.querySelector('meta[name=description]').content,ld:document.getElementById('route-data')?.textContent,still:document.querySelector('.page .sketch img').naturalWidth>0,ground:getComputedStyle(document.body).backgroundColor,
+   const w=byId[id];await page.go('read/'+id);await page.waitForSelector('.page');
+   const f=await page.evaluate(()=>({h1:[...document.querySelectorAll('h1')].map(h=>h.textContent).join(),focus:document.activeElement.tagName,current:document.querySelector('[aria-current]')?.textContent,doc:document.title,og:document.querySelector('meta[property="og:title"]').content,desc:document.querySelector('meta[name=description]').content,ld:document.getElementById('route-data')?.textContent,still:[...document.querySelectorAll('.page>.film img')].map(i=>i.naturalWidth>0),ground:getComputedStyle(document.body).backgroundColor,
     levels:[...document.querySelectorAll('h1,h2,h3')].map(h=>+h.tagName[1]),wide:[...document.querySelectorAll('.formula math')].filter(m=>m.scrollWidth>m.clientWidth+1).length}));
-   check(`${name} #read/${id}: its title, still, white ground, formulas that fit, one h1 with the focus`,f.h1===w.title&&f.focus==='H1'&&f.still&&f.ground==='rgb(255, 255, 255)'&&!f.wide&&f.levels[0]===1&&f.current===(w.work?'Research':'Papers'),f);
+   check(`${name} #read/${id}: its title, its film's first frame, white ground, formulas that fit, one h1 with the focus`,f.h1===w.title&&f.focus==='H1'&&f.still.join()===(films[id]?'true':'')&&f.ground==='rgb(255, 255, 255)'&&!f.wide&&f.levels[0]===1&&f.current===(w.work?'Research':'Papers'),f);
    check(`${name} #read/${id}: its own metadata`,f.doc===`${w.title} · Navish Kumar`&&f.og===f.doc&&f.desc.length>40&&(!!w.work||JSON.parse(f.ld)['@type']==='ScholarlyArticle'),f);
    await noOverflow(page,`${name} #read/${id}`);
   }
@@ -165,11 +202,11 @@ const parts={
  async reading(browser,size,name){
   const page=await open(browser,{size,permissions:['clipboard-read','clipboard-write']});await page.go();
   const stops=[];
-  for(let i=0;i<14;i++){await page.keyboard.press('Tab');stops.push(await page.evaluate(()=>{const e=document.activeElement,s=getComputedStyle(e);return {text:e.textContent.replace(/:.*/,''),ring:s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>0,at:[...document.querySelectorAll('*')].indexOf(e)};}));}
-  check(`${name} Tab: skip link, name, sections, phrases, then one stop for each work`,stops.map(s=>s.text).join('|')===['Skip to content','Navish Kumar','Research','Papers','Applied','Background','Contact',...little.map(l=>l[0]),...Array(3).fill('Watch it unfold')].join('|'),stops.map(s=>s.text));
+  for(let i=0;i<10;i++){await page.keyboard.press('Tab');stops.push(await page.evaluate(()=>{const e=document.activeElement,s=getComputedStyle(e);return {text:e.textContent.replace(/:.*/,''),ring:s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>0,at:[...document.querySelectorAll('*')].indexOf(e)};}));}
+  check(`${name} Tab: skip link, sections, then one stop for each work`,stops.map(s=>s.text).join('|')===['Skip to content','Research','Papers','Applied','Background','Contact',...four.map(f=>films[f.slug]?'Watch the experiment':'Read the details')].join('|'),stops.map(s=>s.text));
   check(`${name} focus is visible and follows the document`,stops.every((s,i)=>s.ring&&(!i||s.at>stops[i-1].at)));
   await page.go();await page.keyboard.press('Tab');await page.keyboard.press('Enter');
-  check(`${name} the skip link passes the opening`,await page.evaluate(()=>document.activeElement.id)==='research-title');
+  check(`${name} the skip link passes the opening`,await page.evaluate(()=>document.activeElement.textContent)===four[0].title);
   for(const w of papers){
    await page.locator(`#papers [data-cite="${w.id}"] summary`).click();await page.waitForTimeout(120);
    check(`${name} Cite copies the BibTeX entry of ${w.id} and says so`,await page.evaluate(()=>navigator.clipboard.readText())===bibtex(w)&&await page.locator('[role=status]').textContent()===`BibTeX for ${w.title} copied.`);
@@ -181,39 +218,24 @@ const parts={
   await bare.done(name+' without a clipboard');
  },
  async without(browser,size,name){
-  // canvas/ missing: the words stand, no broken picture, and a story's address gives its text.
-  const page=await open(browser,{size,canvas:'none'});await page.go('papers');
-  const s=await page.locator('#gain-graphs .sketch').evaluate(e=>({w:e.offsetWidth,h:e.offsetHeight,img:e.firstElementChild.checkVisibility()}));
-  check(`${name} without canvas/ a sketch keeps its place and shows no broken picture`,s.w>300&&Math.abs(s.w/s.h-1.6)<.01&&!s.img,s);
-  const y=await page.evaluate(()=>scrollY);
-  await page.locator('#natural-gradient .watch').click();await page.waitForSelector('.page');
-  check(`${name} without canvas/ the control gives the text`,page.url().endsWith('#read/natural-gradient')&&await page.locator('.steps').count()===0);
+  // No films: the words stand alone, and a work's address gives its text.
+  const page=await open(browser,{size,plain:true});await page.go();
+  check(`${name} without films no picture, no hole and no promise of one`,await page.evaluate(()=>!document.querySelector('main :is(img,.film,.watch)')&&[...document.querySelectorAll('#research .scene')].every(e=>e.offsetHeight-e.querySelector('.words').offsetHeight<=250)));
+  await noOverflow(page,name+' without films');await shot(page,'words-'+size[0]);
+  const at=page.locator('#natural-gradient .more');await at.scrollIntoViewIfNeeded();const y=await page.evaluate(()=>scrollY);await at.click();await page.waitForSelector('.page');
+  check(`${name} without films the control gives the text`,page.url().endsWith('#read/natural-gradient')&&await page.locator('.steps').count()===0);
   await page.goBack();await page.waitForSelector('#top');await page.waitForTimeout(150);
-  check(`${name} and Back returns to the same place`,Math.abs(await page.evaluate(()=>scrollY)-y)<200&&await page.locator('#research').count()===1);
-  await page.go('work/majority');await page.waitForSelector('.page');check(`${name} a story's address without canvas/ gives the text`,page.url().endsWith('#read/majority'));
-  await page.done(name+' without canvas/');
+  check(`${name} and Back returns to the same place`,Math.abs(await page.evaluate(()=>scrollY)-y)<2);
+  await page.go('work/majority');await page.waitForSelector('.page');check(`${name} a work's address without films gives the text`,page.url().endsWith('#read/majority'));
+  await page.done(name+' without films');
   // No JavaScript: everything reads, and the control leads to the text at the end of the page.
   const plain=await open(browser,{size,javaScriptEnabled:false});await plain.goto(base,{waitUntil:'load'});
-  const seen=await plain.evaluate(()=>['#top h1','#research h3','#papers h3','#papers .cite','#applied h3','#background h3','#contact a','noscript .page'].map(s=>[...document.querySelectorAll(s)].filter(e=>e.checkVisibility()).length));
+  const seen=await plain.evaluate(()=>['#top h1','#research h2','#papers h3','#papers .cite','#applied h3','#background h3','#contact a','noscript .page'].map(s=>[...document.querySelectorAll(s)].filter(e=>e.checkVisibility()).length));
   check(`${name} without JavaScript every section reads`,seen.join()===[1,4,5,5,2,2,5,0].join(),seen);
-  await plain.locator('#majority .watch').click();
+  if(has)check(`${name} without JavaScript the posters stand`,await plain.locator('.scene .film img').count()===Object.keys(films).filter(id=>id==='opening'||byId[id].work).length);
+  await plain.locator('#majority :is(.watch,.more)').click();
   check(`${name} without JavaScript the control leads to the text`,await plain.evaluate(()=>{const e=document.getElementById('read/majority');return e.checkVisibility()&&Math.abs(e.getBoundingClientRect().top)<innerHeight;}));
   await noOverflow(plain,name+' without JavaScript');await plain.done(name+' without JavaScript');
-  const calm=await open(browser,{size,reducedMotion:'reduce'});await calm.go();
-  check(`${name} reduced motion: no transition runs`,await calm.evaluate(()=>[...document.querySelectorAll('*')].every(e=>parseFloat(getComputedStyle(e,'::before').transitionDuration)<.001)));
-  await calm.done(name+' reduced motion');
- },
- // The real canvas/: every story opens from its row, has the focus, and closes with Escape.
- async canvas(browser,size,name){
-  if(!['canvas.css','opening.mjs','sketch.mjs','story.mjs'].every(f=>existsSync(new URL('../canvas/'+f,import.meta.url)))){missing.add('canvas/');return;}
-  const page=await open(browser,{size,canvas:'real'});await page.go();await noOverflow(page,name+' with canvas/');await shot(page,'canvas-home-'+size[0]);
-  for(const id of slugs){
-   await page.go();await page.locator(`#${id} .watch`).click();await page.waitForFunction(()=>document.querySelector('main').inert);await page.waitForTimeout(600);
-   const inside=await page.evaluate(()=>document.activeElement!==document.body&&!document.activeElement.closest('main,footer'));
-   await page.keyboard.press('Escape');const shut=await page.waitForFunction(()=>!document.querySelector('main').inert,null,{timeout:5000}).then(()=>true,()=>false);
-   check(`${name} the real story of ${id} opens with the focus and closes with Escape`,inside&&shut&&await page.evaluate(()=>document.activeElement.dataset.work)===id,{inside,shut});
-  }
-  await page.done(name+' canvas/');
  }
 };
 const browser=await chromium.launch(),jobs=[];
@@ -221,6 +243,6 @@ for(const size of [[1440,900],[820,1180],[390,844]])for(const [part,run] of Obje
  jobs.push(()=>run(browser,size,size.join('x')).catch(e=>check(`${size.join('x')} ${part} ran to its end`,false,e.message)));
 await Promise.all(Array.from({length:6},async()=>{while(jobs.length)await jobs.shift()();}));
 await browser.close();
-if(missing.size)console.log('Not in this checkout yet: '+[...missing].sort().join(', '));
+if(!has)console.log('No films yet: only the page of words was checked.');
 console.log(failures?`${failures} check(s) failed`:'All checks passed');
 process.exit(failures?1:0);
