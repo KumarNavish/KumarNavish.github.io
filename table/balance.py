@@ -15,7 +15,7 @@ def chain(start, end, mat, root, small):
     u = v.cross(V((0, 1, 0))).normalized()
     w = v.cross(u)
     if small:
-        tube([[a, a + d]], 0.012, mat, root)
+        tube([[a, a + d]], 0.018, mat, root)
         return
     rings = []
     n = int(d.length / 0.087)
@@ -63,7 +63,7 @@ def marble(pos, hue, root):
         ball(p, random.uniform(0.004, 0.015), air, root, 6)
 
 
-def balance(g, ice=False, small=False):
+def balance(g, ice=False, small=False, loaded=True):
     brass = material("Brushed brass", "daa45b", 0.26, 0.93, bump=(26, 0.00038))
     bright = material("Burnished edge", "efbb71", 0.155, 0.97, bump=(41, 0.0006))
     deep = material("Recess", "6e4823", 0.34, 0.89, bump=(35, 0.001))
@@ -145,7 +145,7 @@ def balance(g, ice=False, small=False):
             for i in range(34):
                 t = i / 33
                 pts.append((x * t, 0, sign * (0.061 + 0.104 * (1 - t) + 0.049 * sin(pi * t))))
-            tube([pts], 0.042, bright, beam)
+            tube([pts], 0.057 if not loaded else 0.042, bright, beam)
         for u in (0.155, 0.85):
             h = 0.061 + 0.104 * (1 - u) + 0.049 * sin(pi * u)
             bar((u * x, 0, -h), (u * x, 0, h), 0.036, brass, beam)
@@ -174,9 +174,11 @@ def balance(g, ice=False, small=False):
         )
     bar((0, -0.265, -0.13), (0, -0.265, -0.8), 0.018, bright, beam)
     ball((0, -0.265, -0.8), 0.035, deep, beam)
+    pans = {}
     for side in (-1, 1):
         x = side * 2.44
         pan = group((x, 0, -2.54), beam)
+        pans[side] = pan
         # Put the hanger directly below the end of the inclined beam.
         pan.location = V((x, 0, 0)) + Quaternion(Y, -beam.rotation_euler.y) @ V((0, 0, -2.54))
         pan.rotation_euler.y = -beam.rotation_euler.y
@@ -218,6 +220,8 @@ def balance(g, ice=False, small=False):
             )
             loop((0, 0, -0.213), 1.205, 0.016, bright, pan)
             mark(pan, "RIGHT" if side < 0 else "WRONG", 1.237, -0.106, patina)
+            if not loaded:
+                continue
             if side < 0:
                 marble((-0.49, -0.145, 0.17), "e0452b", pan)
                 marble((0.495, 0.115, 0.164), "0c4dfe", pan)
@@ -227,3 +231,4 @@ def balance(g, ice=False, small=False):
         from frost import thaw
 
         thaw(g, small)
+    return beam, pans

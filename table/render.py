@@ -52,16 +52,28 @@ def trim(path):
     )
 
 
+def parse_frames(text):
+    for item in text.split(","):
+        a, _, b = item.partition("-")
+        yield from range(int(a), int(b or a) + 1)
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__)
     a.add_argument("scene", choices=samples)
     a.add_argument("--samples", type=int)
+    a.add_argument("--frames")
     a.add_argument("--scale", type=int, default=100)
     a.add_argument("--out", type=Path, default=Path(__file__).parent / "stills")
     args = a.parse_args()
     start = time.monotonic()
     cpu = time.process_time()
     name = args.scene
+    if args.frames:
+        from kinetic import render_frames
+
+        render_frames(name, parse_frames(args.frames), args.out, args.scale, args.samples)
+        return
     s = frame(name)
     s.cycles.samples = args.samples or samples[name]
     s.render.resolution_percentage = args.scale
