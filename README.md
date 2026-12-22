@@ -1,25 +1,17 @@
-# Navish Kumar · Machine learning
+# Navish Kumar
 
-[Research](https://kumarnavish.github.io/#research) · [Papers](https://kumarnavish.github.io/#papers) · [Applied](https://kumarnavish.github.io/#applied)
+The source of [kumarnavish.github.io](https://kumarnavish.github.io/): current work, published papers, background.
 
-The personal research site of Navish Kumar, PhD researcher at the University of Basel.
-
-## Structure
-
-- **Home** opens on his name beside empty paper, on which the four experiments arrive in a film of a few seconds; at rest each is a link to its scene. Late, unwanted or on a return, the film gives way to its poster. The four current works follow as scenes, each a screen high, with the first frame of its film as the ground; then the papers as rows, on white paper with a dot every 24 px. The build writes the page as HTML, so it reads without JavaScript.
-- **An experiment**, `#work/<slug>`, is the scene's film on the whole screen, step by step ([modules/player.mjs](modules/player.mjs)): it plays to the end of a step and rests until the reader goes on. A work without a film gives its text.
-- **A text**, `#read/<slug>`: the record, the film's steps, a few short blocks, limits, and for three papers a figure that computes an exact example ([modules/figures.mjs](modules/figures.mjs), [modules/mechanisms.mjs](modules/mechanisms.mjs)).
-- The words live in [modules/fieldnotes.mjs](modules/fieldnotes.mjs) (the opening, Background, Contact), [modules/four-works.mjs](modules/four-works.mjs) (the current works, formulas in MathML from [modules/math.mjs](modules/math.mjs)) and [modules/content.mjs](modules/content.mjs) (the papers and the applied work, and `moved`: earlier addresses and the place that answers for each). [modules/render.mjs](modules/render.mjs) turns them into markup, [modules/app.mjs](modules/app.mjs) follows the address.
-- `table/` holds the films, named in `table/films.mjs`: `films = {<slug>: {src, phone, poster, phonePoster, steps: [{until, title, line}]}, opening: {…, steps: []}}`. Films are 16:9 with the object between 47% and 98% of the width, square for phones, white at every edge, and begin with their poster; the opening's ends with it. Where the objects lie in that picture stands in `modules/render.mjs`. `until` is the second at which a step rests. Run the build after changing it: the posters and steps are part of the page.
-- `table/play.mjs`, when it is there, holds the games that take a film's place; `modules/game.mjs` says what the page asks of it.
-
-## Development
+- `modules/content.mjs` holds the words. `npm run build` writes them into `index.html`, which is committed, so everything on the home page can be read without JavaScript.
+- `modules/app.mjs` follows the address (`#distillation/1` to `/4`, `#majority/1` to `/4`; older addresses are led on by `modules/address.mjs`) and fetches a project's module and data when they are first wanted.
+- `modules/distillation.mjs`, `majority.mjs`, `published.mjs`: the pictures. `maths.mjs`, `tree.mjs` and `published-maths.mjs`: the mathematics, without anything of the page. `press.mjs` sets the words of the wall with WebGL, or without it on a plain canvas.
+- `data/` holds what the pictures show. The `.bin` files are packed with gzip.
+- A project whose entry in `content.mjs` has no `data` is listed as a question only.
 
 ```bash
-npm run build   # writes index.html; commit it
-npm test        # the page, every number and formula in the texts, the reference mathematics
+npm test        # the mathematics, the data, the page
+npm run build   # writes index.html
 npm run serve   # http://127.0.0.1:8765
-node scripts/page_e2e.mjs --shots /tmp/review   # browser checks against npm run serve, about a minute and a half
 ```
 
-The site is static, with no dependencies. [Reference mathematics](tests/reference) for the four current works are small modules with seeded property tests. The browser checks run in Chromium (Playwright) at 1440, 820 and 390 px; `--table <folder>` checks the page with other films than those in `table/`.
+There are no dependencies. Sources and licences of data and fonts: [CREDITS.md](CREDITS.md).
