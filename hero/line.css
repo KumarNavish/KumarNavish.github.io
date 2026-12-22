@@ -93,3 +93,6 @@
  .ln [data-work="majority"] b{top:91%}
  .ln li [data-work="majority"] small{top:calc(91% + 2.04cqw)}
 }
+.ln-plate[data-drawn] picture{visibility:hidden}
+.ln-places li[data-bright] b {text-decoration:underline;text-underline-offset:.25em}
+.ln-words a[data-light]:is(:hover,:focus-visible){text-decoration-color:currentColor}

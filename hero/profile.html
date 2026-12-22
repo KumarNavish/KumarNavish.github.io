@@ -31,5 +31,5 @@
 <dialog id="cl-plo"><form method="dialog"><button>Close</button></form><img src="figures/print-cl-plo-day.webp" alt=""><h2>CL-PLO</h2><p>When an update makes a model worse, the system holds it back.</p></dialog>
 </main><script type="module">
 for(const pin of document.querySelectorAll('dialog'))document.querySelector('[data-work="'+pin.id+'"]').onclick=e=>{e.preventDefault();pin.showModal()}
-
+import {mountLine} from './line.mjs'; mountLine(document.querySelector('[data-line]'))
 </script></body></html>
