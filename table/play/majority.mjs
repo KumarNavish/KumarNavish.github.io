@@ -1,11 +1,11 @@
-import { glass, metal, lacquer } from './finish.mjs'
+import { glass, metal, lacquer, bowl } from './finish.mjs'
 import * as T from 'three'
 import { room, vec, painted, clamp, ease } from './room.mjs'
-import { deal, votes, left, size, partners, swap, jump } from './rules.mjs'
+import { tilt, panHeight, deal, votes, left, size, partners, swap, jump } from './rules.mjs'
 
 const names = ['Red', 'Blue', 'Amber']
 const hues = [0xee3117, 0x0a57ef, 0xffae0a]
-const stripZ = 19.9,
+const stripZ = 19.6,
   pitch = 2.31
 const hole = (k) => (k - 4.5) * pitch + (k < 5 ? -0.26 : 0.26)
 const slots = [
@@ -31,8 +31,8 @@ const distance = (p, q) => Math.hypot(p.x - q.x, p.y - q.y)
 const sign = (mask, c) => (left(mask, c) ? -1 : 1)
 function paperStrip(r) {
   const width = 26.8,
-    h = 4.18
-  const map = painted(1340, 209, (p, w, H) => {
+    h = 5.8
+  const map = painted(1340, 290, (p, w, H) => {
     p.fillStyle = '#fff9e9'
     p.fillRect(0, 0, w, H)
     p.fillStyle = '#856344'
@@ -60,18 +60,27 @@ function paperStrip(r) {
       p.beginPath()
       p.arc(x, 129, 27, 0, 2 * Math.PI)
       p.fill()
+      p.save()
+      p.translate(x, 219)
+      p.scale(1, 1.52)
+      p.fillStyle = '#362a27'
+      p.textAlign = 'center'
+      p.textBaseline = 'middle'
+      p.font = 'bold 54px Georgia,serif'
+      p.fillText(String(j + 1), 0, 0)
+      p.restore()
     }
   })
   r.flat(width, h, new T.MeshBasicMaterial({ map })).position.set(0, 0.075, stripZ)
   const backing = new T.Mesh(
     new T.BoxGeometry(width, 0.07, h),
-    new T.MeshStandardMaterial({ color: 0xcebe98 }),
+    new T.MeshBasicMaterial({ color: 0xeadcc1 }),
   )
   backing.position.set(0, 0.035, stripZ)
   r.scene.add(backing)
   const shade = r.shadow(3.5, 3.5)
-  const edge = r.contacts(12, 0.52)
-  for (let i = 0; i < 12; i++) edge(i, -12 + i * 2.25, stripZ + 0.42, 6, 4.8)
+  const edge = r.contacts(12, 0.22)
+  for (let i = 0; i < 12; i++) edge(i, -12 + i * 2.25, stripZ + 0.22, 5, 7.4)
   const pin = r.batch(r.models.pin, lacquer(r.map), 1)
   const bead = new T.Mesh(new T.SphereGeometry(0.65, 32, 16), metal(r.map))
   const gold = new Float32Array(bead.geometry.attributes.position.count * 3)
@@ -80,11 +89,50 @@ function paperStrip(r) {
   r.scene.add(bead)
   const dark = r.shadow(2.8, 2.4)
   return (p, x, tilt) => {
-    bead.position.set(x, 0.74, stripZ - 1.05)
-    dark.position.set(x + 0.15, 0.09, stripZ - 0.95)
+    bead.position.set(x, 0.74, stripZ - 1.88)
+    dark.position.set(x + 0.15, 0.09, stripZ - 1.78)
     shade.position.set(p.x + 0.22, 0.092, p.z + 0.1)
     pin(0, p, 57, tilt)
   }
+}
+
+// Two folded tickets hang from the front rims. They move with the pans.
+function tickets(r) {
+  return ['RIGHT', 'WRONG'].map((word, j) => {
+    const map = painted(512, 176, (p, w, h) => {
+      const paper = p.createLinearGradient(0, 0, 0, h)
+      paper.addColorStop(0, '#d8bf92')
+      paper.addColorStop(0.13, '#fff5db')
+      paper.addColorStop(1, '#f8e9cc')
+      p.fillStyle = paper
+      p.fillRect(0, 0, w, h)
+      p.strokeStyle = '#bf965c'
+      p.lineWidth = 5
+      p.strokeRect(3, 3, w - 6, h - 6)
+      p.font = 'bold 112px Georgia,serif'
+      p.fillStyle = '#392115'
+      p.textAlign = 'center'
+      p.fillText(word, w / 2, 134, w - 40)
+    })
+    const tag = r.flat(4.53, 1.53, new T.MeshBasicMaterial({ map }))
+    const staple = new T.Mesh(
+      new T.TorusGeometry(0.135, 0.034, 8, 22),
+      new T.MeshBasicMaterial({ color: 0xa36a29 }),
+    )
+    r.scene.add(staple)
+    staple.rotation.y = 1.02
+    tag.rotation.x = -0.64
+    return (p, visible) => {
+      tag.visible = staple.visible = visible
+      staple.position.set(p.x, p.y - 0.017, p.z + 1.37)
+      tag.rotation.x = -Math.max(0.64, 1.35 - 0.53 * p.y)
+      tag.position.set(
+        p.x + (j ? 0.2 : -0.2),
+        p.y - 0.6 * Math.cos(tag.rotation.x),
+        p.z + 1.42 - 0.76 * Math.sin(tag.rotation.x),
+      )
+    }
+  })
 }
 
 export function play(stage, host) {
@@ -95,20 +143,38 @@ function game(r) {
   const brass = metal(r.map)
 
   const beam = r.batch(models.beam, brass, 10)
-  const pan = r.batch(models.pan, brass, 20)
+  const casts = hues.map((_, c) => {
+    const attr = new T.InstancedBufferAttribute(new Float32Array(20 * 3), 3)
+    models.pan.setAttribute('ball' + c, attr)
+    return attr
+  })
+  const pan = r.batch(models.pan, bowl(r.map), 20)
   const balls = hues.map((color) => r.batch(models.marble, glass(r.map, color), 10))
   const strip = paperStrip(r)
+  const labels = tickets(r)
+  const gleams = scalesOfLight()
+  function scalesOfLight() {
+    return Array.from({ length: 10 }, () => {
+      const rim = new T.Mesh(
+        new T.TorusGeometry(1.245, 0.075, 8, 48),
+        new T.MeshBasicMaterial({ color: 0xfff8d8, transparent: true, depthWrite: false }),
+      )
+      rim.rotation.x = -Math.PI / 2
+      r.scene.add(rim)
+      return rim
+    })
+  }
   const panShadow = r.contacts(20, 0.59)
   const lights = ['#ff401e', '#2668f7', '#ffb100'].map((hue) => r.contacts(10, 0.36, hue))
   const scales = Array.from({ length: 10 }, (_, i) => {
     const [x, z, s] = row(i)
     r.stands.setMatrixAt(i, new T.Matrix4().makeScale(s, s, s).setPosition(x, 0, z))
 
-    return { x, z, s, a: 0, v: 0, pans: [vec(), vec()] }
+    return { x, z, s, a: 0, v: 0, lit: 0, counted: false, ring: false, pans: [vec(), vec()] }
   })
-  const holes = Array.from({ length: 10 }, (_, k) => project(vec(hole(k), 0.1, stripZ + 0.49)))
-  const pinBase = vec(-13.54, 0.09, stripZ + 0.76)
-  const pinTip = (i) => vec(hole(i), 0.09, stripZ + 0.49)
+  const holes = Array.from({ length: 10 }, (_, k) => project(vec(hole(k), 0.1, stripZ - 0.32)))
+  const pinBase = vec(-13.54, 0.09, stripZ - 0.32)
+  const pinTip = (i) => vec(hole(i), 0.09, stripZ - 0.32)
   const pinHead = () => project(pinPos.clone().add(vec(0.3, 2.85, 0.12)))
   const pinControl = r.control('Red pin. Pick up and choose a hole from one to ten.', 'pin')
   const marbles = Array.from({ length: 30 }, (_, k) => {
@@ -129,7 +195,8 @@ function game(r) {
     displayed = 0
   let pinPos = pinBase.clone(),
     hintTime = 0
-  let approaching = r.approach
+  let approaching = r.approach,
+    lastChime = -1
   const reel = [
     [-1.41, 2.47],
     [-0.12, 3.04],
@@ -171,6 +238,13 @@ function game(r) {
     if (name === 'low') say('4 of 10.', '')
     if (name === 'save') say('Same marbles. Save the vote.', 'Up to 9.')
     if (name === 'high') say('9 of 10.', '')
+    if (name === 'result')
+      r.hold(3.6, () => {
+        reorder(deal(random, 6 + Math.floor(random() * 4)))
+        phaseTo('spoil')
+      })
+    if (name === 'low') r.hold(3.6, () => phaseTo('save'))
+    if (name === 'high') r.hold(3.6, () => phaseTo('end'))
     if (name === 'end') r.done('You never made a single model better.')
   }
   function count(value) {
@@ -192,11 +266,13 @@ function game(r) {
   function complete(j) {
     const { i, c } = pending
     hop(marbles[j * 3 + c])
+    for (const k of [i, j]) {
+      scales[k].ring = size(board[k]) === 1 && !left(board[k], c)
+    }
     board = swap(board, i, j, c)
     pending = null
-    count(votes(board))
     hit('brass', 1 + c * 0.16)
-    if (displayed === (phase === 'spoil' ? 4 : 9)) phaseTo(phase === 'spoil' ? 'low' : 'high')
+    if (votes(board) === (phase === 'spoil' ? 4 : 9)) phaseTo('settling')
     else label()
   }
   function auto() {
@@ -268,7 +344,7 @@ function game(r) {
       if (m) drag = { m, p, start: p }
       else {
         const q = scales.find((s) => s.pans.some((v) => distance(project(v), p) < 0.046))
-        if (q && !reduced) q.v += p.x < project(vec(q.x, 1, q.z)).x ? -3 : 3
+        if (q && !reduced) q.v += p.x < project(vec(q.x, 1, q.z)).x ? 3 : -3
       }
     }
   }
@@ -342,21 +418,23 @@ function game(r) {
         awake = true
       }
     }
+    if (pending && !drag && (pending.delay -= elapsed) <= 0) auto()
     // Don't leave a result while a moving piece is still in the air.
     const resting = marbles.every((m) => m.flight === 1) && scales.every((s) => Math.abs(s.v) < 0.05)
     if (phase === 'rain') {
-      count(
-        board.reduce((n, mask, i) => n + ((reduced || time > 0.64 + i * 0.156) && size(mask) > 1), 0),
+      if (reduced) {
+        count(votes(board))
+        phaseTo('result')
+      } else if (scales.every((s) => s.counted) && clock - lastChime > 0.32) phaseTo('result')
+    }
+    if (phase !== 'rain' && phase !== 'bet' && !pending && resting) {
+      if (displayed !== votes(board)) count(votes(board))
+      if (
+        phase === 'settling' &&
+        scales.every((s, i) => reduced || Math.abs(s.a - tilt(board[i])) < 0.015)
       )
-      if (reduced || time > 2.64) phaseTo('result')
-    } else if (phase === 'result' && time > 1.85) {
-      reorder(deal(random, 6 + Math.floor(random() * 4)))
-      phaseTo('spoil')
-    } else if (phase === 'low' && time > 1.55 && resting) {
-      reorder(deal(random, 4))
-      phaseTo('save')
-    } else if (phase === 'high' && time > 1.9 && resting) phaseTo('end')
-    if (pending && !drag && (pending.delay -= elapsed) <= 0) auto()
+        phaseTo(displayed === 4 ? 'low' : 'high')
+    }
     if (phase === 'bet') {
       if (drag) {
         pinPos = drag.keyboard ? pinTip(drag.k) : r.planeAt(drag.p, 0.09)
@@ -371,7 +449,7 @@ function game(r) {
       }
     }
     const bx = displayed ? hole(displayed - 1) : -11.86
-    bead = reduced ? bx : bead + (bx - bead) * (1 - Math.exp(-dt * 16))
+    bead = reduced ? bx : bead + (bx - bead) * (1 - Math.exp(-dt * 24))
     if (Math.abs(bead - bx) > 0.007) awake = true
     strip(pinPos, bead, phase === 'bet' && !drag ? -0.19 : 0)
     for (let i = 0; i < 10; i++) {
@@ -379,7 +457,7 @@ function game(r) {
         { x, z, s: k } = s,
         mask = preview(i)
       const landed = phase !== 'bet' && (phase !== 'rain' || time > 0.57 + i * 0.156)
-      const target = landed ? (size(mask) > 1 ? -1 : 1) * 0.297 : 0
+      const target = landed ? tilt(mask) : 0
       if (reduced) {
         s.a = target
         s.v = 0
@@ -390,12 +468,40 @@ function game(r) {
           s.a = clamp(s.a + s.v * step, -0.372, 0.372)
         }
       if (Math.abs(target - s.a) + Math.abs(s.v) > 0.001) awake = true
+      const still = landed && Math.abs(s.a - target) < 0.03 && Math.abs(s.v) < 0.42
+      if (still && phase === 'rain' && !s.counted && clock - lastChime > 0.12) {
+        s.counted = true
+        if (target > 0) {
+          lastChime = clock
+          count(displayed + 1)
+          s.lit = 0.38
+        }
+      }
+      if (still && s.ring && !pending) {
+        s.ring = false
+        if (target > 0) {
+          s.lit = 0.38
+          hit('bead', 1.21, 0.64)
+        }
+      }
       beam(i, vec(x, 3.905 * k, z), k, s.a)
       for (let j = 0; j < 2; j++) {
         const dir = 2 * j - 1,
           p = s.pans[j]
-        p.set(x + dir * 2.44 * k * Math.cos(s.a), (1.365 + dir * 2.44 * Math.sin(s.a)) * k, z)
+        p.set(x + dir * 2.44 * k * Math.cos(s.a), panHeight(s.a, dir, k), z)
         pan(2 * i + j, p, k)
+        if (i === 8) labels[j](p, !approaching)
+        if (!j) {
+          const rim = gleams[i]
+          rim.visible = s.lit > 0 && !reduced
+          if (rim.visible) {
+            rim.position.copy(p)
+            rim.scale.setScalar(k)
+            rim.material.opacity = ease(s.lit / 0.38)
+            s.lit = Math.max(0, s.lit - dt)
+            awake = true
+          }
+        }
         const blur = k * (0.84 + p.y * 0.12)
         panShadow(2 * i + j, p.x + 0.41, z + 0.21, 4.85 * blur, 4.25 * blur)
       }
@@ -443,13 +549,21 @@ function game(r) {
           } else if (available(m)) scale *= 1.14
         }
         lights[c](i, dest.x + 0.39, dest.z + 0.38, dest.y < 4 ? 2.93 * scale : 0, 2.5 * scale, 0.018)
+        for (let j = 0; j < 2; j++) {
+          const base = s.pans[j]
+          casts[c].setXYZ(
+            2 * i + j,
+            (dest.x - base.x) / k,
+            scale ? (dest.y - base.y) / k : 100,
+            (dest.z - base.z) / k,
+          )
+        }
         m.pos.copy(dest)
         balls[c](i, dest, scale)
       }
     }
-    return (
-      awake || (!!pending && (!reduced || !drag)) || ['rain', 'low', 'high', 'result'].includes(phase)
-    )
+    for (const attr of casts) attr.needsUpdate = true
+    return awake || (!!pending && (!reduced || !drag)) || ['rain', 'settling'].includes(phase)
   }
   phaseTo('bet')
   return {

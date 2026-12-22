@@ -1,4 +1,4 @@
-import { metal, lacquer } from './finish.mjs'
+import { bowl, lacquer } from './finish.mjs'
 import * as T from 'three'
 import { room, vec, painted, clamp, ease } from './room.mjs'
 import { fabric, nx, nz, count, unit } from './cloth.mjs'
@@ -23,9 +23,9 @@ function print(data) {
         const dot = 0.5 + 0.25 * (Math.cos((x + y) * 1.02) + Math.cos((x - y) * 1.02))
         const cover = 0.79 * v + 0.21 * clamp((v - dot) * 4 + 0.5)
         const fibre = 1.7 * Math.cos(3.14 * y) + 1.5 * Math.sin(x * 2.8)
-        rgba[k] = 32 + 211 * cover + fibre
-        rgba[k + 1] = 36 + 202 * cover + fibre
-        rgba[k + 2] = 68 + 158 * cover + fibre
+        rgba[k] = 19 + 236 * cover + fibre
+        rgba[k + 1] = 27 + 218 * cover + fibre
+        rgba[k + 2] = 63 + 155 * cover + fibre
       }
     ctx.putImageData(image, 0, 0)
   })
@@ -46,9 +46,9 @@ function game(r) {
       map: print(r.portrait),
       side: T.DoubleSide,
       vertexColors: true,
-      roughness: 0.69,
-      sheen: 0.24,
-      sheenColor: 0xc7c8ed,
+      roughness: 0.55,
+      sheen: 0.42,
+      sheenColor: 0xffedcc,
       sheenRoughness: 0.58,
       specularIntensity: 0.24,
     }),
@@ -70,7 +70,7 @@ function game(r) {
   )
   shadow.position.set(0.014, 0.001, 0.009)
   const dish = vec(0.36, 0, 0.727)
-  const tray = r.batch(r.models.dish, metal(r.map), 1)
+  const tray = r.batch(r.models.dish, bowl(r.map, true), 1)
   const under = r.shadow(0.59, 0.3)
   const needle = r.batch(r.models.pin, lacquer(r.map), 12)
   const pins = Array.from({ length: 12 }, (_, i) => {
@@ -86,6 +86,26 @@ function game(r) {
       shadow: r.shadow(0.075, 0.053),
     }
   })
+  // Project each moving head along the window light onto the actual folds.
+  // The dish keeps its own little contact shadows on the brass.
+  silk.material.onBeforeCompile = (shader) => {
+    shader.uniforms.heads = { value: pins.map((pin) => pin.pos) }
+    shader.vertexShader =
+      'uniform vec3 heads[12];\n' +
+      shader.vertexShader.replace(
+        '#include <color_vertex>',
+        `
+      #include <color_vertex>
+      for(int j=0;j<12;j++){
+        float gap=heads[j].y+.063-position.y;
+        vec2 d=position.xz-heads[j].xz-gap*vec2(.47,.29);
+        float radius=.018+max(gap,0.)*.091;
+        float penumbra=exp(-dot(d,d)/(radius*radius))*smoothstep(.0,.034,gap);
+        vColor.rgb*=1.-vec3(.51,.49,.43)*penumbra/(1.+2.*abs(gap));
+      }
+    `,
+      )
+  }
   const point = (i) => vec().fromArray(cloth.rest, 3 * i)
   const head = (i) => r.project(pins[i].pos.clone().add(vec(0.008, 0.068, 0.003)))
   const ids = () => pins.map((p) => p.site)
@@ -301,7 +321,7 @@ function game(r) {
       if (phase === 'hand' && age >= 20) change('chance')
       if (phase === 'hopping') {
         quiet = cloth.error() < 0.048 ? quiet + dt : 0
-        if (age > 3.2 && quiet > 0.85) change('settling')
+        if (age > 5.8 && quiet > 0.85) change('settling')
       }
       moving = true
     }
@@ -311,8 +331,8 @@ function game(r) {
       geometry.computeBoundingSphere()
       for (let i = 0; i < count; i++) {
         const steep = 1 - Math.abs(geometry.attributes.normal.getY(i))
-        const value = 0.82 - 0.25 * steep
-        tint.setXYZ(i, value, value, value + 0.032)
+        const value = 1.39 - 0.52 * steep
+        tint.setXYZ(i, value, value * 1.01, value * 1.055)
       }
       tint.needsUpdate = true
       dirty = false
@@ -331,9 +351,9 @@ function game(r) {
         p.copy(pin.site < 0 ? pin.shelf : point(pin.site))
         if (pin.site < 0) p.x += shift
         if (pin.age < 1) {
-          pin.age = clamp(pin.age + dt / (phase === 'hopping' ? 0.113 : 0.204))
+          pin.age = clamp(pin.age + dt / (phase === 'hopping' ? 0.183 : 0.204))
           p.lerp(pin.old, 1 - ease(pin.age))
-          p.y += 0.137 * Math.sin(pin.age * Math.PI)
+          p.y += 0.171 * Math.sin(pin.age * Math.PI)
           moving = true
         } else if (i === 0 && idle < 1.75 && !order.length && !reduced)
           p.y += 0.078 * Math.sin(Math.PI * ease(idle / 1.75))
@@ -344,8 +364,14 @@ function game(r) {
         held ? 1.79 : 1.29,
         pin.site < 0 && !held ? ((i % 6) - 2.5) * 0.16 : Math.sin(i * 11) * 0.09,
       )
-      pin.shadow.position.set(p.x + 0.014, pin.site < 0 ? 0.019 : 0.008, p.z + 0.012)
-      pin.shadow.visible = !held
+      const lift = Math.max(0, p.y - 0.006)
+      pin.shadow.position.set(
+        p.x + 0.013 + lift * 0.36,
+        pin.site < 0 ? 0.019 : 0.008,
+        p.z + 0.009 + lift * 0.21,
+      )
+      pin.shadow.scale.setScalar(1 + lift * 3)
+      pin.shadow.visible = !held && pin.site < 0
     })
     if (phase === 'settling' && !moving) change('done')
     return moving

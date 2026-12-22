@@ -61,3 +61,7 @@ export function seed(n) {
     return n / 4294967296
   }
 }
+
+// Positive rotation about +Z lifts the right end of a beam in the XY plane.
+export const tilt = (mask) => (size(mask) > 1 ? 1 : -1) * 0.297
+export const panHeight = (angle, side, scale = 1) => (1.365 + side * 2.44 * Math.sin(angle)) * scale

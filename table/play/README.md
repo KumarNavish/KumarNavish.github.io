@@ -13,6 +13,9 @@ Place the red pin in one of the ten holes. After the count the marbles
 move into a fresh arrangement. Drag one across its balance. The matching
 colour on the opposite side of other balances will move. Cross one of
 those or let a partner jump. Tapping a marble also crosses it.
+The last round starts with the exact arrangement left by the player.
+The heavier end falls. The tickets follow the front pans and each
+correct landing rings the bead forward during the opening count.
 
 Press the silk to place pins, or lift them from the dish. After the
 sheet swells, each press recalls the longest resting pin. Flick across

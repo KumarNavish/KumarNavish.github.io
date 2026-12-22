@@ -99,3 +99,75 @@ export function lacquer(map) {
  `,
   )
 }
+
+// The shallow inner wall sees a stretched image of the window. Compute the
+// turned normal from the profile, so the aperture stays smooth at any scale.
+export function bowl(map, dish = false) {
+  const mat = metal(map)
+  mat.vertexShader =
+    `
+  varying vec3 lathe;
+  #ifndef DISH
+  attribute vec3 ball0,ball1,ball2;
+  varying vec3 b0,b1,b2;
+  #endif
+  ` +
+    mat.vertexShader.replace(
+      'base=color.rgb;',
+      `
+    base=color.rgb;
+    lathe=position;
+    #ifndef DISH
+      b0=ball0; b1=ball1; b2=ball2;
+    #endif
+  `,
+    )
+  if (dish) mat.defines = { DISH: 1 }
+  mat.fragmentShader =
+    `
+    varying vec3 lathe;
+    #ifndef DISH
+    varying vec3 b0,b1,b2;
+    float cover(vec3 ball){
+      vec2 d=lathe.xz-ball.xz-vec2(.09,.06);
+      return 1.-.84*exp(-dot(d,d)*3.2)*(1.-smoothstep(.25,1.25,ball.y));
+    }
+    #endif
+  ` +
+    mat.fragmentShader.replace(
+      'gl_FragColor=vec4(light',
+      `
+    #ifdef DISH
+      vec2 q=lathe.xz;
+      float ao=.88;
+    #else
+      vec2 q=lathe.xz/1.245;
+      float ao=cover(b0)*cover(b1)*cover(b2);
+    #endif
+    float r=length(q);
+    #ifndef DISH
+    if(lathe.y<.048){
+    #endif
+      vec3 turned=normalize(vec3(-q.x*(.38+.24*r*r),1.,-q.y*(.38+.24*r*r)));
+      vec3 dir=reflect(-v,turned);
+      vec3 reflection=windowLight(dir,3.);
+      vec2 aperture=abs(dir.xy-vec2(-.21,.54));
+      float pane=(1.-smoothstep(.23,.42,aperture.x))*(1.-smoothstep(.21,.37,aperture.y));
+      pane*=.67+.33*smoothstep(.0,.065,min(aperture.x,aperture.y));
+      float spin=.96+.04*sin(190.*r);
+      float pocket=1.-.52*smoothstep(.59,.95,r);
+      float shineBand=pow(max(.0,.5+.5*sin(6.*q.x+1.9*q.y+1.55*r)),3.);
+      vec3 brushed=vec3(.69,.338,.103)*(.34+.22*shineBand+.22*reflection)
+                  + vec3(.99,.71,.37)*(.93*pane+.33*glint(dir));
+      vec3 inner=brushed*spin*ao*pocket;
+      vec3 lip=vec3(.26,.103,.022)+light*vec3(.58,.48,.42);
+      lip*=.62+.51*smoothstep(.955,.992,r);
+      lip+=vec3(.79,.52,.24)*pow(max(0.,n.y),6.);
+      light=mix(inner,lip,smoothstep(.89,.97,r));
+    #ifndef DISH
+    }
+    #endif
+    gl_FragColor=vec4(light`,
+    )
+  return mat
+}
