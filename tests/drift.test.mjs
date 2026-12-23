@@ -105,7 +105,7 @@ test('the sentences: the counted numbers, nine words to a line', () => {
   const f = new Pizza(D),
     all = f.lines.map(([, , s]) => plain(s)).join(' ');
   sentences(f);
-  for (const s of ['the 60 photos closest to the pin. 22 are pizza', 'Now only 16 are pizza', 'only 11 are pizza', 'With five old photos, 26 are pizza', 'alone, 32 right. Borrowing from the others, 35.', 'Five old photos per dish do almost as well as all.']) assert.ok(all.includes(s), s);
+  for (const s of ['close to the pin: 22 of 60 photos are pizza', 'Now only 16 are pizza', 'the pin finds 11. Worse', 'With five old photos, 26 are pizza. The pin that stayed found 16.', 'alone, 32 right. Borrowing from the others, 35.', 'Five old photos per dish are almost as good as all.']) assert.ok(all.includes(s), s);
   assert.ok(f.lines[0][0] >= TITLE);
   const door = JSON.stringify(f.door);
   f.at(1.3);
@@ -127,7 +127,7 @@ test('100 dishes: the pins stay, then one old photo each on its own and with the
   for (const size of SIZES) {
     const f = new Pizza(D);
     f.frame(...size);
-    for (const [t, right, blue, ...says] of [[T.PRINT, 14, 0, 'the pins stay: 14 of 100 right'], [T.BLUE, 32, 0, 'each dish on its own: 32 of 100 right'], [T.FULL, 35, 3, 'each dish on its own: 32 of 100 right', 'borrowing from the others: 35 of 100'], [END, 40, 0, '5 old photos per dish: 40 of 100 right', 'all old photos: 41 of 100 right']]) {
+    for (const [t, right, blue, ...says] of [[T.PRINT, 14, 0, 'the pins stay: 14 of 100 right'], [T.BLUE, 32, 0, 'each dish on its own: 32 of 100 right'], [T.FULL, 35, 3, 'each dish on its own: 32 of 100 right', 'borrowing from the others: 35 of 100'], [END, 40, 3, 'each dish on its own: 37 of 100 right', 'borrowing from the others: 40 of 100', 'with all old photos: 41 of 100 right']]) {
       const s = f.at(t - 0.01);
       assert.equal(Array.from({ length: 100 }, (_, i) => s.cards.read(255 + i)).filter((c) => c.ink === 1 && !c.wash).length, right, `${t}`);
       assert.equal((s.ties ?? []).filter((l) => l[5].wide === 2.2).length / 4, blue);
@@ -153,7 +153,7 @@ test('the try: the pin is pulled along the way of all others; at its end 11 pizz
     assert.ok(!f.tries[0].done());
     f.move(over(l, 2 * x, 2 * y), l);
     f.up();
-    assert.equal(plain(f.at(at, { trying: 0 }).say.text), 'Now only 11 of the 60 are pizza.');
+    assert.equal(plain(f.at(at, { trying: 0 }).say.text), 'Moved like all other photos, the pin finds only 11 pizzas.');
     const held = f.at(at, { trying: 0 }),
       [X, Y, r] = held.circle;
     same(Array.from({ length: ALL }, (_, i) => i).filter((i) => Math.hypot(held.cards.get(i, 'x') - X, held.cards.get(i, 'y') - Y) < r), D.found.others);

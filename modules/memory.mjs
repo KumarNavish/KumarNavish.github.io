@@ -9,7 +9,8 @@
  *               birds: how many kinds it had learned; once[those], often, onceViews, oftenViews: { old, new: chance of the right species,
  *               right: 1 for each new photo that it named right }; moved: `often` after the small move of the camera; crops: three views it practised;
  *               first: the example after 0, 5, 11 and 22 lots of new photos; meet: four photos and their chance before that bird was met;
- *               gap: how much larger the loss is on new photos than on practised ones, mean over the 20 lessons, for `once` and `often` */
+ *               gap: how much larger the loss is on new photos than on practised ones, mean over the 20 lessons, for `once` and `often`
+ *  trainings.json  266 other trainings: gap, and gain: how many more photos in 100 were right with new views */
 import { $, load, loadJSON } from './frame.mjs';
 import { filmPage } from './film-page.mjs';
 import { Birds, classmates } from './birds-film.mjs';
@@ -69,18 +70,17 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'memory',
   key: 'f',
   stills: [
-    'An AI has learned 20 kinds of birds. A pale print means that it is not sure. Of 120 photos that it never practised, 66 are right.',
-    'After 200 kinds only 33 photos of these oldest birds are right, although it practises the old photos.',
-    'When it practises 16 times as much, it knows the practised photos by heart. But of the others only 20 are right.',
-    'The less sure the AI is, the more a photo can teach. Red shows how much. New birds teach much, old photos almost nothing. So the old birds fade.',
-    'In a moved view the AI is less sure of the old photo, so the photo teaches again. With new views every time, 35 of the others are right, not 20.',
-    'After little practice new views hurt. The gap between the sheets shows how much worse the AI does on photos it never practised. When it passes the blue line, it is time to change the view.',
-    'We tried this rule in 266 other trainings. It was right in 226. Counting the practice is right in 72 of 100.',
+    'A pale print means that the AI is not sure of this bird. After 20 kinds of birds, 66 of 120 photos that it never practised were right. After 200 kinds only 33 of them are right, although it practises old photos.',
+    'When it practises 16 times as much, it knows the practised photos by heart. That does not save the others: 20 are right.',
+    'Red shows how much a photo can teach. New birds teach much, photos known by heart almost nothing.',
+    'In a new view the photo is cut differently. The AI is less sure, so the photo teaches again. With new views every time, 35 of the others are right, not 20.',
+    'After little practice new views hurt. The gap between the sheets shows how much worse the AI does on photos it never practised. If the gap is large, past the blue line, cut the photos differently.',
+    '266 other trainings, each one dot. To the right the gap is larger, further up new views helped more. Past the blue line they helped in 177 of 201. In all, the gap was right in 226.',
   ],
   async load(stage) {
     const bytes = (x) => new Uint8Array(x),
-      [D, old, fresh, lesson] = await Promise.all([loadJSON('memory/memory.json'), ...['photos', 'fresh', 'lesson'].map((n) => load(`memory/${n}.bin`).then(bytes))]),
-      film = new Birds(D, lesson),
+      [D, trainings, old, fresh, lesson] = await Promise.all([loadJSON('memory/memory.json'), loadJSON('memory/trainings.json'), ...['photos', 'fresh', 'lesson'].map((n) => load(`memory/${n}.bin`).then(bytes))]),
+      film = new Birds(D, lesson, trainings),
       whole = async (i) => createImageBitmap(new Blob([await load(`memory/large/${i}.webp`)], { type: 'image/webp' })),
       cut = (u, sizes) => {
         let o = 0;

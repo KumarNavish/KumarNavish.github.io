@@ -75,7 +75,7 @@ test('16 birds beside it, no two of one kind, the same ones for the same photo',
 });
 
 test('in the film: it is laid down, learned, answered in a sentence, and taken away again', () => {
-  const f = new Birds(D, new Uint8Array(readFileSync(new URL('data/memory/lesson.bin', root)))),
+  const f = new Birds(D, new Uint8Array(readFileSync(new URL('data/memory/lesson.bin', root))), JSON.parse(read('data/memory/trainings.json'))),
     run = (s) => {
       for (let k = 0; k < s * 60; k++) {
         f.at(f.length);
