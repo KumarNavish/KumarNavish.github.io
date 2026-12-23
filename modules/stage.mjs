@@ -317,7 +317,7 @@ precision highp float;${ROOM}
 layout(location=0)in vec4 i0;layout(location=1)in vec4 i1;layout(location=2)in vec4 i2;layout(location=3)in vec4 i3;
 out vec2 u;out vec3 wp;flat out vec4 k;flat out float unit;
 void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1);vec2 l=(i1.xy+q*i1.zw)*i0.w;float c=cos(i3.w),s=sin(i3.w);
- wp=i0.xyz+vec3(c*l.x-s*l.y,s*l.x+c*l.y,0);u=mix(i2.xy,i2.zw,q);k=vec4(i3.xyz,1);k.a=i3.z;k.rgb=i3.x<.5?vec3(.078,.094,.169):i3.x<1.5?vec3(.812,.208,.09):i3.x<2.5?vec3(.247,.357,.753):vec3(.231,.294,.525);unit=i0.w;gl_Position=see(wp);}`;
+ wp=i0.xyz+(i3.y>.5?uR*l.x+uN*l.y:vec3(c*l.x-s*l.y,s*l.x+c*l.y,0));u=mix(i2.xy,i2.zw,q);k=vec4(i3.xyz,1);k.a=i3.z;k.rgb=i3.x<.5?vec3(.078,.094,.169):i3.x<1.5?vec3(.812,.208,.09):i3.x<2.5?vec3(.247,.357,.753):vec3(.231,.294,.525);unit=i0.w;gl_Position=see(wp);}`;
 const WORD_F = `#version 300 es
 precision highp float;${ROOM}
 in vec2 u;in vec3 wp;flat in vec4 k;flat in float unit;uniform sampler2D t;out vec4 o;
@@ -708,12 +708,12 @@ export class Stage {
     const { gl, letters } = this;
     if (!letters) return;
     const out = [];
-    for (const { s, x, y, z = 0, size, align = 0, colour = 'ink', alpha = 1, spin = 0 } of list) {
+    for (const { s, x, y, z = 0, size, align = 0, colour = 'ink', alpha = 1, spin = 0, stand = false } of list) {
       if (alpha < 0.004) continue;
       let at = -align * letters.width(s);
       for (const ch of s) {
         const g = letters.glyph(ch);
-        if (g.w) out.push(x, y, z, size, at + g.x, g.y, g.w, g.h, g.u, g.v, g.U, g.V, COLOURS[colour], 0, alpha, spin);
+        if (g.w) out.push(x, y, z, size, at + g.x, g.y, g.w, g.h, g.u, g.v, g.U, g.V, COLOURS[colour], +stand, alpha, spin);
         at += g.go;
       }
     }

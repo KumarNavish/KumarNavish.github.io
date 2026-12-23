@@ -109,7 +109,7 @@ const root = new URL('../', import.meta.url),
 export const films = {
   birds: async () => new (await use('birds-film')).Birds(json('memory/memory.json'), unzip('memory/grid.bin')),
   pizza: async () => new (await use('drift-film')).Pizza(json('drift/drift.json')),
-  quiz: async () => new (await use('votes-film')).Votes(json('majority.json')),
+  cups: async () => new (await use('cups-film')).Vote(json('majority.json')),
   sentences: async () => {
     const { Gap } = await use('gap'),
       gaps = json('distillation.json').map((d) => new Gap(d));

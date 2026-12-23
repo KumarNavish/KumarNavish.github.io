@@ -10,10 +10,6 @@
   font-display: swap;
 }
 @font-face {
-  font-family: Wall;
-  src: url(assets/fraunces-600.woff2) format("woff2");
-}
-@font-face {
   font-family: FrauncesLike;
   src: local("Times New Roman"), local("Liberation Serif");
   size-adjust: 115.45%;
