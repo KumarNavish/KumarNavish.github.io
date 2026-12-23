@@ -1,5 +1,6 @@
 /* Cities, their clocks, and the notes that say how far to turn a watch between two of them. An hour is 30 degrees on the face of a clock. */
-import { cyclesOf, laplacian, spectrum } from './published-maths.mjs';
+import { dice } from './nature.mjs';
+import { cyclesOf, frustration, laplacian, spectrum } from './published-maths.mjs';
 
 /** longitude, latitude, hours ahead of Greenwich on 23 December */
 export const CITIES = {
@@ -151,4 +152,19 @@ export function without(n, gone) {
     links = own.map((k) => ({ ...n.links[k], s: kept.indexOf(n.links[k].s), t: kept.indexOf(n.links[k].t) })),
     old = own.map((k) => n.old[k]);
   return { kept, own, links, old, city: kept.map((v) => n.city[v]), angles: (h = old) => links.map((l, k) => [l.s, l.t, 30 * h[k]]) };
+}
+/**
+ * 160 made-up parties of seven guests. In each, one to four of them are wrong: a statement about any of these is wrong with a chance of 80 in 100, by one to
+ * eleven hours. Gives for each the number, and the fewest guests who must leave until the others agree, found by trying all 128 ways; few to many.
+ */
+export function parties(many = 160, seed = 7) {
+  const roll = dice(seed);
+  return Array.from({ length: many }, () => {
+    const some = 1 + Math.floor(4 * roll()),
+      who = new Set(),
+      links = [];
+    while (who.size < some) who.add(Math.floor(7 * roll()));
+    for (let s = 0; s < 7; s++) for (let t = s + 1; t < 7; t++) links.push([s, t, (who.has(s) || who.has(t)) && roll() < 0.8 ? 30 * (1 + Math.floor(11 * roll())) : 0]);
+    return { links, least: spectrum(7, links)[0], fewest: frustration(7, links)[0] };
+  }).sort((a, b) => a.fewest - b.fewest || a.least - b.least);
 }
