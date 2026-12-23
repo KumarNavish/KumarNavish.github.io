@@ -86,11 +86,12 @@ export const FAR = 24 * 160; // a whole number of dots
 
 /* ---------- the question of a film, large in the place of its words ---------- */
 export const TITLE = 2.4; // so long it stands at the start: the first words of a film come after it
+export const KEEP = 3.4; // and so long the sentence to keep stands there after the film, before "Your turn"
 export const title = {
   /** It comes from where the question was chosen (a rectangle on the screen), or is there. */
   fly(text, from) {
-    const e = (this.el ??= document.getElementById('title'));
-    e.textContent = text;
+    this.put(text);
+    const e = this.el;
     this.show(1);
     if (!from || still.matches) return;
     const own = e.getBoundingClientRect(),
@@ -105,6 +106,36 @@ export const title = {
       [{ transform: `translate(${x}px,${y}px) scale(${size})`, opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: 'none', opacity: 1 }],
       { duration: 1250, easing: 'cubic-bezier(.5,0,.15,1)' },
     );
+  },
+  put(text) {
+    this.el ??= document.getElementById('title');
+    this.land();
+    if (this.el && this.el.textContent !== text) this.el.textContent = text;
+  },
+  /** The sentence to keep goes up to its place in "Your turn": `to`, which shows itself when it is there. */
+  rise(to) {
+    const e = this.el,
+      size = parseFloat(getComputedStyle(to).fontSize) / parseFloat(getComputedStyle(e).fontSize),
+      own = e.getBoundingClientRect(),
+      [a, b] = [e, to].map((el) => {
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        return r.getBoundingClientRect();
+      });
+    this.show(1);
+    to.style.opacity = 0;
+    to.closest('.film-page').toggleAttribute('data-rising', true); // the other words wait
+    this.to = to;
+    this.way = e.animate([{ transform: 'none' }, { transform: `translate(${b.left - own.left - (a.left - own.left) * size}px,${b.top - own.top - (a.top - own.top) * size}px) scale(${size})` }], { duration: 1100, easing: 'cubic-bezier(.5,0,.15,1)', fill: 'forwards' });
+    this.way.onfinish = () => this.land();
+  },
+  land() {
+    if (!this.way) return;
+    this.way.cancel();
+    this.way = null;
+    this.to.style.opacity = '';
+    this.to.closest('.film-page').toggleAttribute('data-rising', false);
+    this.show(0);
   },
   show(a) {
     this.el ??= document.getElementById('title');
@@ -128,11 +159,18 @@ const still = globalThis.matchMedia?.('(prefers-reduced-motion:reduce)') ?? { ma
  *   tick(dt, t)  optional: moves on what the visitor has set going; true while it moves
  *   down, move, up, key   the visitor's hand (all may be missing): down(e, lens) true if it took hold of something
  * }
- * host: { el: the page, own: its room on the stage, say: the line of words, bar: the line at the lower edge, onchapter(n), oncome() }
+ * host: { el: the page, own: its room on the stage, say: the line of words, bar: the line at the lower edge, onchapter(n), onend() }
+ *
+ * The time of the player is KEEP seconds longer than the film: on its last picture before "Your turn" stands the sentence to keep.
  */
+/** The film's own time at time t of the player: it waits while the sentence to keep is read. */
+export const filmTime = (t, length) => (t < length ? t : t < length + KEEP - 1e-6 ? length - 1e-3 : length);
 export class Player {
   constructor(film, host) {
     Object.assign(this, { film, host });
+    this.chapters = film.chapters.map((c) => (c.at === film.length ? { ...c, at: this.end } : c));
+    this.h1 = host.el.querySelector('h1');
+    this.keep = host.el.querySelector('.keep');
     this.t = 0;
     this.playing = false;
     this.open = false;
@@ -146,14 +184,18 @@ export class Player {
     document.addEventListener('visibilitychange', () => this.wake());
   }
   get end() {
-    return this.film.length;
+    return this.film.length + KEEP;
+  }
+  /** The film's own time. */
+  get ft() {
+    return filmTime(this.t, this.film.length);
   }
   /** Opens at chapter n. from: { cam, free, floor } to come from, over `ms`; with sheet: from the home page, with film: from another film. */
   start(n = 0, from = null, ms = 2600) {
     this.open = true;
     this.resize();
     this.from = still.matches ? null : from && { ...from, ms, at: performance.now() };
-    if (n === 0 && !from?.titled) title.fly(this.host.el.querySelector('h1').textContent);
+    if (n === 0 && !from?.titled) title.fly(this.h1.textContent);
     this.go(n, true);
     // the time starts on the way: the question is read meanwhile
     this.wait = this.from ? ms * 0.52 : 0;
@@ -161,6 +203,7 @@ export class Player {
   stop() {
     this.open = this.playing = false;
     this.from = null;
+    title.land();
     title.show(0);
     cancelAnimationFrame(this.raf);
     this.raf = 0;
@@ -183,9 +226,9 @@ export class Player {
   /** To a chapter: it plays from its start; without motion its picture stands. */
   go(n, first) {
     this.run_ = null;
-    const c = this.film.chapters,
+    const c = this.chapters,
       k = clamp(n, 0, c.length - 1),
-      stop = c[k + 1]?.at ?? this.end;
+      stop = this.film.chapters[k + 1]?.at ?? this.end;
     if (still.matches) {
       this.t = k === c.length - 1 ? this.end : (c[k].still ?? stop - 0.01);
       if (!first) this.fade();
@@ -223,7 +266,11 @@ export class Player {
     const r = this.run_;
     if (r) {
       this.t = mix(r.from, r.to, glide(now, r.at, r.at + r.ms));
-      if (now >= r.at + r.ms) this.run_ = null;
+      if (now >= r.at + r.ms) {
+        this.t = r.to; // exactly: a rounding error before the end it would never be your turn
+        this.run_ = null;
+        this.marks(); // the chapter may have changed a moment before the end
+      }
       live = true;
     } else if (this.playing) {
       if (this.wait > 0) this.wait -= dt * 1000;
@@ -232,6 +279,7 @@ export class Player {
         this.playing = false;
         this.idle = 0;
         this.marks();
+        title.rise(this.keep);
       }
       live = true;
     } else this.idle = (now - (this.rest ??= now)) / 1000;
@@ -241,7 +289,7 @@ export class Player {
     s.x += (s.tx - s.x) * q;
     s.y += (s.ty - s.y) * q;
     if (Math.abs(s.tx - s.x) + Math.abs(s.ty - s.y) > 0.002) live = true;
-    if (this.film.tick?.(dt, this.t)) live = true;
+    if (this.film.tick?.(dt, this.ft)) live = true;
     if (this.draw(now)) live = true;
     clearTimeout(this.next);
     if (live) this.wake();
@@ -256,7 +304,7 @@ export class Player {
   draw(now = performance.now()) {
     const f = this.from,
       come = f ? part(now, f.at, f.at + f.ms) : 1;
-    let state = { come: 1, ...this.film.at(this.t, { idle: still.matches ? 0 : this.idle, come }) };
+    let state = { come: 1, ...this.film.at(this.ft, { idle: still.matches ? 0 : this.idle, come }) };
     this.later = still.matches ? 0 : state.later;
     let { cam } = state,
       free = this.free,
@@ -283,12 +331,24 @@ export class Player {
     if (!still.matches) cam = { ...cam, yaw: cam.yaw + this.sway.x * lean, pitch: Math.max(0, cam.pitch + this.sway.y * lean) };
     const { w, h } = stage();
     this.state = { ...state, cam };
-    this.seen = stage().show({ ...state, white: [state.white === undefined ? (w < 0.8 * h ? FOOT_TALL : this.t >= this.end - 0.6 ? LAST : FOOT) : state.white, state.more], cam }, free);
-    // its question first, then its words
-    const named = this.t < TITLE && !this.run_ && !still.matches;
-    title.show(named || (f && this.t < TITLE) ? 1 - part(this.t, TITLE - 0.45, TITLE - 0.05) : 0);
-    this.say(this.run_ || named ? null : state.say);
-    const n = chapterAt(this.film.chapters, this.t);
+    const last = glide(this.t, this.end - 0.6, this.end);
+    this.seen = stage().show({ ...state, white: [state.white === undefined ? (w < 0.8 * h ? FOOT_TALL : { bottom: mix(FOOT.bottom, LAST.bottom, last), soft: mix(FOOT.soft, LAST.soft, last) }) : state.white, state.more], cam }, free);
+    // its question first, then its words, then the sentence to keep, which goes up to the top
+    const named = this.t < TITLE && !this.run_ && !still.matches,
+      kept = this.t >= this.film.length && this.t < this.end,
+      over = this.t >= this.end;
+    if (title.way && !over) title.land();
+    if (kept && !this.run_) {
+      title.put(this.keep.textContent);
+      title.show(still.matches ? 1 : glide(this.t, this.film.length + 0.1, this.film.length + 0.6));
+    } else if (named || (f && this.t < TITLE)) {
+      if (!f) title.put(this.h1.textContent);
+      title.show(1 - part(this.t, TITLE - 0.45, TITLE - 0.05));
+    } else if (!title.way) title.show(0);
+    this.say(this.run_ || named ? null : kept ? { text: '', alpha: 1, key: 'keep', loud: this.keep.textContent } : state.say);
+    if (over && !this.ended) this.host.onend?.();
+    this.ended = over;
+    const n = chapterAt(this.chapters, this.t);
     if (n !== this.chapter) {
       this.chapter = n;
       this.host.onchapter?.(n);
@@ -314,7 +374,7 @@ export class Player {
   }
   /* ---------- the line at the lower edge ---------- */
   bar() {
-    const { chapters } = this.film,
+    const { chapters } = this,
       b = this.host.bar;
     b.innerHTML =
       '<button type="button" class="run"><svg viewBox="0 0 14 14" aria-hidden="true"><path class="go" d="M3 1.5v11L12.5 7z"/><path class="rest" d="M3 2h2.6v10H3zM8.4 2H11v10H8.4z"/></svg></button><ol>' +
@@ -344,7 +404,7 @@ export class Player {
     for (const n of ['pointerup', 'pointercancel']) ol.addEventListener(n, () => (held = false));
   }
   line() {
-    const { chapters } = this.film;
+    const { chapters } = this;
     this.parts.forEach((li, i) => {
       const a = chapters[i].at,
         b = chapters[i + 1]?.at,
@@ -353,7 +413,7 @@ export class Player {
     });
   }
   marks() {
-    const n = chapterAt(this.film.chapters, this.t);
+    const n = chapterAt(this.chapters, this.t);
     this.parts.forEach((li, i) => {
       const b = li.querySelector('button');
       i === n ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current');
@@ -383,13 +443,13 @@ export class Player {
         this.sway.ty = clamp((e.clientY / innerHeight) * 2 - 1, -1, 1);
       }
       if (held) this.film.move?.(e, this.seen);
-      else if (!own(e)) el.style.cursor = this.film.hover?.(e, this.seen, this.t) || '';
+      else if (!own(e)) el.style.cursor = this.film.hover?.(e, this.seen, this.ft) || '';
       this.wake(!!held);
     });
     el.addEventListener('pointerdown', (e) => {
       if (own(e) || e.button) return;
       from = [e.clientX, e.clientY];
-      if (this.seen && this.film.down?.(e, this.seen, this.t)) {
+      if (this.seen && this.film.down?.(e, this.seen, this.ft)) {
         held = true;
         from = null;
         this.playing = false;
@@ -401,7 +461,7 @@ export class Player {
     const up = (e) => {
       if (held) this.film.up?.(e, this.seen);
       else if (from && e.type === 'pointerup' && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 8) {
-        if (this.film.tap?.(e, this.seen, this.t)) this.wake(true);
+        if (this.film.tap?.(e, this.seen, this.ft)) this.wake(true);
         else if (this.t < this.end) this.play();
       }
       held = from = null;
@@ -410,14 +470,14 @@ export class Player {
     el.addEventListener('pointercancel', up);
     addEventListener('keydown', (e) => {
       if (!this.open || document.querySelector('dialog[open]') || e.altKey || e.metaKey || e.ctrlKey || e.target.matches('input')) return;
-      if (this.film.key?.(e, this.t)) {
+      if (this.film.key?.(e, this.ft)) {
         e.preventDefault();
         return this.wake(true);
       }
-      const n = chapterAt(this.film.chapters, this.t);
+      const n = chapterAt(this.chapters, this.t);
       if (e.key === ' ' && !e.target.closest('button,a')) this.play();
       else if (e.key === 'ArrowRight') this.go(n + 1);
-      else if (e.key === 'ArrowLeft') this.go(this.t - this.film.chapters[n].at > 1.2 && !still.matches ? n : n - 1);
+      else if (e.key === 'ArrowLeft') this.go(this.t - this.chapters[n].at > 1.2 && !still.matches ? n : n - 1);
       else return;
       e.preventDefault();
     });

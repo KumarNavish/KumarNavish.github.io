@@ -23,7 +23,7 @@
 .film-page .bar li button {
   transition: opacity 0.6s;
 }
-/* one line: the name, the question once the film is over, the paper */
+/* one line: the name, once the film is over the sentence to keep, the paper */
 .film-page .top {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -32,17 +32,19 @@
 .film-page .top .paper {
   text-align: right;
 }
-.film-page h1 {
+.film-page .top :is(h1, .keep) {
+  grid-area: 1 / 2;
   margin: 0;
-  font-size: 21px;
-  line-height: 1.3;
+  font: 400 21px/1.3 var(--disp);
+  text-wrap: balance;
   letter-spacing: -0.01em;
   text-align: center;
   pointer-events: none;
 }
 /* while it plays there is nothing to read but the film */
 .film-page[data-playing]:not([data-awake]):not(:has(:focus-visible)) :is(.top, .bar li button, .run),
-.film-page:not([data-end]) h1 {
+.film-page h1,
+.film-page:not([data-end]) .keep {
   opacity: 0;
 }
 .film-page .say {
@@ -77,6 +79,11 @@
   pointer-events: none;
   opacity: 0;
   transform-origin: 0 0;
+}
+/* the sentence to keep goes up first */
+.film-page[data-rising] .foot {
+  opacity: 0;
+  transition: none;
 }
 /* once it is over, one row above the line of time: the paper, what the hand can do, the film after this one */
 .film-page .foot > :not(.say) {
@@ -115,6 +122,12 @@
   margin-left: 0.5em;
 }
 /* a small window */
+@media (max-width: 1250px) and (min-width: 700px) and (min-aspect-ratio: 4/5) {
+  .film-page[data-end] .foot .work {
+    font-size: 11.5px;
+    line-height: 1.26;
+  }
+}
 @media (max-width: 1399px) and (min-width: 700px) and (min-aspect-ratio: 4/5) {
   .film-page[data-end] .foot {
     font-size: 12.5px;
@@ -267,12 +280,16 @@ dialog button {
   .film-page .top {
     grid-template-columns: 1fr auto;
   }
-  .film-page h1 {
-    order: 3;
-    grid-column: 1 / -1;
-    font-size: 16.5px;
+  .film-page .top :is(h1, .keep) {
+    grid-area: 2 / 1 / 3 / -1;
+    font-size: 17px;
     line-height: 1.2;
     text-wrap: balance;
+  }
+  /* the picture may reach up to it */
+  .film-page[data-end] .keep {
+    background: #fff;
+    box-shadow: 0 0 9px 9px #fff;
   }
   .film-page[data-end] .foot {
     left: 16px;
@@ -333,7 +350,7 @@ dialog button {
   .film-page[data-end] .say {
     font-size: 28px;
   }
-  .film-page h1 {
+  .film-page .top :is(h1, .keep) {
     font-size: 21px;
   }
 }
@@ -384,7 +401,7 @@ dialog button {
   user-select: auto;
   -webkit-user-select: auto;
 }
-.film-page[data-plain] :is(.top, h1, .foot, .foot > *) {
+.film-page[data-plain] :is(.top, h1, .keep, .foot, .foot > *) {
   opacity: 1 !important;
   visibility: visible;
 }
@@ -407,6 +424,12 @@ dialog button {
   margin: 0 auto;
   padding: 0 24px;
   cursor: auto;
+}
+.film-page[data-plain] main > .keep {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 24px;
+  font: 400 32px/1.2 var(--disp);
 }
 .stills li {
   margin: 40px 0;
@@ -450,5 +473,48 @@ dialog button {
 @media (prefers-reduced-motion: reduce) {
   .film-page:not([data-end]) h1 {
     opacity: 1;
+  }
+}
+
+/* a photo of the visitor's own: how to put it in, under the sentence for the hand */
+.own {
+  display: none;
+}
+.foot .own {
+  grid-area: 2 / 2;
+  display: block;
+  text-align: center;
+  font-size: 15px;
+}
+.film-page[data-end] .foot:has(.own) {
+  row-gap: 0;
+  grid-template-rows: auto 1fr;
+}
+.foot:has(.own) > .work {
+  grid-area: 1 / 1 / 3 / 2;
+}
+.foot:has(.own) > .say {
+  grid-area: 1 / 2;
+}
+.foot:has(.own) > .next {
+  grid-area: 1 / 3 / 3 / 4;
+}
+.own > * {
+  margin: 0 0.4em;
+}
+.own button {
+  color: var(--blue);
+  padding: 6px 0;
+  text-decoration: underline 1px;
+  text-underline-offset: 4px;
+}
+.own button[hidden] {
+  display: none;
+}
+@media (max-width: 699px), (max-aspect-ratio: 4/5) {
+  .foot .own {
+    order: -1;
+    margin-top: 1px;
+    font-size: 14px;
   }
 }

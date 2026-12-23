@@ -32,6 +32,8 @@ export class Little {
 
 **The question first.** The player shows the film's question, large, in the place of the words for the first 2.4 seconds (`TITLE`); it has flown there from where it was clicked. Your `lines` start at 2.4 or later, and until about 1.3 s the first thing lies still at the `door`, because the camera is still arriving (the time already runs). `titled(film)` in `tests/film-checks.mjs` tests it.
 
+**The sentence to keep.** `keep` in `content.mjs` is the one sentence that a reader should take home: plain, at most about 11 words, true in the data. The player shows it large, like the question, for `KEEP` = 3.4 seconds after your film and before "Your turn"; then it goes up to the top and stands there, where the question would be. Nothing to do in the film: the player holds its last picture (`at(length - 0.001)`) for that time. So that picture must be calm, with the camera at its last place, and the film is on screen 3.4 s longer than its `length`: aim at a `length` of 36.6 s or less, 40 s in all. In the player `t` and `seek(t)` count these seconds too: `seek(film.length + 1.5)` shows the sentence, `seek(player.end)` is "Your turn". Your methods (`at`, `tick`, `down` ...) always get the film's own time.
+
 **The next film.** At the end the page links to the next question (order of `content.mjs`). The camera then flies over the empty floor into the next film: yours is drawn once more with `come` from 1 to 0, the next one with `come` from 0 to 1. Nothing to do for it, except that your layers follow `state.come`.
 
 The project's module is then only its data:
@@ -45,7 +47,7 @@ In `content.mjs` give the project `measured` and `research`, then `npm run build
 
 A published paper is the same: in `content.mjs` it has `key` (a letter of its own) and `measured`; its module is `modules/<id>.mjs`.
 
-**The end** says little. One line at the top: the name, the question, the paper. One row above the line of time: the paper with authors, venue and links (or the research question), in the middle the one sentence for the hand (`say` of your state), at the right the next film. On a tall window they stand below each other, and `settled()` leaves room for them. How the picture was made, what is read off and what is only an example goes into `measured` (a sentence or a list of them) and is shown by "About this picture"; `line` (whose photos, whose map) stays visible.
+**The end** says little. One line at the top: the name, the sentence to keep, the paper. One row above the line of time: the paper with authors, venue and links (or the research question), in the middle the one sentence for the hand (`say` of your state), at the right the next film. On a tall window they stand below each other, and `settled()` leaves room for them. How the picture was made, what is read off and what is only an example goes into `measured` (a sentence or a list of them) and is shown by "About this picture"; `line` (whose photos, whose map) stays visible.
 
 ## The home page: 160 cards on the floor, every work another side of them
 

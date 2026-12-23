@@ -5,6 +5,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { html } from '../scripts/build.mjs';
 import { mail, pages } from '../modules/render.mjs';
 import { place } from '../modules/address.mjs';
+import { filmTime, KEEP } from '../modules/film.mjs';
+globalThis.matchMedia ??= () => ({ matches: false });
+globalThis.document ??= { title: '', querySelector: () => null };
+const { Known } = await import('../modules/known.mjs');
 import * as c from '../modules/content.mjs';
 import { read, root } from './files.mjs';
 
@@ -17,15 +21,54 @@ const plain = index
 
 test('index.html is what the build writes, and small', () => {
   assert.equal(index, html());
-  assert.ok(index.length < 30000);
+  assert.ok(index.length < 32000);
 });
 
 test('the words are in the page itself', () => {
   const words = [c.name, c.role, c.group, c.question, c.email, ...c.projects.map((p) => p.question)];
-  for (const p of c.papers) words.push(p.ask, p.measured, p.paper, p.title, p.venue, p.authors.join(', '));
+  for (const p of c.papers) words.push(p.ask, ...[p.measured].flat(), p.paper, p.title, p.venue, p.authors.join(', '));
   for (const p of c.places) words.push(p.name, p.what);
   for (const [year, , name, field] of c.works) words.push(String(year), name, field);
   for (const w of words) assert.ok(plain.includes(w), w);
+});
+
+test('every film has one short sentence to keep, in its page', () => {
+  for (const p of [...c.projects, ...c.papers]) {
+    assert.ok(p.keep.split(' ').length <= 12 && /[.]$/.test(p.keep), p.id);
+    assert.ok(pages().split(`<div id="${p.id}-page`)[1].split('</main>')[0].includes(`<p class="keep">${p.keep}</p>`), p.id);
+  }
+});
+
+test('the sentence to keep stands on the last picture of the film; then it is your turn', () => {
+  assert.deepEqual([0, 7.5, 9.99].map((t) => filmTime(t, 10)), [0, 7.5, 9.99]);
+  for (const t of [10, 11, 10 + KEEP - 0.01]) assert.ok(filmTime(t, 10) < 10 && filmTime(t, 10) > 9.99);
+  assert.equal(filmTime(10 + KEEP, 10), 10);
+  assert.equal(KEEP, 3.4);
+});
+
+test('the home page says how many films there are, and has the sentence of each under its question', () => {
+  const n = c.projects.length + c.papers.length;
+  assert.ok(c.before.startsWith(['Eight', 'Nine', 'Ten'][n - 8] + ' short films') && plain.includes(c.before));
+  const home = index.split('id="room"')[0];
+  for (const p of [...c.projects, ...c.papers]) assert.ok(home.includes(`${p.question ?? p.ask}</a><p class="keep">${p.keep}</p>`), p.id);
+});
+
+test('what was seen is known, once new, on this computer; and also where nothing may be kept', () => {
+  let box = null;
+  const kept = { get: () => box, set: (s) => (box = s) },
+    a = new Known(kept);
+  a.learn('drift');
+  a.learn('drift');
+  assert.deepEqual([[...a.all], [...a.fresh]], [['drift'], ['drift']]);
+  const b = new Known(kept);
+  assert.deepEqual([[...b.all], [...b.fresh]], [['drift'], []]);
+  const no = () => {
+      throw Error('not here');
+    },
+    d = new Known({ get: no, set: no });
+  d.learn('memory');
+  assert.deepEqual([...d.all], ['memory']);
+  assert.deepEqual([...new Known({ get: () => '{"a":1}', set: no }).all], []);
 });
 
 test('every paper has its page: question, authors, venue, links and what the paper says', () => {

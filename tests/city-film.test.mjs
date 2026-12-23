@@ -5,6 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { Deliveries } from '../modules/city-film.mjs';
 import { streets } from '../modules/published-maths.mjs';
+import { KEEP } from '../modules/film.mjs';
 import { read, root } from './files.mjs';
 import { smooth, sentences, titled, pure } from './film-checks.mjs';
 
@@ -24,6 +25,11 @@ test('Boston: the sentences, with the numbers of the pieces', () => {
   // 59 red dots lie there when the sentence is read
   assert.equal(f.at(13).marks.filter((m) => m[4][0] > 0.8 && m[5] === 1).length, 59);
   assert.match(f.at(13).say.text, /<b>59<\/b> of 100/);
+  assert.equal(f.at(35).say.text.replace(/<.?b>/g, ''), '100 stops, residential: 2h 38. City: 4h 05.');
+  assert.deepEqual([(2 * 60 + 38) * 60, (4 * 60 + 5) * 60].map((s, i) => Math.abs(s - 100 * [95, 147][i]) <= 30), [true, true]);
+  // the sentence to keep: half as long again
+  assert.ok(Math.abs(147 / 95 - 1.5) < 0.06);
+  assert.ok(f.length + KEEP <= 40);
   assert.match(f.at(16).say.text, /<b>795<\/b>/);
   // the medians are those of the paper's page
   assert.ok(/95/.test(f.at(33.5).say.text) && /147/.test(f.at(33.5).say.text));
@@ -75,11 +81,19 @@ test('Boston, your turn: the sentence is about the piece under the hand', () => 
     T = f.length;
   f.frame(1440, 900);
   f.at(T);
+  // a number stands there before anything is touched
+  f.tick(0.01, 1);
+  assert.equal(f.at(T).say.text, 'Tap the map: where would your round be quick? Here, <b>59</b> of 100 stops are long.');
   for (const r of [0, 100, 400, 700, 794]) {
     f.choose(r);
     const s = f.at(T);
     assert.ok(s.say.text.includes(`<b>${Math.round(100 * boston.p[f.order[r]])}</b> of 100`));
     assert.ok(s.say.text.includes(boston.k[f.order[r]] ? 'Residential' : 'City'));
+    const p = boston.p[f.order[r]],
+      more = boston.p.filter((v) => v > p).length,
+      fewer = boston.p.filter((v) => v < p).length;
+    assert.equal(/Quick: most of Boston has more/.test(s.say.text), more > 397.5);
+    assert.equal(/Slow: most of Boston has fewer/.test(s.say.text), fewer > 397.5);
     assert.equal(s.print.i, r);
   }
 });

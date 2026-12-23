@@ -30,7 +30,7 @@ export const html = () => `<!doctype html>
 <meta name="theme-color" content="#ffffff"><link rel="icon" href="favicon.svg" type="image/svg+xml">
 ${font('fraunces')}${font('dm-sans')}<link rel="stylesheet" href="site.css"><link rel="stylesheet" href="film.css">
 ${early}
-<script type="module" src="modules/app.mjs"></script>${['frame', 'address', 'home', 'stage', 'film'].map((m) => `<link rel="modulepreload" href="modules/${m}.mjs">`).join('')}
+<script type="module" src="modules/app.mjs"></script>${['frame', 'address', 'home', 'stage', 'film', 'known'].map((m) => `<link rel="modulepreload" href="modules/${m}.mjs">`).join('')}
 <noscript><style>.about{display:block;color:var(--ink2)}.show{display:none}.life img{opacity:1}#work .ask{color:inherit;pointer-events:none}</style></noscript></head><body>
 ${home()}
 ${pages()}

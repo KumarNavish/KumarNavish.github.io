@@ -8,10 +8,10 @@ export const mail = (question) => `mailto:${c.email}?subject=${encodeURIComponen
 /** What stands beside the sheet of cards while it shows this work: a sentence above it, a line below it. */
 const about = (caption, line) => `<div class="about"><p>${caption}</p><div>${line}</div></div>`;
 const current = (p) => `
-   <li data-project="${p.id}"><a class="ask" href="#${p.id}">${p.question}</a>${about(p.caption, [p.small, p.line].filter(Boolean).join(' '))}</li>`;
+   <li data-project="${p.id}"><a class="ask" href="#${p.id}">${p.question}</a><p class="keep">${p.keep}</p>${about(p.caption, [p.small, p.line].filter(Boolean).join(' '))}</li>`;
 
 const paper = (p) => `
-  <li id="${p.id}"><a class="ask" href="#${p.id}">${p.ask}</a>${about(p.caption, `<p class="t">${esc(p.title)}</p><p>${p.authors.join(', ')}. ${p.venue}</p>${links(p.links)}`)}</li>`;
+  <li id="${p.id}"><a class="ask" href="#${p.id}">${p.ask}</a><p class="keep">${p.keep}</p>${about(p.caption, `<p class="t">${esc(p.title)}</p><p>${p.authors.join(', ')}. ${p.venue}</p>${links(p.links)}`)}</li>`;
 /** Where the sheet of cards lies: the words are those of the work that is up. */
 const sheet = (n) => `<div class="panel" id="sheet${n}"><p class="sent"></p><div class="p"></div><div class="slot"></div></div>`;
 
@@ -46,6 +46,7 @@ export const home = () => `<div id="home">
   <p class="role">${c.role}</p>
   <p class="small">${c.group}</p>
   <p class="question">${c.question}</p>
+  <p class="before">${c.before}</p>
   ${sheet(1)}
   <h2 id="current">Current work, papers in preparation</h2>
   <ol id="work">${c.projects.map(current).join('')}
@@ -66,12 +67,12 @@ const filmed = (p) => {
     urls = p.links?.map(([text, url]) => `<a href="${esc(url)}">${text}</a>`).join(' ');
   return `
 <div id="${p.id}-page" class="project film-page" hidden>
- <header class="top"><a href="#" id="${p.key}-back">${c.name}</a><h1 tabindex="-1">${p.question ?? p.ask}</h1>${p.paper ? `<a class="paper" href="${esc(p.links[0][1])}">Read the paper</a>` : `<a class="paper" href="${mail(p.question)}">Ask me for the paper</a>`}</header>
+ <header class="top"><a href="#" id="${p.key}-back">${c.name}</a><h1 tabindex="-1">${p.question ?? p.ask}</h1><p class="keep">${p.keep}</p>${p.paper ? `<a class="paper" href="${esc(p.links[0][1])}">Read the paper</a>` : `<a class="paper" href="${mail(p.question)}">Ask me for the paper</a>`}</header>
  <main>
   <div class="foot"><div class="work">${
     p.paper
       ? `<p class="t">${esc(p.title)}</p><p><span class="by">${p.authors.join(', ')}.</span> <span class="in">${p.venue}</span> <span class="go">${urls} ${about}`
-      : `<p>As a research question: ${p.research}</p><p><span class="go"><a href="${mail(p.question)}">Ask me for the paper</a> ${about}`
+      : `<p>For researchers: ${p.research}</p><p><span class="go"><a href="${mail(p.question)}">Ask me for the paper</a> ${about}`
   }${p.line ? ` <span>${p.line}</span>` : ''}</span></p></div>
   <p id="${p.key}-say" class="say text"></p>
   <a class="next" href="#${next(p).id}/1"><small>Next</small> ${next(p).question ?? next(p).ask}</a></div>${p.turn ?? ''}

@@ -1,6 +1,6 @@
 /* The rain. data/weather.json: every day of Seattle's weather from 2012 to 2015 (NOAA): wet, warm, snow.
  * data/forecast.json: what the algorithm of the paper (Belief in published-maths.mjs, 4,000 steps) has learned, middle and spread as nine
- * numbers: year[day of 2015] from the 60 days before it; grow[k], for 14 March, from the first k of its 60 days. */
+ * numbers: year[day of 2015] from the 60 days before it; grow[k], for 16 January, from the first k of its 60 days. */
 import { $, loadJSON } from './frame.mjs';
 import { filmPage } from './film-page.mjs';
 import { windows } from './windows.mjs';
@@ -31,10 +31,10 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'natural-gradient',
   key: 'n',
   stills: [
-    'Will it rain tomorrow? One forecast says 62%.',
-    'Here are 160 forecasts. Each learns from the same 60 days.',
-    'Still they do not all agree: 105 of 160 say rain. Next morning, it rained.',
-    'On 25 March, 159 of 160 said rain. On 15 May, only 70 did. The more they agree, the surer the forecast.',
+    'One forecast says 62% rain.',
+    '160 forecasters, all beginners, learn from the same 60 days. Then they are much closer: about 62%.',
+    'Next morning, it stays dry. Was the forecast wrong? One day cannot tell.',
+    'On 45 days the forecast said 60 to 70%. On 28 of them it rained: 62 in 100.',
   ],
   async load(stage) {
     const [weather, learned] = await Promise.all([loadJSON('weather.json'), loadJSON('forecast.json')]),
@@ -45,11 +45,10 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
     days.set(1, tile(true));
     days.ready();
     film.entered = (player) => {
-      film.speak = () => {
-        document.getElementById('n-live').textContent = film.told().replace(/<\/?b>/g, '');
+      $('#n-turn').onclick = () => {
+        film.go();
         player.wake(true);
       };
-      $('#n-turn').onclick = () => film.go(1);
     };
     return film;
   },

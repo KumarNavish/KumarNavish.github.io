@@ -31,7 +31,11 @@ export class Round {
   lay(w, h, W, T, head) {
     const tall = (this.tall = w < 0.8 * h),
       free = (this.free = freePart(w, h));
-    if (tall) free[3] -= 72; // in the end a phone has more lines under the picture
+    if (tall) {
+      // in the end a phone has the sentence to keep above the picture, and more lines under it
+      free[1] += 14;
+      free[3] -= 86;
+    }
     const f = h / 2 / Math.tan((LENS * Math.PI) / 360),
       // how large the globe is seen at the end
       seen = tall ? clamp(((free[3] / free[2]) * W - T - head - 60) / 2, 230, 330) : 250,

@@ -21,19 +21,19 @@ const D = JSON.parse(read('data/memory/memory.json')),
 test('the numbers in the sentences are the measured ones', () => {
   const f = film(),
     said = (t) => plain(f.at(t).say.text);
-  assert.equal(said(15.25), 'Soon it is sure about 155 of 158.');
-  assert.equal(said(25), 'Unsure about 117 of 158.');
-  const under = f.at(35.85).words.filter((w) => /about/.test(w.s)).map((w) => w.s);
+  assert.equal(said(14.8), 'Soon it is sure about 155 of 158 photos.');
+  assert.equal(said(24.7), 'Unsure about 117 of 158.');
+  const under = f.at(34.8).words.filter((w) => /about/.test(w.s)).map((w) => w.s);
   assert.deepEqual(under, ['The same move: unsure about 117', 'about 15']);
   assert.ok(/117 of the first, about 15 of/.test(f.lines.at(-1)[3]));
   for (const l of f.lines) if (l[3] && l[2]) assert.equal(plain(l[2](f.chapters[chapterAt(f.chapters, l[0])].still)), l[3]);
-  for (const l of f.lines) assert.ok(plain(typeof l[2] === 'string' ? l[2] : l[3]).split(' ').length <= 9);
+  for (const l of f.lines) assert.ok(l[1] - l[0] > 1.99 && plain(typeof l[2] === 'string' ? l[2] : l[3]).split(' ').length <= 9, l[2]);
 });
 
 test('the one card says what was measured: under 1%, 29%, 96%, over 99%, and under 1% after the move', () => {
   const f = film(),
     at = (t) => f.at(t).words.find((w) => /%/.test(w.s))?.s;
-  assert.deepEqual([5.4, 8.2, 9.65, 18.4, 21.4].map(at), ['under 1%', '29%', '96%', 'over 99%', 'under 1%']);
+  assert.deepEqual([5.4, 8.2, 9.65, 18, 21].map(at), ['under 1%', '29%', '96%', 'over 99%', 'under 1%']);
   assert.equal(percent(measured(0, corner)[f.hero]), 'under 1%');
 });
 
@@ -44,10 +44,10 @@ test('print strength at rest is exactly the measured sureness', () => {
     const { cards } = f.at(t);
     for (let i = 0; i < f.n; i++) assert.ok(close(cards.get(sheet * f.n + i, 'ink'), list[i]), `${t} ${sheet} ${i}`);
   };
-  at(15.25, 0, measured(0, 0));
-  at(25.9, 0, measured(0, corner));
-  at(35.85, 1, measured(1, corner));
-  at(36, 0, measured(0, corner));
+  at(14.8, 0, measured(0, 0));
+  at(25.5, 0, measured(0, corner));
+  at(34.8, 1, measured(1, corner));
+  at(35.2, 0, measured(0, corner));
 });
 
 test('the same picture at the same time, forwards, backwards and in a new film', () => {
@@ -66,7 +66,7 @@ test('the same picture at the same time, forwards, backwards and in a new film',
 
 test('all photos make the same small move: 6% nearer, into the lower right corner, none is mirrored', () => {
   const f = film(),
-    { cards } = f.at(25.9);
+    { cards } = f.at(25.5);
   for (let i = 0; i < n; i++) {
     [['vx', 0.06], ['vy', 0.06], ['vw', 0.94], ['vh', 0.94]].forEach(([k, v]) => assert.ok(Math.abs(cards.get(i, k) - v) < 1e-6, `${i} ${k}`));
     assert.ok(cards.get(i, 'pw') > 0);
@@ -100,7 +100,7 @@ test('your turn: every measured view of the frame, and nothing in between', () =
 test('in the hand: one print in full colour, each AI with its number and its map, and both sheets answer', () => {
   const f = film(),
     s = f.at(f.length);
-  assert.equal(f.length, 37.4);
+  assert.equal(f.length, 36.6);
   assert.equal(s.cards.get(2 * n, 'ink'), 1);
   assert.deepEqual(s.words.map((w) => w.s).filter((w) => /sure$/.test(w)), ['under 1% sure', 'over 99% sure']);
   assert.equal(s.cards.get(2 * n + 1, 'alpha'), 0);
@@ -193,4 +193,37 @@ test('from one film to the next: one steady way over the empty floor', () => {
     assert.ok(Math.abs(place[i][0] - place[i - 1][0]) * way[i].zoom < 144, String(i)); // a tenth of the window in a sixtieth of a second at most
     assert.ok(Math.abs(place[i][2] - place[i - 1][2]) < 0.09 && Math.abs(place[i][3] - place[i - 1][3]) < 1.5, String(i));
   }
+});
+
+test('the sentence for the hand says what the measured numbers say', () => {
+  const f = film(),
+    knows = (k) => grid[(k * n + f.hand.pick) * VIEWS + viewAt(f.hand.now.s, f.hand.now.row, f.hand.now.col)] / 255 >= 0.5,
+    seen = new Set();
+  assert.equal(f.means(), 'Put in your own photo, then move the frame: which AI still knows it?');
+  for (let i = 0; i < n; i += 9) {
+    f.choose(i);
+    for (const z of SIZES)
+      for (const [x, y] of [[0, 0], [0.5, 0.5], [1, 0.25]]) {
+        f.place({ z, x, y });
+        const s = f.means();
+        seen.add(s);
+        assert.ok(s.split(' ').length <= 9, s);
+        assert.equal(/both know/.test(s), knows(0) && knows(1), s);
+        assert.equal(/^Only the one with new views/.test(s), !knows(0) && knows(1), s);
+        assert.equal(/neither/.test(s), !knows(0) && !knows(1), s);
+        assert.ok(f.tell().startsWith(s));
+      }
+  }
+  assert.ok(seen.size >= 4);
+});
+
+test('a place of the map puts the frame there', () => {
+  const f = film(),
+    l = lens(f.at(f.length).cam, 1440, 900, f.frame(1440, 900)),
+    [x, y] = f.corner(1),
+    one = f.map.side / 9,
+    [px, py] = l.see(x + 2.5 * one, y + 6.5 * one);
+  assert.ok(f.down({ clientX: px, clientY: py }, l, f.length));
+  f.up();
+  assert.deepEqual(f.hand.now, { s: STEP.s, row: 6, col: 2 });
 });

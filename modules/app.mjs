@@ -3,6 +3,7 @@ import { $, hash, moved, set, still, setHash, cameFromHome, toProject, arrived }
 import { place } from './address.mjs';
 import * as sheet from './home.mjs';
 import { title } from './film.mjs';
+import * as knowing from './known.mjs';
 
 const films = [...document.querySelectorAll('.film-page')].map((e) => e.id.slice(0, -5)); // every work has one
 /** The two places of the sheet: its element, and the questions beside it. */
@@ -86,6 +87,7 @@ async function route(animate = true) {
     to = place(hash(), films, films),
     id = to.project;
   const here = Object.keys(started).find((k) => k !== id && started[k].isOpen()),
+    words = here && !id && knowing.carried(pageOf(here)),
     before = here && (id ? started[here].pass() : started[here].leave());
   const other = id !== now; // the browser tells of one step twice
   now = id;
@@ -99,6 +101,7 @@ async function route(animate = true) {
       scrollTo(0, 0);
       sheet.back(was);
     }
+    knowing.show(itemOf, words);
     delete document.documentElement.dataset.open;
     if (to.section && !to.native) $('#' + (to.section === 'top' ? 'home' : to.section)).scrollIntoView();
     return;

@@ -40,6 +40,8 @@ export function smooth(f, [w, h]) {
   const dt = 1 / 60,
     C = [];
   for (let t = 0; t <= f.length; t += dt) C.push(camera(f.at(t).cam));
+  // once round the table is no jump
+  for (let i = 1; i < C.length; i++) C[i].yaw += 360 * Math.round((C[i - 1].yaw - C[i].yaw) / 360);
   const worst = {};
   for (const [k, of, most] of [
     ['place', (c, z) => [c.x * z, c.y * z, c.z * z], Math.max(w, h) * 0.0016],

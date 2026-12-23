@@ -1,5 +1,5 @@
 // One gap: its sentence, its strongest words, how much all the others are worth at every temperature, and what the small file still tells.
-import { K, record, shareBounds, sigmoid } from './maths.mjs';
+import { K, oneBounds, record, shareBounds, sigmoid } from './maths.mjs';
 /** How many entries the model scores for every gap. */
 export const V = 151936;
 const FIRST = 0.6,
@@ -38,6 +38,13 @@ export class Gap {
   /** What the file allows for the rest at T, with one saved number or two. */
   allows(T, two) {
     return shareBounds(this.file, V - K, T, two);
+  }
+  /** The same at T from one number that was taken at another place of the dial: the four shares and the rest as they are at `from`. */
+  guess(T, from) {
+    const p = [...this.shares(from).subarray(0, K)],
+      a = from / T,
+      four = Math.log(p.reduce((s, v) => s + v ** a, 0));
+    return oneBounds(Math.log(this.rest(from)), Math.log(Math.min(...p)), V - K, a).map((l) => sigmoid(l - four));
   }
   width(T, two) {
     const [a, b] = this.allows(T, two);

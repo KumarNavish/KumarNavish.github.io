@@ -9,7 +9,8 @@
  *               photo, then 9 x 9 places (row, column) for each of seven sizes of the frame, see SIZES in birds-film.mjs. All from one run. */
 import { $, load, loadJSON } from './frame.mjs';
 import { filmPage } from './film-page.mjs';
-import { Birds } from './birds-film.mjs';
+import { Birds, classmates } from './birds-film.mjs';
+import { PIX, seedOf, teach } from './learn.mjs';
 
 /** The back of a card: the name of the bird, as large as it fits. */
 const back = (name) => (c, w, h) => {
@@ -31,6 +32,55 @@ const back = (name) => (c, w, h) => {
   lines.forEach((s, k) => c.fillText(s, w / 2, h / 2 + (k - (lines.length - 1) / 2) * size * 1.12));
 };
 
+/* The visitor's photo is read, shrunk and learned here; it is neither sent nor kept. */
+const canvas = (w, h) => new OffscreenCanvas(w, h).getContext('2d', { alpha: false, willReadFrequently: true });
+/** A file as a picture, turned the way it was taken. */
+async function open(file) {
+  try {
+    return await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch {
+    // some kinds of photo are only opened by the page itself
+    const pic = new Image(),
+      url = URL.createObjectURL(file);
+    try {
+      pic.src = url;
+      await pic.decode();
+      return pic;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+}
+/** Halved until it is small, so that no fine pattern turns into stripes. From a very long photo only its middle is taken. */
+function small(pic) {
+  const w = pic.naturalWidth ?? pic.width,
+    h = pic.naturalHeight ?? pic.height;
+  if (!w || !h) throw Error('empty');
+  let a = Math.min(w, 2.2 * h),
+    b = Math.min(h, 1.8 * w),
+    from = pic,
+    x = (w - a) / 2,
+    y = (h - b) / 2;
+  const shape = a / b;
+  for (let size = Math.min(2048, Math.max(a, b)); ; size = Math.max(512, size / 2)) {
+    const c = canvas(Math.max(1, Math.round(shape > 1 ? size : size * shape)), Math.max(1, Math.round(shape > 1 ? size / shape : size)));
+    c.fillStyle = '#fff';
+    c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(from, x, y, a, b, 0, 0, c.canvas.width, c.canvas.height);
+    if (from === pic) pic.close?.();
+    [from, x, y, a, b] = [c.canvas, 0, 0, c.canvas.width, c.canvas.height];
+    if (size <= 512) return { pic: from, shape };
+  }
+}
+/** Its red, green and blue, as the AIs get them. */
+function pixels(pic) {
+  const c = canvas(PIX, PIX);
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(pic, 0, 0, PIX, PIX);
+  return c.getImageData(0, 0, PIX, PIX).data.filter((_, i) => i % 4 < 3);
+}
+
 export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'memory',
   key: 'f',
@@ -48,13 +98,13 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
       loadJSON('memory/memory.json').then((d) => load(`memory/large/${d.example}.webp`)),
     ]);
     const film = new Birds(D, grid),
-      small = stage.pictures(0, { width: 128, count: film.n }),
+      cards = stage.pictures(0, { width: 128, count: film.n }),
       names = stage.pictures(1, { width: 192, height: 144, count: film.n + 2 }),
-      big = stage.pictures(2, { width: 512, count: 3 }),
+      big = stage.pictures(2, { width: 512, count: 4 }), // the last one: the visitor's
       name = stage.pictures(3, { width: 1024, height: 768, count: 3 });
     let o = 0;
-    const files = D.bytes.slice(0, film.n).map((n) => u.subarray(o, (o += n)));
-    (await Promise.all(files.map((f) => createImageBitmap(new Blob([f], { type: 'image/jpeg' }))))).forEach((p, i) => small.set(i, p));
+    const files = D.bytes.slice(0, film.n).map((n) => new Blob([u.subarray(o, (o += n))], { type: 'image/jpeg' }));
+    (await Promise.all(files.map((f) => createImageBitmap(f)))).forEach((p, i) => cards.set(i, p));
     D.lab.forEach((l, i) => names.set(i, back(D.names[l])));
     // two colours for the maps
     film.dye = Object.fromEntries(['#14182b', '#3f5bc0'].map((colour, k) => {
@@ -63,7 +113,7 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
     }));
     big.set(0, await createImageBitmap(new Blob([large], { type: 'image/webp' })));
     name.set(0, back(D.names[D.lab[film.hero]]));
-    for (const s of [small, names, big, name]) s.ready();
+    for (const s of [cards, names, big, name]) s.ready();
     film.big = { hero: { front: big.at(0), back: name.at(0) } };
     // another bird taken: its large photo comes while its card is on the way; the two last ones stay
     let turn = 0;
@@ -86,12 +136,80 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
     // the same by keyboard and for screen readers
     film.entered = (player) => {
       film.player = player;
+      own(film, player, files, big);
       film.told = () => {
         document.getElementById('f-live').textContent = film.tell();
         player.wake(true);
       };
-      $('#f-turn').onclick = () => film.choose((film.hand.pick + 1) % film.n);
+      $('#f-turn').onclick = () => !film.learning && film.choose((film.hand.pick + 1) % film.on.n);
     };
     return film;
   },
 });
+
+/** The visitor puts in a photo: chosen, dropped on the page, pasted, or taken with a phone. */
+function own(film, player, files, big) {
+  const page = $('#memory-page'),
+    line = $('#f-own'),
+    file = $('#f-file'),
+    birds = $('#f-birds'),
+    choose = $('#f-choose');
+  let stop = null,
+    turn = 0;
+  page.querySelector('.say').after(line);
+  const say = (text) => {
+      film.sorry = text;
+      birds.hidden = !film.own?.to;
+      line.querySelector('span').hidden = !birds.hidden; // it has been read by then
+      choose.textContent = film.own?.to ? 'Another photo' : 'Choose a photo';
+      film.told();
+    },
+    take = async (f) => {
+      if (!f) return;
+      const now = ++turn;
+      if (player.t < player.end) player.seek(player.end);
+      try {
+        const { pic, shape } = small(await open(f)),
+          mine = pixels(pic),
+          seed = seedOf(mine),
+          ids = classmates(film.D.lab, seed),
+          all = [mine, ...(await Promise.all(ids.map((i) => createImageBitmap(files[i])))).map(pixels)],
+          rgb = new Uint8Array(all.length * mine.length);
+        if (now !== turn) return; // another one has come meanwhile
+        all.forEach((p, k) => rgb.set(p, k * mine.length));
+        stop?.();
+        big.set(3, pic);
+        big.ready();
+        film.big.mine = { front: big.at(3), back: -1 };
+        film.bring({ front: [big.at(3), ...ids], ids, shape });
+        const { own } = film;
+        stop = teach(rgb, seed, (k, told) => {
+          if (film.own !== own) return;
+          film.hear(k, told);
+          player.wake();
+        });
+        say('');
+      } catch (e) {
+        console.info('Not opened:', e.message);
+        if (now === turn) say('This one does not open here. Try a JPEG.');
+      }
+    };
+  choose.onclick = () => file.click();
+  file.onchange = () => {
+    take(file.files[0]);
+    file.value = '';
+  };
+  birds.onclick = () => {
+    turn++;
+    stop?.();
+    film.dismiss();
+    say('');
+    choose.focus();
+  };
+  page.addEventListener('dragover', (e) => e.preventDefault());
+  page.addEventListener('drop', (e) => {
+    e.preventDefault();
+    take(e.dataTransfer.files[0]);
+  });
+  document.addEventListener('paste', (e) => player.open && take([...e.clipboardData.files].find((f) => f.type.startsWith('image/'))));
+}

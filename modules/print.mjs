@@ -1,7 +1,6 @@
 // The print on the pages of the first film: words exactly as large as their share, a red field for all the others. A layer of the stage.
-import { ROOM, clamp, mix } from './stage.mjs';
-import { glide } from './film.mjs';
-import { around, block, cells, plan, spread } from './tree.mjs';
+import { ROOM, clamp } from './stage.mjs';
+import { block, cells, plan } from './tree.mjs';
 import { K } from './maths.mjs';
 
 const REACH = 14 / 84, // the letters of the stage carry this much air on every side
@@ -9,11 +8,8 @@ const REACH = 14 / 84, // the letters of the stage carry this much air on every 
   F = 20; // numbers to a mark
 const INK = 0,
   RED = 1,
-  WHITE = 2,
-  BLUE = 3,
   FIELD = 4, // a filled rectangle: 4 + colour
-  FINE = 8, // what is too fine to set: lines of marks
-  FRAME = 9; // a thin blue line around a rectangle
+  FINE = 8; // what is too fine to set: lines of marks
 
 const VERT = `#version 300 es
 precision highp float;${ROOM}
@@ -33,7 +29,6 @@ void main(){float a,r=soft(wp);
  if(k.x<3.5){vec2 g=fwidth(u)*vec2(textureSize(t,0));float p=max(max(g.x,g.y),1e-4)/28.;float d=texture(t,u).r-.5,e=min(p*(.62+r),.42);
   a=clamp(.5+d/(2.*e),0.,1.);a=a*a*(3.-2.*a);a*=mix(1.,.8,smoothstep(.2,.42,p*(.62+r)));o=vec4(col(k.x)*a*k.y,a*k.y);return;}
  vec2 h=.5*box.zw,p=abs(q-box.xy-h)-h;float e=(.55+r)*px;
- if(k.x>8.5){float d=length(max(p,0.))+min(max(p.x,p.y),0.),w=.6*more.x+.5*px;a=clamp(.5+(w-abs(d))/(1.1*px),0.,1.);o=vec4(col(3.)*a*k.y,a*k.y);return;}
  a=clamp(.5-p.x/(2.*e),0.,1.)*clamp(.5-p.y/(2.*e),0.,1.);
  if(k.x<7.5){o=vec4(col(k.x-4.)*a*k.y,a*k.y);return;}
  // lines of marks around the square more.x (more.z: under the line more.x), ever smaller towards the edge of the page
@@ -51,9 +46,8 @@ export class Print {
     const { gl } = stage;
     this.program = stage.program(VERT, FRAG);
     this.vao = gl.createVertexArray();
-    this.live = new Float32Array(F * 60000);
+    this.at = new Float32Array(F * 60000);
     this.buffer = gl.createBuffer();
-    this.still = {}; // the small words of all pages, for strict and for free answers: they are set once
     stage.add({ order: 'top', draw: (_, lens, state) => state.pages && this.draw(lens, state.pages, state.come ?? 1) });
     this.cells = new Float64Array(4 * 50);
   }
@@ -93,42 +87,16 @@ export class Print {
       return o.w / o.h;
     });
   }
-  /** Which word lies where on page i. A strict page has its small words in lines under the four, a free one around them. */
+  /** Which word lies where on page i: the four above, all others in lines under them. */
   plan(i) {
     const g = this.gaps[i];
-    if (!g.lie) {
-      const aspects = this.aspects(i);
-      const strict = plan(Float64Array.from(g.shares(1)), aspects);
-      g.lie = { strict, free: { ...around([Float64Array.from(g.shares(2))], aspects), head: strict.head } };
-    }
-    return g.lie;
+    return (g.lie ??= plan(Float64Array.from(g.shares(1)), this.aspects(i)));
   }
-  /** The places of all words of page i at T, in both orders. The four kept words glide from one to the other, and the area of each
-   * is its share all the way; of the others one order goes while the other one comes. */
+  /** The places of all words of page i at T, and last where that begins which is too fine to set. */
   places(i, T) {
-    const g = this.gaps[i],
-      { free, strict } = this.plan(i),
-      p = g.shares(T),
-      n = g.w.length,
-      u = glide(T, 1, 2),
-      own = ((this.known ??= [])[i] ??= { T: NaN, cells: new Float64Array(this.cells.length), other: new Float64Array(this.cells.length) }),
-      c = own.cells,
-      d = own.other;
-    if (own.T === T) return own; // as it was the last time
-    own.T = T;
-    if (u < 1) cells(strict, p, d);
-    if (u > 0) spread(free, p, c);
-    else c.set(d);
-    if (u > 0 && u < 1)
-      for (let k = 0; k < 4 * K; k += 4) {
-        const area = p[k / 4],
-          long = Math.sqrt(area * (c[k + 2] / c[k + 3]) ** u * (d[k + 2] / d[k + 3]) ** (1 - u)),
-          x = mix(d[k] + d[k + 2] / 2, c[k] + c[k + 2] / 2, u),
-          y = mix(d[k + 1] + d[k + 3] / 2, c[k + 1] + c[k + 3] / 2, u);
-        c.set([x - long / 2, y - area / long / 2, long, area / long], k);
-      }
-    own.under = d[4 * n + 1];
-    return own;
+    const own = ((this.known ??= [])[i] ??= { T: NaN, cells: new Float64Array(this.cells.length) });
+    if (own.T !== T) cells(this.plan(i), this.gaps[i].shares((own.T = T)), own.cells);
+    return own.cells;
   }
   put([px, py, pz, pw], x, y, w, h, u, v, U, V, colour, alpha, lift, seed, a, b, flat) {
     const { at } = this;
@@ -157,118 +125,51 @@ export class Print {
   /** All words but the four of page i. */
   others(i, T, page, alpha, grow = 1) {
     const g = this.gaps[i],
-      { cells: c, other, under } = this.places(i, T),
+      c = this.places(i, T),
       p = g.shares(T),
       n = g.w.length,
-      u = glide(T, 1, 2),
-      size = 0.8 * Math.sqrt(p[n - 1] / 2.4),
-      fine = clamp(4 * grow - 3);
-    for (const [at, strong, flat] of [[other, clamp(1 - 2.4 * u), 1], [c, clamp(2.4 * u - 1.4), 0]]) {
-      if (!strong) continue;
-      const a = alpha * strong;
-      if (flat) this.field(page, 0, under, 1, 1 - under, FINE, a * fine, under, Math.min(size, (1 - under) / 3.4), i, 1);
-      else this.field(page, 0, 0, 1, 1, FINE, a * fine, c[4 * n + 2], size, i);
-      for (let k = K; k < n; k++) {
-        const v = clamp(grow * 2.2 - (1.2 * (k - K)) / (n - K));
-        if (v > 0) this.word(this.shape(g.w[k]), page, ...middle(at.subarray(4 * k, 4 * k + 4), v), RED, a, 0.07);
-      }
+      under = c[4 * n + 1];
+    this.field(page, 0, under, 1, 1 - under, FINE, alpha * clamp(4 * grow - 3), under, Math.min(0.8 * Math.sqrt(p[n - 1] / 2.4), (1 - under) / 3.4), i, 1);
+    for (let k = K; k < n; k++) {
+      const v = clamp(grow * 2.2 - (1.2 * (k - K)) / (n - K));
+      if (v > 0) this.word(this.shape(g.w[k]), page, ...middle(c.subarray(4 * k, 4 * k + 4), v), RED, alpha, 0.07);
     }
   }
-  /** One page: { i, x, y, z, w: size, alpha, T: 1 strict to 2 free, m: the share shown for all other words, fold: how far they have
-   * run together, red: their strength, up: [four], how far each of the four words has come, grow: the same for the others,
-   * number: [text, alpha], frame: around the largest word, pale: the largest share that is possible } */
+  /** Where the four words of page i lie at T if all others together are m, in the unit square. */
+  four(i, T, m, c = this.cells) {
+    return block(this.plan(i).head, this.gaps[i].shares(T), 1, 1 - m, c);
+  }
+  /** One page: { i, x, y, z, w: size, alpha, T, m: the share shown for all other words, whole: with all words, or else the others are one
+   * red field below, fold: how far that field has come, up: [four], how far each of the four words has come, grow: the same for the others,
+   * least: the smallest share that is possible: what lies between it and m is pale } */
   page(o) {
     const g = this.gaps[o.i],
-      { T, m, fold = 0, up } = o,
-      page = [o.x, o.y, o.z, o.w],
-      lie = this.plan(o.i);
-    let c = this.cells;
-    const s = Math.sqrt(1 - m),
-      n = g.w.length;
-    let [a, b] = [s, s];
-    if (fold < 1) {
-      const { cells: at } = this.places(o.i, T);
-      if (T === 2) {
-        const q = Math.sqrt(at[4 * n + 6] / at[4 * n + 7]) ** (1 - fold);
-        [a, b] = [s * q, s / q];
-      }
+      { T, m, fold, up } = o,
+      page = [o.x, o.y, o.z, o.w];
+    let c;
+    if (o.whole) {
+      this.others(o.i, T, page, o.alpha, o.grow);
+      c = this.places(o.i, T);
+    } else {
+      const least = o.least ?? m;
+      if (m - least > 1e-6) this.field(page, 0, 1 - m, 1, m - least, FIELD + RED, 0.45 * o.alpha * fold);
+      this.field(page, 0, 1 - least, 1, least, FIELD + RED, o.alpha * fold);
+      c = this.four(o.i, T, m);
     }
-    if (o.live && fold < 1) this.others(o.i, T, page, o.alpha * (1 - fold), o.grow);
-    if (fold > 0) {
-      this.field(page, 0, 0, 1, 1, FIELD + RED, o.alpha * fold);
-      if (o.least !== undefined) {
-        // nothing moves: what is open is pale
-        const l = Math.sqrt(1 - o.least);
-        this.field(page, -0.02, -0.02, l + 0.02, l + 0.02, FIELD + WHITE, o.alpha * fold);
-        this.field(page, 0, 0, l, l, FIELD + RED, 0.3 * o.alpha * fold);
-      }
-      this.field(page, -0.02, -0.02, a + 0.02, b + 0.02, FIELD + WHITE, o.alpha * fold);
-    }
-    if (fold > 0) block(lie.free.head, g.shares(T), a, b, c);
-    else c = this.places(o.i, T).cells;
     for (let k = 0; k < K; k++) {
       const u = up ? up[k] : 1;
       if (u > 0) this.word(this.shape(g.w[k]), page, ...middle(c.subarray(4 * k, 4 * k + 4), u), INK, o.alpha * clamp(u * 3), 0.08, up ? 0.22 * o.w * Math.sin(Math.PI * u) : 0);
     }
-    if (o.frame) this.field(page, c[0], c[1], c[2], c[3], FRAME, o.alpha * o.frame, 0.004);
-    if (o.number) {
-      const h = Math.min(0.24, 0.62 * (1 - s));
-      this.word(this.shape(o.number[0]), page, 0.1, 1 - (1 - s) / 2 - h / 2, 0.8, h, WHITE, o.alpha * o.number[1], 0);
-    }
-  }
-  /** The small words of every page at T, once and for all. */
-  set(T) {
-    if (this.still[T]) return this.still[T];
-    const { gl } = this.stage,
-      from = [];
-    this.at = new Float32Array(F * 52000);
-    this.n = 0;
-    this.gaps.forEach((_, i) => {
-      from.push(this.n);
-      this.others(i, T, [0, 0, 0, 1], 1);
-    });
-    from.push(this.n);
-    const buffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    const data = this.at.slice(0, this.n * F);
-    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
-    return (this.still[T] = { buffer, from, data, was: '' });
   }
   /** come: 0 to 1, how far the film has come in over the home page. */
   draw(lens, pages, come) {
     if (come < 1) pages = pages.map((o) => ({ ...o, alpha: o.alpha * come }));
     const { gl } = this.stage;
-    for (const T of [1, 2]) {
-      const mine = pages.filter((o) => !o.live && o.T === T && (o.fold ?? 0) < 1 && o.alpha > 0.004);
-      if (!mine.length) continue;
-      const s = this.set(T);
-      // each page's place and strength are written into its marks when they change
-      for (const o of mine) {
-        const alpha = o.alpha * (1 - (o.fold ?? 0)),
-          key = `${o.x},${o.y},${o.z},${o.w},${alpha}`;
-        if ((s.keys ??= [])[o.i] === key) continue;
-        s.keys[o.i] = key;
-        for (let k = s.from[o.i]; k < s.from[o.i + 1]; k++) {
-          s.data[k * F] = o.x;
-          s.data[k * F + 1] = o.y;
-          s.data[k * F + 2] = o.z;
-          s.data[k * F + 3] = o.w;
-          s.data[k * F + 13] = alpha;
-        }
-        s.dirty = true;
-      }
-      gl.bindBuffer(gl.ARRAY_BUFFER, s.buffer);
-      if (s.dirty) gl.bufferSubData(gl.ARRAY_BUFFER, 0, s.data);
-      s.dirty = false;
-      if (mine.length === this.gaps.length) this.run(lens, s.buffer, 0, s.data.length / F);
-      else for (const o of mine) this.run(lens, s.buffer, s.from[o.i], s.from[o.i + 1] - s.from[o.i]);
-    }
-    this.at = this.live;
     this.n = 0;
     for (const o of pages) if (o.alpha > 0.004) this.page(o);
     if (!this.n) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, this.live.subarray(0, this.n * F), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, this.at.subarray(0, this.n * F), gl.DYNAMIC_DRAW);
     this.run(lens, this.buffer, 0, this.n);
   }
   run(lens, buffer, from, count) {

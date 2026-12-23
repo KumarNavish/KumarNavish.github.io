@@ -3,6 +3,7 @@ import { $, hash, setHash, still, toProject, arrived, toHome, goBack } from './f
 import { stage } from './stage.mjs';
 import { Player } from './film.mjs';
 import { back, rest } from './home.mjs';
+import { known } from './known.mjs';
 
 /**
  * id: of the work; key: the letter of its elements;
@@ -63,7 +64,7 @@ export function filmPage({ id, key, load, stills = [] }) {
     list.className = 'stills';
     list.innerHTML = stills.map((s, i) => `<li><img src="data/${id}/still-${i + 1}.webp" width="1080" height="525" alt=""><p>${s}</p></li>`).join('');
     part('say').remove();
-    el.querySelector('.foot').before(list);
+    el.querySelector('.foot').before(list, el.querySelector('.keep'));
     el.setAttribute('data-plain', '');
     player = {
       get open() {
@@ -99,6 +100,7 @@ export function filmPage({ id, key, load, stills = [] }) {
         const u = `#${id}/${k + 1}`;
         if (hash() !== u) setHash(u, 1);
       },
+      onend: () => known.learn(id),
       ondraw: (state, seen) => film.drawn?.(state, seen),
     });
     film.entered?.(player);

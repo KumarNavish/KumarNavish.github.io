@@ -10,8 +10,8 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   key: 'w',
   stills: [
     'Swearing: people who post hate write more about it, 1.6 times as often.',
-    'Terrorism: people who answer them write more about it, 1.2 times as often.',
-    'Of 11 topics, 6 belong to those who answer.',
+    'Government: people who answer them write more about it, 1.6 times as often. About law, 1.5 times.',
+    'Both write about everything, but not equally much. Of 11 topics, 5 are more frequent where hate is posted: swearing, envy, hate, negative emotion and ridicule.',
   ],
   async load(stage) {
     const { words } = await loadJSON('published.json'),
@@ -25,7 +25,7 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
         document.getElementById('w-live').textContent = film.told().replace(/<\/?b>/g, '');
         player.wake(true);
       };
-      $('#w-turn').onclick = () => film.choose((film.hand.pick + 1) % film.n);
+      $('#w-turn').onclick = () => film.another();
     };
     return film;
   },

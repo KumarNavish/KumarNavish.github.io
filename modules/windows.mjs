@@ -1,13 +1,13 @@
 // Windows that lie in the floor like pictures, each with its own weather behind the glass: roofs, sky, sun, and rain at three distances.
-// What is behind moves against the frame when the camera moves. In the state of a film: windows: { n, data, clock }, data: seven
-// numbers for each: x, y, z, chance of rain, its own number, daylight 0 to 1, strength.
+// What is behind moves against the frame when the camera moves. In the state of a film: windows: { n, data, clock }, data: eight
+// numbers for each: x, y, z, chance of rain, its own number, daylight 0 to 1, strength, size.
 import { ROOM } from './stage.mjs';
 
 export const PANE = { w: 88, h: 66, rim: 4.2 };
 const VS = `#version 300 es
 precision highp float;${ROOM}
-layout(location=0)in vec4 a;layout(location=1)in vec3 b;out vec2 q;out vec3 wp;flat out vec4 k;
-void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=c*vec2(${PANE.w / 2 - PANE.rim},${PANE.h / 2 - PANE.rim});wp=vec3(a.xy+q,a.z+1.9);k=vec4(a.w,b);gl_Position=see(wp);}`;
+layout(location=0)in vec4 a;layout(location=1)in vec4 b;out vec2 q;out vec3 wp;flat out vec4 k;
+void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=c*vec2(${PANE.w / 2 - PANE.rim},${PANE.h / 2 - PANE.rim});wp=vec3(a.xy+q*b.w,a.z+1.9);k=vec4(a.w,b.xyz);gl_Position=see(wp);}`;
 const FS = `#version 300 es
 precision highp float;${ROOM}
 in vec2 q;in vec3 wp;flat in vec4 k;uniform float uT,uA;out vec4 o;
@@ -75,9 +75,9 @@ export function windows(stage) {
     buf = gl.createBuffer();
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  for (const [k, n, at] of [[0, 4, 0], [1, 3, 16]]) {
+  for (const [k, n, at] of [[0, 4, 0], [1, 4, 16]]) {
     gl.enableVertexAttribArray(k);
-    gl.vertexAttribPointer(k, n, gl.FLOAT, false, 28, at);
+    gl.vertexAttribPointer(k, n, gl.FLOAT, false, 32, at);
     gl.vertexAttribDivisor(k, 1);
   }
   gl.bindVertexArray(null);

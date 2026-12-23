@@ -1,8 +1,10 @@
 /* The film of the 160 questions, as a pure function of time. Every answer on screen is one that an AI gave, or one that has to change.
- * A place of the sheet holds the word of the majority: white on dark if it is right, on red if it is wrong, nothing if all three differ.
- * The answers of plans[k].old are answers that were given, put together from the 32 rounds in the way that needs the fewest changes. */
-import { Cards, clamp, fill, flip, mix, picture, travel, camera } from './stage.mjs';
-import { chance, freePart, glide, part, saying, settled, shot } from './film.mjs';
+ * A place of the sheet holds the word of the majority: white on dark if it is right, on red if it is wrong, on blue if
+ * an answer was corrected, nothing if all three differ.
+ * Shares ("94 in 100") are over all ways to take one of the 32 answers of every AI, or three of the 32 of one AI; the sheet shows one of them.
+ * The answers of plan.old are answers that were given, put together from the 32 rounds in the way that needs the fewest changes. */
+import { Cards, clamp, fill, flip, mix, picture } from './stage.mjs';
+import { chance, freePart, glide, part, saying, shot } from './film.mjs';
 
 const CW = 96, // a place of the sheet, in units of the floor
   CH = 72,
@@ -15,35 +17,51 @@ const b = (n) => `<b>${n}</b>`;
 export const verdict = (a, b_, c) => (a === b_ || a === c ? a : b_ === c ? b_ : -1);
 const letters = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0) - 65);
 
-const AWAY = { ...new Cards(1).read(0), alpha: 0 };
-
 /** A card goes: it gets smaller, never paler. */
 const away = (o, u) => Object.assign(o, { w: o.w * (1 - u), h: o.h * (1 - u), alpha: u > 0.98 ? 0 : o.alpha });
 
+/** How large a card is that goes at one place and comes at another: 1, 0 in the middle, 1. */
+const swap = (u) => 1 - glide(u, 0, 0.5) + glide(u, 0.5, 1);
+
 /* ---------- the times ---------- */
-const DEAL = 5.3, // the three answers are laid down
-  JOIN = 8.9, // they become one
-  PULL = 11.6, // up over all questions
-  DROP = 11.8,
-  FLY = 16.8, // low over the sheet, while the questions are asked again
-  AGAIN = 17.4,
+const DEAL = 5.0, // the three answers are laid down
+  JOIN = 8.3, // they become one
+  PULL = 10.9, // up over all questions
+  DROP = 11.1,
+  ALIKE = 13.9, // only the questions where all three said the same stay strong
+  TWO = 16.3, // only those where two did
+  ALL = 18.6,
+  ASK = 18.7, // one of the three is asked, three times
   EVERY = 1.0,
-  ROUNDS = 6,
-  SOME = 19.4, // only those that change their mind stay strong
-  OTHERS = 22.6, // only the others
-  RISE = 22.4, // up again
-  SETTLE = 24.9, // the last round that is asked
-  DIVE = 26.7, // down to one card
-  SPLIT = 28.1, // it shows its three answers, then all do
-  LIFT = 32.5, // the answers that must change come out
-  TURN = 33.8,
-  LAND = 35.2,
-  MEET = 35.9, // three become one again
-  MOVE = 37.9, // room for the visitor's hand
-  END = 39.5;
-export const T = { all: PULL, again: FLY, must: 25.2, end: END };
+  BLANK = 22.5, // where it did not say the same three times its card is empty
+  REVEAL = 23.4, // right or wrong
+  DIVE = 26.0, // down to the first question; all others go
+  SPLIT = 27.0, // its three answers
+  FIX = 29.4, // one of them is corrected
+  MEET = 30.4, // the two right ones become the card
+  BACK = 31.2, // up again, the others come
+  EIGHT = 32.4, // one correction after the other
+  NEXT = 0.17,
+  MOVE = 34.6, // room for the visitor's cards
+  END = 36.5;
+export const T = { all: PULL, one: ALL, few: DIVE, end: END };
 const SMALL = 0.48, // the size of one of three answers in its place, and where it lies
   SLOT = [[-0.26, -0.26], [0.26, -0.26], [0, 0.26]];
+
+/** How often AIs that are asked three times agree, and how often they are then right. said: for each of the three answers the chance of
+ * every letter, [3][5]; right: the letter. Gives [share, share that is right] for 1, 2 and 3 of the same. */
+function agree(said, right, out) {
+  said[0].forEach((a, i) =>
+    said[1].forEach((b_, j) =>
+      said[2].forEach((c, k) => {
+        const p = a * b_ * c,
+          n = 4 - new Set([i, j, k]).size;
+        out[n][0] += p;
+        if (n > 1 && verdict(i, j, k) === right) out[n][1] += p;
+      }),
+    ),
+  );
+}
 
 export class Votes {
   /** D: majority.json */
@@ -53,83 +71,107 @@ export class Votes {
     this.draws = letters(D.draws);
     this.gold = Uint8Array.from(D.q, (q) => q[2].charCodeAt(0) - 65);
     this.first = D.first;
-    // the wishes: right in so many of 100, with an answer to at least 90 of 100 questions
-    this.plans = D.plans
-      .filter((p) => p.c === 90)
-      .map((p) => {
-        const old = letters(p.old),
-          now = letters(p.new);
-        return { right: 100 - p.a, old, now, D: p.D, changed: [...old.keys()].filter((k) => old[k] !== now[k]) };
-      })
-      .sort((x, y) => x.right - y.right);
-    this.wish = this.plans.findIndex((p) => p.right === 95);
-    this.plan = this.plans[this.wish];
-    // one card for each place, three for the answers of one round, and 32 for the rounds of one question
+    // the wish: 95 of 100 right, with an answer to at least 90 of 100 questions
+    const p = D.plans.find((p) => p.c === 90 && p.a === 5),
+      [old, now] = [letters(p.old), letters(p.new)];
+    this.plan = { old, now, D: p.D, changed: [...old.keys()].filter((k) => old[k] !== now[k]) };
+    this.odds = this.reckon();
+    this.sure = [0, 1, 2].reduce((a, j) => (this.odds.one[j][3].share > this.odds.one[a][3].share ? j : a), 0);
+    // how many of three answers were the same: of the three AIs in the first round, and of each AI in its first three
+    const same = (a) => 4 - new Set(a).size;
+    this.same = Array.from({ length: N }, (_, q) => same([0, 1, 2].map((j) => this.said(q, j, 0))));
+    this.own = Array.from({ length: 3 * N }, (_, k) => same([0, 1, 2].map((r) => this.draws[k * R + r])));
+    // which of the questions with a correction comes when: the first one is corrected before all others
+    this.turns = this.plan.changed.map((k) => Math.floor(k / 3)).sort((a, z) => (z === D.first) - (a === D.first) || a - z);
+    // one card for each place, and three for the answers of one round
     this.cards = new Cards(N);
     this.answers = new Cards(3 * N);
-    this.times = new Cards(R);
-    this.most = Math.max(...this.plans.map((p) => p.changed.length));
-    this.lifted = new Cards(this.most);
-    this.holder = new Cards(1);
+    this.mine = new Cards(3);
     // no order in the questions: easy and hard ones lie everywhere
     this.rank = [...Array(N).keys()].sort((x, y) => chance(x, 7) - chance(y, 7));
     this.place = [];
     this.rank.forEach((q, k) => (this.place[q] = k));
-    this.moving = [...Array(N).keys()].map((q) => new Set([...Array(R)].map((_, k) => this.round(q, k))).size > 1);
-    this.hand = { x: this.wish, to: this.wish, from: this.wish, u: 1, pick: -1, near: 0 };
+    this.hand = {};
+    this.rest();
     this.length = END;
     this.chapters = [
-      { name: 'Ask three AIs', at: 0, still: 11.2 },
-      { name: '160 questions', at: T.all, still: 16.4 },
-      { name: 'Ask again', at: T.again, still: 21.8 },
-      { name: 'What must change', at: T.must, still: 37.8 },
+      { name: 'Ask three AIs', at: 0, still: 10.5 },
+      { name: '160 questions', at: T.all, still: 15.6 },
+      { name: 'One AI, three times', at: T.one, still: 25.5 },
+      { name: 'Eight corrections', at: T.few, still: 34.2 },
       { name: 'Your turn', at: T.end },
     ];
     this.frame(1440, 900);
-    const { wrong } = this.restless(),
-      end = this.count(37.8);
+    const { three, one } = this.odds,
+      in100 = (x) => `${b(x)}\u00a0in\u00a0100`;
     this.lines = [
-      [2.8, 4.9, 'Take a second.'],
-      [7.1, 9.0, 'Two of three say First.'],
-      [9.7, 11.7, 'They agree. They are wrong.'],
-      [12.1, 13.8, 'Ask them 160 questions.'],
-      [14.1, 16.8, (t) => `${b(this.count(t).said)} answered, ${b(this.count(t).wrong)} wrong.`, `${this.count(16.4).said} answered, ${this.count(16.4).wrong} wrong.`],
-      [17.1, 19.5, 'Ask again. Some change their mind.'],
-      [19.9, 22.5, `Of their answers, ${b(Math.round(100 * wrong[1]))}\u00a0in\u00a0100 are wrong.`],
-      [22.9, 25.0, `Of the others, only ${b(Math.round(100 * wrong[0]))}\u00a0in\u00a0100.`],
-      [25.3, 27.2, '95 in 100 should be right.'],
-      [27.6, 29.7, 'Each card is three answers.'],
-      [30.1, 32.4, 'How many of all 480 must change?'],
-      [33.1, 35.0, `At least ${b(Math.floor(this.plan.D * N + 1e-6))}.`],
-      [35.6, 38.2, (t) => `Now ${b(this.count(t).wrong)} of ${this.count(t).said} are wrong.`, `Now ${end.wrong} of ${end.said} are wrong.`],
+      [2.6, 4.6, 'Take a second.'],
+      [6.5, 8.5, 'Two of three say First.'],
+      [8.8, 10.9, 'They agree. They are wrong.'],
+      [11.2, 13.3, 'Ask the three 160 questions.'],
+      [13.6, 16.0, `All three the same: ${in100(three[3].right)} right.`],
+      [16.3, 18.6, `Only two the same: ${in100(three[2].right)} right.`],
+      [18.9, 20.9, 'Now ask one of them three times.'],
+      [21.2, 23.4, `${b(one[this.sure][3].share)}\u00a0of\u00a0100 times it repeats itself.`],
+      [23.7, 26.0, `But only ${in100(one[this.sure][3].right)} are right.`],
+      [26.5, 28.7, 'Back to the runner: two were wrong.'],
+      [29.0, 31.4, 'Correct one, and the two right ones win.'],
+      [31.9, 34.5, `Eight such corrections: ${in100(this.fixed)} right.`],
     ];
+  }
+  /** How many of 100 answers are right after the corrections, where at least two of three agree. */
+  get fixed() {
+    const v = [...Array(N).keys()].map((q) => verdict(...this.plan.now.subarray(3 * q, 3 * q + 3)));
+    return Math.round((100 * v.filter((a, q) => a === this.gold[q]).length) / v.filter((a) => a >= 0).length);
+  }
+  /** Letter of AI j to question q in round k. */
+  said(q, j, k) {
+    return this.draws[(3 * q + j) * R + k];
   }
   /** What the majority said about question q in round k. */
   round(q, k) {
-    return verdict(...[0, 1, 2].map((j) => this.draws[(3 * q + j) * R + k]));
+    return verdict(...[0, 1, 2].map((j) => this.said(q, j, k)));
   }
-  /** Of all answers that the majority gave in 32 rounds, how many are wrong: at the questions whose card never changes, and at those
-   * where it changes at least once. A round in which all three differ has no answer and is not counted. */
-  restless() {
-    const n = [0, 0], // questions
-      said = [0, 0],
-      bad = [0, 0];
+  /** Three AIs asked once: { 3: all the same, 2: two the same, 1: all different }, and one AI asked three times, for each of the three
+   * (and `any`: over all of them). share: in how many of 100 questions; right: how many of 100 of these are right. */
+  reckon() {
+    const empty = () => ({ 1: [0, 0], 2: [0, 0], 3: [0, 0] }),
+      three = empty(),
+      one = [0, 1, 2].map(empty),
+      any = empty(),
+      C = { 2: (m) => (m * (m - 1)) / 2, 3: (m) => (m * (m - 1) * (m - 2)) / 6 },
+      all = C[3](R);
     for (let q = 0; q < N; q++) {
-      const g = +this.moving[q];
-      n[g]++;
-      for (let k = 0; k < R; k++) {
-        const v = this.round(q, k);
-        said[g] += v >= 0;
-        bad[g] += v >= 0 && v !== this.gold[q];
-      }
+      const counts = [0, 1, 2].map((j) => [0, 1, 2, 3, 4].map((a) => this.draws.subarray((3 * q + j) * R, (3 * q + j + 1) * R).filter((v) => v === a).length));
+      agree(counts.map((c) => c.map((m) => m / R)), this.gold[q], three);
+      counts.forEach((c, j) => {
+        let left = 1;
+        c.forEach((m, a) => {
+          for (const [n, p] of [[3, C[3](m) / all], [2, (C[2](m) * (R - m)) / all]]) {
+            for (const o of [one[j], any]) {
+              o[n][0] += p;
+              if (a === this.gold[q]) o[n][1] += p;
+            }
+            left -= p;
+          }
+        });
+        one[j][1][0] += left;
+        any[1][0] += left;
+      });
     }
-    return { n, said, bad, wrong: [0, 1].map((g) => bad[g] / said[g]) };
+    const say = (o, of) => Object.fromEntries(Object.entries(o).map(([n, [p, r]]) => [n, { share: Math.round((100 * p) / of), right: Math.round((100 * r) / p) || 0 }]));
+    return { three: say(three, N), one: one.map((o) => say(o, N)), any: say(any, 3 * N) };
   }
   /** How far a card has stepped back, 0 to 1, while the film speaks of the others. */
   pale(q, t) {
-    const from = this.moving[q] ? OTHERS + 0.3 : SOME, // never all at once
-      to = this.moving[q] ? SETTLE + 0.1 : OTHERS - 0.3;
-    return glide(t, from, from + 0.8) * (1 - glide(t, to, to + 0.8));
+    const during = (a, z) => glide(t, a, a + 0.7) * (1 - glide(t, z, z + 0.7)),
+      n = this.same[q];
+    if (t >= END) return this.back(n);
+    return Math.max(n === 3 ? during(TWO + 0.3, ALL - 0.4) : during(ALIKE, n === 2 ? TWO - 0.3 : ALL - 0.4), n === 3 ? 0 : glide(t, END - 0.8, END - 0.1));
+  }
+  /** The same in the visitor's hand, for a place where n of three answers were the same. */
+  back(n) {
+    return 1 - glide(this.hand.on[n], 0, 1);
   }
 
   /* ---------- the place ---------- */
@@ -148,43 +190,83 @@ export class Votes {
       this.y[q] = (Math.floor(k / cols) + 0.5 - rows / 2) * CH;
     }
     // the three answers to the first question: side by side, on a tall picture two above one
-    this.three = tall ? [[0, 1.1], [-0.545, 0], [0.545, 0]] : [[1.09, 0], [-1.09, 0], [0, 0]];
+    this.asked = tall ? [[0, 1.1], [-0.545, 0], [0.545, 0]] : [[1.09, 0], [-1.09, 0], [0, 0]];
     const free = (this.free = freePart(w, h)),
       x = this.x[this.first],
       y = this.y[this.first],
       ask = tall ? { x, y: y - 2, zoom: fill(free, 200, 256) } : { x, y: y - 36, zoom: fill(free, 330, 172) },
       read = tall ? { x, y: y - 74, zoom: fill(free, 190, 200) } : { x, y: y - 72, zoom: fill(free, 300, 130) },
       all = { zoom: fill(free, this.w, this.h), blur: 40 },
-      one = { x, y, zoom: fill(free, tall ? 150 : 260, tall ? 170 : 128), blur: 60 },
       low = (u, o) => ({ x: mix(-0.24, 0.24, u) * this.w, y: 0.1 * this.h, zoom: fill(free, tall ? 420 : 700, 330), pitch: 48, yaw: mix(16, -12, u), blur: 26, ...o });
-    this.track = tall ? { y: this.h / 2 + 116, size: 84, step: this.w / 5 } : { y: -this.h / 2 - 48, size: 62, step: 170 };
-    const last = tall
-      ? settled(free, tall, this.w, this.h + 200, { y: 84, blur: 40 })
-      : { x: 0, y: -54, zoom: fill(free, this.w, this.h + 116), blur: 40 };
+    this.yours(free, all.zoom, cell);
+    this.last = { zoom: all.zoom, blur: 0 };
     this.shots = [
       [0, { ...read, zoom: read.zoom * 0.9, pitch: 46, yaw: 13, blur: 90, focus: [x, y, 190] }], // the title: the words are still soft
       [2.8, { ...read, pitch: 40, yaw: 9, blur: 26, focus: [x, y, 0] }],
       [DEAL - 0.4, { ...read, zoom: read.zoom * 1.04, pitch: 36, yaw: 6, blur: 26 }],
       [DEAL + 1.4, { ...ask, pitch: 32, yaw: 3, blur: 26 }],
       [PULL, { ...ask, zoom: ask.zoom * 1.05, pitch: 26, yaw: -3, blur: 26 }],
-      [PULL + 3.2, all],
-      [FLY, all],
-      [FLY + 2.2, low(0)],
-      [RISE, low(1)],
-      [RISE + 2.2, all],
+      [PULL + 3.0, all],
+      [ALL - 0.2, all],
+      [ALL + 1.9, low(0)],
+      [REVEAL - 0.4, low(1)],
+      [REVEAL + 1.6, all],
       [DIVE - 0.1, all],
-      [DIVE + 1.6, { ...one, pitch: 34, yaw: 7 }],
-      [SPLIT + 1.5, { ...one, zoom: one.zoom * 1.05, pitch: 31, yaw: 4 }],
-      [SPLIT + 3.6, all],
-      [LIFT - 0.5, all],
-      [LIFT + 0.9, { ...all, blur: 110, focus: [0, 0, 150] }],
-      [LAND, { ...all, blur: 110, focus: [0, 0, 150] }],
-      [LAND + 1.1, all],
+      [DIVE + 1.7, { ...ask, pitch: 30, yaw: 4, blur: 26 }],
+      [BACK, { ...ask, zoom: ask.zoom * 1.05, pitch: 24, yaw: -3, blur: 26 }],
+      [BACK + 1.9, all],
       [MOVE, all],
-      [END, last],
+      [END - 0.05, this.last],
     ];
-    this.last = last;
     return free;
+  }
+  /** The visitor's place, reckoned in pixels of the window: the three cards above, whom they asked beside them, and under it the sheet, as
+   * wide as the window lets it be. zoom: pixels to a unit. */
+  yours(free, zoom, cell) {
+    const { tall } = this,
+      [wide, high] = [free[2], free[3] - (tall ? 84 : 0)],
+      X = (v) => (v - free[2] / 2) / zoom,
+      Y = (v) => (v - free[3] / 2) / zoom,
+      size = tall ? 17 : high < 450 ? 21 : 25,
+      gap = tall ? 9 : 22,
+      ch = tall ? ((wide - 2 * gap) / 3) * 0.75 : Math.min(0.45 * high, ((wide - 11.5 * size) / 3 - gap) * 0.75),
+      cw = ch / 0.75,
+      from = tall ? 0 : wide - 3 * cw - 2 * gap,
+      top = tall ? 32 : 0,
+      under = top + ch + size * (tall ? 1 : 0.95),
+      over = under + size * (tall ? 1.75 : 1.65),
+      sheet = over + 0.5 * size,
+      deep = high - sheet - (tall ? 0 : 10),
+      // the columns with which n places of 4 : 3 fill w x h best
+      grid = (w, h) => {
+        let best = [0];
+        for (let c = 6; c <= 54; c++) {
+          const s = Math.min(w / c, h / Math.ceil(N / c) / 0.75);
+          if ((s * s * c) / w > best[0]) best = [(s * s * c) / w, c, s];
+        }
+        return best.slice(1);
+      },
+      [cols, step] = grid(wide, deep),
+      // the three small sheets, one for each AI, beside each other or below
+      [bw, bh] = tall ? [wide, deep / 3 - 1.3 * size] : [(wide - 2 * size) / 3, deep - 1.2 * size],
+      [bc, bs] = grid(bw, bh),
+      nth = (q) => (this.place[q] - this.place[this.first] + cell + N) % N,
+      into = (x, y, c, s, q) => [X(x + ((nth(q) % c) + 0.5) * s), Y(y + (Math.floor(nth(q) / c) + 0.5) * 0.75 * s), s / zoom / CW];
+    this.block = [0, 1, 2].map((j) => (tall ? [0, sheet + j * (bh + 1.3 * size) + size] : [j * (bw + size), sheet + 1.2 * size]));
+    this.home = Array.from({ length: N }, (_, q) => into(0, sheet, cols, step, q));
+    this.spot = (q, j) => into(...this.block[j], bc, bs, q);
+    this.panel = {
+      size: size / zoom,
+      wide: cw / zoom,
+      high: ch / zoom,
+      left: X(0),
+      whom: tall ? null : [X(0), Y(0.5 * ch - 1.1 * size)],
+      ways: tall ? [[X(0), Y(size)], [X(6.2 * size), Y(size)]] : [[X(0), Y(0.5 * ch + 0.55 * size)], [X(0), Y(0.5 * ch + 2.1 * size)]],
+      cards: [0, 1, 2].map((j) => [X(from + j * (cw + gap) + cw / 2), Y(top + ch / 2)]),
+      under: Y(under),
+      over: Y(over),
+      blocks: this.block.map(([x, y]) => [X(x), Y(y - 0.35 * size)]),
+    };
   }
   far(q) {
     return Math.hypot(this.x[q] - this.x[this.first], this.y[q] - this.y[this.first]);
@@ -194,305 +276,268 @@ export class Votes {
   face(q, a) {
     return a < 0 ? -1 : (this.pictures?.said(q, a) ?? 0);
   }
-  /** Card q shows verdict v at time t, on its way u from verdict old. */
-  turned(q, old, v, u) {
-    return { front: this.face(q, u < 0.5 ? old : v), v: u < 0.5 ? old : v, ...(old === v ? flip(0) : flip(u, W, 2, 0.14)) };
-  }
+  /** Card q at time t: the letter on it, whether its colour already says if that is right, and how far it has turned over. */
   look(q, t) {
-    const after = (k) => AGAIN + k * EVERY + (this.x[q] / this.w + 0.5) * 0.35 + 0.25 * chance(q, k),
-      plan = this.plan;
-    if (t < AGAIN) return this.turned(q, this.round(q, 0), this.round(q, 0), 0);
-    for (let k = 0; k < ROUNDS; k++)
-      if (t < after(k) + 0.85) return this.turned(q, this.round(q, k), t < after(k) ? this.round(q, k) : this.round(q, k + 1), part(t, after(k), after(k) + 0.85));
-    const old = verdict(...plan.old.subarray(3 * q, 3 * q + 3)),
-      now = verdict(...plan.now.subarray(3 * q, 3 * q + 3)),
-      at = SETTLE + 0.4 * chance(q);
-    if (t < LAND) return this.turned(q, this.round(q, ROUNDS), old, part(t, at, at + 0.85));
-    if (t < END) return this.turned(q, t < this.meets(q) ? old : now, t < this.meets(q) ? old : now, 0);
-    const { from, to, u } = this.hand,
-      a = this.plans[from].now.subarray(3 * q, 3 * q + 3),
-      z = this.plans[to].now.subarray(3 * q, 3 * q + 3);
-    return this.turned(q, verdict(...a), verdict(...z), part(u, 0.3 * chance(q), 0.7 + 0.3 * chance(q)));
-  }
-  /** Of how many questions the majority on screen gives an answer, and of how many a wrong one. */
-  count(t) {
-    let said = 0,
-      wrong = 0;
-    for (let q = 0; q < N; q++) {
-      if (t < this.joined(q) + 0.9) continue;
-      const { v } = this.look(q, t);
-      said += v >= 0;
-      wrong += v >= 0 && v !== this.gold[q];
+    const { old, now } = this.plan,
+      of = (k) => verdict(...k.subarray(3 * q, 3 * q + 3)),
+      wave = (this.x[q] / this.w + 0.5) * 0.85 + 0.15 * chance(q), // while one AI is asked, a wave runs over the sheet
+      ai = (k, open) => ({ v: this.said(q, this.sure, k), open }),
+      steps = [
+        [0, { v: this.round(q, 0), open: true }],
+        ...[0, 1, 2].map((k) => [ASK + k * EVERY + wave, { ...ai(k, false), gone: k === 2 && this.own[3 * q + this.sure] < 3 }]),
+        [REVEAL + 0.6 * wave, { ...ai(2, true), gone: this.own[3 * q + this.sure] < 3 }],
+      ];
+    if (this.moved(q, t) >= 0.5) return { v: this.round(q, 0), open: true, ...flip(0) };
+    if (t > SPLIT) {
+      // while the others were gone: a round before the corrections, and then one correction after the other
+      const u = q === this.first ? 1 : part(t, this.fixes(q), this.fixes(q) + 0.8);
+      return { v: of(u < 0.5 ? old : now), open: true, fixed: +(u >= 0.5 && this.turns.includes(q)), ...flip(this.turns.includes(q) ? u : 0, W, 2, 0.35) };
     }
-    return { said, wrong };
+    let k = steps.length - 1;
+    while (k && t < steps[k][0]) k--;
+    const u = part(t, steps[k][0], steps[k][0] + 0.85),
+      face = k && u < 0.5 ? steps[k - 1][1] : steps[k][1];
+    return { ...face, ...(k ? flip(u, W, 2, 0.14) : flip(0)) };
   }
-  parts(q) {
-    return q === this.first ? SPLIT : SPLIT + 1.4 + this.far(q) / 1200 + 0.2 * chance(q);
+  /** How far question q is on its way to its place in the visitor's sheet: it goes, and comes there. */
+  moved(q, t) {
+    const at = MOVE + 0.4 * (this.x[q] / this.w + 0.5) + 0.3 * chance(q, 4);
+    return part(t, at, at + 1.1);
   }
-  meets(q) {
-    return MEET + 0.6 + this.far(q) / 1500 + 0.2 * chance(q);
+  /** When question q gets its correction. */
+  fixes(q) {
+    const k = this.turns.indexOf(q);
+    return k < 0 ? Infinity : EIGHT + NEXT * (k - 1);
   }
   /** When the three answers to question q become one. */
   joined(q) {
-    return q === this.first ? JOIN : DROP + 1.2 + this.far(q) / 760 + 0.3 * chance(q);
+    return q === this.first ? JOIN : DROP + 1.0 + this.far(q) / 1000 + 0.25 * chance(q);
   }
-  at(t) {
-    const { first, gold, tall, cards, answers, lifted, times, hand } = this,
+  /** What is printed on a card of the sheet: a letter in the colour of right or wrong, or as far as it has stepped back only thin. */
+  print(q, v, pale) {
+    const thin = pale >= 0.5;
+    return { front: thin && v === this.gold[q] ? (this.pictures?.thin(q) ?? 0) : this.face(q, v), ink: thin ? 0.17 * (2 * pale - 1) : 1 - 2 * pale };
+  }
+  at(t, { idle = 0 } = {}) {
+    const { first, cards, answers, hand, plan } = this,
       yours = t >= END,
-      near = yours ? glide(hand.near, 0, 1) : 0;
-
+      m = yours ? hand.m : 0;
     for (let q = 0; q < N; q++) {
       const one = q === first,
-        x = this.x[q],
-        y = this.y[q],
         join = this.joined(q),
         now = this.look(q, t),
+        pale = this.pale(q, t),
         u = part(t, join + 0.5, join + 1.3),
-        o = { x, y, w: W, h: H, alpha: +(t >= join + 0.5), shade: 1, ink: 1, back: -1, front: now.front, z: now.z, turn: now.turn, bend: now.bend, spin: 0 };
+        [hx, hy, small] = this.home[q],
+        move = this.moved(q, t),
+        there = move >= 0.5,
+        [x, y] = there ? [hx, hy] : [this.x[q], this.y[q]],
+        size = there ? small : 1,
+        o = { x, y, w: W * size, h: H * size, alpha: +(t >= join + 0.5 && !m), shade: 1, back: -1, z: now.z, turn: now.turn, bend: now.bend, spin: 0, ...this.print(q, now.v, pale), frame: 0 };
+      if (now.fixed) o.front = this.pictures?.fixed(q) ?? 0;
+      if (move > 0 && move < 1) away(o, 1 - swap(move));
+      if (!now.open) o.front = this.pictures?.answer(q, now.v) ?? 0;
+      if (now.gone) o.ink *= 1 - glide(t, BLANK, BLANK + 0.6);
       if (t < join + 1.3 && t >= join + 0.5) Object.assign(o, flip(u, W, 1, 0.12), { turn: flip(u, W, 1).turn + Math.PI });
-      const pale = this.pale(q, t);
-      if (pale > 0) {
-        // its print goes, and comes back thin: what is right in blue
-        o.ink = pale < 0.5 ? 1 - 2 * pale : 0.17 * (2 * pale - 1);
-        if (pale >= 0.5 && now.v === gold[q]) o.front = this.pictures?.thin(q) ?? 0;
+      if (!one && t > DIVE && t < BACK + 2) {
+        const r = 0.3 * chance(q, 5),
+          back = BACK + this.far(q) / 1500 + r;
+        away(o, glide(t, DIVE + r, DIVE + 0.8 + r) * (1 - glide(t, back, back + 0.7)));
       }
-      const apart = t > this.parts(q) && t < this.meets(q);
-      if (apart) o.alpha = 0;
-      if (near) {
-        const at = 0.3 * (this.far(q) / this.w) * chance(q);
-        if (q !== hand.pick) away(o, glide(hand.near, at, at + 0.45));
-      }
+      // the first question comes back with its three answers
+      const again = one && t >= SPLIT && t < MEET + 0.75;
+      if (again || (yours && this.same[q] === 1 && hand.on[1] > 0)) o.alpha = 0; // its three answers lie there
       cards.set(q, o);
+      if (yours) {
+        this.three(q, m);
+        continue;
+      }
       // the three answers: first as they come, white; later in the colour of right and wrong
       for (let j = 0; j < 3; j++) {
         const k = 3 * q + j,
-          s = { front: -1, back: -1, ink: 1, w: W, h: H, turn: 0, bend: 0, alpha: 0, shade: 1, spin: 0, x, y, z: 0.1 };
-        if (apart) {
-          const { old, now: then } = this.plan,
-            changes = old[k] !== then[k],
-            a = t < TURN ? old[k] : then[k],
-            of = t < TURN ? old : then,
-            v = verdict(...of.subarray(3 * q, 3 * q + 3)),
-            out = glide(t, this.parts(q), this.parts(q) + 0.8) * (1 - glide(t, this.meets(q) - 0.7, this.meets(q))),
-            size = mix(1, SMALL, out);
-          Object.assign(s, { w: W * size, h: H * size, x: x + SLOT[j][0] * W * out, y: y + SLOT[j][1] * H * out });
-          s.z = (a === v ? 0.6 + 0.1 * j : 0.1) + 10 * Math.sin(Math.PI * out);
-          s.front = this.face(q, a);
-          s.alpha = v < 0 ? clamp(out * 4 - 0.4) : 1;
-          if (changes && t >= LIFT && t < LAND + 1) s.alpha = 0; // this one is on its way
-          if (changes && t >= LAND + 1) s.front = this.pictures?.changed(q, a) ?? 0;
+          s = { front: -1, back: -1, ink: 1, w: W, h: H, turn: 0, bend: 0, alpha: 0, shade: 1, spin: 0, frame: 0, x, y, z: 0.1 };
+        if (again) {
+          const fix = plan.old[k] !== plan.now[k],
+            wrong = plan.now[k] !== this.gold[q],
+            r = part(t, FIX, FIX + 0.85),
+            out = glide(t, SPLIT, SPLIT + 0.9) * (wrong ? 1 : 1 - glide(t, MEET, MEET + 0.7)),
+            [sx, sy] = this.asked[j];
+          Object.assign(s, { x: x + sx * W * out, y: y + sy * H * out, front: this.face(q, plan.old[k]), alpha: 1 }, fix ? flip(r, W, 2, 0.1) : {});
+          s.z += 0.2 * (fix ? 3 : wrong ? 2 : 1);
+          if (fix && r >= 0.5) s.front = this.pictures?.fixed(q) ?? 0;
+          if (wrong) away(s, glide(t, MEET - 0.1, MEET + 0.6));
         } else if (t < join + 1.3) {
-          const lay = one ? DEAL + 0.62 * [2, 0, 1][j] : DROP + this.far(q) / 760 + 0.3 * chance(q) + 0.12 * j,
+          const lay = one ? DEAL + 0.62 * [2, 0, 1][j] : DROP + this.far(q) / 1000 + 0.25 * chance(q) + 0.12 * j,
             v = part(t, lay, lay + 0.6),
             a = this.draws[k * R],
             same = a === this.round(q, 0) || this.round(q, 0) < 0,
             wide = one ? 1 : SMALL,
             // the first question: two of three become one, the third stays until the camera leaves
             go = glide(t, one && !same ? PULL - 0.2 : join, one && !same ? PULL + 0.6 : join + 0.5),
-            [sx, sy] = one ? this.three[j] : SLOT[j];
+            [sx, sy] = one ? this.asked[j] : SLOT[j];
           Object.assign(s, { w: W * mix(wide, 1, go), h: H * mix(wide, 1, go), x: x + sx * W * (1 - go), y: y + (sy * H + (one ? 50 * (1 - glide(v, 0, 1)) : 0)) * (1 - go) });
           s.z = (one ? 70 : 50) * (1 - glide(v, 0, 1)) + (same ? 0.4 + 0.1 * j : 0.1);
           s.spin = (1 - glide(v, 0, 1)) * (j - 1) * 0.25;
           s.alpha = clamp(v * 3) * +(t < join + 0.6 || (one && !same));
           s.front = this.pictures?.answer(q, a) ?? 0;
         }
-        if (one && !apart && this.draws[k * R] !== this.round(q, 0) && t < PULL + 0.6) {
+        if (one && !again && this.draws[k * R] !== this.round(q, 0) && t < PULL + 0.6) {
           // the one that was right shows it while the majority turns red
           const a = this.draws[k * R],
             r = part(t, JOIN + 1.3, JOIN + 2.15),
             go = glide(t, PULL - 0.2, PULL + 0.6),
             v = part(t, DEAL + 0.62 * [2, 0, 1][j], DEAL + 0.62 * [2, 0, 1][j] + 0.6);
-          Object.assign(s, { w: W, h: H, x: x + this.three[j][0] * W * (1 - go), y: y + this.three[j][1] * H * (1 - go) + 50 * (1 - glide(v, 0, 1)), alpha: clamp(v * 3), z: s.z });
-          if (r > 0) Object.assign(s, flip(r, W, 2, 0.12), { front: r < 0.5 ? this.pictures?.answer(q, a) ?? 0 : this.face(q, a) });
+          Object.assign(s, { w: W, h: H, x: x + this.asked[j][0] * W * (1 - go), y: y + this.asked[j][1] * H * (1 - go) + 50 * (1 - glide(v, 0, 1)), alpha: clamp(v * 3), z: s.z });
+          if (r > 0) Object.assign(s, flip(r, W, 2, 0.12), { front: r < 0.5 ? (this.pictures?.answer(q, a) ?? 0) : this.face(q, a) });
         }
         answers.set(k, s);
       }
     }
-    // the answers that must change
-    const { from, to, u } = hand,
-      [A, B] = [this.plans[yours ? from : this.wish], this.plans[yours ? to : this.wish]];
-    for (let k = 0; k < this.most; k++) {
-      const p = yours && u >= 0.5 ? B : A,
-        key = (yours && u < 0.5 ? A : p).changed[k];
-      if (key === undefined || t < LIFT) {
-        lifted.set(k, AWAY);
-        continue;
-      }
-      const q = Math.floor(key / 3),
-        [sx, sy] = SLOT[key % 3],
-        slot = [this.x[q] + sx * W, this.y[q] + sy * H];
-      if (t >= MOVE) {
-        // in the visitor's hand every place where an answer has changed is blue; two cards lie there if two have
-        const nth = p.changed.slice(0, k).filter((o) => Math.floor(o / 3) === q).length,
-          out = Math.abs(2 * u - 1),
-          v = verdict(...p.now.subarray(3 * q, 3 * q + 3));
-        lifted.set(k, { x: this.x[q] + 7 * nth, y: this.y[q] - 7 * nth, w: W, h: H, ...flip(0), z: (10 + 3 * nth) * out, ink: 1, back: -1, front: v < 0 ? -1 : (this.pictures?.changed(q, v) ?? 0), frame: v < 0 ? 1 : 0, alpha: out * glide(t, MOVE + 0.3, END) * +(near < 0.02), shade: 1 });
-        continue;
-      }
-      const up = glide(t, LIFT + 0.07 * k, LIFT + 0.95 + 0.07 * k) * (1 - glide(t, LAND + 0.03 * k, LAND + 0.8 + 0.03 * k)),
-        r = part(t, TURN + 0.1 * k, TURN + 0.9 + 0.1 * k),
-        size = mix(SMALL, tall ? 1.5 : 1.3, up),
-        pose = flip(r, W * size, 2, 0.1);
-      lifted.set(k, {
-        x: mix(slot[0], this.x[q] * 0.94, up),
-        y: mix(slot[1], this.y[q] * 0.92, up),
-        w: W * size,
-        h: H * size,
-        ...pose,
-        z: pose.z + up * 150 + 0.8,
-        front: r < 0.5 ? (this.pictures?.large(q, p.old[key]) ?? 0) : (this.pictures?.changed(q, p.now[key]) ?? 0),
-        back: -1,
-        ink: 1,
-        frame: 0,
-        alpha: t < LAND + 1 ? 1 : 0,
-        shade: 1,
-      });
+    // the visitor's own three answers; until one is touched they stir, one after the other
+    const here = glide(t, END - 0.8, END - 0.15),
+      beat = yours && !this.touched && !this.calm ? idle % 5 : 0;
+    for (let j = 0; j < 3; j++) {
+      const [x, y] = this.panel.cards[j],
+        { wide, high } = this.panel,
+        u = yours ? hand.f[j] : 1,
+        o = { x, y, w: wide, h: high, back: -1, ink: 1, alpha: +(here > 0), shade: here, front: this.pictures?.word(u < 0.5 ? hand.from[j] : this.label(j)) ?? 0, ...flip(u, wide, 2, 0.1) };
+      if (u === 1) o.z = 26 * Math.sin(Math.PI * part(beat, 1.2 + 0.4 * j, 2.1 + 0.4 * j)) ** 2 + (yours ? 10 * hand.lift[j] : 0);
+      if (here < 1) away(o, 1 - here);
+      this.mine.set(j, o);
     }
-    // the frame that the visitor holds
-    const [hx, hy, hs] = this.spot(hand.x),
-      held = glide(t, END - 0.5, END) * (1 - near);
-    this.holder.set(0, { x: hx, y: hy, z: 6, w: hs * 1.75, h: hs * 1.3, front: -1, back: -1, frame: 1, alpha: held, shade: 1, vx: 0.02, vy: 0.02, vw: 0.96, vh: 0.96 });
-    this.rounds(near, times);
-    const words = this.words(t, near),
-      cam = near ? travel(camera(shot(this.shots, t)), camera(this.close()), near) : shot(this.shots, t);
     return {
-      cam,
-      cards: [answers, cards, lifted, times, this.holder],
-      words,
-      say: yours ? { text: this.say(), alpha: 1, key: this.touched || hand.close ? `${to} ${hand.close && hand.pick}` : 'yours', loud: this.touched || hand.close ? this.tell() : undefined } : saying(this.lines, t),
+      cam: shot(this.shots, t),
+      cards: [answers, cards, this.mine],
+      words: this.words(t),
+      say: yours ? { text: this.say(), alpha: 1, key: this.touched ? `${hand.ans} ${hand.mode}` : 'yours', loud: this.touched ? this.tell() : undefined } : saying(this.lines, t),
+      live: beat > 1.1 && beat < 3,
+      later: yours && !this.touched && !this.calm ? (beat <= 1.1 ? 1.15 - beat : 6.15 - beat) : 0,
     };
   }
 
   /* ---------- your turn ---------- */
-  /** One question near, with its 32 rounds under it. */
-  close() {
-    const q = Math.max(0, this.hand.pick);
-    return this.tall ? settled(this.free, true, 4 * CW + 10, 700, { x: this.x[q], y: this.y[q] + 193, blur: 0 }) : { x: this.x[q], y: this.y[q] + 96, zoom: fill(this.free, 9 * CW, 500), blur: 0 };
+  /** The visitor's hand before it has done anything: three AIs were asked and say the same. */
+  rest() {
+    Object.assign(this.hand, { ans: [0, 0, 0], from: ['same', 'same', 'same'], f: [1, 1, 1], lift: [0, 0, 0], over: -1, mode: 0, m: 0, on: { 1: 0, 2: 0, 3: 1 } });
   }
-  rounds(near, times) {
-    const { pick } = this.hand,
-      cols = this.tall ? 4 : 8;
-    for (let k = 0; k < R; k++) {
-      if (!near) {
-        times.set(k, AWAY);
-        continue;
+  /** How many of the visitor's three answers are the same. */
+  get alike() {
+    return 4 - new Set(this.hand.ans).size;
+  }
+  label(j) {
+    const { ans } = this.hand;
+    return ans.filter((a) => a === ans[j]).length > 1 ? 'same' : 'other';
+  }
+  /** The three answers to question q in the visitor's hand: under the card of three AIs, or on the way to the sheets of each AI (m: 0 to 1). */
+  three(q, m) {
+    const fan = this.same[q] === 1 ? this.hand.on[1] : 0,
+      [hx, hy, s] = this.home[q];
+    for (let j = 0; j < 3; j++) {
+      const k = 3 * q + j,
+        go = glide(m, 0.3 * chance(q, 2), 0.7 + 0.3 * chance(q, 2)),
+        [bx, by, size] = this.spot(q, j),
+        v = verdict(...this.draws.subarray(k * R, k * R + 3)),
+        there = go >= 0.5,
+        w = there ? size : s * mix(1, SMALL, fan),
+        o = { x: there ? bx : hx + SLOT[j][0] * W * s * fan, y: there ? by : hy + SLOT[j][1] * H * s * fan, z: 0.2 + 0.2 * j, w: W * w, h: H * w, alpha: +(m > 0 || fan > 0), shade: 1, back: -1, frame: 0, spin: 0, turn: 0, bend: 0 };
+      if (!there) Object.assign(o, fan ? this.print(q, this.said(q, j, 0), 0) : this.print(q, this.round(q, 0), this.back(this.same[q])));
+      else {
+        Object.assign(o, this.print(q, v, this.back(this.own[k])));
+        if (v < 0) o.frame = this.hand.on[1]; // three times something else
       }
-      const u = glide(near, 0.25 + 0.4 * (k / R), 0.6 + 0.4 * (k / R)),
-        x = this.x[pick] + ((k % cols) + 0.5 - cols / 2) * CW,
-        y = this.y[pick] + (this.tall ? 74 : 84) + Math.floor(k / cols) * (this.tall ? 60 : CH);
-      times.set(k, { x: mix(this.x[pick], x, u), y: mix(this.y[pick], y, u), z: 0.1 + 40 * Math.sin(Math.PI * u), w: W * (this.tall ? 0.8 : 1), h: H * (this.tall ? 0.8 : 1), alpha: clamp(u * 6), shade: 1, front: this.face(pick, this.round(pick, k)), ink: 1 });
+      if (go > 0 && go < 1) away(o, 1 - swap(go));
+      this.answers.set(k, o);
     }
   }
-  right(q) {
-    let n = 0;
-    for (let k = 0; k < R; k++) n += this.round(q, k) === this.gold[q];
-    return n;
-  }
   say() {
-    const { to, pick, near } = this.hand,
-      n = Math.floor(this.plans[to].D * N + 1e-6);
-    if (near > 0.5) return `Asked ${R} times, they are right ${b(this.right(pick))} times.`;
-    if (!this.touched) return 'How many should be right? Pull the frame.';
-    return n ? `For ${this.plans[to].right} of 100, at least ${b(n)} must change.` : `For ${this.plans[to].right} of 100, no answer must change.`;
+    const { three, one, any } = this.odds,
+      n = this.alike;
+    if (!this.touched) return 'Ask three AIs, in another window. Tap each one that says something else: how far can you trust them?';
+    if (this.hand.mode) {
+      if (n === 3) return `Repeating proves little: one of our AIs was then right only ${b(one[this.sure][3].right)} in 100 times. Ask two others.`;
+      if (n === 2) return `It changes its mind: then only ${b(any[2].right)} in 100 answers were right. Look it up.`;
+      return 'Three answers from one AI: it is guessing. Do not use it.';
+    }
+    if (n === 3) return `When three AIs agreed, ${b(three[3].right)} in 100 answers were right. Fine for a recipe. Check it for medicine.`;
+    if (n === 2) return `When only two agreed, ${b(three[2].right)} in 100 were right. About one in ${b(Math.round(100 / (100 - three[2].right)))} is wrong: look it up.`;
+    return 'At most one of them is right. Do not pick one: look it up.';
   }
   tick(dt, t) {
     const h = this.hand;
     if (t < END) {
-      Object.assign(h, { x: this.wish, to: this.wish, from: this.wish, u: 1, aim: this.wish, pick: -1, near: 0, close: false });
+      if (this.touched) this.rest();
+      this.touched = false;
       return false;
     }
     let live = false;
-    if (h.u < 1) {
-      h.u = Math.min(1, h.u + dt / 1.1);
+    const go = (o, k, to, s) => {
+      if (o[k] === to) return;
+      o[k] = Math.abs(to - o[k]) <= dt / s ? to : o[k] + (dt / s) * Math.sign(to - o[k]);
       live = true;
+    };
+    for (let j = 0; j < 3; j++) {
+      go(h.f, j, 1, 0.75);
+      go(h.lift, j, +(h.over === j), 0.2);
     }
-    if (h.u === 1 && h.aim !== undefined && h.aim !== h.to) {
-      this.want(h.aim);
-      live = true;
-    }
-    const goal = h.aim ?? h.to;
-    if (!h.held && h.x !== goal) {
-      const d = goal - h.x;
-      h.x = Math.abs(d) < 0.004 ? goal : h.x + d * (1 - Math.exp(-dt * 9));
-      live = true;
-    }
-    const n = clamp(h.near + ((h.close ? 1 : -1) * dt) / 1.5);
-    if (n !== h.near) {
-      h.near = n;
-      live = true;
-    }
+    for (const n of [1, 2, 3]) go(h.on, n, +(this.alike === n), 0.9);
+    go(h, 'm', h.mode, 1.5);
     return live;
   }
-  want(k) {
-    const h = this.hand;
-    h.aim = k;
-    if (k === h.to || h.u < 1) return; // the cards that turn now come down first
-    Object.assign(h, { from: h.to, to: k, u: 0 });
+  /** Card j says something else now, or the same as another one again. */
+  turn(j) {
+    const h = this.hand,
+      was = [0, 1, 2].map((k) => this.label(k)),
+      { ans } = h;
+    ans[j] = was[j] === 'same' ? [0, 1, 2].find((a) => !ans.includes(a)) : ans[(j + 1) % 3];
+    for (let k = 0; k < 3; k++)
+      if (this.label(k) !== was[k]) {
+        h.from[k] = was[k];
+        h.f[k] = 0;
+      }
     this.touched = true;
     this.told?.();
   }
-  /** Where wish k stands on the floor. */
-  spot(k) {
-    const { y, size, step } = this.track,
-      last = this.plans.length - 1;
-    return [this.tall ? (k - last / 2) * step : k * step - (last * step) / 2 + size * 2.6, y, size];
+  ask(mode) {
+    this.hand.mode = mode;
+    this.touched = true;
+    this.told?.();
+  }
+  /** For the keyboard: all the same, two the same, all different, and again. */
+  next() {
+    if (this.alike === 3) this.turn(2);
+    else if (this.alike === 2) this.turn([0, 1, 2].find((j) => this.label(j) === 'same'));
+    else [1, 0].forEach((j) => this.turn(j));
   }
   on(e, lens) {
     const [x, y] = lens.touch(e.clientX, e.clientY),
-      [x0, y0, size] = this.spot(0),
-      k = Math.round((x - x0) / this.track.step);
-    if (Math.abs(y - y0) < size * 0.8 && k >= 0 && k < this.plans.length) return { wish: k };
-    for (let q = 0; q < N; q++) if (Math.abs(x - this.x[q]) < CW / 2 && Math.abs(y - this.y[q]) < CH / 2) return { q };
+      { cards, wide, high, ways, size } = this.panel,
+      card = cards.findIndex(([X, Y]) => Math.abs(x - X) < wide / 2 + 8 && y > Y - high / 2 - 8 && y < Y + high / 2 + 60);
+    if (card >= 0) return { card };
+    const way = ways.findIndex(([X, Y], k) => x > X - 12 && x < X + size * (k ? 9.4 : 4.7) && y > Y - size * 0.95 && y < Y + size * 0.4);
+    if (way >= 0) return { way };
     return {};
   }
   hover(e, lens, t) {
     if (t < END) return '';
-    if (this.hand.close) return 'pointer';
     const on = this.on(e, lens);
-    return on.wish !== undefined ? 'grab' : on.q !== undefined ? 'pointer' : '';
-  }
-  down(e, lens, t) {
-    if (t < END || this.hand.close || this.on(e, lens).wish === undefined) return false;
-    this.hand.held = true;
-    this.move(e, lens);
-    return true;
-  }
-  move(e, lens) {
-    const x = (lens.touch(e.clientX, e.clientY)[0] - this.spot(0)[0]) / this.track.step;
-    this.hand.x = clamp(x, 0, this.plans.length - 1);
-    this.want(Math.round(this.hand.x));
-  }
-  up() {
-    this.hand.held = false;
-    this.want(Math.round(this.hand.x));
+    this.hand.over = on.card ?? -1;
+    return on.card === undefined && on.way === undefined ? '' : 'pointer';
   }
   tap(e, lens, t) {
     if (t < END) return false;
-    if (this.hand.close) this.hand.close = false;
-    else {
-      const { q } = this.on(e, lens);
-      if (q !== undefined) this.open(q);
-    }
+    const { card, way } = this.on(e, lens);
+    if (card !== undefined) this.turn(card);
+    else if (way !== undefined) this.ask(way);
     return true;
-  }
-  open(q) {
-    Object.assign(this.hand, { pick: q, close: true });
-    this.told?.();
   }
   key(e, t) {
     if (t < END) return false;
-    const d = { ArrowUp: 1, ArrowDown: -1 }[e.key];
-    if (d) this.want(clamp(this.hand.to + d, 0, this.plans.length - 1));
-    else if (e.key === 'Escape' && this.hand.close) this.hand.close = false;
-    else return false;
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return false;
+    this.ask(+(e.key === 'ArrowDown'));
     return true;
   }
   tell() {
-    const { to, pick, close } = this.hand,
-      p = this.plans[to];
-    if (close) return `${this.D.q[pick][0]} The right answer: ${this.D.q[pick][1][this.gold[pick]]}. Asked ${R} times, the majority is right ${this.right(pick)} times.`;
-    const n = Math.floor(p.D * N + 1e-6);
-    return `For ${p.right} of 100 to be right, ${n ? `at least ${n} of 480 answers` : 'no answer'} must change.`;
+    return `${this.hand.mode ? 'One AI, asked three times' : 'Three AIs'}: ${['', 'all different', 'two the same', 'all the same'][this.alike]}. ${this.say().replace(/<\/?b>/g, '')}`;
   }
 
   /* ---------- words on the floor ---------- */
@@ -503,30 +548,37 @@ export class Votes {
       return out;
     });
   }
-  words(t, near) {
+  words(t) {
     const out = [],
       { first, tall, D, hand } = this,
-      ask = 1 - glide(t, PULL - 0.3, PULL + 0.9),
-      put = (q, size, most, y, alpha, x = this.x[q], align = 0.5) => {
-        const l = this.broken(D.q[q][0], most);
-        l.forEach((s, k) => out.push({ s, x, y: this.y[q] + y - (l.length - 1 - k) * size * 1.22, size, align, alpha }));
-      };
-    if (ask > 0) put(first, tall ? 15.5 : 23, tall ? 24 : 23, tall ? -56 : -54, ask);
-    if (near > 0) {
-      const { pick } = hand,
-        a = glide(near, 0.5, 1),
-        size = tall ? 28 : 30;
-      put(pick, size, tall ? 24 : 40, -H / 2 - 24, a);
+      ask = Math.max(1 - glide(t, PULL - 0.3, PULL + 0.9), glide(t, DIVE + 0.7, DIVE + 1.5) * (1 - glide(t, BACK - 0.1, BACK + 0.6)));
+    if (ask > 0) {
+      const l = this.broken(D.q[first][0], tall ? 24 : 23),
+        size = tall ? 15.5 : 23;
+      l.forEach((s, k) => out.push({ s, x: this.x[first], y: this.y[first] - (tall ? 56 : 54) - (l.length - 1 - k) * size * 1.22, size, align: 0.5, alpha: ask }));
     }
-    const yours = glide(t, END - 0.5, END) * (1 - near);
+    const yours = glide(t, END - 0.6, END - 0.1);
     if (yours > 0) {
-      const size = this.spot(0)[2],
-        x = this.spot(0)[0];
-      this.plans.forEach((p, k) => {
-        const [X, y] = this.spot(k);
-        out.push({ s: String(p.right), x: X, y: y + size * 0.36, size, align: 0.5, top: true, z: 8, colour: Math.round(hand.x) === k ? 'ink' : 'blue', alpha: yours * (Math.round(hand.x) === k ? 1 : 0.8) });
+      const { ways, size, cards, under, over, whom, left, blocks } = this.panel,
+        { mode, m, on } = hand,
+        three = glide(m, 0.55, 1), // each AI has its own sheet
+        say = (o) => o.alpha > 0.004 && out.push({ align: 0.5, size, ...o, alpha: o.alpha * yours });
+      if (whom) say({ s: 'Whom did you ask?', x: whom[0], y: whom[1], align: 0, size: 0.8 * size, colour: 'ink2', alpha: 1 });
+      ['Three AIs', 'One AI, three times'].forEach((w, k) => say({ s: w, x: ways[k][0], y: ways[k][1], align: 0, colour: mode === k ? 'ink' : 'blue', alpha: mode === k ? 1 : 0.7 }));
+      cards.forEach(([x], j) => {
+        say({ s: ['one AI', 'another AI', 'a third AI'][j], x, y: under, size: 0.8 * size, colour: 'ink2', alpha: 1 - glide(m, 0, 0.45) });
+        say({ s: ['first time', 'again', 'and again'][j], x, y: under, size: 0.8 * size, colour: 'ink2', alpha: three });
       });
-      out.push(tall ? { s: 'right of 100', x: 0, y: this.track.y + size * 1.35, size: size * 0.62, align: 0.5, alpha: yours, colour: 'ink2' } : { s: 'Right of 100', x: x - size * 1.1, y: this.track.y + size * 0.36, size, align: 1, alpha: yours, colour: 'ink2' });
+      for (const n of [1, 2, 3]) {
+        const a = glide(on[n], 0.5, 1);
+        say({ s: `In our 160 questions: ${n > 1 ? `${this.odds.three[n].right} in 100 right` : 'all three differ'}`, x: left, y: over, align: 0, alpha: a * (1 - glide(m, 0, 0.45)) });
+        blocks.forEach(([x, y], j) => {
+          const { right } = this.odds.one[j][n],
+            of = this.own.filter((v, k) => v === n && k % 3 === j).length;
+          say({ s: n > 1 ? `${right} in 100 right` : `three answers to ${of} questions`, x, y, size: size * 0.8, align: 0, alpha: a * three });
+        });
+      }
+      say({ s: 'In our 160 questions, each AI three times:', x: left, y: over, align: 0, alpha: three });
     }
     return out;
   }

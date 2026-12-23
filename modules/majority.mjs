@@ -1,7 +1,7 @@
 /* The questions. data/majority.json: q: [question, five answers, the letter of the right one, why]; draws: the answers of three AIs, 32 each,
  * as letters; plans: for every wish (c: at least so many of 100 answered, a: at most so many of 100 wrong) the fewest answers that must
  * change (D, for each question on average), and a round before and after; first: the question of the film. */
-import { $, loadJSON } from './frame.mjs';
+import { $, loadJSON, still } from './frame.mjs';
 import { filmPage } from './film-page.mjs';
 import { Votes } from './votes-film.mjs';
 
@@ -38,29 +38,28 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   key: 'm',
   stills: [
     'You overtake the runner in second place. What place are you in? Two of three AIs say First. They agree, and they are wrong.',
-    '160 questions: the majority answers 148 and is wrong in 18.',
-    'Asked again, some change their mind. Of their answers, 31 in 100 are wrong. Of the others, only 3 in 100.',
-    'For 95 in 100 to be right, at least 8 of all 480 answers must change.',
+    '160 questions. Where all three say the same, 94 in 100 are right. Where only two do, 78 in 100 are right.',
+    'One of the three, asked three times, repeats itself 98 of 100 times. But only 57 in 100 are right.',
+    'Correct one of the two wrong answers, and the two right ones win. After eight such corrections 95 in 100 are right.',
   ],
   async load(stage) {
     const [D] = await Promise.all([loadJSON('majority.json'), document.fonts.load('40px Wall')]),
       film = new Votes(D),
       word = (q, a) => D.q[q][1][a],
-      keys = new Set(),
-      large = new Set(film.plans.flatMap((p) => p.changed.flatMap((k) => [p.old, p.now].map((s) => Math.floor(k / 3) * 5 + s[k]))));
+      keys = new Set();
     for (let q = 0; q < film.n; q++) for (let k = 0; k < 96; k++) keys.add(q * 5 + film.draws[q * 96 + k]);
-    for (const p of film.plans) p.now.forEach((a, k) => keys.add(Math.floor(k / 3) * 5 + a));
+    film.plan.now.forEach((a, k) => keys.add(Math.floor(k / 3) * 5 + a));
     const colour = (q, a) => (a === film.gold[q] ? INK : RED),
       sets = [
         [0, { width: 160, height: 120 }, [...keys, ...Array.from(film.gold, (_, q) => -1 - q)], (q, a) => (a < 0 ? print(word(q, film.gold[q]), BLUE, '#fff') : print(word(q, a), colour(q, a), '#fff'))],
         [1, { width: 128, height: 96 }, keys, (q, a) => print(word(q, a), '#fff', INK)],
-        [2, { width: 256, height: 192 }, large, null],
-        [3, { width: 640, height: 480 }, new Set([0, 1, 2].map((j) => film.first * 5 + film.draws[(3 * film.first + j) * 32])), null],
+        [2, { width: 640, height: 480 }, new Set([0, 1, 2].map((j) => film.first * 5 + film.draws[(3 * film.first + j) * 32])), null],
       ],
       places = [];
     for (const [k, size, list, draw] of sets) {
       const two = draw ? 1 : 2,
-        s = stage.pictures(k, { ...size, count: (list.size ?? list.length) * two }),
+        own = k === 2 ? ['same', 'other', 'fixed'] : [], // the visitor's cards, and the corrected one
+        s = stage.pictures(k, { ...size, count: (list.size ?? list.length) * two + own.length }),
         at = (places[k] = new Map());
       let i = 0;
       for (const key of list) {
@@ -71,26 +70,30 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
         if (draw) s.set(i, draw(q, a));
         else {
           s.set(i, print(word(q, a), colour(q, a), '#fff'));
-          s.set(i + 1, k === 2 ? print(word(q, a), BLUE, '#fff') : print(word(q, a), '#fff', INK));
+          s.set(i + 1, print(word(q, a), '#fff', INK));
         }
         i += two;
       }
+      own.forEach((w) => {
+        places[w] = s.at(i);
+        s.set(i++, w === 'fixed' ? print(word(film.first, film.gold[film.first]), BLUE, '#fff') : print(w, '#fff', INK));
+      });
       s.ready();
     }
     film.pictures = {
-      said: (q, a) => (places[3].get(q * 5 + a) ?? places[0].get(q * 5 + a)),
-      answer: (q, a) => (places[3].has(q * 5 + a) ? places[3].get(q * 5 + a) + 1 : places[1].get(q * 5 + a)),
+      word: (w) => places[w],
+      said: (q, a) => (places[2].get(q * 5 + a) ?? places[0].get(q * 5 + a)),
+      answer: (q, a) => (places[2].has(q * 5 + a) ? places[2].get(q * 5 + a) + 1 : places[1].get(q * 5 + a)),
+      fixed: (q) => (q === film.first ? places.fixed : places[0].get(-1 - q)),
       thin: (q) => places[0].get(-1 - q),
-      large: (q, a) => places[2].get(q * 5 + a),
-      changed: (q, a) => places[2].get(q * 5 + a) + 1,
     };
+    film.calm = still.matches;
     film.entered = (player) => {
       film.told = () => {
         document.getElementById('m-live').textContent = film.tell();
         player.wake(true);
       };
-      // the same with the keyboard: one question after the other, near
-      $('#m-turn').onclick = () => (film.hand.close ? (film.hand.close = false) : film.open((film.hand.pick + 1) % film.n), film.told());
+      $('#m-turn').onclick = () => film.next();
     };
     return film;
   },

@@ -6,6 +6,8 @@ export const name = 'Navish Kumar';
 export const role = 'PhD student in machine learning, University of Basel';
 export const group = 'Optimization of Machine Learning Systems group, with Aurelien Lucchi. Before that, IIT Kharagpur.';
 export const question = 'I study what AI forgets, what it only learns by heart, and when you can trust it.';
+/** For somebody who knows nothing. The number is that of the films below. */
+export const before = 'Nine short films, each under a minute. You need to know nothing before.';
 export const email = 'navish.kumar@unibas.ch';
 export const profiles = [
   ['Google Scholar', 'https://scholar.google.com/citations?user=BFCHfngAAAAJ'],
@@ -14,21 +16,30 @@ export const profiles = [
 ];
 
 /**
+ * keep: the one sentence to keep from the film: the last thing before "Your turn", and then at the top of it.
  * Current work. caption, small: the words beside the sheet of cards on the home page. data: a file or folder in data/; key: the letter of the elements of its page; turn: the button that does by keyboard what the hand does; measured: what is exact in the film.
  */
 export const projects = [
-  { id: 'memory', question: 'Does the AI know the bird, or only the photo?', ...memory },
-  { id: 'drift', question: 'Why does an AI forget what pizza looks like?', ...drift },
+  { id: 'memory', question: 'Does the AI know the bird, or only the photo?',
+    keep: 'Test with something new, not with what was practised.', ...memory },
+  { id: 'drift', question: 'Why does an AI forget what pizza looks like?',
+    keep: 'A few old examples bring back what was forgotten.', ...drift },
   {
     id: 'majority',
     data: 'majority.json',
     key: 'm',
     tile: 'assets/works/majority.webp',
     question: 'Two of three AIs agree. Are they right?',
+    keep: 'Ask three AIs once, not one AI three times.',
     caption: 'What two of three AIs say to 160 questions',
     small: 'Dark: right. Red: wrong. White: all three differ.',
-    turn: '<button type="button" id="m-turn" class="turn">Show the next question</button>',
-    measured: ['Three open AIs, each asked 160 questions 32 times.', 'The fewest answers that must change: on average over the rounds, with at least 90 of 100 questions answered.'],
+    turn: '<button type="button" id="m-turn" class="turn">Another answer; up and down: three AIs or one</button>',
+    measured: [
+      'Three open AIs, each asked 160 questions 32 times. You see one round; “in 100” counts all of them. Other questions and other AIs give other numbers.',
+      'The one that is asked three times is the one of the three that repeats itself most. The two others, when they say the same three times, are right 92 in 100 times.',
+      'Eight is the fewest corrections that will do, on average over the rounds. 95 in 100: of the questions where at least two AIs agree, 146 of 160; before the corrections it was 90.',
+      'Your turn: you ask the AIs yourself. This page asks nobody and sends nothing.',
+    ],
     research:
       'How many answers must change before a two-of-three majority reaches a given coverage and error rate?',
   },
@@ -37,11 +48,17 @@ export const projects = [
     data: 'distillation.json',
     key: 'd',
     tile: 'assets/works/distillation.webp',
-    question: 'What must a big AI tell a small one?',
+    question: 'Why does an AI answer differently each time?',
+    keep: 'An AI picks every word by chance, likely ones more often.',
     caption: '160 sentences. The last word is missing.',
     small: 'The surer the AI, the larger the word. Red: all other words together.',
-    turn: '<button type="button" id="d-turn" class="turn">One number</button>',
-    measured: ['The chances are those of one open AI. The larger a word, the likelier it is; red: all other words together.', 'A red field that moves: its size is not known.'],
+    turn: '<button type="button" id="d-turn" class="turn">Another sentence; up and down: daring or careful</button>',
+    measured: [
+      'The chances are those of one open AI. A word is as large as its chance; red: all but the four likeliest.',
+      'Chat programs call the dial “temperature”: 1 is the AI as it comes, careful is 0.6, daring 1.5.',
+      'Red that moves: from its four words and one number, taken at daring, the small AI cannot know how much is red elsewhere. It moves between the least and the most that is possible. The second number is taken in the middle of the dial, so the pages agree there and at daring; between and beyond, the small AI is surer than before, but not sure.',
+      'The draws are by chance, from the 48 likeliest words. Red: any other word.',
+    ],
     research:
       'How much of a teacher’s output must be stored so that a student can learn from it at any temperature?',
   },
@@ -52,9 +69,13 @@ export const papers = [
   {
     id: 'natural-gradient',
     key: 'n',
-    turn: '<button type="button" id="n-turn" class="turn">The next day</button>',
-    measured: 'Weather of Seattle (NOAA). “Rain”: a chance over 50%. The majority was right on 261 of 365 days, “same as today” on 257.',
-    ask: 'How sure is the forecast that it will rain?',
+    turn: '<button type="button" id="n-turn" class="turn">Rain or dry that morning. Up and down: another morning</button>',
+    measured: [
+      'Weather of Seattle, 2015 (NOAA). The 160 are copies of one forecaster. At first most of them, 144, say 6 to 95%, after the 60 days 47 to 79%. “It said”: their middle, on each evening from the 60 days before.',
+      'Your turn: the same way of learning, from two things only: was it wet the day before, and the day before that? 14 days are not much, so the 160 still differ. Real forecasts know far more. The days you tap are sent nowhere and not kept.',
+    ],
+    ask: 'What does a 62% chance of rain mean?',
+    keep: '62% means: of 100 such days, 62 are wet.',
     caption: '160 forecasts for one day, before and after a look at 60 days',
     paper:
       'square-root natural-gradient variational inference converges exponentially fast for a strongly convex, smooth loss, bounded spread and small steps.',
@@ -69,9 +90,10 @@ export const papers = [
   {
     id: 'urban-microregions',
     key: 'u',
-    measured: 'The shares of long stops are read off Figure 1 of the paper, ±3 in 100. The drive and the places of the stops are an example. The streets are those of OpenStreetMap and Overture Maps.',
+    measured: 'The shares of long stops are read off Figure 1 of the paper, ±3 in 100. 95 and 147 seconds: half of the stops there are shorter, half longer; the drive between them is not counted. The drive and the places of the stops are an example. The streets are those of OpenStreetMap and Overture Maps.',
     line: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     ask: 'Where in Boston does a delivery take longest?',
+    keep: 'A round in the city takes half as long again.',
     caption: '160 pieces of Boston. Red: many long stops. Blue: none or few.',
     paper:
       'delivery performance across urban micro-regions, clustered by their streets.',
@@ -92,9 +114,13 @@ export const papers = [
   {
     id: 'gain-graphs',
     key: 'g',
-    turn: '<button type="button" id="g-turn" class="turn">Another line; up and down change its note</button>',
-    measured: 'Time differences of 23 December; two notes are from July. Flying takes no time here.',
+    turn: '<button type="button" id="g-turn" class="turn">Another line. Up and down change its note</button>',
+    measured: [
+      'Time differences of 23 December; two notes are from July. The trip begins at the time that it is in Basel now. Flying takes no time here.',
+      'The number: every city may set its clock as it likes, and it may count a little more or less than another. The number is the least that still does not fit, all notes together.',
+    ],
     ask: 'Do all these clocks agree?',
+    keep: 'If a round trip does not add up, a step is wrong.',
     caption: '160 round trips. After 80 your watch is wrong, until two old notes are corrected.',
     paper:
       'the smallest eigenvalue of the normalized Laplacian of a connected gain graph is 0 exactly when the graph is balanced.',
@@ -106,10 +132,14 @@ export const papers = [
   {
     id: 'spectral-bounds',
     key: 'l',
-    turn: '<button type="button" id="l-turn" class="turn">Leave out the next city, or put it back</button>',
-    measured: 'Eight of the 21 notes are wrong by three hours. Flying takes no time here.',
-    ask: 'How many cities must you leave out until all clocks agree?',
-    caption: '99 ways to leave out cities. In 8, the dark ones, all clocks agree.',
+    turn: '<button type="button" id="l-turn" class="turn">Send this guest out, or bring the guest back. Up and down: another guest</button>',
+    measured: [
+      'The parties are made up. In the film 8 of the 21 things that any two say are wrong by three hours. A line is as red as the share of its rounds of three that do not add up.',
+      'The number: everybody may move their own hour as they like, and it may count more or less than another. 2.06 is the least that still does not fit, all 21 together. One guest fewer lowers it by at most 1; it may also rise.',
+    ],
+    ask: 'How many of these seven guests are wrong?',
+    keep: 'You can know how many are wrong before you know who.',
+    caption: 'Seven guests, 35 rounds of three. Red: what the three say does not add up.',
     paper:
       'the smallest eigenvalue of the gain Laplacian is at most the frustration number, the fewest vertices whose removal leaves a balanced graph.',
     title: 'Bounds for the extremal eigenvalues of gain Laplacian matrices',
@@ -123,9 +153,10 @@ export const papers = [
   {
     id: 'interaction-dynamics',
     key: 'w',
-    turn: '<button type="button" id="w-turn" class="turn">The next topic</button>',
+    turn: '<button type="button" id="w-turn" class="turn">The next topic; then left or right</button>',
     measured: 'Length of a bar: how often they write about it. Read off Figure 6 of the group’s 2018 preprint on the same subject.',
     ask: 'What do people who post hate write about, and what do those who answer them?',
+    keep: 'Hate swears. The answers talk about law and government.',
     caption: '11 topics. Blue: those who answer. Red: those who post hate.',
     paper:
       'topics that differ clearly between the tweets of hate users and counter users.',
@@ -144,7 +175,7 @@ export const places = [
 ];
 export const works = [
   [2020, 'interaction-dynamics', 'Hate and answers', 'social media'],
-  [2021, 'spectral-bounds', 'Clocks that do not', 'spectral graph theory'],
+  [2021, 'spectral-bounds', 'Who is wrong?', 'spectral graph theory'],
   [2022, 'gain-graphs', 'Clocks that agree', 'spectral graph theory'],
   [2022, 'urban-microregions', 'Deliveries', 'city logistics'],
   [2025, 'natural-gradient', 'Rain or not', 'variational inference'],

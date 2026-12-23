@@ -25,7 +25,9 @@ const b = (s) => `<b>${s}</b>`,
   SORT = 19.8,
   ENDS = [24.4, 26.5, 29.0, 31.0], // at the one end, and at the other
   BACK = 31.6,
-  END = 36;
+  END = 36.5;
+/** So many seconds as hours and minutes, for a round of 100 stops. */
+const round = (s) => `${Math.floor(s / 3600)}h ${String(Math.round((s % 3600) / 60)).padStart(2, '0')}`;
 const PLACES = [['Brighton', 78, 160, 0.5], ['Charlestown', 372, 24, 1], ['East Boston', 470, 24, 0.5], ['South Boston', 455, 222, 0.5], ['Dorchester', 392, 340, 0.5], ['Hyde Park', 190, 640, 0.5], ['West Roxbury', 62, 560, 0.5]];
 
 export class Deliveries {
@@ -53,16 +55,17 @@ export class Deliveries {
       { name: 'Your turn', at: END },
     ];
     this.lines = [
-      [2.5, 3.9, 'A van brings parcels in Boston.'],
-      [4.0, 6.1, 'This stop is quick.'],
+      [2.4, 4.3, 'A van brings parcels in Boston.'],
+      [4.4, 6.5, 'This stop is quick.'],
       [7.0, 9.7, 'This one takes longer than 2½ minutes.'],
-      [10.6, 13.3, `Here, ${b(this.long)} of 100 stops are that long.`],
+      [10.6, 13.3, `Longer than 2½ minutes: ${b(this.long)} of 100 stops here.`],
       [14.9, 17.0, `Boston, in ${b(this.n)} pieces.`],
       [17.1, 19.6, 'The redder, the more stops are long.'],
-      [20.3, 23.1, 'Put the pieces in order.'],
+      [20.3, 23.1, 'In order: from few long stops to many.'],
       [24.3, 26.7, 'Few long stops: mostly residential streets.'],
       [28.7, 31.2, 'Many long stops: mostly big city streets.'],
-      [31.8, 35.5, `Residential streets: ${b(95)} seconds a stop. City: ${b(147)}.`],
+      [31.6, 33.9, `Residential streets: ${b(95)} seconds a stop. City: ${b(147)}.`],
+      [34.1, 36.5, `100 stops, residential: ${b(round(9500))}. City: ${b(round(14700))}.`],
     ];
     this.frame(1440, 900);
   }
@@ -252,7 +255,7 @@ export class Deliveries {
     }
     const names = glide(t, END - 0.6, END);
     if (names > 0) for (const [s, x, y, align] of PLACES) words.push({ s, x: x - 252.8, y: y - 337.4, size: (tall ? 11.5 : 15) / cam.zoom, align, alpha: names, colour: 'ink' });
-    const say = yours ? { text: this.touched ? this.tell() : 'Move over the city.', alpha: 1, key: 'yours' + (this.touched ? hand.pick : '') } : saying(this.lines, t);
+    const say = yours ? { text: this.tell(), alpha: 1, key: 'yours' + (this.touched ? hand.pick : '') } : saying(this.lines, t);
     return { cam, pieces, marks, van, print, words, say, layer: this.layer, white: { bottom: tall ? 142 : 128, soft: mix(tall ? 90 : 120, 36, glide(t, RISE, HUNDRED + 1)) } };
   }
 
@@ -263,7 +266,12 @@ export class Deliveries {
   }
   tell() {
     const r = this.hand.pick;
-    return `About ${b(Math.round(100 * this.p[r]))} of 100 stops here are long. ${this.B.k[this.order[r]] ? 'Residential' : 'City'} streets.`;
+    const n = b(Math.round(100 * this.p[r]));
+    if (!this.touched) return `Tap the map: where would your round be quick? Here, ${n} of 100 stops are long.`;
+    // against the other pieces: more than half of them have more long stops, or fewer
+    const than = (more) => this.p.filter((p) => (more ? p > this.p[r] : p < this.p[r])).length > this.n / 2,
+      means = than(true) ? 'Quick: most of Boston has more.' : than(false) ? 'Slow: most of Boston has fewer.' : 'In the middle for Boston.';
+    return `${this.B.k[this.order[r]] ? 'Residential' : 'City'}: ${n} of 100 stops are long. ${means}`;
   }
   tick(dt, t) {
     const { hand } = this;

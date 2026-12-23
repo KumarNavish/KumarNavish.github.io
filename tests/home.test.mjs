@@ -75,7 +75,7 @@ test('a card depends on the time alone, and changes only while its back is up', 
 });
 
 test('the first screen is light: under 450 KB before anything is chosen', () => {
-  const files = ['index.html', 'site.css', 'film.css', 'assets/fraunces.woff2', 'assets/dm-sans.woff2', `data/home/${c.projects[0].id}.webp`, `data/home/${c.projects[0].id}.json`, ...['app', 'frame', 'address', 'home', 'stage', 'film'].map((m) => `modules/${m}.mjs`)];
+  const files = ['index.html', 'site.css', 'film.css', 'assets/fraunces.woff2', 'assets/dm-sans.woff2', `data/home/${c.projects[0].id}.webp`, `data/home/${c.projects[0].id}.json`, ...['app', 'frame', 'address', 'home', 'stage', 'film', 'known'].map((m) => `modules/${m}.mjs`)];
   const all = files.map((f) => (assert.ok(existsSync(new URL(f, root)), f), statSync(new URL(f, root)).size)).reduce((a, b) => a + b);
   assert.ok(all < 450e3, String(all));
 });
