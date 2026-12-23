@@ -1,26 +1,29 @@
-/* The rain. data/weather.json: every day of Seattle's weather from 2012 to 2015 (NOAA): wet, warm, snow.
- * data/forecast.json: what the algorithm of the paper (Belief in published-maths.mjs, 4,000 steps) has learned, middle and spread as nine
- * numbers: year[day of 2015] from the 60 days before it; grow[k], for 16 January, from the first k of its 60 days. */
+/* The 160 forecasters. data/weather.json: every day of Seattle's weather from 2012 to 2015 (NOAA): wet, warm, snow.
+ * data/natural-gradient/starts.json: 160 starts and their runs, written by scripts/rain-starts.mjs. */
 import { $, loadJSON } from './frame.mjs';
 import { filmPage } from './film-page.mjs';
 import { windows } from './windows.mjs';
-import { prepare, Rain } from './rain-film.mjs';
+import { grounds } from './ground.mjs';
+import { prepare, Rain, WEEKS } from './rain-film.mjs';
 
 export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'natural-gradient',
   key: 'n',
   stills: [
-    'A forecast says 62% chance of rain.',
-    '160 forecasters, all beginners, learn from the same 60 days. Then they agree much better, around 62%.',
-    'The next morning it stays dry. Was the forecast wrong? You cannot tell from one day.',
-    'On 45 days the forecast said 60 to 70%. It rained on 28 of them. That is 62 in 100.',
+    'Will it rain at the wedding tomorrow? One AI says 90%, but 160 copies of it disagree. How sure can we be?',
+    'One ball moves them all. Further back, their answers spread more. They learn from the last 14 days. Now 130 of 160 say rain.',
+    'From another start they agree again. But nobody can try every start.',
+    'Under the ball lies a ground. The higher, the worse they fit the 14 days. Usually the spread is squared. Then a tight string cuts through the ground.',
+    'We leave the spread as it is: a bowl. Every string stays above it.',
+    'In a bowl, every round leads closer, so we can promise when the ball arrives. 160 other starts all keep their promise.',
   ],
   async load(stage) {
-    const [weather, learned] = await Promise.all([loadJSON('weather.json'), loadJSON('forecast.json'), prepare()]),
-      film = new Rain(weather, learned);
+    const [weather, starts] = await Promise.all([loadJSON('weather.json'), loadJSON('natural-gradient/starts.json'), prepare()]),
+      film = new Rain(weather, starts);
+    grounds(stage, film.ground);
     const print = windows(stage),
-      days = stage.pictures(0, { width: 264, height: 198, count: film.like.length }); // the 45 days as photos
-    film.like.forEach((_, j) => print(stage.sets[0], j, film.print(j), 264, 198));
+      days = stage.pictures(0, { width: 264, height: 198, count: WEEKS }); // the 14 days as photos
+    for (let k = 0; k < WEEKS; k++) print(stage.sets[0], k, film.print(k), 264, 198);
     days.ready();
     film.entered = (player) => {
       $('#n-turn').onclick = () => {

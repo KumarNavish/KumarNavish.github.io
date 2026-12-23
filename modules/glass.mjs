@@ -259,22 +259,6 @@ export class Pane {
     this.lie();
     return (this.step_ - from) * DT;
   }
-  /** The rain has stopped: the large ones run off one after the other. */
-  drain(long) {
-    const n = Math.round(long / DT);
-    for (let k = 0; k < n; k++) {
-      const u = k / n;
-      this.step(0, u < 0.62 ? 1 - 0.75 * u : 0.54 + 4 * (u - 0.62) * (u > 0.7 ? 2 : 1));
-    }
-    this.lie();
-  }
-  /** What is left dries up, the small ones first. */
-  dries(long) {
-    const n = Math.round(long / DT),
-      most = Math.max(0.1, ...this.now.filter((d) => !d.dead).map((d) => d.r));
-    for (let k = 0; k < n; k++) this.step(0, 3, ((most * most) / 0.7 / long) * 2.6 * (k / n));
-    for (const d of this.now) if (!d.dead) this.gone(d);
-  }
   lie() {
     for (const d of this.now)
       if (!d.dead && d.awake) {
@@ -312,38 +296,14 @@ export function dropsAt({ drops }, t, out, at = 0) {
   return n;
 }
 
-/* ---------- a take: how one pane gets wet in three showers, and how it clears after each of them ---------- */
-/** { wet: { T, drops, R: [0, end of the 1st, 2nd, 3rd shower] }, clear: [null, for each shower { T, drops, H: when the large ones have run off }] } */
-export function take(seed, { shower = 1.05, drain = 1.0, dry = 1.15, ...o } = {}) {
+/* ---------- a take: how one pane gets wet in three showers ---------- */
+/** { T, drops, R: [0, end of the 1st, 2nd, 3rd shower] } */
+export function take(seed, o) {
   const p = new Pane(seed, o),
-    R = [0],
-    clear = [null];
+    R = [0];
   for (let k = 1; k < 4; k++) {
-    p.shower(shower, 0.62 * shower);
+    p.shower(1.05, 0.65);
     R.push(p.t);
-    const c = p.branch(seed * 31 + k);
-    c.drain(drain);
-    const H = c.t;
-    c.dries(dry);
-    clear.push({ ...c.told(), H });
   }
-  return { wet: { ...p.told(), R }, clear };
+  return { ...p.told(), R };
 }
-/** The way of a pane from where it is to a new weather. at: { on: 0 for the rain or 1 to 3 for the clearing after that shower, u: time in it }; level: 0 dry, 1 to 3
- * how wet. Gives pieces [{ on, a, b }], each from time a to b of its story; they are played one after the other. */
-export function way(take, at, level) {
-  const { R } = take.wet,
-    { on, u } = at,
-    dry = { on: 0, a: 0, b: R[level] };
-  if (on) {
-    const { H, T } = take.clear[on];
-    if (u >= T - 1e-6) return level ? [dry] : [];
-    if (level && level < on + 0.5) return [];
-    return [{ on, a: u, b: T }, ...(level ? [dry] : [])];
-  }
-  const k = R.findIndex((r) => Math.abs(r - u) < 1e-6);
-  if (k === level) return [];
-  if (k < level) return [{ on: 0, a: u, b: R[level] }];
-  return [{ on: k, a: 0, b: level ? take.clear[k].H : take.clear[k].T }];
-}
-export const storyOf = (take, on) => (on ? take.clear[on] : take.wet);

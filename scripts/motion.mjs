@@ -115,7 +115,7 @@ export const films = {
       gaps = json('distillation.json').map((d) => new Gap(d));
     return new (await use('notes-film')).Notes(gaps, gaps.findIndex((g) => g.s === 'She called her mother every'));
   },
-  rain: async () => new (await use('rain-film')).Rain(json('weather.json'), json('forecast.json'), new Date(2026, 11, 23, 16)),
+  rain: async () => new (await use('rain-film')).Rain(json('weather.json'), json('natural-gradient/starts.json')),
   boston: async () => {
     const f = new (await use('city-film')).Deliveries(json('published.json').boston);
     f.onstreets((await use('published-maths')).streets(unzip('streets.bin').buffer));
