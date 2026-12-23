@@ -94,7 +94,7 @@ test('in the film: it is laid down, learned, answered in a sentence, and taken a
   f.bring({ front: Array(CLASS).fill(-1), ids: classmates(D.lab, seed), shape: 0.75 });
   run(2);
   assert.equal(f.own.at, 0); // nothing is shown that was not told
-  assert.equal(f.means(), 'Two tiny AIs learn your photo now.');
+  assert.equal(f.means(), 'Two small AIs are learning your photo.');
   f.at(f.length);
   both.forEach((l, k) => l.forEach((now) => f.hear(k, now)));
   run(8);
@@ -106,8 +106,8 @@ test('in the film: it is laid down, learned, answered in a sentence, and taken a
       run(1);
       const p = grids.map((g) => g[viewAt(2, row, col)] / 255);
       sure().forEach((s, k) => assert.ok(Math.abs(s - 100 * p[k]) < 1.01));
-      if (p[0] < 0.5 && p[1] >= 0.5) assert.equal(f.means(), 'Only the one with new views still knows it.');
-      if (p[0] >= 0.5 && p[1] >= 0.5) assert.equal(f.means(), 'Here both know it. Now move the frame.');
+      if (p[0] < 0.5 && p[1] >= 0.5) assert.equal(f.means(), 'Only the AI with new views still knows it.');
+      if (p[0] >= 0.5 && p[1] >= 0.5) assert.equal(f.means(), 'Both AIs still know it. Now move the frame.');
     }
   }
   f.dismiss();

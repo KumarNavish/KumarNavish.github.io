@@ -33,10 +33,10 @@ test('what the lines say is true of the page', () => {
   // on the slips is what was drawn: one, then another one
   assert.deepEqual(T.DRAW.map((t) => onSlips(f, t + 0.6)), f.luckyOnes.map((k) => [g.w[k]]));
   // careful: three words have 96 of 100 chances, and all twenty draws; daring: 10 words and four that are not in the list
-  assert.equal(said(T.CARE + 1), 'Careful: almost always pizza, cake or pie.');
+  assert.equal(said(T.CARE + 1), 'When careful, it mostly says pizza, cake or pie.');
   assert.ok(sum(CAREFUL, 3) > 0.96);
   assert.ok(f.stages[0].every((k) => k >= 0 && k < 3));
-  assert.equal(said(T.DARE + 1), 'Daring: almost any word can come.');
+  assert.equal(said(T.DARE + 1), 'When daring, it can say almost anything.');
   assert.equal(f.stages[1].filter((k) => k < 0).length, 4);
   assert.equal(new Set(f.stages[1].filter((k) => k >= 0).map((k) => g.w[k].toLowerCase())).size, 10);
   [T.CARE, T.DARE].forEach((t, i) => assert.deepEqual(onSlips(f, t + 0.1), f.stages[i].map((k) => (k < 0 ? ELSE : g.w[k]))));
@@ -51,7 +51,7 @@ test('what the lines say is true of the page', () => {
   assert.deepEqual(under(T.UNSURE + 0.3), ['big AI: 11% red small AI : ? red']);
   assert.deepEqual(under(T.SAME + 0.3), ['big AI: 11% red small AI : red', '11%']);
   assert.deepEqual([DARING, 1].map((T) => percent(g.rest(T))), ['45%', '11%']);
-  assert.equal(said(T.LAST + 1), 'So it is with all 160 sentences.');
+  assert.equal(said(T.LAST + 1), 'The same works for all 160 sentences.');
   lines(f);
   for (const [a, z] of f.lines) assert.ok(z - a > 1.99);
 });
@@ -113,7 +113,7 @@ test('your turn: the sentence counts what lies on the twenty slips', () => {
       for (let k = 0; k < 400 && f.tick(1 / 60, f.length); k++);
     };
   f.at(f.length);
-  assert.match(plain(f.say()), /^Pull the dial\. Can you make the AI say the same word 20 times\?/);
+  assert.match(plain(f.say()), /^Move the slider\. Can you get the same word all 20 times\?/);
   for (let n = 0; n < 30; n++) {
     for (const T of [0.6, 0.8, 1, 1.3, 1.5]) {
       f.set(T);
@@ -124,11 +124,11 @@ test('your turn: the sentence counts what lies on the twenty slips', () => {
         rare = words.filter((w) => !w).length,
         s = plain(f.say());
       assert.equal(words.length, DRAWS);
-      if (most === 20) assert.match(s, /^All 20 say /);
-      else if (T < 0.85) assert.match(s, new RegExp(`^(Careful|Even careful it is not sure): ${most} of 20 say `));
-      else if (most >= 16) assert.match(s, new RegExp(`^(Even daring|In between): ${most} of 20 say .*very sure`));
-      else assert.match(s, new RegExp(`${T > 1.2 ? 'Daring' : 'In between'}: ${kinds} different word`));
-      if (T > 1.2 && rare && most < 16) assert.match(s, new RegExp(`, ${rare} times? something else`));
+      if (most === 20) assert.match(s, /^It says “.*” all 20 times\./);
+      else if (T < 0.85) assert.match(s, new RegExp(`^(When careful, it|Even when careful, it is not sure\\. It) says “.*” ${most} of 20 times`));
+      else if (most >= 16) assert.match(s, new RegExp(`^(Even when daring, it|It) says “.*” ${most} of 20 times\\. It is very sure`));
+      else assert.match(s, new RegExp(`^${T > 1.2 ? 'When daring, it says' : '20 draws give'} ${kinds} different word`));
+      if (T > 1.2 && rare && most < 16) assert.match(s, new RegExp(` and ${rare} times? something rare`));
       // what is drawn on the floor is what was counted
       const drawn = onSlips(f, f.length);
       assert.equal(drawn.filter((w) => w === ELSE).length, rare);
@@ -144,10 +144,10 @@ test('your turn: the sentence counts what lies on the twenty slips', () => {
     };
   again.set(CAREFUL);
   rest();
-  assert.equal(plain(again.say()), 'Even careful it is not sure: 10 of 20 say “cake”. Is it surer of another sentence?');
+  assert.equal(plain(again.say()), 'Even when careful, it is not sure. It says “cake” 10 of 20 times. Try another sentence.');
   again.other();
   rest();
-  assert.match(plain(again.say()), /^All 20 say “tight”/);
+  assert.match(plain(again.say()), /^It says “tight” all 20 times/);
   // every sentence comes round once
   const all = new Set();
   for (let k = 0; k < 160; k++) {

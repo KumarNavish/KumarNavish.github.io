@@ -24,30 +24,30 @@ const letters = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0) - 65);
 const READ = 1.4,
   after = (t, long = READ) => +(t + long).toFixed(2);
 const DEAL = 2.8, // the three answers are slid in
-  AGREE = DEAL + 1.5, // Two of three say First.
+  AGREE = DEAL + 1.5, // Two of three AIs say First.
   OVER = after(AGREE), // a hand turns them over: red, red, and the right one dark
-  WRONG = OVER + 1.85, // They agree. They are wrong.
-  GATHER = after(WRONG), // the two that agree are pushed together, the third is taken away
+  WRONG = OVER + 1.85, // Both are wrong.
+  GATHER = after(WRONG, READ + 0.2), // the two that agree are pushed together, the third is taken away
   UP = GATHER + 0.5, // the camera goes back
   LAY = UP + 1.4, // the other 159 are laid
   INK = LAY + 2.05, // the answers come where all three said the same
-  ALIKE = INK + 0.95, // All three agree: ...
+  ALIKE = INK + 0.95, // When all three agree, ...
   PAIRS = after(ALIKE, 1.75), // those bleach, and those come where only two did
-  TWO = PAIRS + 1.15, // Only two agree: ...
-  ONE = after(TWO, 1.95), // Now ask one of them three times.
+  TWO = PAIRS + 1.15, // When only two agree, ...
+  ONE = after(TWO, 1.95), // Now we ask one AI three times.
   LAY2 = after(ONE), // its answers are laid over the others
   INK2 = LAY2 + 2.05,
-  ITSELF = INK2 + 0.95, // It repeats itself; but only ... are right.
+  ITSELF = INK2 + 0.95, // It says the same; but only ... are right.
   SWEEP = after(ITSELF, 2.05), // one arm sweeps them all away
   DOWN = SWEEP + 1.1, // the camera goes down to the first question
   SPREAD = DOWN + 1.38, // its three answers are spread out again
   FIX = SPREAD + 1.3, // a blue card is put down on one that was wrong
-  WIN = FIX + 0.35, // Correct one, and the two right ones win.
+  WIN = FIX + 0.35, // Fix one answer, and the vote is right.
   CLEAR = after(WIN, 1.62),
   BACK = CLEAR + 0.5, // up again
   EIGHT = BACK + 1.4, // all answers come, and one correction after the other is put down
   NEXT = 0.155,
-  LAST = EIGHT + 1.88, // Eight such corrections: ...
+  LAST = EIGHT + 1.88, // After eight such fixes, ...
   END = +after(LAST, 1.91).toFixed(1);
 export const T = { DEAL, AGREE, OVER, WRONG, GATHER, UP, LAY, INK, ALIKE, PAIRS, TWO, ONE, LAY2, INK2, ITSELF, SWEEP, DOWN, SPREAD, FIX, WIN, CLEAR, BACK, EIGHT, LAST, END };
 const RISE = 0.9, // in the end the sentence to keep goes up first, then the camera goes over to the desk
@@ -150,26 +150,26 @@ export class Votes {
       { name: 'Ask three AIs', at: 0, still: GATHER - 0.05 },
       { name: '160 questions', at: GATHER, still: PAIRS - 0.05 },
       { name: 'One AI, three times', at: ONE, still: SWEEP - 0.05 },
-      { name: 'Eight corrections', at: SWEEP, still: END - 0.05 },
+      { name: 'Eight fixes', at: SWEEP, still: END - 0.05 },
       { name: 'Your turn', at: END },
     ];
     this.frame(1440, 900);
     const { three, one } = this.odds,
       in100 = (x) => `${b(x)}\u00a0in\u00a0100`;
     this.lines = [
-      [AGREE, OVER + 0.5, 'Two of three say First.'],
-      [WRONG, GATHER + 0.5, 'They agree. They are wrong.'],
-      [ALIKE, PAIRS + 0.4, `160 questions, all three agree:<br>${in100(three[3].right)} right.`],
-      [TWO, ONE - 0.02, `Only two agree: ${in100(three[2].right)} right.`],
-      [ONE, LAY2 + 0.5, 'Now ask one of them three times.'],
-      [ITSELF, SWEEP + 0.3, `It repeats itself: ${in100(one[this.sure][3].share)}.<br>Right: only ${in100(one[this.sure][3].right)}.`],
-      [WIN, CLEAR + 0.4, 'Correct one, and the two right ones win.'],
-      [LAST, END, `Eight such corrections: ${in100(this.fixed)} right.`],
+      [AGREE, OVER + 0.5, 'Two of three AIs say First.'],
+      [WRONG, GATHER + 0.5, 'Both are wrong. The answer is second.'],
+      [ALIKE, PAIRS + 0.4, `We ask 160 questions. When all three agree,<br>${in100(three[3].right)} answers are right.`],
+      [TWO, ONE - 0.02, `When only two agree, ${in100(three[2].right)} are right.`],
+      [ONE, LAY2 + 0.5, 'Now we ask one AI three times.'],
+      [ITSELF, SWEEP + 0.3, `It says the same ${in100(one[this.sure][3].share)} times.<br>But only ${in100(one[this.sure][3].right)} are right.`],
+      [WIN, CLEAR + 0.4, 'Back to three AIs. Fix one wrong answer,<br>and the vote is right.'],
+      [LAST, END, `Eight such fixes raise the right answers<br>from ${b(this.share(this.plan.old))} to ${in100(this.share(this.plan.now))}.`],
     ];
   }
-  /** How many of 100 answers are right after the corrections, where at least two of three agree. */
-  get fixed() {
-    const v = [...Array(N).keys()].map((q) => verdict(...this.plan.now.subarray(3 * q, 3 * q + 3)));
+  /** How many of 100 answers are right where at least two of three agree: before the corrections (this.plan.old) or after them (this.plan.now). */
+  share(of) {
+    const v = [...Array(N).keys()].map((q) => verdict(...of.subarray(3 * q, 3 * q + 3)));
     return Math.round((100 * v.filter((a, q) => a === this.gold[q]).length) / v.filter((a) => a >= 0).length);
   }
   /** Letter of AI j to question q in round k. */
@@ -574,15 +574,15 @@ export class Votes {
   say() {
     const { three, one, any } = this.odds,
       n = this.alike;
-    if (!this.touched) return 'Ask three AIs, in another window. Tap each one that says something else: how far can you trust them?';
+    if (!this.touched) return 'Ask three AIs your own question in another window. Tap each one that disagrees with the others.';
     if (this.hand.mode) {
-      if (n === 3) return `Repeating proves little: one of our AIs was then right only ${b(one[this.sure][3].right)} in 100 times. Ask two others.`;
-      if (n === 2) return `It changes its mind: then only ${b(any[2].right)} in 100 answers were right. Look it up.`;
-      return 'Three answers from one AI: it is guessing. Do not use it.';
+      if (n === 3) return `An AI can repeat its own mistake. In our test, one was right only ${b(one[this.sure][3].right)} in 100 times. Ask two others.`;
+      if (n === 2) return `It changed its answer. In our test, only ${b(any[2].right)} in 100 such answers were right. Look it up.`;
+      return 'It gave three different answers. Look it up somewhere else.';
     }
-    if (n === 3) return `When three AIs agreed, ${b(three[3].right)} in 100 answers were right. Fine for a recipe. Check it for medicine.`;
-    if (n === 2) return `When only two agreed, ${b(three[2].right)} in 100 were right. About one in ${b(Math.round(100 / (100 - three[2].right)))} is wrong: look it up.`;
-    return 'At most one of them is right. Do not pick one: look it up.';
+    if (n === 3) return `When three AIs agreed, ${b(three[3].right)} in 100 answers were right. Good enough for a recipe, but not for medicine.`;
+    if (n === 2) return `When only two agreed, ${b(three[2].right)} in 100 answers were right. About one in ${b(Math.round(100 / (100 - three[2].right)))} was wrong, so look it up.`;
+    return 'At most one of them is right, so look it up.';
   }
   tick(dt, t) {
     const h = this.hand;

@@ -37,10 +37,10 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'majority',
   key: 'm',
   stills: [
-    'You overtake the runner in second place. What place are you in? Two of three AIs say First. They agree, and they are wrong.',
-    '160 questions. Where all three say the same, 94 in 100 are right. Where only two do, 78 in 100 are right.',
-    'One of the three, asked three times, repeats itself 98 of 100 times. But only 57 in 100 are right.',
-    'Correct one of the two wrong answers, and the two right ones win. After eight such corrections 95 in 100 are right.',
+    'You overtake the runner in second place. What place are you in? Two of three AIs say First. Both are wrong. You would now be second.',
+    'We asked 160 questions. When all three AIs agree, 94 in 100 answers are right. When only two agree, 78 in 100 are right.',
+    'We ask one AI three times. It says the same 98 in 100 times, but only 57 in 100 are right.',
+    'Fix one of the two wrong answers, and the vote is right. After eight such fixes, 95 in 100 are right.',
   ],
   async load(stage) {
     const [D] = await Promise.all([loadJSON('majority.json'), document.fonts.load('40px Wall')]),

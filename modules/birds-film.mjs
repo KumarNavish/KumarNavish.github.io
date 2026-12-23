@@ -130,15 +130,15 @@ export class Birds {
     // from, to, the words; and what is read aloud, where that is another
     this.lines = [
       [FIRST, PALE + 0.6, 'An AI learns birds from flashcards.'],
-      [UNKNOWN, TURN[0] + 0.6, 'At first it does not know this one.'],
-      [SURER, BACK + 0.6, 'Each look makes it surer.'],
+      [UNKNOWN, TURN[0] + 0.6, 'At first it does not know this bird.'],
+      [SURER, BACK + 0.6, 'It gets surer each time it looks.'],
       [KNOWN, DOWN + 0.6, `Soon it is sure about ${b(this.sureOf(0))} of ${all} photos.`],
-      [ASK, SHIFT + 0.6, 'Now move the camera a little.'],
+      [ASK, SHIFT + 0.6, 'Now we move the camera a little.'],
       [LOST, UP + 0.6, 'It no longer knows the bird.'],
-      [COUNT, OVERTO + 0.35, `Unsure about ${b(unsure)} of ${all}.<br>It had learned the photo, not the bird.`],
-      [AGAIN, VIEWS_ + 0.6, 'Start again, with a new view each time.'],
+      [COUNT, OVERTO + 0.35, `Now it is unsure about ${b(unsure)} of ${all}.<br>It had learned the photos, not the birds.`],
+      [AGAIN, VIEWS_ + 0.6, 'Another AI sees a new view each time.'],
       // the last sentence stands in two halves under the two sheets; here it is only read aloud
-      [LASTLY, END, '', `The same move: unsure about ${unsure} of the first, about ${all - this.sureOf(1, true)} of the second.`],
+      [LASTLY, END, '', `After the same move, the first AI is unsure about ${unsure} birds, the second about ${all - this.sureOf(1, true)}.`],
     ];
   }
   /** Where the sheets lie and how the shots are framed in a window of this size. */
@@ -655,17 +655,17 @@ export class Birds {
     const { hand, own } = this,
       { s } = hand.now;
     if (this.sorry) return this.sorry;
-    if (this.learning) return 'Two tiny AIs learn your photo now.';
-    if (!own && !hand.moved && hand.pick === this.hero) return `${PUT}, then move the frame: which AI still knows it?`;
+    if (this.learning) return 'Two small AIs are learning your photo.';
+    if (!own && !hand.moved && hand.pick === this.hero) return `${PUT}, then move the frame. Which AI still knows the bird?`;
     const [first, second] = [0, 1].map((k) => this.says(k, hand.pick) >= KNOWS);
     if (first && second) {
-      if (!s) return 'The whole photo: both know it. Pull a corner.';
+      if (!s) return 'Both AIs know the whole photo. Pull a corner.';
       for (const k of [0, 1])
-        for (let row = 0; row < SIDE; row++) for (let col = 0; col < SIDE; col++) if (this.says(k, hand.pick, { s, row, col }) < KNOWS) return 'Here both know it. Now move the frame.';
-      return 'However you move it, both know this one.';
+        for (let row = 0; row < SIDE; row++) for (let col = 0; col < SIDE; col++) if (this.says(k, hand.pick, { s, row, col }) < KNOWS) return 'Both AIs still know it. Now move the frame.';
+      return 'Both AIs know this one from every view.';
     }
-    if (second) return 'Only the one with new views still knows it.';
-    return first ? 'Here only the first one knows it.' : 'Here neither of them knows it.';
+    if (second) return 'Only the AI with new views still knows it.';
+    return first ? 'Here only the first AI knows it.' : 'Here neither AI knows it.';
   }
   /** What lies there, in words. */
   tell() {
@@ -710,7 +710,7 @@ export class Birds {
         const [x, y] = [k * this.side[0] - (tall ? 0 : w / 2), k * this.side[1]],
           align = tall ? 0.5 : 0;
         out.push({ s, x, y: y - h / 2 - 0.62 * size, size, align, alpha: names });
-        if (told > 0) out.push({ s: `${k ? '' : 'The same move: unsure '}about ${this.n - this.sureOf(k, true)}`, x, y: y + h / 2 + 1.45 * size, size, align, colour: 'red', alpha: told });
+        if (told > 0) out.push({ s: `${k ? 'Unsure' : 'After the move: unsure'} about ${this.n - this.sureOf(k, true)}`, x, y: y + h / 2 + 1.45 * size, size, align, colour: 'red', alpha: told });
       });
     return out;
   }

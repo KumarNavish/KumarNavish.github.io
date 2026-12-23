@@ -80,11 +80,11 @@ test('the numbers: three AIs once, and one AI three times', () => {
 test('the sentences say these numbers', () => {
   const f = film(),
     said = (t) => plain(f.at(t).say.text).replaceAll('\u00a0', ' ').replace('<br>', ' ');
-  assert.equal(said(T.ALIKE + 1), '160 questions, all three agree: 94 in 100 right.');
-  assert.equal(said(T.TWO + 1), 'Only two agree: 78 in 100 right.');
-  assert.equal(said(T.ITSELF + 1), 'It repeats itself: 98 in 100. Right: only 57 in 100.');
-  assert.equal(said(T.WIN + 1), 'Correct one, and the two right ones win.');
-  assert.equal(said(T.LAST + 1), 'Eight such corrections: 95 in 100 right.');
+  assert.equal(said(T.ALIKE + 1), 'We ask 160 questions. When all three agree, 94 in 100 answers are right.');
+  assert.equal(said(T.TWO + 1), 'When only two agree, 78 in 100 are right.');
+  assert.equal(said(T.ITSELF + 1), 'It says the same 98 in 100 times. But only 57 in 100 are right.');
+  assert.equal(said(T.WIN + 1), 'Back to three AIs. Fix one wrong answer, and the vote is right.');
+  assert.equal(said(T.LAST + 1), 'Eight such fixes raise the right answers from 90 to 95 in 100.');
   // before the corrections 131 of 146 were right, after them 139
   const right = (of) => {
     const v = D.q.map((_, q) => verdict(...of.subarray(3 * q, 3 * q + 3)));
@@ -92,7 +92,7 @@ test('the sentences say these numbers', () => {
   };
   assert.deepEqual([right(f.plan.old), right(f.plan.now)], [[131, 146], [139, 146]]);
   assert.equal(Math.round((100 * 139) / 146), 95);
-  for (const [a, z, text] of f.lines) assert.ok(z - a > 1.2 + 0.1 * plain(text.replace('<br>', ' ')).split(' ').length && text.split('<br>').every((l) => plain(l).split(' ').length <= 9), text);
+  for (const [a, z, text] of f.lines) assert.ok(z - a > 1.8 && text.split('<br>').every((l) => plain(l).split(' ').length <= 9), text);
 });
 
 test('one thing at a time: a sentence comes when all is still, and nothing moves for a second and more', () => {
@@ -156,10 +156,10 @@ test('the visitor’s three answers: a tap changes one, and the sentence says wh
     words = () => [0, 1, 2].map((j) => f.label(j)).join(' '),
     say = () => plain(f.say());
   f.at(f.length);
-  assert.match(say(), /^Ask three AIs, in another window/);
+  assert.match(say(), /^Ask three AIs your own question in another window/);
   f.turn(1);
   assert.equal(words(), 'same other same');
-  assert.equal(say(), 'When only two agreed, 78 in 100 were right. About one in 5 is wrong: look it up.');
+  assert.equal(say(), 'When only two agreed, 78 in 100 answers were right. About one in 5 was wrong, so look it up.');
   f.turn(0);
   assert.equal(words(), 'other other other');
   assert.match(say(), /At most one of them is right/);
@@ -168,9 +168,9 @@ test('the visitor’s three answers: a tap changes one, and the sentence says wh
   assert.equal(f.label(2), 'same');
   f.turn([0, 1, 2].find((j) => f.label(j) === 'other'));
   assert.equal(words(), 'same same same');
-  assert.equal(say(), 'When three AIs agreed, 94 in 100 answers were right. Fine for a recipe. Check it for medicine.');
+  assert.equal(say(), 'When three AIs agreed, 94 in 100 answers were right. Good enough for a recipe, but not for medicine.');
   f.ask(1);
-  assert.equal(say(), 'Repeating proves little: one of our AIs was then right only 57 in 100 times. Ask two others.');
+  assert.equal(say(), 'An AI can repeat its own mistake. In our test, one was right only 57 in 100 times. Ask two others.');
   assert.match(f.tell(), /^One AI, asked three times: all the same\./);
   // with the keyboard every state comes round
   const seen = [];

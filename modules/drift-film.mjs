@@ -104,14 +104,14 @@ export class Pizza {
       { name: 'Your turn', at: END },
     ];
     this.lines = [
-      [SEEN, WIDER + 0.6, 'An AI has seen 30 pizzas.'],
-      [IDEA, AWAY + 0.4, 'It puts a pin: its idea of pizza.'],
-      [ALIKE, ROUND + 0.5, 'Photos that look alike lie close together.'],
-      [COUNT, LEARN - 0.02, `Search for pizza: the 60 closest.<br>${b(this.left[0])} of them are pizza.`],
-      [LEARN, PUSH + 0.5, 'Now it learns new dishes.'],
-      [MOVED, ROUND2 + 0.4, 'Everything has moved.<br>Only the pin stays behind.'],
-      [COUNT2, AGAIN + 0.5, `Now only ${b(this.left.at(-1))} of the 60 are pizza.<br>Show it 20 old photos.`],
-      [COUNT3, END, `The pin finds its place: ${b(this.again)} of 60.<br>The AI sees better now, too.`],
+      [SEEN, WIDER + 0.6, 'An AI has seen 30 photos of pizza.'],
+      [IDEA, AWAY + 0.4, 'The pin marks what it thinks pizza looks like.'],
+      [ALIKE, ROUND + 0.5, 'Photos that look alike to it lie close together.'],
+      [COUNT, LEARN - 0.02, `Search for pizza and you get the closest 60.<br>${b(this.left[0])} of them are pizza.`],
+      [LEARN, PUSH + 0.5, 'Then it learns 20 new dishes.'],
+      [MOVED, ROUND2 + 0.4, 'All the photos have moved.<br>The pin has stayed where it was.'],
+      [COUNT2, AGAIN + 0.5, `Now only ${b(this.left.at(-1))} of the 60 are pizza.<br>We show it 20 old pizza photos again.`],
+      [COUNT3, END, `The pin moves to where the pizzas are.<br>Now ${b(this.again)} of the 60 are pizza.`],
     ];
     this.table();
     this.frame(1440, 900);
@@ -500,8 +500,8 @@ export class Pizza {
   told() {
     const n = this.shown.length,
       { count } = this.now;
-    if (!n) return 'It has forgotten. Show it old pizzas: how few are enough?';
-    return `${b(n)} old photo${n > 1 ? 's' : ''}: ${b(count)} of the 60 are pizza. ${count < this.left[0] ? 'Not enough' : 'Enough'}: at first it was ${b(this.left[0])}.`;
+    if (!n) return 'The AI now finds fewer pizzas. How many old photos does it need?';
+    return `With ${b(n)} old photo${n > 1 ? 's' : ''}, ${b(count)} of the 60 are pizza. ${count < this.left[0] ? 'That is not enough yet' : 'That is enough'}: at first it was ${b(this.left[0])}.`;
   }
   /** Shows the AI old photo n, or takes it back. */
   show(n) {
