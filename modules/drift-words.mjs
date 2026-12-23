@@ -1,4 +1,4 @@
-/** The words and the page of the project "Why does an AI forget what pizza looks like?". */
+/** The words and the page of the project "An AI has learned new things. Where did pizza go?". */
 export const drift = {
   data: 'drift',
   key: 'r',
@@ -6,12 +6,18 @@ export const drift = {
   small: '',
   line: 'Photos: CC BY 2.0, <a href="data/drift/credits.html">credits</a>',
   tile: 'data/drift/tile.webp',
-  turn: '<button type="button" id="r-turn" class="turn">Show it one more old photo. Arrow down: take it back</button>',
-  about: 'When an AI learns something new, everything it learned before shifts a little. What it had saved about the old things no longer fits. I study how to find out where the old things have moved, using only a few old examples, so that the AI does not have to learn everything again.',
+  turn: '<button type="button" id="r-turn" class="turn">More old photos for each dish. Left and right: fewer, more</button>',
+  about: 'An AI remembers pizza as one place: the middle of all pizza photos it has seen. When it learns new dishes, every photo moves to another place, but the remembered one stays behind. Most old photos are gone by then, to save space or for privacy, and learning everything again is expensive. I ask how to move the memory with only a few old photos.',
+  fresh: 'There are two guides: how all other photos moved, and how the few old pizza photos moved. I found a simple rule for how much to trust the few: photos / (photos + 2). One photo counts a third, five count five sevenths, and the rest is borrowed from all other dishes. What matters is that a saved photo shows the same dish. If it also looks similar matters almost nothing.',
+  now: 'We can keep old memories in place with one or a few saved photos for each thing. It takes far less time than working out a separate way for each: in our test it was 28 times quicker.',
+  says: 'A stored class mean is moved by one shared ridge map plus the mean residual of its own h replayed examples, shrunk by h / (h + 2). With sparse replay this beats separate local maps for every class (35.3 against 31.8% nearest-mean accuracy at one example per class, 39.8 against 36.9% at five; 100 food classes, 10 tasks). With full replay the separate maps lead slightly (41.9 against 41.4%).',
   measured: [
-    'The circle holds exactly the 60 closest of 1,440 photos. Other distances on the table have no meaning. This is one small AI, trained once.',
-    '“Your turn” uses ten of the 20 old photos. The pin moves by the average shift of the photos you show, and every count is measured.',
-    'The search finds more pizzas than at the start because the AI has seen many more photos since then. With all 30 old photos it would be 27.',
+    'The circle holds exactly the 60 photos closest to the pin, of 1,440. The counts 22, 16, 11 and 26 are measured, in one small AI, trained once for this page.',
+    'Where a photo lies on the table is drawn, not measured. While you pull the pin, only the count at the end of the blue line is measured.',
+    'The lines in the close view are measured, seen from above the two ways: how the others would move the pin, and how all 30 pizzas moved. The five photos are examples, chosen so that none covers another. In truth their ways differ much more than a flat picture can show.',
+    'With one and with two old photos the small AI finds 15 and 19 pizzas, with 20 it finds 28, and with all 30 it finds 27. This is more than the 22 at the start because it has seen many more photos since then.',
+    'The larger test has 100 dishes, learned in ten steps, and is the mean of ten runs. The 100 photos stand for 100 answers; which of them are red is an example. The numbers are rounded. “All” is about 59 photos per dish.',
+    'With no old photo at all, a separate way for every dish is half a photo in 100 better. When the dishes were learned in 50 steps, it was level at 10 photos and ahead from 20 on.',
   ],
-  research: 'How can an AI keep track of old things while it learns new ones?',
+  research: 'How can an AI keep its old memories in place while it learns?',
 };
