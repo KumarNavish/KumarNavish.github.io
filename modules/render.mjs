@@ -1,67 +1,86 @@
-import {notebook, writing} from './fieldnotes.mjs?v=8';
-import {periods,works,byId} from './content.mjs?v=8';
-export const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export const arrow = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
-export const external = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg>';
-export const back = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>';
-export const play = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 5 10 7-10 7V5Z"/></svg>';
-export const workLink = (w,cls='')=>`<a class="${cls}" href="#work/${esc(w.id)}" data-work="${esc(w.id)}">${esc(w.title)}${arrow}</a>`;
-export function home(){return notebook()+writing(works);}
+/** Turns the words of content.mjs into the markup of index.html. */
+import * as c from './content.mjs';
 
-// Each entry starts with something the reader can imagine observing.
-const leads={
- 'interaction-dynamics':'Two groups post the same number of messages. In one, everyone is speaking past each other. In the other, people reply. How much can you learn from the total alone?',
- 'spectral-bounds':'Imagine trying to set a collection of clocks from notes that tell you how far ahead each neighbour should be. The notes disagree. How close can you come to satisfying all of them?',
- 'gain-graphs':'Set one clock, then set its neighbours in turn. When you come back to the first clock, one instruction asks you to move it again. The contradiction only appears when you complete the loop.',
- 'urban-microregions':'The van has reached the right street. Finding somewhere to stop and carrying a parcel to the door can still take longer than the drive itself.',
- 'natural-gradient':'A model has a best guess and a measure of how uncertain it is. A new observation can change both. Our paper studies when a particular way of updating them converges.',
- 'experience-replay':'When a new task changes several skills, replaying many examples of one skill may leave the others unprotected. This example shows which parts of an update each stored example can correct.',
- 'rank-feasibility':'A low-rank update limits the changes a model can make. Here you can test whether the changes needed to recover several skills fit within that limit.',
- 'tic-lm':'Yesterday’s train timetable is a useful guide to the stations on the line. It can also make you miss today’s train. What should a language model keep when the world changes?',
- casepath:'The original message says May. A later repair report says June. The policy expired between those dates. Follow the disagreement through a fictional insurance claim.',
- 'spatial-world':'Imagine putting a microscope next to a window, then asking for a chair on the other side of the room. Having to check the microscope after every edit would soon get tiring.'
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const links = (list) => `<p class="links">${list.map(([text, url]) => `<a href="${esc(url)}">${text}</a>`).join('')}</p>`;
+export const mail = (question) => `mailto:${c.email}?subject=${encodeURIComponent(question)}`;
+
+/** What stands beside the sheet of cards while it shows this work: a sentence above it, a line below it. */
+const about = (caption, line) => `<div class="about"><p>${caption}</p><div>${line}</div></div>`;
+const current = (p) => `
+   <li data-project="${p.id}"><a class="ask" href="#${p.id}">${p.question}</a><p class="keep">${p.keep}</p>${about(p.caption, [p.small, p.line].filter(Boolean).join(' '))}</li>`;
+
+const paper = (p) => `
+  <li id="${p.id}"><a class="ask" href="#${p.id}">${p.ask}</a><p class="keep">${p.keep}</p>${about(p.caption, `<p class="t">${esc(p.title)}</p><p>${p.authors.join(', ')}. ${p.venue}</p>${links(p.links)}`)}</li>`;
+/** Where the sheet of cards lies: the words are those of the work that is up. */
+const sheet = (n) => `<div class="panel" id="sheet${n}"><p class="sent"></p><div class="p"></div><div class="slot"></div></div>`;
+
+/** The works in the columns of their years, each a piece of its own picture, and under them the places. The last year is two columns wide. */
+const ROWS = 2;
+const life = () => {
+  const [first, last] = c.years,
+    column = (year) => year - first + 1;
+  const work = ([, id, name, field]) => {
+    const p = c.projects.find((p) => p.id === id);
+    return `<li><a href="#${id}${p ? '/1' : ''}"><i class="tile" style="--k:${c.works.findIndex((w) => w[1] === id)}"><img src="${p ? p.tile : `assets/works/${id}.webp`}" width="240" height="240" loading="lazy" alt=""></i><b>${name}</b><small>${field}</small></a></li>`;
+  };
+  const year = (y) => {
+    const own = c.works.filter(([w]) => w === y),
+      free = ROWS * (y === last ? 2 : 1) - own.length;
+    return `
+  <li class="year" style="--n:${column(y)}"><h3>${y}</h3><ul>${'<li class="free" aria-hidden="true"></li>'.repeat(free)}${own.map(work).join('')}</ul></li>`;
+  };
+  return `<div class="life"><ol>${Array.from({ length: last - first + 1 }, (_, k) => year(first + k)).join('')}</ol>${c.places
+    .map(
+      (p, k) => `
+  <div class="place p${k}" style="--from:${column(p.from)};--to:${p.to ? column(p.to) + 1 : -1}"><i></i><p><b>${p.name}</b>${p.what}</p></div>`,
+    )
+    .join('')}</div>`;
 };
-const headings={
- 'casepath':'What has to wait when two records disagree?',
- 'urban-microregions':'Why does delivery time change from one street to the next?',
- 'natural-gradient':'When does a faster learning rule converge?',
- 'tic-lm':'When does remembering yesterday get in the way?'
+
+export const home = () => `<div id="home">
+ <header class="top"><nav aria-label="Primary"><a href="#current">Current work</a><a href="#published">Published</a><a href="#background">Background</a><a href="#contact">Contact</a></nav></header>
+ <main>
+ <section id="first">
+  <h1>${c.name}</h1>
+  <p class="role">${c.role}</p>
+  <p class="small">${c.group}</p>
+  <p class="question">${c.question}</p>
+  <p class="before">${c.before}</p>
+  ${sheet(1)}
+  <h2 id="current">Current work, papers in preparation</h2>
+  <ol id="work">${c.projects.map(current).join('')}
+  </ol>
+ </section>
+ <section id="published"><h2>Published</h2>${sheet(2)}<ol id="papers">${c.papers.map(paper).join('')}</ol></section>
+ <section id="background"><h2>Background</h2>${life()}</section>
+ </main>
+ <footer id="contact"><h2>Contact</h2><p class="mail"><a href="mailto:${c.email}">${c.email}</a></p>${links(c.profiles)}<p class="credits"><a href="https://github.com/KumarNavish/KumarNavish.github.io/blob/master/CREDITS.md">Credits</a></p></footer>
+</div>`;
+
+const all = [...c.projects, ...c.papers],
+  /** The film after this one. */
+  next = (p) => all[(all.indexOf(p) + 1) % all.length];
+/** Words with a hyphen stay on one line. */
+const whole = (s) => esc(s).replace(/\S+-\S+/g, '<span>$&</span>');
+/** Who made it, how, and where to read on: what a card says when it is asked. Set like the last page of a book. */
+const colophon = (p) => {
+  const lines = (list) => list.flat().filter(Boolean).map((s) => `<p>${s}</p>`).join('');
+  return `<dialog id="${p.key}-about" aria-label="About this work">${
+    p.paper
+      ? `<h2>${whole(p.title)}</h2><p class="by">${p.authors.join(', ')}</p><p class="in">${p.venue}</p><p class="says">In the paper: ${p.paper}</p>${links(p.links)}`
+      : `<h2>${whole(p.research)}</h2><p class="in">Current work, paper in preparation</p>${links([['Ask me for the paper', mail(p.question)]])}`
+  }<div class="made"><h3>How the picture was made</h3>${lines([p.measured, p.line])}</div><form method="dialog"><button>Close</button></form></dialog>`;
 };
-const question=w=>headings[w.id]||w.question;
-const themes={past:'From networks to learning',now:'What an update can change',frontier:'A place you can return to'};
-const count=w=>String(works.indexOf(w)+1).padStart(2,'0');
-function entry(w){
- return `<li><a class="work-row journey-row" href="#work/${w.id}" data-work="${w.id}">
- <span class="work-year">${count(w)} &nbsp; / &nbsp; ${esc(w.title)}</span>
- <h4>${esc(question(w))}</h4><span class="work-cta">Explore the example ${arrow}</span></a></li>`;
-}
-export function archive(){
- return `<section class="timeline journey" id="timeline" aria-labelledby="timeline-title">
- <div class="volume"><p class="folio">Navish Kumar</p><h1 id="timeline-title">Research archive</h1>
- <p>Interactive explanations of my papers, current work and prototypes.</p></div>
- <nav class="journey-period-nav" aria-label="Chapters">${periods.map(p=>`<a href="#${p.id}">${p.subtitle}</a>`).join('')}</nav>
- <div class="journey-layout"><div class="journey-field world-exhibit"><div class="journey-render"></div>
- <div class="journey-reading"><p data-preview-cue></p><span data-preview-status></span><p data-preview-contribution></p><a class="text-link" data-preview-link href="#work/${works[0].id}">Try it ${arrow}</a></div></div>
- <div class="journey-records">${periods.map(p=>`<section class="journey-period" id="${p.id}" aria-labelledby="heading-${p.id}"><header><span>${p.time}</span><h3 id="heading-${p.id}">${themes[p.id]}</h3></header><ol>${works.filter(w=>w.period===p.id).map(entry).join('')}</ol></section>`).join('')}</div></div>
- <div class="page-end"><a href="#research">Current projects ${arrow}</a><a href="#papers">Publications ${arrow}</a></div></section>`;
-}
-function sources(w){
- const refs=w.sources.map(s=>`<a href="${esc(s.url)}">${esc(s.label)} ${external}</a>`);
- refs.push(`<a href="https://github.com/KumarNavish/KumarNavish.github.io/tree/master/modules/narrative">Example code ${external}</a>`);
- return refs.join('');
-}
-export function detail(w){
- const next=byId[w.successors[0]]||works[0];
- return `<article class="work-page" data-work-page="${w.id}">
- <div class="work-location"><a href="#timeline" data-back class="back-link">${back} All essays</a><span>${count(w)} / ${works.length}</span></div>
- <header class="work-hero"><p class="folio">${esc(w.title)} &nbsp; · &nbsp; ${esc(w.status)}</p>
- <h1 tabindex="-1">${esc(question(w))}</h1><p class="lead">${esc(leads[w.id])}</p></header>
- <section class="experience scroll-experience" aria-label="Interactive explanation of ${esc(w.title)}"><div id="demo-root"></div></section>
- <section class="colophon"><p class="folio">Behind the example</p><div><h2>${esc(w.fullTitle)}</h2><p>${esc(w.role)}</p><p>${esc(w.contribution)}</p>
- <div class="routes">${sources(w)}</div>
- <details><summary>Evidence and limits</summary><p>${esc(w.demonstrated)}</p><p>${esc(w.limitation)}</p>${w.currentExperiment?`<p>${esc(w.currentExperiment)}</p>`:''}</details></div></section>
- <a class="next-essay" href="#work/${next.id}"><span class="folio">Read next &nbsp; / &nbsp; ${esc(next.title)}</span><strong>${esc(question(next))} ${arrow}</strong></a>
- <div class="page-end"><a href="#timeline" data-back>${back} All essays</a><a href="mailto:navish.kumar@unibas.ch">Discuss this work ${external}</a></div>
- </article>`;
-}
-export function notFound(){return `<section class="not-found"><h1>I couldn’t find that essay.</h1><a href="#timeline">Explore the archive ${arrow}</a></section>`;}
+/** The page of a film: the name, the sentence to keep, the paper; one line of words; about this work, and the next question; the line of time. */
+const filmed = (p) => `
+<div id="${p.id}-page" class="project film-page" hidden>
+ <header class="top"><a href="#" id="${p.key}-back">${c.name}</a><h1 tabindex="-1">${p.question ?? p.ask}</h1><p class="keep">${p.keep}</p>${p.paper ? `<a class="paper" href="${esc(p.links[0][1])}">Read the paper</a>` : `<a class="paper" href="${mail(p.question)}">Ask me for the paper</a>`}</header>
+ <main>
+  <div class="foot"><p id="${p.key}-say" class="say text"></p><button type="button" class="open" id="${p.key}-open" aria-haspopup="dialog">About this work</button>
+  <a class="next" href="#${next(p).id}/1"><small>Next</small> ${next(p).question ?? next(p).ask}</a></div>${p.turn ?? ''}
+  <div id="${p.key}-bar" class="bar" role="group" aria-label="The film"></div><p id="${p.key}-live" class="unseen" aria-live="polite"></p>
+  ${colophon(p)}
+ </main>
+</div>`;
+export const pages = () => '<div id="room" class="stage" aria-hidden="true"></div><p id="title" aria-hidden="true"></p>' + all.map(filmed).join('');

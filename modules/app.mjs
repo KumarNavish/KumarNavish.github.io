@@ -1,74 +1,197 @@
-import {mountReading} from './reading.mjs?v=8';
-import {headline} from './fieldnotes.mjs?v=8';
-import {byId} from './content.mjs?v=8';
-import {home,archive,detail,notFound} from './render.mjs?v=8';
-const main=document.querySelector('main');let reading, lastOrigin='timeline';let dispose=()=>{},onHome=true,homeY=0,lastWork=null,sequence=0,currentRoute='';
-try{homeY=Number(sessionStorage.getItem('timeline-y')||0);history.scrollRestoration='manual';}catch{}
-function remember(){homeY=scrollY;try{sessionStorage.setItem('timeline-y',String(homeY));}catch{}}
-document.addEventListener('click',e=>{
- const a=e.target.closest('a[href^="#"]');
- if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
- if(a.matches('[href="#research"],[href="#top"]')&&location.hash===a.hash){
-  e.preventDefault();showTop();return;
- }
- if(a.classList.contains('identity')){
-  e.preventDefault();
-  // Explicit Home is a fresh start. Only a return to an essay's origin restores its position.
-  lastWork=null;
-  location.hash='top';
-  return;
- }
- if(a.dataset.note&&a.hash===location.hash){e.preventDefault();reading?.select(a.dataset.note);window.scrollTo({top:0,behavior:'instant'});return;}
- if(a.dataset.work&&onHome){
-  remember();
-  lastWork=a.dataset.work;
-  lastOrigin=currentRoute==='archive'?'timeline':a.closest('.papers')?'papers':(location.hash.slice(1)||'top');
- }
- if(a.hasAttribute('data-back')){
-  e.preventDefault();
-  location.hash='#'+lastOrigin;
- }
-});
-window.addEventListener('pagehide',()=>{if(onHome)remember();});window.addEventListener('hashchange',()=>route());
-function showTop(){
- reading?.select('replay');
- window.scrollTo({top:0,behavior:'instant'});
-}
-async function route(initial=false){
- const seq=++sequence;let hash;try{hash=decodeURIComponent(location.hash.slice(1));}catch{hash='work/invalid';}
- const library=['timeline','now','past','frontier'].includes(hash);
- const destination=library?'archive':'home';
- const move=()=>{
-  if(!hash||['top','research','trails'].includes(hash)){showTop();return;}
-  if(hash.startsWith('project/')){
-   reading?.select(hash.slice(8));
-   main.querySelector('.desk')?.scrollIntoView({behavior:'instant'});
-  }else (document.getElementById(hash)||main).scrollIntoView({behavior:'instant'});
- };
- if(!hash.startsWith('work/')&&onHome&&currentRoute===destination&&!initial){move();return;}
- dispose();dispose=()=>{};
- if(hash.startsWith('work/')){
-  onHome=false;const parts=hash.split('/'),w=byId[parts[1]],at=parts[2]==='at'&&Number.isFinite(+parts[3])?Math.max(0,Math.min(1,+parts[3])):null,chapter=parts[2]==='chapter'&&Number.isFinite(+parts[3])?Math.max(0,+parts[3]-1):null;
-  main.innerHTML=w?detail(w):notFound();document.body.dataset.work=w?.id||'';document.title=w?`${w.title} — Navish Kumar`:'Work not found — Navish Kumar';window.scrollTo({top:0,behavior:'instant'});main.querySelector('h1')?.focus({preventScroll:true});currentRoute=w?.id||'invalid';if(!w)return;
-  if(lastOrigin!=='timeline')for(const a of main.querySelectorAll('[data-back]')){a.href='#'+lastOrigin;a.lastChild.textContent=' Back to my work';}
-  const experience=main.querySelector('.experience');experience.className='experience scroll-experience';experience.innerHTML='<div id="demo-root"><p class="world-loading" role="status">Opening the explanation…</p></div>';
-  try{const {mountScrollNarrative}=await import('./narrative/director.mjs?v=8');if(seq!==sequence)return;const n=mountScrollNarrative(w,experience.firstElementChild,{at,chapter,startExploring:parts[2]==='explore'});dispose=()=>n.dispose();}catch(error){experience.innerHTML='<p class="world-load-error">The interactive explanation could not load. The original sources and contribution remain available below.</p>';console.error(error);}
- }else{
-  const returning=!onHome&&lastWork&&lastOrigin===(hash||'top');
-  onHome=true;document.body.dataset.work='';currentRoute=destination;
-  if(library){
-   main.innerHTML=archive();if(!returning)move();document.title='Interactive archive · Navish Kumar';
-   try{const {mountJourney}=await import('./narrative/journey.mjs?v=8');if(seq!==sequence)return;dispose=mountJourney(main);}catch(error){console.error(error);}
-  }else{
-   if(!initial||!main.querySelector('.desk'))main.innerHTML=home();
-   document.title=headline;reading=mountReading(main);dispose=()=>{reading.dispose();reading=null;};
+// The home page and the address. The module of a work and its data are fetched when it is first wanted.
+import { $, hash, moved, set, still, setHash, cameFromHome, toProject, arrived } from './frame.mjs';
+import { place } from './address.mjs';
+import * as sheet from './home.mjs';
+import { title } from './film.mjs';
+import * as knowing from './known.mjs';
+
+const films = [...document.querySelectorAll('.film-page')].map((e) => e.id.slice(0, -5)); // every work has one
+/** The two places of the sheet: its element, and the questions beside it. */
+const lists = [
+  ['#sheet1', '#work>li'],
+  ['#sheet2', '#papers>li'],
+].map(([panel, li]) => ({ panel: $(panel), items: [...document.querySelectorAll(li)] }));
+const idOf = (li) => li.dataset.project ?? li.id;
+const itemOf = (id) => lists.flatMap((l) => l.items).find((li) => idOf(li) === id);
+const pageOf = (id) => $(`#${id}-page`);
+
+const started = {}; // the modules that are ready
+const coming = {};
+const wanted = (id) =>
+  (coming[id] ??= import(`./${id}.mjs`)
+    .then(async (m) => {
+      await m.start(() => route());
+      return (started[id] = m);
+    })
+    .catch((e) => {
+      delete coming[id];
+      throw e;
+    }));
+const quietly = (promise) => promise.catch((e) => console.warn('Not loaded:', e.message));
+const SORRY = 'The film could not be loaded. Please reload the page.';
+
+/** The sheet shows this work: its question is marked, and the words beside the sheet are about it. */
+function mark(id, k) {
+  const { panel, items } = lists[k],
+    slot = panel.querySelector('.slot');
+  for (const li of items) {
+    const on = idOf(li) === id;
+    if (on && !li.classList.contains('on')) {
+      const [cap, line] = li.querySelector('.about').children;
+      set(panel.querySelector('.sent'), cap.innerHTML);
+      set(panel.querySelector('.p'), line.innerHTML);
+      if (!still.matches) for (const e of [panel.querySelector('.sent'), panel.querySelector('.p')]) e.animate([{ opacity: 0 }, { opacity: 1 }], 500);
+      // without the room the sheet is one picture: the first 160 of its cards
+      if (document.documentElement.classList.contains('flat')) slot.innerHTML = `<img src="data/home/${id}.webp" alt="">`;
+    }
+    li.classList.toggle('on', on);
   }
-  requestAnimationFrame(()=>{if(seq!==sequence)return;if(returning){
-    if(main.querySelector('.earlier [data-work="'+lastWork+'"]'))main.querySelector('.earlier').open=true;
-    window.scrollTo({top:homeY,behavior:'instant'});
-    const origin=[...main.querySelectorAll('[data-work]')].find(el=>el.dataset.work===lastWork&&el.offsetWidth>0);
-    origin?.focus({preventScroll:true});
-   }else if(hash)move();else window.scrollTo({top:0,behavior:'instant'});});
- }
 }
-route(true);
+
+/* A page can stand there with its words before its film is ready. */
+let bare = null;
+function showBare(id) {
+  if (bare === id) return;
+  leaveBare();
+  bare = id;
+  pageOf(id).classList.add('bare');
+  toProject(pageOf(id), false, () => true);
+  arrived(pageOf(id), false);
+}
+function leaveBare() {
+  if (bare) {
+    pageOf(bare).classList.remove('bare');
+    pageOf(bare).hidden = true;
+  }
+  bare = null;
+  delete document.documentElement.dataset.open;
+}
+
+/** The question flies from where it was chosen to its place in the film. */
+let chosen = null;
+const choose = (a, id) => {
+  const words = a.lastChild,
+    r = document.createRange();
+  r.selectNode(words);
+  const { left, top } = r.getBoundingClientRect();
+  chosen = { left, top, size: parseFloat(getComputedStyle(a).fontSize) };
+  setHash(`#${id}/1`);
+  route();
+  chosen = null;
+};
+
+let turn = 0,
+  now; // the work whose address was last followed
+async function route(animate = true) {
+  const mine = ++turn,
+    to = place(hash(), films, films),
+    id = to.project;
+  const here = Object.keys(started).find((k) => k !== id && started[k].isOpen()),
+    words = here && !id && knowing.carried(pageOf(here)),
+    before = here && (id ? started[here].pass() : started[here].leave());
+  const other = id !== now; // the browser tells of one step twice
+  now = id;
+  if (!id) {
+    if (bare) {
+      const was = bare;
+      leaveBare();
+      $('#home').hidden = false;
+      $('#home').classList.remove('off');
+      $('#home').style.cssText = '';
+      scrollTo(0, 0);
+      sheet.back(was);
+    }
+    knowing.show(itemOf, words);
+    delete document.documentElement.dataset.open;
+    if (to.section && !to.native) $('#' + (to.section === 'top' ? 'home' : to.section)).scrollIntoView();
+    return;
+  }
+  if (other) cameFromHome(animate && !here); // the name at the top leads to the home page, not to the film before
+  let m = started[id];
+  if (m?.isOpen()) return m.enter(to.step);
+  // The sheet itself answers at once; the film takes over as soon as it is there.
+  const from = before ?? (animate && !still.matches && !$('#home').hidden ? sheet.begin(id) : null);
+  if (from) {
+    if (!to.step) title.fly(pageOf(id).querySelector('h1').textContent, chosen);
+    from.titled = true;
+    toProject(pageOf(id), !before, () => true);
+  } else if (!m) showBare(id);
+  try {
+    m ??= await wanted(id);
+  } catch (e) {
+    console.warn('Not loaded:', e.message);
+    title.show(0);
+    if (mine === turn) set(pageOf(id).querySelector('.text'), SORRY);
+    return;
+  }
+  if (mine !== turn) return;
+  if (bare) leaveBare();
+  m.enter(to.step, from);
+  delete document.documentElement.dataset.open;
+}
+
+lists.forEach(({ panel, items }, k) => {
+  for (const li of items) {
+    const id = idOf(li),
+      ask = li.querySelector('.ask'),
+      point = () => {
+        sheet.point(id);
+        quietly(wanted(id));
+      };
+    ask.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && point());
+    ask.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && sheet.let_());
+    ask.addEventListener('focus', () => ask.matches(':focus-visible') && point());
+    ask.addEventListener('blur', sheet.let_);
+    ask.onclick = (e) => {
+      e.preventDefault();
+      choose(ask, id);
+    };
+  }
+  panel.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && quietly(wanted(idOf(items.find((li) => li.classList.contains('on'))))));
+  panel.querySelector('.slot').onclick = () => items.find((li) => li.classList.contains('on')).querySelector('.ask').click();
+});
+for (const id of films) {
+  const next = pageOf(id).querySelector('.next');
+  next.onclick = (e) => {
+    e.preventDefault();
+    choose(next, next.hash.slice(1).split('/')[0]);
+  };
+  // the next film is fetched once this one is over
+  new MutationObserver(() => pageOf(id).hasAttribute('data-end') && !pageOf(id).hidden && quietly(wanted(next.hash.slice(1).split('/')[0]))).observe(pageOf(id), { attributeFilter: ['data-end'] });
+  pageOf(id)
+    .querySelector('header a')
+    .addEventListener('click', (e) => {
+      if (bare !== id && pageOf(id).querySelector('h1') && started[id]) return; // otherwise the module of the work answers
+      e.preventDefault();
+      if (!bare) bare = id;
+      setHash(location.pathname + location.search);
+      route();
+    });
+}
+
+/* ---------- background: the tiles turn over once when they are first seen ---------- */
+const life = document.querySelector('.life');
+new IntersectionObserver(
+  ([e], o) => {
+    if (!e.isIntersecting) return;
+    o.disconnect();
+    life.classList.add('seen');
+  },
+  { threshold: 0.35 },
+).observe(life);
+
+const again = () => {
+  moved();
+  route();
+};
+addEventListener('popstate', again);
+addEventListener('hashchange', again);
+{
+  const direct = !!place(hash(), films, films).project;
+  sheet.start(
+    lists.map(({ panel, items }) => ({ slot: panel.querySelector('.slot'), ids: items.map(idOf) })),
+    mark,
+    direct,
+  );
+  route(false);
+}
