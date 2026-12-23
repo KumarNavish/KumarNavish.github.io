@@ -172,6 +172,9 @@ const still = globalThis.matchMedia?.('(prefers-reduced-motion:reduce)') ?? { ma
  *   frame(w, h) told once for each size of the window; returns the free part [x, y, w, h] in which the camera's middle lies
  *   tick(dt, t)  optional: moves on what the visitor has set going; true while it moves
  *   down, move, up, key   the visitor's hand (all may be missing): down(e, lens) true if it took hold of something
+ *   tries       optional: [{ at, done }]: here the film stands still and the visitor tries the thing before the film goes on.
+ *               at() is told `trying: k` meanwhile and gives the words; "Go on" ends it, and so does done() where it is given,
+ *               or nine seconds in which nobody touches it. Then drop(k) is called: what the hand has moved goes back by itself
  * }
  * host: { el: the page, own: its room on the stage, say: the line of words, bar: the line at the lower edge, onchapter(n), onend() }
  *
@@ -190,6 +193,7 @@ export class Player {
     this.open = false;
     this.idle = 0;
     this.chapter = -1;
+    this.trying = null;
     this.loop = this.loop.bind(this);
     this.bar();
     this.hands();
@@ -198,6 +202,27 @@ export class Player {
   }
   get end() {
     return this.film.length + KEEP;
+  }
+  /** The film stands still at try k for the visitor's hand, or (null) it goes on. */
+  attempt(k) {
+    if (k === this.trying) return;
+    const was = this.trying;
+    this.trying = k;
+    this.touched = false;
+    this.host.el.toggleAttribute('data-trying', k !== null);
+    if (was !== null) this.film.drop?.(was);
+    if (k === null) return;
+    this.playing = false;
+    this.idle = 0;
+    this.rest = null;
+    this.marks();
+  }
+  /** On with the film after a try. */
+  onward() {
+    const { at } = this.film.tries[this.trying];
+    this.attempt(null);
+    this.t = at + 1e-4;
+    this.play(true);
   }
   /** The film's own time. */
   get ft() {
@@ -214,6 +239,7 @@ export class Player {
     this.wait = this.from ? ms * 0.52 : 0;
   }
   stop() {
+    this.attempt(null);
     this.open = this.playing = false;
     this.from = null;
     title.land();
@@ -230,6 +256,7 @@ export class Player {
     this.wake(true);
   }
   play(on = !this.playing) {
+    if (on && this.trying !== null) return this.onward();
     this.run_ = null;
     if (on && this.t >= this.end) this.t = 0;
     this.playing = on && !still.matches;
@@ -238,6 +265,7 @@ export class Player {
   }
   /** To a chapter: it plays from its start; without motion its picture stands. */
   go(n, first) {
+    this.attempt(null);
     this.run_ = null;
     const c = this.chapters,
       k = clamp(n, 0, c.length - 1),
@@ -255,6 +283,7 @@ export class Player {
     this.marks();
   }
   seek(t) {
+    this.attempt(null);
     this.run_ = null;
     this.t = clamp(t, 0, this.end);
     this.wake(true);
@@ -287,7 +316,15 @@ export class Player {
       live = true;
     } else if (this.playing) {
       if (this.wait > 0) this.wait -= dt * 1000;
-      else this.t = Math.min(this.end, this.t + dt * (this.t < this.film.length ? pace(this.film.lines ?? [], this.t) : 1));
+      else {
+        const was = this.t;
+        this.t = Math.min(this.end, was + dt * (was < this.film.length ? pace(this.film.lines ?? [], was) : 1));
+        const k = this.film.tries?.findIndex((o) => was < o.at && this.t >= o.at) ?? -1;
+        if (k >= 0) {
+          this.t = this.film.tries[k].at;
+          this.attempt(k);
+        }
+      }
       if (this.t >= this.end) {
         this.playing = false;
         this.idle = 0;
@@ -296,6 +333,11 @@ export class Player {
       }
       live = true;
     } else this.idle = (now - (this.rest ??= now)) / 1000;
+    if (this.trying !== null && !this.holds) {
+      const o = this.film.tries[this.trying];
+      if (this.touched ? o.done?.() : this.idle > 9) this.onward();
+      live = true;
+    }
     if (this.playing) this.rest = null;
     // an impatient hand: what is still being laid out for the visitor goes three times as fast for a moment
     const times = now < this.haste ? 3 : 1;
@@ -315,7 +357,7 @@ export class Player {
   draw(now = performance.now()) {
     const f = this.from,
       come = f ? part(now, f.at, f.at + f.ms) : 1;
-    let state = { come: 1, ...this.film.at(this.ft, { idle: still.matches ? 0 : this.idle, calm: still.matches, come }) };
+    let state = { come: 1, ...this.film.at(this.ft, { idle: still.matches ? 0 : this.idle, calm: still.matches, come, trying: this.trying }) };
     this.later = still.matches ? 0 : state.later;
     let { cam } = state,
       free = this.free,
@@ -454,7 +496,7 @@ export class Player {
       if (own(e) || e.button) return;
       from = [e.clientX, e.clientY];
       if (this.seen && this.film.down?.(e, this.seen, this.ft)) {
-        held = true;
+        held = this.holds = this.touched = true;
         from = null;
         this.haste = 0;
         this.playing = false;
@@ -469,16 +511,21 @@ export class Player {
     const up = (e) => {
       if (held) this.film.up?.(e, this.seen);
       else if (from && e.type === 'pointerup' && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 8) {
-        if (this.film.tap?.(e, this.seen, this.ft)) this.wake(true);
-        else if (this.t < this.end) this.play();
+        if (this.film.tap?.(e, this.seen, this.ft)) {
+          this.touched = true;
+          this.wake(true);
+        }
+        else if (this.t < this.end && this.trying === null) this.play();
       }
       held = from = null;
+      this.holds = false;
     };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
     addEventListener('keydown', (e) => {
       if (!this.open || document.querySelector('dialog[open]') || e.altKey || e.metaKey || e.ctrlKey || e.target.matches('input')) return;
       if (this.film.key?.(e, this.ft)) {
+        this.touched = true;
         e.preventDefault();
         return this.wake(true);
       }

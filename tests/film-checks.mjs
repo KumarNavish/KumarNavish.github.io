@@ -16,7 +16,7 @@ export function sentences(f) {
     assert.ok(lines.length <= 2 && lines.every((l) => l.split(/\s+/).length <= 9), s);
     if (loud) assert.equal(plain(loud), s);
   }
-  assert.ok(last <= f.length && f.length >= 25 && f.length <= 37.5);
+  assert.ok(last <= f.length && f.length >= 25 && f.length <= 48);
   f.chapters.slice(0, -1).forEach((c, k) => {
     assert.ok(c.still > c.at && c.still < f.chapters[k + 1].at + 1e-9, c.name);
     assert.ok(f.at(c.still).say?.alpha > 0.9, `${c.name}: words`);

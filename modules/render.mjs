@@ -66,10 +66,12 @@ const whole = (s) => esc(s).replace(/\S+-\S+/g, '<span>$&</span>');
 /** Who made it, how, and where to read on: what a card says when it is asked. Set like the last page of a book. */
 const colophon = (p) => {
   const lines = (list) => list.flat().filter(Boolean).map((s) => `<p>${s}</p>`).join('');
+  /** What was not known before, and what it lets us do. */
+  const own = (p.fresh ? `<h3>What is new</h3><p class="plain">${p.fresh}</p>` : '') + (p.now ? `<h3>What it lets us do</h3><p class="plain">${p.now}</p>` : '');
   return `<dialog id="${p.key}-about" aria-label="About this work">${
     p.paper
-      ? `<p class="plain">${p.about}</p><h2>${whole(p.title)}</h2><p class="by">${p.authors.join(', ')}</p><p class="in">${p.venue}</p><p class="says">In technical terms: ${p.paper}</p>${links(p.links)}`
-      : `<h2>${whole(p.research)}</h2><p class="plain">${p.about}</p><p class="in">I am working on this paper now.</p>${links([['Ask me for the paper', mail(p.question)]])}`
+      ? `<p class="plain">${p.about}</p>${own}<h2>${whole(p.title)}</h2><p class="by">${p.authors.join(', ')}</p><p class="in">${p.venue}</p><p class="says">In technical terms: ${p.paper}</p>${links(p.links)}`
+      : `<h2>${whole(p.research)}</h2><p class="plain">${p.about}</p>${own}${p.says ? `<p class="says">In technical terms: ${p.says}</p>` : ''}<p class="in">I am working on this paper now.</p>${links([['Ask me for the paper', mail(p.question)]])}`
   }<details class="made"><summary>How this page was made</summary>${lines([p.measured, p.line])}</details><form method="dialog"><button>Close</button></form></dialog>`;
 };
 /** The page of a film: the name, the sentence to keep, the paper; one line of words; about this work, and the next question; the line of time. */
@@ -77,7 +79,7 @@ const filmed = (p) => `
 <div id="${p.id}-page" class="project film-page" hidden>
  <header class="top"><a href="#" id="${p.key}-back">${c.name}</a><h1 tabindex="-1">${p.question ?? p.ask}</h1><p class="keep">${p.keep}</p>${p.paper ? `<a class="paper" href="${esc(p.links[0][1])}">Read the paper</a>` : `<a class="paper" href="${mail(p.question)}">Ask me for the paper</a>`}</header>
  <main>
-  <div class="foot"><p id="${p.key}-say" class="say text"></p><button type="button" class="open" id="${p.key}-open" aria-haspopup="dialog">About this work</button>
+  <div class="foot"><p id="${p.key}-say" class="say text"></p><button type="button" class="on" id="${p.key}-on">Go on</button><button type="button" class="open" id="${p.key}-open" aria-haspopup="dialog">About this work</button>
   <a class="next" href="#${next(p).id}/1"><small>Next</small> ${next(p).question ?? next(p).ask}</a></div>${p.turn ?? ''}
   <div id="${p.key}-bar" class="bar" role="group" aria-label="The film"></div><p id="${p.key}-live" class="unseen" aria-live="polite"></p>
   ${colophon(p)}
