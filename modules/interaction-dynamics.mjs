@@ -22,7 +22,7 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
     strips.ready();
     film.entered = (player) => {
       film.speak = () => {
-        document.getElementById('w-live').textContent = film.told().replace(/<[^>]*>/g, '');
+        document.getElementById('w-live').textContent = film.told().replace(/<\/?b>/g, '');
         player.wake(true);
       };
       $('#w-turn').onclick = () => film.choose((film.hand.pick + 1) % film.n);

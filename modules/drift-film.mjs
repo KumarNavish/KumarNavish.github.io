@@ -229,7 +229,7 @@ export class Pizza {
       tie: follow > 0 && [x, y, one[0], one[1], follow, glide(one[2], R - 14, R + 14)],
       circle: open > 0 && [x, y, Math.max(1, R * open), clamp(open * 4)],
       old: way > 0 && [0, 0, step[0], step[1], way],
-      say: yours ? { text: this.told(), alpha: 1, key: 'yours', loud: this.told() .replace(/<[^>]*>/g, '') } : saying(this.lines, t),
+      say: yours ? { text: this.told(), alpha: 1, key: 'yours', loud: this.told().replace(/<\/?b>/g, '') } : saying(this.lines, t),
     };
   }
   /** Print strength: pizzas in full colour, the rest pale; and all a little stronger inside the circle. */

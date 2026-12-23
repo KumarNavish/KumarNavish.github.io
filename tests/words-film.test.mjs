@@ -7,7 +7,7 @@ import { calm } from './calm.mjs';
 import { titled } from './film-checks.mjs';
 const { words } = JSON.parse(read('data/published.json')),
   film = () => new Topics(words),
-  plain = (s) => s.replace(/<[^>]*>/g, '');
+  plain = (s) => s.replace(/<\/?b>/g, '');
 
 test('sides, distances and numbers are those of the figure', () => {
   const f = film();

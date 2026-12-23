@@ -8,7 +8,7 @@ import { calm } from './calm.mjs';
 const W = JSON.parse(read('data/weather.json')),
   L = JSON.parse(read('data/forecast.json')),
   film = () => new Rain(W, L),
-  plain = (s) => s.replace(/<[^>]*>/g, ''),
+  plain = (s) => s.replace(/<\/?b>/g, ''),
   raining = (s) => Array.from({ length: 160 }, (_, i) => s.windows.data[7 * i + 3]).filter((p) => p > 0.5).length;
 
 test('the file holds what the algorithm of the paper learns', () => {

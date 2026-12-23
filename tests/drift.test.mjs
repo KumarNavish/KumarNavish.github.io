@@ -7,7 +7,7 @@ import { chapterAt } from '../modules/film.mjs';
 import { calm } from './calm.mjs';
 const D = JSON.parse(read('data/drift/drift.json')),
   pizzas = (l) => l.filter((i) => D.names[D.kind[i]] === 'Pizza').length,
-  plain = (s) => s.replace(/<[^>]*>/g, ''),
+  plain = (s) => s.replace(/<\/?b>/g, ''),
   circle = (f, t) => {
     const s = f.at(t),
       [x, y, r] = s.circle;

@@ -45,7 +45,7 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
     film.flag = [0, 1, 2].map((k) => flag.at(k));
     film.entered = (player) => {
       film.speak = () => {
-        document.getElementById('r-live').textContent = film.told().replace(/<[^>]*>/g, '');
+        document.getElementById('r-live').textContent = film.told().replace(/<\/?b>/g, '');
         player.wake(true);
       };
       $('#r-turn').onclick = () => film.pull(film.hand.q > 0.5 ? 0 : 1);

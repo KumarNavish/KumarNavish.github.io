@@ -29,7 +29,7 @@ export function pure(make, snap) {
   const other = make();
   for (const k of [9, 23, 40]) assert.equal(snap(other, times[k]), there[k]);
 }
-export const plain = (s) => s.replace(/<[^>]*>/g, '');
+export const plain = (s) => s.replace(/<\/?b>/g, '');
 /** Every line has at most nine words, and what is read aloud is what is seen in the end. */
 export function lines(film) {
   for (const [a, z, text, loud] of film.lines) {

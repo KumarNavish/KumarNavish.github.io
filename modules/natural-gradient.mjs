@@ -46,7 +46,7 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
     days.ready();
     film.entered = (player) => {
       film.speak = () => {
-        document.getElementById('n-live').textContent = film.told().replace(/<[^>]*>/g, '');
+        document.getElementById('n-live').textContent = film.told().replace(/<\/?b>/g, '');
         player.wake(true);
       };
       $('#n-turn').onclick = () => film.go(1);

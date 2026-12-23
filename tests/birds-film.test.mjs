@@ -16,7 +16,7 @@ const D = JSON.parse(read('data/memory/memory.json')),
   corner = viewAt(STEP.s, STEP.row, STEP.col),
   few = (list) => list.filter((p) => p < SURE).length,
   film = () => new Birds(D, grid),
-  plain = (s) => s.replace(/<[^>]*>/g, '');
+  plain = (s) => s.replace(/<\/?b>/g, '');
 
 test('the numbers in the sentences are the measured ones', () => {
   const f = film(),

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { camera } from '../modules/stage.mjs';
 import { TITLE } from '../modules/film.mjs';
 
-const plain = (s) => s.replace(/<[^>]*>/g, '');
+const plain = (s) => s.replace(/<\/?b>/g, '');
 /** At most nine words; one sentence line at a time; and what is read aloud is what stands there when the chapter is read. */
 export function sentences(f) {
   f.frame(1440, 900);
