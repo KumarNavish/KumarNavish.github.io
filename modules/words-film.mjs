@@ -1,4 +1,4 @@
-/* Can writing show who answers hate? A pure function of time. Two crowds: blue are people who answered hate, red are people who posted it. Somebody new
+/* Can writing show who speaks up against hate? A pure function of time. Two crowds: blue are people who answered hate, red are people who posted it. Somebody new
  * writes about religion, and nobody can tell from this one word. Then words are hung on a beam. Every word weighs the same, but
  *
  *     it hangs as far from the middle as one side writes about it more often than the other: at log2(b / a),
@@ -94,13 +94,13 @@ export class Words {
       [ANSWER, BACK + 0.5, 'The network can delete it.<br>Or somebody can answer.'],
       [CROWD, IN + 0.5, `Blue: ${b('1,239')} people who answered hate.<br>Red: ${b(POSTED)} people who posted it.`],
       [NEW, TRY + 0.01, 'Somebody new writes about religion.'],
-      [BOTH, BEAM + 0.5, `Both groups write about religion.<br>Blue does so only ${this.times(this.of(FIRST))} times as often.`],
+      [BOTH, BEAM + 0.5, 'Blue writes about religion<br>a little more often than red.'],
       [LITTLE, SWEAR + 0.4, 'So we hang the word near the middle.<br>It pulls to blue, but only a little.'],
       [PULLS, MANY + 0.4, `Red swears ${this.times(this.of(FAR))} times as often.<br>This word hangs far out and pulls to red.`],
       [SIDE, OUT + 0.5, 'No word decides alone.<br>All together, they show a side.'],
-      [HUNDRED, WRONG - 0.2, `A program weighs the words of 100 people.<br>It is right about ${b(RIGHT)} of them.`],
+      [HUNDRED, WRONG - 0.2, `A program looks at words and activity.<br>It is right about ${b(RIGHT)} of 100 people.`],
       [WRONG, HOME + 0.15, 'It is wrong about the pale ones.<br>So it gives a hint, never a verdict.'],
-      [LAST, END, 'Now a network can look for people<br>who are likely to answer hate.'],
+      [LAST, END, 'It could help to find people who may answer.<br>That was not tested yet.'],
     ];
     this.tries = [{ at: TRY, done: () => this.me.side && this.me.stood > 3.4 }];
     this.me = { x: 0, v: 0, side: 0, stood: 0, held: null }; // whom the visitor pushes
@@ -270,6 +270,7 @@ export class Words {
     /* a hundred people, and whom the program tells rightly */
     if (!yours && t > OUT && t < HOME + 1.6)
       this.people.forEach(([x, y], i) => all.push([x, y, 0, tall ? 0.72 : 1, ...mix3(PALE, INK, this.good.has(i) ? glide(t, TOLD + 0.9 * chance(i, 9), TOLD + 0.45 + 0.9 * chance(i, 9)) : 0), 1]));
+    if (!yours) this.verdicts(t, words);
     if (trying === 0 && !this.me.side && !this.me.held) this.arrows(rods);
     const say = trying === 0 ? { text: this.guess(), alpha: 1, key: this.guess() } : yours ? { text: this.tell(), alpha: 1, key: this.aloud(), loud: this.aloud() } : saying(this.lines, t);
     return {
@@ -289,6 +290,18 @@ export class Words {
   /** Where the one person stands: under the middle of the beam. */
   get personY() {
     return this.tall ? 6 : 24;
+  }
+  /** Under one dark figure of the front row and under one pale one: what the colour means. */
+  verdicts(t, words) {
+    const alpha = word(t, HUNDRED - 0.25, HOME + 0.25),
+      n = this.tall ? 10 : 20,
+      row = [...Array(n).keys()].map((k) => 100 - n + k),
+      from = this.tall ? 1 : 4,
+      pale = row.find((i, k) => k >= from + 2 && !this.good.has(i)),
+      dark = row.filter((i) => i < pale - (this.tall ? 1 : 2) && this.good.has(i)).at(-1);
+    if (alpha > 0)
+      for (const [i, s, colour] of [[dark, 'right', 'ink'], [pale, 'wrong', 'blue']])
+        words.push({ s, x: this.people[i][0], y: this.people[i][1] + (this.tall ? 40 : 64), size: this.tall ? 22 : 38, align: 0.5, colour, stand: true, top: true, alpha });
   }
   /** The covered post, and four people who answer: one at the beginning, three more in the end. */
   scene(t, near, all) {

@@ -30,11 +30,12 @@ const b = (s) => `<b>${s}</b>`,
   NOTE = SET[0] + 0.75;
 LEGS.push([after(NOTE), after(NOTE) + 1.2]);
 SET.push(LEGS[1][1] + 0.05);
-LEGS.push([SET[1] + 0.4, SET[1] + 1.55]);
+const AGAIN = SET[1] + 0.75;
+LEGS.push([after(AGAIN), after(AGAIN) + 1.15]);
 SET.push(LEGS[2][1] + 0.05);
 const RED_ = SET[2] + 0.62, // it is turned over: so much is it wrong
   WRONG = RED_ + 0.75,
-  AWAY = after(WRONG, 0.1), // the watch is taken away, and the camera goes back
+  AWAY = after(WRONG), // the watch is taken away, and the camera goes back
   ROUND = AWAY + 1.65,
   LIES = ROUND + 0.75, // the hour lies on the line whose note is old
   TRY = after(LIES, 0.1), // here the visitor turns the clocks, or the film does it: São Paulo first
@@ -55,10 +56,8 @@ const RED_ = SET[2] + 0.62, // it is turned over: so much is it wrong
   THREADS = WIDE + 0.02, // the other threads are pulled
   LAND = WIDE + 0.2, // the watches of all the trips are put down
   MANY = LAND + 2.4,
-  ASK = after(MANY, 0.1), // the clocks of the cities are set until the notes fit best
-  KNOWS = ASK + 1.15, // what still does not fit
-  SEES = KNOWS + 0.3;
-FIX.push([after(SEES, 0.4), after(SEES, 0.4) + 0.4]);
+  KNOWS = MANY - 0.6; // the number of all notes, and the red on the one that is still wrong
+FIX.push([after(MANY, 0.45), after(MANY, 0.45) + 0.4]);
 const ALL = FIX[1][1] + 2.05,
   PROVEN = after(ALL),
   END = +after(PROVEN, 0.1).toFixed(1),
@@ -66,7 +65,7 @@ const ALL = FIX[1][1] + 2.05,
   OLD = 0.62, // and where on it its tag hangs
   NEARBY = 19, // so many degrees before the city its tag hangs
   HINT = 2.4; // in your turn the line with the tag is pulled once
-export const T = { LEGS, SET, RED: RED_, WRONG, AWAY, ROUND, LIES, TRY, STAYS, CLOSE, SECOND, GIVES, BACK, EVEN, NUMBER, BEST, FIX, GONE, PULL, WIDE, THREADS, LAND, MANY, ASK, KNOWS, SEES, ALL, PROVEN, END };
+export const T = { LEGS, SET, NOTE, AGAIN, RED: RED_, WRONG, AWAY, ROUND, LIES, TRY, STAYS, CLOSE, SECOND, GIVES, BACK, EVEN, NUMBER, BEST, FIX, GONE, PULL, WIDE, THREADS, LAND, MANY, KNOWS, ALL, PROVEN, END };
 export const number = (v) => (v < 5e-10 ? '0' : v < 0.0005 ? 'under 0.001' : v.toFixed(3));
 const said = (h) => `${Math.abs(h) % 1 ? Math.floor(Math.abs(h)) + '\u00bd' : Math.abs(h)} h`,
   BASEL = 0,
@@ -156,17 +155,17 @@ export class Trips extends Round {
     N.start = start;
     this.lines = [
       [LEAVE, LEGS[0][0] + 0.4, `You leave Basel at ${b(time(start))}.`],
-      [NOTE, LEGS[1][0] + 0.4, 'In New York, a note says: six hours earlier.'],
-      [WRONG, AWAY + 0.4, 'Back home, your watch is one hour wrong.<br>One of three notes is old.'],
-      [LIES, TRY + 0.01, 'Now the clocks show the real time.<br>Red: this note is an hour off.'],
-      [STAYS, CLOSE + 0.4, 'The red moved to the next line.<br>It is still one hour.'],
+      [NOTE, LEGS[1][0] + 0.4, 'A note says how far two clocks are apart.'],
+      [AGAIN, LEGS[2][0] + 0.4, 'São Paulo: two hours later than New York.'],
+      [WRONG, AWAY + 0.4, 'Back home, your watch is one hour wrong.'],
+      [LIES, TRY + 0.01, 'Now the clocks show the real time.<br>Red: one of three notes is an hour off.'],
+      [STAYS, CLOSE + 0.4, 'We turn one clock.<br>The red hour only moves.'],
       [GIVES, BACK + 0.4, 'What one line loses,<br>the other line gets.'],
-      [BEST, FIX[0][0] + 0.4, 'At best, each line keeps 20 minutes.<br>One number says how much stays.'],
-      [GONE, PULL + 0.4, 'The old note is corrected: no red.<br>The number is 0.'],
-      [MANY, ASK + 0.4, `Eight cities, ${b(this.n)} round trips.<br>After ${b(this.errors[0].filter(Boolean).length)} of them, your watch is wrong.`],
-      [SEES, FIX[1][0] + 0.4, 'Even with the best clocks, red stays.<br>The number is not 0.'],
+      [BEST, FIX[0][0] + 0.4, 'This number says how much red must stay.<br>Zero: all notes fit. Here it is not zero.'],
+      [GONE, PULL + 0.4, 'The wrong note is corrected: no red.<br>The number is 0.'],
+      [MANY, FIX[1][0] + 0.4, `Of ${b(this.n)} round trips, ${b(this.errors[0].filter(Boolean).length)} are wrong.<br>So the number is not 0.`],
       [ALL, PROVEN, 'One more note corrected: it is 0.<br>All 160 round trips fit.'],
-      [PROVEN, END, 'We proved it for any cities.<br>Nobody must check trips one by one.'],
+      [PROVEN, END, 'We proved it for any cities joined by notes.<br>Nobody must check trips one by one.'],
     ];
   }
   /** Where the globe and the sheet lie, for a window of this size, and the shots. */
@@ -300,9 +299,7 @@ export class Trips extends Round {
     let at = go(this.mine?.turn ?? none, only(0, -1), reach(t - FIRST, 1.1, 0));
     at = go(at, only(-1, -1), reach(t - SECOND, 1.45, 0));
     at = go(at, only(-1 / 3, -2 / 3), reach(t - EVEN, 1.05, 0));
-    at = go(at, none, this.mends(0, t));
-    at = at.map((v, i) => mix(v, this.fit(this.stages[0]).turn[i], reach(t - ASK - 0.05 * i, 0.8, 0)));
-    return go(at, none, this.mends(1, t));
+    return go(at, none, this.mends(0, t));
   }
   /** How many hours the note k does not fit the clocks at its two ends. */
   rest(k, turn, h) {
@@ -415,7 +412,7 @@ export class Trips extends Round {
       // the red
       const whole = (this.ways[k].long * Math.PI * g.r * 1.06) / 180,
         edge = Math.min(0.3, (0.92 * r) / whole),
-        shown = t < ROUND ? 0 : j >= 0 ? reach(t - ROUND - 0.05, 0.6, 0) : +(t > ASK),
+        shown = t < ROUND ? 0 : j >= 0 ? reach(t - ROUND - 0.05, 0.6, 0) : reach(t - KNOWS, 0.5, 0),
         rest = Math.abs(yours && !calm && hand.rest ? hand.rest[k] : yours ? this.fit(notes).rest[k] : this.rest(k, turn, notes)) * shown,
         long = Math.min(1 - 2 * edge, (rest * HOUR) / whole),
         from = edge + (1 - 2 * edge - long) * (this.trying_ ? trial.pos[k] : t >= PULL ? 0.5 : this.lies(k, t));
@@ -440,7 +437,7 @@ export class Trips extends Round {
         if (t > z) this.slip(i, { k, u, s: Math.round(notes[k]), hang, aside: off * (tall ? 30 : 46), pull, size: mix(tall ? 22 : 30, tall ? 18 : 27, off) * px, pitch: cam.pitch }, m, px);
         if (mended && t >= a && t < FIX[0][1] + TIGHT.T) g.pull = this.pulled;
       });
-    else if (t > SEES && !yours) {
+    else if (t > MANY && !yours) {
       const k = this.old[1],
         [a, z] = FIX[1],
         pull = 26 * (t < z ? reach(t - a, z - a, 0) : 1 - TIGHT.at(t - z));
@@ -496,6 +493,8 @@ export class Trips extends Round {
       const v = this.least(yours ? notes : this.counted(t)),
         [x, y] = this.over_;
       words.push({ s: number(v), x, y, size: this.big, align: 1, colour: v < 5e-10 ? 'blue' : 'red', alpha: second });
+      // it can never be more than 2, for eight cities or for a thousand
+      if (yours) words.push({ s: 'always from 0 to 2', x: x - 16 * CW + 6, y, size: 0.42 * this.big, colour: 'blue', alpha: hand.ready || calm ? 1 : 0 });
     }
     const tell = this.trying_ ? this.guess() : yours ? this.tell() : null,
       say = tell ? { text: tell, alpha: 1, key: this.aloud(tell), loud: this.aloud(tell) } : saying(this.lines, t);

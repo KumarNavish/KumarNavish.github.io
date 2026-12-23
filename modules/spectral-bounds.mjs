@@ -31,10 +31,10 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   stills: [
     'A ring is gone, and a detective asks who came when. Ben came two hours after Anna, and Carla one hour after Ben. But Carla says: “I came six hours after Anna.” Someone must be wrong.',
     'Seven guests. When four are out, the rest agree. Were fewer enough? With 60 guests there are over a billion billion choices.',
-    'One number says how much they disagree: 2.06. It lifts the table. At 0, the table is down.',
-    'A guest who leaves lowers it by one step at most. After two steps it is still up. So at least three are wrong.',
+    'One number says how much they disagree: 2.06. The more they disagree, the higher the table stands. At 0, all agree.',
+    'Each guest who leaves lowers it by one step at most. After two steps it is still up. So at least three are wrong.',
     'Luis, Mei and Carla leave: the table is down. Fewer is impossible.',
-    '160 other parties. Blue: the fewest who must leave, found by trying every choice. Red, our number, is never higher. It proves when fewer is impossible.',
+    '160 other parties. Blue: the fewest who must leave, found by trying every choice. Red, our number, never says too many. So fewer is impossible.',
   ],
   async load(stage) {
     const film = new Leave();

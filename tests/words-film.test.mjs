@@ -72,6 +72,12 @@ test('the crowds have as many people as the collection, and 78 of 100 are told r
     assert.equal(f.people.length, 100);
     const dark = f.at(T.HUNDRED + 0.5).folk.all.filter((p) => p[1] >= f.at100 - 20 && p[4] < 0.2);
     assert.equal(dark.length, 78);
+    // the two labels stand under a figure of their own kind
+    for (const [s, good] of [['right', true], ['wrong', false]]) {
+      const { x, y } = f.at(T.HUNDRED + 0.5).words.find((w) => w.s === s),
+        i = f.people.map(([X, Y]) => Math.hypot(X - x, Y - y)).reduce((m, d, k, l) => (d < l[m] ? k : m), 0);
+      assert.equal(f.good.has(i), good, s);
+    }
   }
 });
 

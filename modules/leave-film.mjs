@@ -143,12 +143,12 @@ export class Leave {
       [SEVEN, TRY + 0.01, 'Seven guests. The redder a line,<br>the worse it fits.'],
       [FOUR, WAYS - 0.22, () => `${WORDS[this.out]} ${this.out === 1 ? 'is' : 'are'} out, and the rest agree.<br>Were fewer enough?`],
       [WAYS, BACK + 0.5, 'With 60 guests there are over<br>a billion billion choices.'],
-      [NUMBER, STAIR + 0.5, 'One number says how much they disagree.<br>At 0, the table is down.'],
-      [STEP, NEAR + 0.5, 'A guest who leaves lowers it<br>by one step at most.'],
+      [NUMBER, STAIR + 0.5, 'The more they disagree, the higher the table stands.<br>At 0, all agree.'],
+      [STEP, NEAR + 0.5, 'Each guest who leaves lowers it<br>by one step at most.'],
       [AIR, FAR + 0.5, 'After two steps it is still up.<br>So at least three are wrong.'],
       [LANDS, WIDE + 0.5, `${names(this.who.map((v) => city[v].n))} leave: the table is down.<br>Fewer is impossible.`],
       [MANY, NEVER - 0.3, `${b(160)} other parties. Blue: the fewest who must leave,<br>found by trying every choice.`],
-      [NEVER, AWAY + 0.4, 'Red, our number, is never higher.<br>It proves when fewer is impossible.'],
+      [NEVER, AWAY + 0.4, 'Red, our number, never says too many.<br>So fewer is impossible.'],
     ];
     this.frame(1440, 900);
   }
