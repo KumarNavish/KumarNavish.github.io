@@ -22,8 +22,8 @@ export const profiles = [
 export const projects = [
   { id: 'memory', question: 'Does the AI know the bird, or only the photo?',
     keep: 'To see if an AI has learned, show it something new.', ...memory },
-  { id: 'drift', question: 'Why does an AI forget what pizza looks like?',
-    keep: 'Some old photos help the AI find pizza again.', ...drift },
+  { id: 'drift', question: 'An AI has learned new things. Where did pizza go?',
+    keep: 'A few old photos are enough, if you trust them only partly.', ...drift },
   {
     id: 'majority',
     data: 'majority.json',

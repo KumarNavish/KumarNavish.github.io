@@ -1,64 +1,82 @@
-// Where the 260 photos of the pizza lie on the table before and after the new dishes were learned: writes `table` in data/drift/drift.json from
-// `at`, the places that come out of the measured likeness (before, after). node scripts/pizza-table.mjs
-// Who lies in the circle is fixed (at every place where the pin can stand), and how far from the pin, about. Which way from it is free: so those that
-// have to leave the circle begin at its far side, and those that come begin at the side from which the new dishes are pushed in.
+// Where the 200 photos of the pizza film lie on the table before and after the new dishes were learned: writes `table` in data/drift/drift.json.
+// node scripts/pizza-table.mjs
+// Given, and exact: who is among the 60 closest to the pin, before (`before`) and afterwards at each of the three places where the pin stands to be counted
+// (`stay`, `others`, `five`); and these places, from the measured ways (see places). Free: where in or outside the circles a photo lies. It is
+// chosen so that none covers another, and so that pizzas go the measured mean way of the pizzas and all other photos that of the others, as far as
+// the circles let them.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { clamp } from '../modules/stage.mjs';
+import { places, spot } from '../modules/drift-film.mjs';
+import { dice } from '../modules/nature.mjs';
 
 const file = new URL('../data/drift/drift.json', import.meta.url),
-  D = JSON.parse(readFileSync(file, 'utf8'));
-if (D.at.length > 2) D.at = [D.at[0], D.at.at(-1)];
-const R = D.radius,
-  ALL = 260,
-  [before, after, moved] = [D.left[0], D.left.at(-1), D.moved].map((l) => new Set(l)),
-  spots = D.at.map((all) => Array.from({ length: ALL }, (_, i) => [all[2 * i], all[2 * i + 1]])),
-  [sx] = D.step,
-  way = (x, y) => Math.hypot(x - clamp(x, 0, 1.22 * sx), y), // from everywhere the pin can stand
-  outer = spots[1].filter(([x, y]) => way(x, y) > R);
-// the outer ones are pushed on, and there is room for the new dishes at the left
-const goal = outer.map(([x, y]) => [x < -300 ? -300 + 0.55 * (x + 300) : x + 80, y]);
-outer.forEach((p, k) => ([p[0], p[1]] = goal[k]));
-for (let turn = 0; turn < 160; turn++) {
-  for (let k = 0; k < outer.length; k++) {
-    const p = outer[k];
-    for (const q of spots[1]) {
-      const dx = p[0] - q[0],
-        dy = p[1] - q[1],
-        d = Math.sqrt(dx * dx + dy * dy);
-      if (d > 60 || d < 1e-6) continue;
-      const by = (0.3 * (60 - d)) / d;
-      p[0] += dx * by;
-      p[1] += dy * by;
-      if (way(...q) > R) (q[0] -= dx * by), (q[1] -= dy * by);
+  D = JSON.parse(readFileSync(file, 'utf8')),
+  R = D.radius,
+  N = D.kind.length - 50,
+  roll = dice(+(process.argv[2] ?? 5)),
+  pizza = (i) => D.names[D.kind[i]] === 'Pizza',
+  { others, five } = places(D.ways),
+  own = spot(D.ways.all),
+  EDGE = 8, // no photo lies nearer to the line of a circle
+  GAP = 57,
+  BOX = [[-520, 440, -345, 385], [-375, 585, -300, 430]],
+  discs = [[[[0, 0], new Set(D.found.before)]], [[[0, 0], new Set(D.found.stay)], [others, new Set(D.found.others)], [five, new Set(D.found.five)]]];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+/** Into the parts of the table that are its own. */
+function hold(p, i, s) {
+  for (let k = 0; k < 3; k++)
+    for (const [[x, y], set] of discs[s]) {
+      const d = Math.hypot(p[0] - x, p[1] - y) || 1,
+        to = set.has(i) ? Math.min(d, R - EDGE) : Math.max(d, R + EDGE);
+      p[0] = x + ((p[0] - x) * to) / d;
+      p[1] = y + ((p[1] - y) * to) / d;
     }
-    const cx = clamp(p[0], 0, 1.22 * sx),
-      far = way(...p);
-    if (far < R + 7) {
-      p[0] = cx + ((p[0] - cx) / far) * (R + 7);
-      p[1] *= (R + 7) / far;
-    }
-    p[0] = Math.max(p[0], -462);
-  }
+  p[0] = clamp(p[0], BOX[s][0], BOX[s][1]);
+  p[1] = clamp(p[1], BOX[s][2], BOX[s][3]);
 }
-const was = [0, 1].map((s) => spots[s].map(([x, y]) => Math.hypot(x, y))),
-  far = was.map((l) => [...l]),
-  group = [(i) => +before.has(i), (i) => 2 * after.has(i) + moved.has(i)],
-  cost = (i, p, q) => {
-    const dx = q[0] - p[0],
-      dy = q[1] - p[1],
-      len = dx * dx + dy * dy || 1,
-      u = clamp(-(p[0] * dx + p[1] * dy) / len),
-      by = Math.sqrt((p[0] + u * dx) ** 2 + (p[1] + u * dy) ** 2), // how near it passes the pin
-      a = Math.hypot(...p) - far[0][i],
-      z = Math.hypot(...q) - far[1][i];
-    return (dx - 100) ** 2 + 1.6 * dy * dy + (dx < 0 ? 3 * dx * dx : 0) + 0.5 * a * a + 0.12 * z * z + (by < 46 && u > 0 && u < 1 ? 30000 : 0);
-  };
-for (let turn = 0, any = true; any && turn < 14; turn++) {
-  any = false;
-  for (const s of [1, 0])
-    for (let i = 0; i < ALL; i++)
+const right = (p, i, s) => discs[s].every(([[x, y], set]) => Math.hypot(p[0] - x, p[1] - y) < R === set.has(i));
+const spots = [1, 0].reduce((all, s) => {
+  const P = Array.from({ length: N }, (_, i) => {
+    let p;
+    do p = [roll.between(BOX[s][0], BOX[s][1]), roll.between(BOX[s][2], BOX[s][3])];
+    while (!right(p, i, s));
+    return p;
+  });
+  for (let turn = 0; turn < 5000; turn++) {
+    const go = P.map(() => [0, 0]),
+      gap = GAP + 3 * (1 - turn / 5000);
+    for (let i = 0; i < N; i++)
       for (let j = 0; j < i; j++) {
-        if (group[s](i) !== group[s](j)) continue;
+        const dx = P[i][0] - P[j][0],
+          dy = P[i][1] - P[j][1],
+          d = Math.max(Math.abs(dx), Math.abs(dy)) * 0.5 + Math.hypot(dx, dy) * 0.5;
+        if (d >= gap) continue;
+        const by = (0.24 * (gap - d)) / (Math.hypot(dx, dy) || 1);
+        go[i][0] += dx * by;
+        go[i][1] += dy * by;
+        go[j][0] -= dx * by;
+        go[j][1] -= dy * by;
+      }
+    P.forEach((p, i) => {
+      p[0] += go[i][0];
+      p[1] += go[i][1];
+      hold(p, i, s);
+    });
+  }
+  all[s] = P;
+  return all;
+}, []);
+// two that lie in the same parts change places if their ways are better then
+const group = (i, s) => discs[s].map(([, set]) => +set.has(i)).join(''),
+  cost = (i, a, z) => {
+    const [x, y] = pizza(i) ? own : others;
+    return (z[0] - a[0] - x) ** 2 + (z[1] - a[1] - y) ** 2;
+  };
+for (let any = true, turn = 0; any && turn < 60; turn++) {
+  any = false;
+  for (const s of [0, 1])
+    for (let i = 0; i < N; i++)
+      for (let j = 0; j < i; j++) {
+        if (group(i, s) !== group(j, s)) continue;
         const [a, z] = [spots[s], spots[1 - s]],
           c = (k, p) => (s ? cost(k, z[k], p) : cost(k, p, z[k]));
         if (c(i, a[j]) + c(j, a[i]) < c(i, a[i]) + c(j, a[j]) - 1e-6) {
@@ -67,5 +85,12 @@ for (let turn = 0, any = true; any && turn < 14; turn++) {
         }
       }
 }
-D.table = spots.map((l) => l.flat().map(Math.round));
+D.table = spots.map((l) => l.flat().map((v) => Math.round(v)));
 writeFileSync(file, JSON.stringify(D));
+const way = (which) => {
+    const l = spots[0].flatMap((p, i) => (which(i) ? [[spots[1][i][0] - p[0], spots[1][i][1] - p[1]]] : []));
+    return [0, 1].map((k) => Math.round(l.reduce((s, p) => s + p[k], 0) / l.length));
+  },
+  near = spots.map((P) => Math.min(...P.flatMap((p, i) => P.slice(0, i).map((q) => Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])))))),
+  hidden = spots.map((P) => P.flatMap((p, i) => P.slice(0, i).filter((q) => Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])) < 50)).length);
+console.log('wrong places', spots.map((P, s) => P.filter((p, i) => !right(p, i, s)).length), 'ways', way(pizza), own, way((i) => !pizza(i)), others, 'nearest', near, 'pairs under 50', hidden);
