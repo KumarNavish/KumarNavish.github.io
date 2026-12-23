@@ -82,6 +82,3 @@ export const goBack = (route) => (e) => {
     route();
   }
 };
-/** Marks the step in the row of steps. */
-export const markStep = (nav, n) =>
-  nav.querySelectorAll('button').forEach((b, i) => (i === n ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));

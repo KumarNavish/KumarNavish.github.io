@@ -1,18 +1,16 @@
 /** The words and the page of the project "Does the AI know the bird, or only the photo?". */
-const steps = ['Flashcards', 'By heart', 'The photo, not the bird', 'A new view each time'];
 export const memory = {
   data: 'memory',
   key: 'f',
-  slot: '3',
-  caption: '158 bird photos, kept by an AI like flashcards',
+  caption: 'An AI is sure of 155 of 158 birds. Move the camera a little: of 41.',
+  small: '',
   line: 'Photos: iNaturalist, <a href="data/memory/credits.html">credits</a>',
-  steps,
   tile: 'data/memory/tile.webp',
-  main: (nav, end) => `<div class="head"><p id="f-l"></p></div>
-  <div id="f-box" class="box" tabindex="0"><p id="f-r"></p><div id="f-side"><canvas id="f-big"></canvas><p id="f-one"></p><canvas id="f-cut"></canvas><p id="f-two"></p></div></div>
-  <div class="bar">${nav}<p class="say" id="f-say"></p></div>
-  <div class="under"><p id="f-text" class="text" aria-live="polite"></p><div class="tools">
-   <div id="f-time"><label for="f-t">looked at <output id="f-looks"></output> times on average</label><input id="f-t" class="range" type="range" min="0" step="1"></div>
-   <p class="acts" id="f-shiftp"><button id="f-shift" type="button">Move the camera</button></p>
-  </div>${end}</div><p id="f-live" class="unseen" aria-live="polite"></p>`,
+  turn: '<button type="button" id="f-turn" class="turn">Arrow keys move the frame, plus and minus change its size, Enter: next bird</button>',
+  measured: [
+    'The stronger the print, the surer the AI is of the right bird. Sure: at least 90%.',
+    'Every value is measured: 158 photos, the whole one and 567 frames in each. Between two measured places the nearest one counts. The small squares under the photo are the 81 places of a frame of this size.',
+    'The move in the film is the same for all: 6% nearer, into the lower right corner. While the second AI learns, about half of its new views are mirrored. One small AI, one run.',
+  ],
+  research: 'What do memorised examples still teach a network?',
 };

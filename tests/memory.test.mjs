@@ -3,22 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, statSync } from 'node:fs';
 import { read, root } from './files.mjs';
-const D = JSON.parse(read('data/memory/memory.json')),
-  last = D.arms.stored.p.length - 1,
-  wrong = (said, is) => said.filter((p, i) => p !== is[i]).length,
-  unsure = (p) => p.filter((x) => 1 - x > 0.1).length;
+const D = JSON.parse(read('data/memory/memory.json'));
 
-test('158 flashcards and 120 new photos, with the counted results', () => {
-  assert.deepEqual([D.names.length, D.lab.length, D.labU.length, Math.round(D.looksMean[last])], [200, 158, 120, 58]);
-  const { stored, fresh } = D.arms;
-  assert.deepEqual([stored, fresh].map((a) => [wrong(a.pred[last], D.lab), wrong(a.predU[last], D.labU)]), [[0, 94], [1, 82]]);
-  assert.deepEqual([stored, fresh].map((a) => [unsure(a.p[last]), unsure(a.crop[last])]), [[2, 116], [7, 5]]);
-});
-
-test('the bird shown large: a crop that is not mirrored, and a large fall', () => {
-  const i = D.example;
-  assert.equal(D.box[last][i][4], 0);
-  assert.ok(D.arms.stored.p[last][i] > 0.98 && D.arms.stored.crop[last][i] < 0.01);
+test('158 flashcards of 20 birds, each with its numbers', () => {
+  assert.deepEqual([D.names.length, D.lab.length, new Set(D.slot).size], [20, 158, 158]);
+  for (const list of [D.lab, D.slot, D.shape, D.bytes, ...D.same, ...D.new, ...D.box]) assert.equal(list.length, 158);
+  assert.deepEqual([D.same.length, D.new.length, D.box.length], [D.looks.length + 1, D.looks.length + 1, D.looks.length]);
+  assert.equal(D.names[D.lab[D.example]], 'Tree Swallow');
 });
 
 test('every photo is there and has author, link and licence', () => {

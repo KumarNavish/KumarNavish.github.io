@@ -1,15 +1,21 @@
-// The home page and the address. A project's module and its data are fetched when it is first wanted.
+// The home page and the address. The module of a work and its data are fetched when it is first wanted.
 import { $, hash, moved, set, still, setHash, cameFromHome, toProject, arrived } from './frame.mjs';
 import { place } from './address.mjs';
+import * as sheet from './home.mjs';
+import { title } from './film.mjs';
 
-const items = [...document.querySelectorAll('#work [data-project]')];
-const open = items.map((li) => li.dataset.project);
-const started = {}; // the modules that are ready, by project
-const coming = {};
+const films = [...document.querySelectorAll('.film-page')].map((e) => e.id.slice(0, -5)); // every work has one
+/** The two places of the sheet: its element, and the questions beside it. */
+const lists = [
+  ['#sheet1', '#work>li'],
+  ['#sheet2', '#papers>li'],
+].map(([panel, li]) => ({ panel: $(panel), items: [...document.querySelectorAll(li)] }));
+const idOf = (li) => li.dataset.project ?? li.id;
+const itemOf = (id) => lists.flatMap((l) => l.items).find((li) => idOf(li) === id);
 const pageOf = (id) => $(`#${id}-page`);
-const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
-/** The module of a project with what its picture on the home page needs. */
+const started = {}; // the modules that are ready
+const coming = {};
 const wanted = (id) =>
   (coming[id] ??= import(`./${id}.mjs`)
     .then(async (m) => {
@@ -20,40 +26,28 @@ const wanted = (id) =>
       delete coming[id];
       throw e;
     }));
-/** The same with everything its own page needs. */
-const complete = (id) => wanted(id);
 const quietly = (promise) => promise.catch((e) => console.warn('Not loaded:', e.message));
+const SORRY = 'The film could not be loaded. Please reload the page.';
 
-const SORRY = 'The picture could not be loaded. Please reload the page.';
-let choice = open[0];
-/** Shows the picture of a project on the home page. */
-function choose(id) {
-  if (id !== choice) {
-    choice = id;
-    const chosen = items.find((li) => li.dataset.project === id),
-      ask = chosen.querySelector('.ask'),
-      y = ask.getBoundingClientRect().top;
-    for (const li of items) {
-      li.classList.toggle('on', li === chosen);
-      li.querySelector('.ask').setAttribute('aria-expanded', String(li === chosen));
+/** The sheet shows this work: its question is marked, and the words beside the sheet are about it. */
+function mark(id, k) {
+  const { panel, items } = lists[k],
+    slot = panel.querySelector('.slot');
+  for (const li of items) {
+    const on = idOf(li) === id;
+    if (on && !li.classList.contains('on')) {
+      const [cap, line] = li.querySelector('.about').children;
+      set(panel.querySelector('.sent'), cap.innerHTML);
+      set(panel.querySelector('.p'), line.innerHTML);
+      if (!still.matches) for (const e of [panel.querySelector('.sent'), panel.querySelector('.p')]) e.animate([{ opacity: 0 }, { opacity: 1 }], 500);
+      // without the room the sheet is one picture: the first 160 of its cards
+      if (document.documentElement.classList.contains('flat')) slot.innerHTML = `<img src="data/home/${id}.webp" alt="">`;
     }
-    if (innerWidth < 700 && !$('#home').hidden) scrollBy(0, ask.getBoundingClientRect().top - y);
-    for (const [other, m] of Object.entries(started)) if (other !== id) m.home(false);
+    li.classList.toggle('on', on);
   }
-  const slot = items.find((li) => li.dataset.project === id).querySelector('.slot');
-  wanted(id).then(
-    (m) => {
-      slot.textContent = '';
-      if (choice === id) m.home(true);
-    },
-    (e) => {
-      console.warn('Not loaded:', e.message);
-      slot.textContent = SORRY;
-    },
-  );
 }
 
-/* A project's page can stand there with its words before its picture is ready. */
+/* A page can stand there with its words before its film is ready. */
 let bare = null;
 function showBare(id) {
   if (bare === id) return;
@@ -72,105 +66,116 @@ function leaveBare() {
   delete document.documentElement.dataset.open;
 }
 
-let turn = 0;
+/** The question flies from where it was chosen to its place in the film. */
+let chosen = null;
+const choose = (a, id) => {
+  const words = a.lastChild,
+    r = document.createRange();
+  r.selectNode(words);
+  const { left, top } = r.getBoundingClientRect();
+  chosen = { left, top, size: parseFloat(getComputedStyle(a).fontSize) };
+  setHash(`#${id}/1`);
+  route();
+  chosen = null;
+};
+
+let turn = 0,
+  now; // the work whose address was last followed
 async function route(animate = true) {
   const mine = ++turn,
-    to = place(hash(), open);
-  for (const [id, m] of Object.entries(started)) if (id !== to.project && m.isOpen()) m.leave();
-  if (!to.project) {
+    to = place(hash(), films, films),
+    id = to.project;
+  const here = Object.keys(started).find((k) => k !== id && started[k].isOpen()),
+    before = here && (id ? started[here].pass() : started[here].leave());
+  const other = id !== now; // the browser tells of one step twice
+  now = id;
+  if (!id) {
     if (bare) {
+      const was = bare;
       leaveBare();
       $('#home').hidden = false;
+      $('#home').classList.remove('off');
+      $('#home').style.cssText = '';
       scrollTo(0, 0);
-      choose(choice);
+      sheet.back(was);
     }
     delete document.documentElement.dataset.open;
-    if (paper(hash().slice(1))) return;
     if (to.section && !to.native) $('#' + (to.section === 'top' ? 'home' : to.section)).scrollIntoView();
     return;
   }
-  cameFromHome(animate);
-  choose(to.project);
-  const all = complete(to.project);
-  // From the home page the picture itself travels, if the rest of the data is there in a moment.
-  let m = started[to.project]?.isOpen() ? started[to.project] : await Promise.race([all.catch(() => null), wait(animate ? 1000 : 0)]);
-  if (mine !== turn) return;
-  if (!m) {
-    showBare(to.project);
-    animate = false;
-    try {
-      m = await all;
-    } catch (e) {
-      console.warn('Not loaded:', e.message);
-      if (mine === turn) set(pageOf(to.project).querySelector('.text'), SORRY);
-      return;
-    }
-    if (mine !== turn) return;
+  if (other) cameFromHome(animate && !here); // the name at the top leads to the home page, not to the film before
+  let m = started[id];
+  if (m?.isOpen()) return m.enter(to.step);
+  // The sheet itself answers at once; the film takes over as soon as it is there.
+  const from = before ?? (animate && !still.matches && !$('#home').hidden ? sheet.begin(id) : null);
+  if (from) {
+    if (!to.step) title.fly(pageOf(id).querySelector('h1').textContent, chosen);
+    from.titled = true;
+    toProject(pageOf(id), !before, () => true);
+  } else if (!m) showBare(id);
+  try {
+    m ??= await wanted(id);
+  } catch (e) {
+    console.warn('Not loaded:', e.message);
+    title.show(0);
+    if (mine === turn) set(pageOf(id).querySelector('.text'), SORRY);
+    return;
   }
-  bare = null;
-  pageOf(to.project).classList.remove('bare');
-  m.enter(to.step, animate && !still.matches);
+  if (mine !== turn) return;
+  if (bare) leaveBare();
+  m.enter(to.step, from);
   delete document.documentElement.dataset.open;
 }
 
-for (const li of items) {
-  const id = li.dataset.project,
-    ask = li.querySelector('.ask'),
-    show = (e) => {
+lists.forEach(({ panel, items }, k) => {
+  for (const li of items) {
+    const id = idOf(li),
+      ask = li.querySelector('.ask'),
+      point = () => {
+        sheet.point(id);
+        quietly(wanted(id));
+      };
+    ask.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && point());
+    ask.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && sheet.let_());
+    ask.addEventListener('focus', () => ask.matches(':focus-visible') && point());
+    ask.addEventListener('blur', sheet.let_);
+    ask.onclick = (e) => {
       e.preventDefault();
-      setHash(`#${id}/1`);
-      route();
-    },
-    soon = () => quietly(complete(id));
-  li.querySelector('.slot').onclick = show;
-  li.querySelector('.slot').addEventListener('pointerenter', soon);
-  ask.addEventListener('pointerenter', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    choose(id);
-    soon();
-  });
-  ask.addEventListener('focus', () => {
-    if (!ask.matches(':focus-visible')) return;
-    choose(id);
-    soon();
-  });
-  ask.onclick = (e) => {
-    if (choice === id) return show(e);
+      choose(ask, id);
+    };
+  }
+  panel.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && quietly(wanted(idOf(items.find((li) => li.classList.contains('on'))))));
+  panel.querySelector('.slot').onclick = () => items.find((li) => li.classList.contains('on')).querySelector('.ask').click();
+});
+for (const id of films) {
+  const next = pageOf(id).querySelector('.next');
+  next.onclick = (e) => {
     e.preventDefault();
-    choose(id);
+    choose(next, next.hash.slice(1).split('/')[0]);
   };
-  $(`#${id}-page`)
+  // the next film is fetched once this one is over
+  new MutationObserver(() => pageOf(id).hasAttribute('data-end') && !pageOf(id).hidden && quietly(wanted(next.hash.slice(1).split('/')[0]))).observe(pageOf(id), { attributeFilter: ['data-end'] });
+  pageOf(id)
     .querySelector('header a')
     .addEventListener('click', (e) => {
-      if (bare !== id) return; // otherwise the project's own module answers
+      if (bare !== id && pageOf(id).querySelector('h1') && started[id]) return; // otherwise the module of the work answers
       e.preventDefault();
+      if (!bare) bare = id;
       setHash(location.pathname + location.search);
       route();
     });
 }
 
-let papers = null;
-const paperPictures = () => (papers ??= import('./published.mjs').then(async (m) => (await m.start(), m)));
-/** The address of a paper chooses it. */
-function paper(id) {
-  const all = [...document.querySelectorAll('#papers>li')],
-    n = all.findIndex((l) => l.id === id);
-  if (n < 0) return false;
-  const there = () => (innerWidth < 700 ? all[n] : $('#published')).scrollIntoView();
-  there();
-  quietly(paperPictures().then((m) => (m.choose(n), there())));
-  return true;
-}
-const published = new IntersectionObserver(
-  ([e]) => {
+/* ---------- background: the tiles turn over once when they are first seen ---------- */
+const life = document.querySelector('.life');
+new IntersectionObserver(
+  ([e], o) => {
     if (!e.isIntersecting) return;
-    published.disconnect();
-    quietly(paperPictures());
+    o.disconnect();
+    life.classList.add('seen');
   },
-  { rootMargin: '500px' },
-);
-// the first screen comes alone; the papers follow as soon as the page is scrolled
-addEventListener('scroll', () => published.observe($('#published')), { once: true, passive: true });
+  { threshold: 0.35 },
+).observe(life);
 
 const again = () => {
   moved();
@@ -178,8 +183,12 @@ const again = () => {
 };
 addEventListener('popstate', again);
 addEventListener('hashchange', again);
-if (place(hash(), open).project) route(false);
-else {
-  choose(choice);
+{
+  const direct = !!place(hash(), films, films).project;
+  sheet.start(
+    lists.map(({ panel, items }) => ({ slot: panel.querySelector('.slot'), ids: items.map(idOf) })),
+    mark,
+    direct,
+  );
   route(false);
 }

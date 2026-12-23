@@ -322,16 +322,6 @@ function worst(n, links, gone) {
   return most;
 }
 
-/** k of the numbers below n, drawn without return with a fixed seed. */
-export function drawn(n, k, seed) {
-  const l = [...Array(n).keys()];
-  for (let i = 0; i < k; i++) {
-    seed = (seed * 16807) % 2147483647;
-    const j = i + (seed % (n - i));
-    [l[i], l[j]] = [l[j], l[i]];
-  }
-  return l.slice(0, k);
-}
 /**
  * The streets of all pieces, out of data/streets.bin. A piece is a list of lines closed by a 0; a line is its kind (1 lane, 2 residential,
  * 3 tertiary, 4 secondary, 5 main road), the number of its points, and two bytes for each: 0 to 255 is 450 metres, from the west and from the north.

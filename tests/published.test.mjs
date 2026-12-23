@@ -13,10 +13,9 @@ import {
   turnOf,
   off,
   thinned,
-  drawn,
   streets,
 } from '../modules/published-maths.mjs';
-import { inkAt, redAt } from '../modules/ink.mjs';
+import { CITIES, eight as eightCities, seven as sevenCities } from '../modules/clocks.mjs';
 import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { read, root } from './files.mjs';
@@ -149,30 +148,25 @@ test('the read values of the maps and words are complete', () => {
   assert.equal(words.length, 11);
 });
 
-/** The cities and notes as the page has them. */
-const source = read('modules/published.mjs'),
-  part = (a, b) => source.slice(source.indexOf(a), source.indexOf(b)),
-  hours = Object.fromEntries(
-    [...part('CITIES = {', 'START =').matchAll(/'?([A-Z][^':{\n]*)'?: \[([-\d.]+), ([-\d.]+), ([-\d.]+),/g)].map((m) => [m[1], +m[4]]),
-  ),
-  namesIn = (text) => [...text.match(/names = \[(.*?)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]),
-  tripsText = part('class Trips', 'const num ='),
-  eight = namesIn(tripsText),
-  /** from, to, the hours of the note, the true hours */
-  notes8 = [...tripsText.matchAll(/^ +\[(\d), (\d), (-?\d)\],$/gm)].map(([, s, t, e]) => {
-    const real = hours[eight[t]] - hours[eight[s]];
-    return [+s, +t, real + +e, real];
-  }),
-  outText = part('class LeaveOut', '/* ---------- 5.'),
-  seven = namesIn(outText),
-  wrong7 = Object.fromEntries([...outText.matchAll(/'(\d-\d)': (-?\d)/g)].map((m) => [m[1], +m[2]])),
-  notes7 = seven.flatMap((_, s) =>
-    seven.slice(s + 1).map((_, k) => {
-      const t = s + 1 + k,
-        real = hours[seven[t]] - hours[seven[s]];
-      return [s, t, real + (wrong7[`${s}-${t}`] ?? 0), real];
+/** The cities and notes as the films have them. */
+const hours = Object.fromEntries(Object.entries(CITIES).map(([n, c]) => [n, c[2]])),
+  names = (n) => n.city.map((c) => c.n),
+  /** from, to, the hours of the note, the true hours: worked out here again */
+  notes = (n) =>
+    n.links.map(({ s, t, was, real }, k) => {
+      const true_ = hours[names(n)[t]] - hours[names(n)[s]];
+      assert.equal(real, true_);
+      assert.equal(n.right[k], true_);
+      assert.equal(n.old[k], was);
+      return [s, t, was, true_];
     }),
-  ),
+  N8 = eightCities(),
+  N7 = sevenCities(),
+  eight = names(N8),
+  notes8 = notes(N8),
+  seven = names(N7),
+  notes7 = notes(N7),
+  wrong7 = Object.fromEntries(notes7.filter((n) => n[2] !== n[3]).map((n) => [`${n[0]}-${n[1]}`, n[2] - n[3]])),
   angles = (l, k = 2) => l.map((n) => [n[0], n[1], 30 * n[k]]);
 
 test('the hours of the cities are those of 23 December, and the two wrong notes those of July', () => {
@@ -359,21 +353,7 @@ test('the umbrella advice of 2015: right on 261 of 365 days, "same as today" on 
   assert.ok(words.includes(`right on ${right} of 365 days`) && words.includes(`on ${same}.`));
 });
 
-test('fading ink: every step is lighter than the one before, and never grey', () => {
-  for (const at of [inkAt, redAt]) {
-    let last = 766;
-    for (let k = 0; k <= 255; k++) {
-      const c = at(k / 255).match(/\d+/g).map(Number),
-        sum = c[0] + c[1] + c[2];
-      assert.ok(sum <= last);
-      last = sum;
-      if (k > 30) assert.ok(Math.max(...c) - Math.min(...c) >= 20, `${k} ${c}`);
-    }
-  }
-  assert.deepEqual([inkAt(1), inkAt(2 / 3), inkAt(0)], ['rgb(20,24,43)', 'rgb(58,74,134)', 'rgb(255,255,255)']);
-});
-
-test('Boston: every piece has streets, lines go on in the next piece, and the sheet is a fixed draw', () => {
+test('Boston: every piece has streets, and lines go on in the next piece', () => {
   const { boston } = JSON.parse(read('data/published.json')),
     all = streets(new Uint8Array(gunzipSync(readFileSync(new URL('data/streets.bin', root)))).buffer);
   assert.equal(all.length, boston.p.length);
@@ -398,8 +378,5 @@ test('Boston: every piece has streets, lines go on in the next piece, and the sh
       }
   }
   assert.ok(seen > 500 && met / seen > 0.9, `${met} of ${seen}`);
-  const d = drawn(795, 160, 7);
-  assert.equal(new Set(d).size, 160);
-  assert.equal(d.filter((j) => boston.p[j] > 0.5).length, 23);
   assert.equal(boston.p.filter((p) => p > 0.5).length, 123);
 });

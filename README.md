@@ -3,10 +3,10 @@
 The source of [kumarnavish.github.io](https://kumarnavish.github.io/): current work, published papers, background.
 
 - `modules/content.mjs` holds the words. `npm run build` writes them into `index.html`, which is committed, so everything on the home page can be read without JavaScript.
-- `modules/app.mjs` follows the address (`#distillation/1`, `#majority/1`, `#memory/1`, `#drift/1` and their further steps; older addresses are led on by `modules/address.mjs`) and fetches a project's module and data when they are first wanted.
-- `modules/distillation.mjs`, `majority.mjs`, `memory.mjs`, `drift.mjs`, `published.mjs`: the pictures, sheets of tiles; what most of them share is in `sheet.mjs`, and the colours of all prints are in `ink.mjs`. `maths.mjs`, `gap.mjs`, `tree.mjs` and `published-maths.mjs`: the mathematics, without anything of the page. `press.mjs` sets the words of the tiles with WebGL, or without it on a plain canvas. `data/weather.json` and `data/world.json` belong to the published papers.
-- `data/` holds what the pictures show. `tests/data/` holds the full scores of one sentence, packed with gzip, to check it against.
-- `memory` (birds) and `drift` (pizza) also bring `modules/<id>-words.mjs`, `<id>.css` and `data/<id>/`, with the credits of their photos.
+- `modules/app.mjs` follows the address (`#memory/1` and further chapters, the same for every work; older addresses are led on by `modules/address.mjs`) and fetches a project's module and data when they are first wanted.
+- One module for each work (`modules/<id>.mjs`): it fetches the data and pictures and starts the work's film. `modules/*-film.mjs` say what is seen at every moment, `film.mjs` plays them, `film-page.mjs` puts them on their page and `stage.mjs` draws them (`README-stage.md`). `home.mjs` is the sheet of cards on the home page, `data/home/` its pictures.
+- `maths.mjs`, `gap.mjs`, `tree.mjs` and `published-maths.mjs`: the mathematics, without anything of the page. `print.mjs` sets the words of the 160 pages, each as large as its share.
+- `data/` holds what the films show, with the credits of all photos. The birds' `grid.bin` has every measured view of every photo; `memory.mjs` says how it is packed. `tests/data/` holds the full scores of one sentence, packed with gzip, to check it against.
 - `assets/works/` holds one tile of the picture of each work, for the sheet of years under Background.
 
 ```bash
@@ -14,5 +14,7 @@ npm test        # the mathematics, the data, the page
 npm run build   # writes index.html
 npm run serve   # http://127.0.0.1:8765
 ```
+
+Every film ends in "Your turn". What is measured, read off or only an example in a picture stands behind "About this picture" on its page (`measured` in `content.mjs`). On a slow computer the pictures get coarser by themselves (`Pace` in `stage.mjs`); without WebGL each chapter is a picture and a sentence.
 
 There are no dependencies. Sources and licences of data and fonts: [CREDITS.md](CREDITS.md).

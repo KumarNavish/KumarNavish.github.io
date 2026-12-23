@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { html } from '../scripts/build.mjs';
-import { mail } from '../modules/render.mjs';
+import { mail, pages } from '../modules/render.mjs';
 import { place } from '../modules/address.mjs';
 import * as c from '../modules/content.mjs';
 import { read, root } from './files.mjs';
@@ -22,10 +22,22 @@ test('index.html is what the build writes, and small', () => {
 
 test('the words are in the page itself', () => {
   const words = [c.name, c.role, c.group, c.question, c.email, ...c.projects.map((p) => p.question)];
-  for (const p of c.papers) words.push(p.ask, p.shows, p.paper, p.title, p.venue, p.authors.join(', '));
+  for (const p of c.papers) words.push(p.ask, p.measured, p.paper, p.title, p.venue, p.authors.join(', '));
   for (const p of c.places) words.push(p.name, p.what);
   for (const [year, , name, field] of c.works) words.push(String(year), name, field);
   for (const w of words) assert.ok(plain.includes(w), w);
+});
+
+test('every paper has its page: question, authors, venue, links and what the paper says', () => {
+  const all = pages();
+  for (const p of c.papers) {
+    assert.ok(index.includes(`id="${p.id}-page"`), p.id);
+    const page = all.split(`<div id="${p.id}-page`)[1].split('</main>')[0];
+    assert.ok(page.startsWith('" class="project film-page"'));
+    for (const s of [p.ask, p.authors.join(', '), p.venue, 'In the paper: ' + p.paper, ...p.links.map(([, u]) => u)]) assert.ok(page.includes(s), s);
+    assert.ok(!page.includes('mailto:'));
+    assert.deepEqual(place(`#${p.id}/5`, [p.id], [p.id]), { project: p.id, step: 4 });
+  }
 });
 
 test('every project has a page and data', () => {
@@ -37,22 +49,21 @@ test('every project has a page and data', () => {
 
 test('links: https, places that exist, and mail that names only the question', () => {
   const ids = new Set([...index.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
-  const open = c.projects.map((p) => p.id);
+  const open = [...c.projects, ...c.papers].map((p) => p.id);
   for (const [, url] of index.matchAll(/ href="([^"]*)"/g)) {
     if (url.startsWith('#')) assert.ok(url === '#' || ids.has(url.slice(1)) || open.includes(url.slice(1).split('/')[0]), url);
     else if (url.startsWith('mailto:')) assert.ok(url === 'mailto:' + c.email || c.projects.some((p) => url === mail(p.question)), url);
     else if (!url.startsWith('https://')) assert.ok(existsSync(new URL(url, root)), url);
   }
-  for (const id of open) assert.equal(index.split(mail(c.projects.find((p) => p.id === id).question)).length, 3);
+  for (const p of c.projects) assert.equal(index.split(mail(p.question)).length, 3);
   for (const [, file] of read('site.css').matchAll(/url\((assets[^)]+)\)/g)) assert.ok(existsSync(new URL(file, root)), file);
 });
 
 test('every id the modules ask for is in the page', () => {
-  for (const f of readdirSync(new URL('modules/', root)))
+  for (const f of readdirSync(new URL('modules/', root)).filter((f) => f.endsWith('.mjs')))
     for (const [, id] of read('modules/' + f).matchAll(/\$\('#([\w-]+)/g)) assert.ok(index.includes(`id="${id}"`), `${f}: ${id}`);
-  for (const { id: f, key } of c.projects.filter((p) => !p.main))
-    for (const [, id] of (read(`modules/${f}.mjs`) + read('modules/sheet.mjs')).matchAll(/(?:page|this)\.(?:\$|rect)\('([\w-]+)'\)/g))
-      assert.ok(index.includes(`id="${key}-${id}"`), `${f}: ${key}-${id}`);
+  for (const { id: f, key } of [...c.projects, ...c.papers])
+    for (const [, id] of read(`modules/${f}.mjs`).matchAll(/getElementById\('([\w-]+)'\)/g)) assert.ok(id.startsWith(key + '-') && index.includes(`id="${id}"`), `${f}: ${id}`);
 });
 
 test('addresses, new and old', () => {
@@ -79,6 +90,7 @@ test('addresses, new and old', () => {
   };
   for (const [hash, want] of Object.entries(cases)) assert.deepEqual(place(hash, open), want, hash);
   assert.deepEqual(place('#memory/2', [...open, 'memory']), { project: 'memory', step: 1 });
+  assert.deepEqual(place('#memory/5', [...open, 'memory'], ['memory']), { project: 'memory', step: 4 });
 });
 
 test('what machines read: title, description, picture, person', () => {
@@ -116,10 +128,9 @@ test('nothing lies around that the site does not use', () => {
       'README.md',
       'assets',
       'data',
-      'drift.css',
       'favicon.svg',
       'index.html',
-      'memory.css',
+      'film.css',
       'modules',
       'package.json',
       'robots.txt',
@@ -137,8 +148,16 @@ test('nothing lies around that the site does not use', () => {
     read('site.css') +
     read('CREDITS.md') +
     read('scripts/build.mjs');
-  for (const f of readdirSync(new URL('modules/', root))) assert.ok(sources.includes(f) || c.projects.some((p) => f === p.id + '.mjs'), f);
+  for (const f of readdirSync(new URL('modules/', root)).filter((f) => f !== 'README-stage.md')) assert.ok(sources.includes(f) || [...c.projects, ...c.papers].some((p) => f === p.id + '.mjs'), f);
   for (const f of readdirSync(new URL('assets/', root))) assert.ok(sources.includes(f), f);
   for (const f of readdirSync(new URL('assets/works/', root))) assert.ok(index.includes(f), f);
   for (const f of readdirSync(new URL('data/', root))) assert.ok(c.projects.some((p) => p.data === f) || sources.includes(f), f);
+});
+
+test('without the room every film has a picture and a sentence for each chapter', () => {
+  for (const { id } of [...c.projects, ...c.papers]) {
+    const list = read(`modules/${id}.mjs`).match(/stills: \[\n([\s\S]*?)\n  \]/)[1].trim().split('\n');
+    assert.ok(list.length > 2, id);
+    list.forEach((_, i) => assert.ok(existsSync(new URL(`data/${id}/still-${i + 1}.webp`, root)), `${id} ${i + 1}`));
+  }
 });

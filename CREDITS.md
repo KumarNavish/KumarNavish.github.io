@@ -4,9 +4,9 @@
 
 **Sentences** (`data/distillation.json`). 160 everyday sentences of our own without their last word. What could come last, and how likely, was computed with one open language model, which works in pieces of words; each piece is shown as the model itself would finish it.
 
-**Photos of birds** (`data/memory/`, `assets/og.png`). 278 photos from [iNaturalist](https://www.inaturalist.org/), CC BY 4.0 or CC0 1.0, shrunk; author, link and licence of each: `data/memory/credits.html`.
+**Photos of birds** (`data/memory/`, `data/home/memory.webp`, `assets/og.png`). 158 photos from [iNaturalist](https://www.inaturalist.org/), CC BY 4.0 or CC0 1.0, shrunk; author, link and licence of each: `data/memory/credits.html`.
 
-**Photos of food** (`data/drift/`). 147 photos from Open Images, CC BY 2.0, cropped and shrunk; author, title and link of each: `data/drift/credits.html`.
+**Photos of food** (`data/drift/`). 147 photos from Open Images, CC BY 2.0, cropped and shrunk; author, title and link of each: `data/drift/credits.html`. The sheet of the home page (`data/home/drift.webp`) shows 41 more, same source and licence, listed in `data/home/credits.html`.
 
 **Weather of Seattle** (`data/weather.json`). Daily rain and temperature from 2012 to 2015, measured by [NOAA](https://www.weather.gov/disclaimer), public domain; taken from the file `seattle-weather` of the package [vega_datasets](https://github.com/altair-viz/vega_datasets) 0.9.0. A day counts as rainy if any rain or snow was measured.
 
