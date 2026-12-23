@@ -692,7 +692,7 @@ export class Leave {
     return !this.trying_ && s.clock > s.open && Math.abs(e.clientX - x) < 74 && Math.abs(e.clientY - y + 6) < 22 ? 7 : -1;
   }
   hover(e, l, t) {
-    if (t < END && !this.trying_) return '';
+    if (t < END ? !this.trying_ : this.hand.clock < this.hand.open) return ''; // or they are still coming
     const v = this.find(e, l);
     return v < 0 ? '' : v < 7 ? 'grab' : 'pointer';
   }
