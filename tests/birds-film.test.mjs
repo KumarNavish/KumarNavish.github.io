@@ -4,15 +4,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { read, root } from './files.mjs';
 import { pure, seen, sentences, smooth, titled } from './film-checks.mjs';
-import { Birds, HEART, LINE, N, nearest, percent, SIZES, T, TESTS, viewAt, VIEWS } from '../modules/birds-film.mjs';
+import { Birds, HEART, judged, LINE, N, nearest, percent, SIZES, T, viewAt, VIEWS } from '../modules/birds-film.mjs';
 import { TOLD } from '../modules/learn.mjs';
 import { flip, lens, travel, camera } from '../modules/stage.mjs';
 import { flight, FAR } from '../modules/film.mjs';
 import { motion } from '../scripts/motion.mjs';
 const D = JSON.parse(read('data/memory/memory.json')),
   lesson = new Uint8Array(readFileSync(new URL('data/memory/lesson.bin', root))),
-  film = () => new Birds(D, lesson),
-  DESK = 2 * N + 4 + TESTS[0], // where the photo and its two prints lie in the list of cards
+  W = JSON.parse(read('data/memory/trainings.json')),
+  film = () => new Birds(D, lesson, W),
+  DESK = 2 * N + 4, // where the photo and its two prints lie in the list of cards
   plain = (s) => s.replace(/<br>/g, ' '),
   close = (a, b, e = 1e-6) => Math.abs(a - b) < e,
   right = (s) => [...s.right].filter((c) => c === '1').length,
@@ -28,18 +29,19 @@ test('the numbers in the sentences are counted from the data', () => {
   assert.deepEqual([first, last, often, views, hurt], [66, 33, 20, 35, 26]);
   assert.deepEqual([D.birds[0], D.birds.at(-1)], [20, 200]);
   for (const [t, n, words] of [
-    [T.RUN, first, `After 20 kinds of birds, ${first} of ${N} other photos are right.`],
-    [T.RAIL, last, `After 200 kinds, only ${last} photos of these oldest birds are right.`],
-    [T.DOWN, often, `It knows the practised photos by heart. Of the others, only ${often} are right.`],
-    [T.LESS, views, `With new views every time, ${views} others are right, not ${often}.`],
+    [T.RAIL, last, `At first, ${first} other photos were right. After 200 kinds of birds, only ${last}.`],
+    [T.DOWN, often, `It knows the practised photos by heart. That does not save the others: ${often} are right.`],
+    [T.LESS, views, `With new views every time, ${views} are right, not ${often}.`],
     [T.RULE, hurt, `After little practice, new views hurt: only ${hurt} are right, not ${last}.`],
   ]) {
     assert.equal(said(f, t - 0.01), words);
     assert.deepEqual(count(f, t - 0.01), [`${n} of ${N} right`]);
   }
-  assert.equal(said(f, T.END - 0.01), `We tried this rule in ${TESTS[0]} other trainings. It was right in ${TESTS[1]}.`);
+  assert.deepEqual(count(f, T.RUN - 0.01), [`${first} of ${N} right`]);
+  assert.equal(said(f, T.RIGHT - 0.01), 'Past the line, new views helped in 177 of 201 other trainings.');
+  assert.equal(said(f, T.END - 0.01), 'So the gap tells us when: it was right in 226 of 266.');
   assert.equal(f.at(T.BACK).words[0].s, percent(D.first[3]));
-  assert.deepEqual(f.at(T.END - 0.01).words.map((w) => w.s), ['The gap: right in 85 of 100', 'Counting the practice: 72 of 100', 'red: wrong']);
+  for (const w of ['new views helped', 'new views hurt', 'blue: the gap was right', 'red: it was wrong', 'each dot: one training']) assert.ok(f.at(T.END - 0.01).words.some((o) => o.s === w && o.alpha === 1), w);
   // a pale print is there when it is explained, and how many names it has to choose from is said
   assert.equal(f.at(T.LEARN - 0.01).words[0].s, percent(D.first[1]));
   for (const [t, k] of [[T.RUN, 20], [T.RAIL, 200], [T.LESS, 200]]) assert.ok(f.at(t - 0.01).words.some((w) => w.s === `${k} names to choose from` && w.alpha > 0.9));
@@ -52,7 +54,7 @@ test('the numbers in the sentences are counted from the data', () => {
 test('one thing at a time: a sentence comes when all is still, and nothing moves for a second and more', () => {
   for (const [w, h] of [[1440, 900], [390, 844]]) {
     const m = motion(film(), w, h);
-    assert.equal(m.sentences.length, 12);
+    assert.equal(m.sentences.length, 11);
     for (const s of m.sentences) assert.ok(!s.comes.length && s.rest > 1.18, `${w} ${s.at} ${s.comes} ${s.rest}`);
     assert.ok(m.camera.length <= 5 && m.together < 0.1, `${JSON.stringify(m.camera)} ${m.together}`);
   }
@@ -92,7 +94,7 @@ test('the sheets lie as far apart as the gap, a line joins them, and the blue li
     const k = f.tall ? 'y' : 'x';
     for (const [t, gap] of [[T.WIDE, D.gap[0]], [T.FAR, D.gap[1]]]) {
       f.at(t - 0.01);
-      const s = f.strips(t - 0.01, 1, false).at(-1).s,
+      const s = f.at(t - 0.01).strips.at(-1).s,
         blue = s.at(-1);
       // the ends of the line are 5 pixels from the sheets
       assert.ok(close((s.at(-2)[k] + s.at(-2).len - s[0][k] + 10 / f.z) / f.unit, gap, 1e-6));
@@ -101,13 +103,36 @@ test('the sheets lie as far apart as the gap, a line joins them, and the blue li
   }
 });
 
-test('266 tests, and red are the 40 in which the gap was wrong', () => {
-  const f = film(),
-    { cards } = f.at(T.END - 0.01),
-    all = Array.from({ length: TESTS[0] }, (_, i) => 2 * N + 4 + i);
-  assert.ok(all.every((i) => cards.get(i, 'alpha') === 1));
-  assert.equal(all.filter((i) => cards.get(i, 'ink') === 0 && cards.get(i, 'red') === 1).length, TESTS[0] - TESTS[1]);
-  assert.equal(all.filter((i) => cards.get(i, 'ink') === 1).length, TESTS[1]);
+test('266 other trainings: each dot lies exactly at its gap and gain, blue where the gap was right, and the same blue line stands between', () => {
+  assert.deepEqual([W.gap.length, W.gain.length], [266, 266]);
+  const helped = (past) => W.gain.filter((v, i) => W.gap[i] > LINE === past && v >= 0).length,
+    far = W.gap.filter((g) => g > LINE).length;
+  assert.deepEqual([far, helped(true), 266 - far, 266 - far - helped(false)], [201, 177, 65, 49]);
+  assert.equal(judged(W).filter(Boolean).length, 226);
+  assert.equal(W.gain.filter((v) => v >= 0).length, 193); // always changing the view: 73 in 100
+  for (const [w, h] of [[1440, 900], [1366, 640], [390, 844]]) {
+    const f = film(),
+      free = f.frame(w, h),
+      s = f.at(T.END - 0.01),
+      l = lens(s.cam, w, h, free),
+      [lines, dots] = s.strips.slice(-2).map((o) => o.s),
+      { x, up } = f.plot;
+    assert.equal(dots.length, 266);
+    dots.forEach((o, i) => {
+      assert.ok(close(o.x + o.len / 2, x + W.gap[i] * f.unit, 1e-3) && close(o.y, -W.gain[i] * up, 1e-3), `${w} ${i}`);
+      assert.equal(o.colour, judged(W)[i] ? 'blue' : 'red');
+      const [X, Y] = l.see(o.x + o.len / 2, o.y);
+      assert.ok(X > free[0] && X < free[0] + free[2] && Y > free[1] && Y < free[1] + free[3], `${w} ${i} ${X} ${Y}`);
+    });
+    const line = lines.at(-1);
+    assert.ok(line.colour === 'blue' && close(line.x + line.len / 2, x + LINE * f.unit, 1e-3));
+    // no word leaves the window
+    for (const o of s.words) {
+      const [a, y] = l.see(o.x, o.y),
+        wide = 0.52 * o.s.length * o.size * s.cam.zoom;
+      assert.ok(a - wide * (o.align ?? 0) > 0 && a + wide * (1 - (o.align ?? 0)) < w && y > 60, `${w} ${o.s}`);
+    }
+  }
 });
 
 test('the same picture at the same time, forwards, backwards and in a new film', () => pure(film, (s) => [s.cam, seen(s.cards), s.words, s.strips, s.say]));
