@@ -40,7 +40,7 @@ export class Round {
     const f = h / 2 / Math.tan((LENS * Math.PI) / 360),
       // how large the globe is seen at the end
       seen = tall ? clamp(((free[3] / free[2]) * W - T - head - 60) / 2, 230, 330) : 250,
-      all = tall ? [W, 2 * seen + 50 + head + T] : [2 * seen + 74 + W, T + head],
+      all = tall ? [W, 2 * seen + 80 + head + T] : [2 * seen + 74 + W, T + head],
       last = turnPart(w, h),
       end = settle(last, free, ...all),
       D = f / end.zoom;
@@ -51,7 +51,7 @@ export class Round {
       r = (seen * Math.sqrt((D - up) ** 2 - r * r)) / D;
     }
     const k = (D - up) / D,
-      [X, Y] = tall ? [0, -all[1] / 2 + seen] : [-all[0] / 2 + seen, 0];
+      [X, Y] = tall ? [0, -all[1] / 2 + seen + 30] : [-all[0] / 2 + seen, 0];
     // it is high: from the camera it is seen farther out than it is
     this.globe = { x: mix(end.x, X, k), y: mix(end.y, Y, k), z: up, r, turn: null, alpha: 1, links: [] };
     this.top = up + r;

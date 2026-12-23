@@ -1,39 +1,77 @@
-/* Do all these clocks agree? A watch goes round the world and is wrong when it is back; then the watches of all 160 round trips; the
- * clocks turn until the notes fit as well as they can, and what still does not fit is one number; and in the end two old notes are
- * corrected. A pure function of time. Every trip begins now, by the clock of Basel. Flying takes no time here.
- * The globe is heavy: a hand pushes it, and friction stops it. The watch stays with us, and the cities come to it. */
+/* Do all these clocks agree? A watch goes round the world over three cities and is an hour wrong when it is back. So one of three notes is old. The clocks
+ * of the cities may be set as one likes: the red on a line is how much its note does not fit the clocks at its two ends, an hour always equally long. Whoever
+ * turns a clock takes red from the one line and gives it to the other,
+ *
+ *     along a round trip all red together, with its sign, is what the watch is wrong at home,
+ *
+ * so it never goes away as long as the notes stay. What must stay at best is one number: the smallest eigenvalue of the normalized Laplacian. Then all eight
+ * cities, 17 notes and 160 round trips, and the same number. A pure function of time. Every trip begins now, by the clock of Basel; flying takes no time. */
 import { Cards, clamp, mix, picture } from './stage.mjs';
 import { chance, glide, part, saying, shot } from './film.mjs';
-import { Dials, between, height, turned } from './globe.mjs';
-import { BLUE, Hour, PALE, RED, Round, white } from './round.mjs';
-import { coast, crown, dice, dolly, reach, shove, spring, swing } from './nature.mjs';
+import { Dials, between, height, onGlobe, turned } from './globe.mjs';
+import { BLUE, Hour, PALE, RED, Round, large, white } from './round.mjs';
+import { coast, crown, dice, dolly, drawn, reach, shove, spring, swing } from './nature.mjs';
 import { sink } from './turn.mjs';
-import { eight, fitted, hours, least, time, tripsOf } from './clocks.mjs';
+import { eight, face, fitted, hours, least, time, tripsOf } from './clocks.mjs';
 
 const b = (s) => `<b>${s}</b>`,
   CW = 48, // a place in the sheet
   CH = 62,
-  NEAR = 17, // the radius of the watch that we go with
-  CLOCK = 13.5, // and of the clock of a city
-  BESIDE = NEAR + CLOCK + 5,
-  LEGS = [[3.85, 5.35], [8.07, 9.32], [9.75, 11.1], [11.95, 13.25]], // the globe is pushed four times; a city comes to the watch each time
-  SET = [7.45, 9.42, 11.22, 13.38], // the watch is set, as the note says
-  RED_ = 15.55, // it is turned over: so much is it wrong
-  PULL = 17.6, // the camera goes back
-  WIDE = 19.3,
-  THREADS = 19.35, // the other threads are pulled
-  LAND = 20.5, // the watches of all the trips are put down
-  ASK = 24.85, // the clocks of the cities are set until the notes fit best
-  KNOWS = 26.15, // what still does not fit
-  FIX = [[29.7, 30.15], [32.45, 32.85]], // the two old notes: the hand pulls at the thread, and lets go
-  END = 36.6,
-  MID = [30, 16], // what the globe has on top in the end: both old threads are seen
-  OLD = [0.4, 0.5], // and where on them their tags hang
+  SMALL = 17, // the radius of a watch there
+  NEAR = 34, // of the watch that we go with
+  CLOCK = [28, 19], // and of the clock of a city: with one round trip, and with all of them
+  BESIDE = NEAR + CLOCK[0] + 9,
+  HOUR = 74, // so long is an hour of red
+  READ = 1.42, // so long nothing moves after a sentence came
+  after = (t, more = 0) => +(t + READ + more).toFixed(2),
+  LEAVE = 2.42,
+  LEGS = [[after(LEAVE), after(LEAVE) + 1.4]], // the globe is pushed three times; a city comes to the watch each time
+  SET = [LEGS[0][1] + 0.05], // the watch is set, as the note says
+  NOTE = SET[0] + 0.75;
+LEGS.push([after(NOTE), after(NOTE) + 1.2]);
+SET.push(LEGS[1][1] + 0.05);
+LEGS.push([SET[1] + 0.4, SET[1] + 1.55]);
+SET.push(LEGS[2][1] + 0.05);
+const RED_ = SET[2] + 0.62, // it is turned over: so much is it wrong
+  WRONG = RED_ + 0.75,
+  AWAY = after(WRONG, 0.1), // the watch is taken away, and the camera goes back
+  ROUND = AWAY + 1.65,
+  LIES = ROUND + 0.75, // the hour lies on the line whose note is old
+  TRY = after(LIES, 0.1), // here the visitor turns the clocks, or the film does it: São Paulo first
+  FIRST = TRY + 0.4,
+  STAYS = FIRST + 1.5,
+  CLOSE = after(STAYS, 0.1), // the camera goes to New York, and its clock is turned
+  SECOND = CLOSE + 1.8,
+  GIVES = SECOND + 1.55,
+  BACK = after(GIVES, 0.1),
+  EVEN = BACK + 1.45, // the red is shared out evenly
+  NUMBER = EVEN + 1.1,
+  BEST = NUMBER + 0.3,
+  FIX = [[after(BEST, 0.1), after(BEST, 0.1) + 0.5]], // an old note: the hand pulls at the thread, and lets go
+  TRUE = FIX[0][1] + 0.1,
+  GONE = TRUE + 1.55,
+  PULL = after(GONE, 0.1), // the camera goes back once more
+  WIDE = PULL + 1.5,
+  THREADS = WIDE + 0.02, // the other threads are pulled
+  LAND = WIDE + 0.2, // the watches of all the trips are put down
+  MANY = LAND + 2.4,
+  ASK = after(MANY, 0.1), // the clocks of the cities are set until the notes fit best
+  KNOWS = ASK + 1.15, // what still does not fit
+  SEES = KNOWS + 0.3;
+FIX.push([after(SEES, 0.4), after(SEES, 0.4) + 0.4]);
+const ALL = FIX[1][1] + 2.05,
+  PROVEN = after(ALL),
+  END = +after(PROVEN, 0.1).toFixed(1),
+  MID = [79, 0], // what the globe has on top in the end: both lines of Tokyo are seen, and the last old one
+  OLD = 0.62, // and where on it its tag hangs
   NEARBY = 19, // so many degrees before the city its tag hangs
-  HINT = 2.4; // in your turn the red thread is pulled once
-export const T = { LEGS, SET, RED: RED_, PULL, WIDE, THREADS, LAND, ASK, KNOWS, FIX, END };
+  HINT = 2.4; // in your turn the line with the tag is pulled once
+export const T = { LEGS, SET, RED: RED_, WRONG, AWAY, ROUND, LIES, TRY, STAYS, CLOSE, SECOND, GIVES, BACK, EVEN, NUMBER, BEST, FIX, GONE, PULL, WIDE, THREADS, LAND, MANY, ASK, KNOWS, SEES, ALL, PROVEN, END };
 export const number = (v) => (v < 5e-10 ? '0' : v < 0.0005 ? 'under 0.001' : v.toFixed(3));
-const said = (h) => `${h < 0 ? '−' : '+'}${Math.abs(h) % 1 ? Math.floor(Math.abs(h)) + '½' : Math.abs(h)} h`;
+const said = (h) => `${Math.abs(h) % 1 ? Math.floor(Math.abs(h)) + '\u00bd' : Math.abs(h)} h`,
+  BASEL = 0,
+  YORK = 1,
+  PAULO = 3;
 
 /** A heavy thing that is pushed at a and stands still at z: how much of its way it has come. */
 const PUSH = shove({ to: [1000, 0], push: 2.2 }),
@@ -63,63 +101,100 @@ export class Trips extends Round {
     const N = super(eight()).N;
     this.trips = tripsOf(N);
     this.n = this.trips.length;
-    this.hero = this.trips.findIndex((c) => c.join() === '0,1,3,7');
-    this.old = N.links.map((_, k) => k).filter((k) => N.old[k] !== N.right[k]).sort((x, y) => Math.abs(N.old[y] - N.right[y]) - Math.abs(N.old[x] - N.right[x]));
-    this.dials = new Dials(N.city.length + this.n);
-    this.cards = new Cards(4);
-    // the notes in the film: both old, one corrected, both; and how wrong every watch is with them
+    this.hero = this.trips.findIndex((c) => c.join() === [BASEL, YORK, PAULO].join());
+    this.route = this.trips[this.hero];
+    this.loop = this.route.map((v, i) => this.link(v, this.route[(i + 1) % 3])[0]); // its three lines
+    // the two old notes: the one of the first trip, and the one that is found with all trips
+    this.old = N.links.map((_, k) => k).filter((k) => N.old[k] !== N.right[k]).sort((x, y) => this.loop.includes(y) - this.loop.includes(x));
+    this.dials = new Dials(N.city.length + this.n + 1);
+    this.cards = new Cards(3);
+    // the notes when all trips come: one is corrected; then both; and how wrong every watch is with them
     const one = [...N.old];
     one[this.old[0]] = N.right[this.old[0]];
-    this.stages = [N.old, one, N.right];
+    this.stages = [one, N.right];
     this.errors = this.stages.map((h) => this.trips.map((c) => N.wrong(c, h)));
-    this.fits = this.stages.map((h) => fitted(N, h));
-    // everything that a tag can say, once in ink and the two old ones in red
-    const all = new Set(N.links.flatMap((l, k) => Array.from({ length: 13 }, (_, i) => N.right[k] + i - 6)));
-    for (const v of [...all]) all.add(-v);
-    this.tags = [...[...all].sort((x, y) => x - y).map((v) => [said(v), false]), ...this.old.map((k) => [said(N.old[k]), true])];
+    this.hour = N.wrong(this.route, N.old);
+    // the three cities by themselves
+    const ring = this.route.map((v) => N.city[v]),
+      links = this.loop.map((k) => [N.links[k], k]);
+    this.three = { city: ring, links: links.map(([l]) => ({ ...l, s: this.route.indexOf(l.s), t: this.route.indexOf(l.t) })), right: links.map(([, k]) => N.right[k]), old: links.map(([, k]) => N.old[k]) };
+    this.three.angles = (h) => this.three.links.map((l, k) => [l.s, l.t, 30 * h[k]]);
+    this.must = least(this.three, this.three.old);
+    // everything that a tag can say
+    this.tags = [...new Set(N.links.flatMap((l, k) => Array.from({ length: 13 }, (_, i) => said(N.right[k] + i - 6))))];
+    this.mine = null; // how the visitor has set the clocks in the try
+    this.again();
     this.hand = {};
     this.fresh();
     this.length = END;
     this.chapters = [
-      { name: 'One round trip', at: 0, still: 17.3 },
-      { name: '160 round trips', at: PULL, still: 24.6 },
-      { name: 'One number', at: ASK, still: 28.0 },
+      { name: 'One round trip', at: 0, still: AWAY - 0.05 },
+      { name: 'Turn the clocks', at: AWAY, still: CLOSE - 0.05 },
+      { name: 'Why it stays', at: CLOSE, still: BACK - 0.05 },
+      { name: 'One number', at: BACK, still: PULL - 0.05 },
+      { name: '160 round trips', at: PULL, still: END - 0.25 },
       { name: 'Your turn', at: END },
     ];
+    this.tries = [{ at: TRY, done: () => this.trial.acts > 2 && !this.trial.held && this.trial.time > this.trial.since + 5 }];
     this.depart(start ?? N.start);
     this.frame(1440, 900);
   }
-  /** Your turn as it begins: the notes are right as in the film's last picture, and two of them are about to be old again. */
+  /** Your turn as it begins: the notes are right, as in the film's last picture, and the line from Basel to Tokyo is at hand. */
   fresh() {
-    const { N } = this;
-    Object.assign(this.hand, { h: [...N.old], q: [...N.right], pick: this.old[0], at: OLD[0], lon: MID[0], lat: MID[1], pull: 0, v: 0, last: undefined, time: 0, since: 0, runs: [], held: false, go: null, ready: false });
+    const { N } = this,
+      k = this.link(BASEL, 6)[0];
+    Object.assign(this.hand, { h: [...N.right], q: [...N.right], pick: k, at: 0.62, lon: MID[0], lat: MID[1], pull: 0, v: 0, moved: false, time: 0, since: 0, runs: [], held: false, go: null, ready: false });
     this.touched = this.keys = false;
+  }
+  /** The try as it begins: the clocks show the real time. */
+  again() {
+    this.trial = { turn: this.N.city.map(() => 0), pos: this.N.links.map(() => 0), want: null, to: null, held: null, acts: 0, time: 0, since: 0, pick: -1 };
   }
   /** All trips begin at this time. */
   depart(start) {
     const { N } = this;
     N.start = start;
     this.lines = [
-      [2.42, 3.85, `You leave Basel at ${b(time(start))}.`],
-      [6.04, 7.95, 'In New York, a note says: six hours earlier.'],
-      [14.1, 15.55, `Back home, your watch says ${b(time(start + this.errors[0][this.hero]))}.`],
-      [16.15, 17.6, `Flying takes no time, so it is still ${b(time(start))}.<br>One note must be out of date.`],
-      [23.4, 24.85, `There are ${b(this.n)} round trips.<br>After ${b(this.errors[0].filter(Boolean).length)} of them your watch is wrong.`],
-      [26.88, 28.3, 'We set the clocks to fit all notes best.'],
-      [28.3, 29.7, 'Now we correct the two old notes.'],
-      [35.2, 36.58, 'One number shows how badly the notes disagree.<br>It is 0 only when everything fits.'],
+      [LEAVE, LEGS[0][0] + 0.4, `You leave Basel at ${b(time(start))}.`],
+      [NOTE, LEGS[1][0] + 0.4, 'In New York, a note says: six hours earlier.'],
+      [WRONG, AWAY + 0.4, 'Back home, your watch is one hour wrong.<br>One of three notes is old.'],
+      [LIES, TRY + 0.01, 'Now the clocks show the real time.<br>Red: this note is an hour off.'],
+      [STAYS, CLOSE + 0.4, 'The red moved to the next line.<br>It is still one hour.'],
+      [GIVES, BACK + 0.4, 'What one line loses,<br>the other line gets.'],
+      [BEST, FIX[0][0] + 0.4, 'At best, each line keeps 20 minutes.<br>One number says how much stays.'],
+      [GONE, PULL + 0.4, 'The old note is corrected: no red.<br>The number is 0.'],
+      [MANY, ASK + 0.4, `Eight cities, ${b(this.n)} round trips.<br>After ${b(this.errors[0].filter(Boolean).length)} of them, your watch is wrong.`],
+      [SEES, FIX[1][0] + 0.4, 'Even with the best clocks, red stays.<br>The number is not 0.'],
+      [ALL, PROVEN, 'One more note corrected: it is 0.<br>All 160 round trips fit.'],
+      [PROVEN, END, 'We proved it for any cities.<br>Nobody must check trips one by one.'],
     ];
   }
   /** Where the globe and the sheet lie, for a window of this size, and the shots. */
   frame(w, h) {
-    const free = this.lay(w, h, 16 * CW, 10 * CH, 44),
-      { tall, sheet } = this,
+    const free = this.lay(w, h, 16 * CW, 10 * CH, 74),
+      { tall, sheet, globe: g } = this,
       { near } = this.lenses(),
-      one = near(300, 146, tall ? 16 : 24, tall ? -14 : -6, { pitch: 38, yaw: 0, blur: 34 });
+      one = near(470, 236, tall ? 26 : 38, tall ? -20 : -8, { pitch: 34, yaw: 0, blur: 24 });
+    // over the middle of the three cities
+    const sum = this.route.map((v) => onGlobe(this.N.city[v].lon, this.N.city[v].lat)).reduce((a, p) => a.map((v, i) => v + p[i]), [0, 0, 0]);
+    this.mid3 = [(Math.atan2(sum[1], sum[0]) * 180) / Math.PI, (Math.atan2(sum[2], Math.hypot(sum[0], sum[1])) * 180) / Math.PI - 9];
+    // the three clocks fill the free part: over them the note of the first line, under them the name of São Paulo, beside them the number
+    const m = turned(...this.mid3),
+      at = this.route.map((v) => this.over(m, this.N.city[v].lon, this.N.city[v].lat)),
+      [x0, x1, y0, y1] = [0, 0, 1, 1].map((i, k) => Math[k % 2 ? 'max' : 'min'](...at.map((p) => p[i]))),
+      R = CLOCK[0] * (tall ? 1.25 : 1),
+      zoom = tall ? (free[2] - 66) / (x1 - x0 + 2 * R) : (free[3] - Math.min(156, 0.28 * free[3])) / (y1 - y0 + 2 * R),
+      middle = [(x0 + x1) / 2 - g.x, (y0 + y1) / 2 - g.y],
+      off = tall ? [-middle[0] * zoom, -middle[1] * zoom + 40] : [-middle[0] * zoom - 0.115 * w, -middle[1] * zoom - 26],
+      three = { x: g.x - off[0] / zoom, y: g.y - off[1] / zoom, z: g.z + 0.72 * g.r, zoom, pitch: 0, yaw: 0, blur: 0 },
+      [x, y, z] = at[1],
+      york = { x: x + (tall ? 30 : 62), y: y + 34, z, zoom: (tall ? 1.7 : 1.9) * zoom, pitch: 22, yaw: 0, blur: 0 };
     this.one = one;
-    this.shots = [[0, one], [PULL, one], [WIDE, this.end]];
-    this.big = this.type * (tall ? 1.5 : 2);
+    this.three_ = three;
+    this.shots = [[0, one], [AWAY + 0.2, one], [ROUND, three], [CLOSE, three], [CLOSE + 1.5, york], [BACK, york], [BACK + 1.4, three], [PULL, three], [WIDE, this.end]];
+    this.big = this.type * (tall ? 2.2 : 3);
     this.over_ = [sheet[0] + 8 * CW - 2, sheet[1] - 5 * CH - 14]; // where the number ends
+    this.beside_ = tall ? { x: three.x, y: three.y - (0.5 * free[3] - 40) / zoom, size: 66 / zoom } : { x: three.x + (0.285 * w) / zoom, y: three.y - (0.1 * h) / zoom, size: (0.106 * w) / zoom };
     this.put();
     return free;
   }
@@ -156,12 +231,10 @@ export class Trips extends Round {
         this.lands[k] = { at, T: at + m.T, spin: m.at(m.T).spin, pose: (t) => ((o) => [x + o.x, y + o.y, o.spin])(m.at(t - at)) };
       }
     });
-    // which watches are set anew after each correction, and when: a hand goes from one to the next
-    this.anew = FIX.map(([, z], i) => {
-      const who = this.walk(this.errors[i], this.errors[i + 1]),
-        gap = 1.2 / who.length;
-      return new Map(who.map((k, j) => [k, { at: z + 0.2 + gap * j, run: anew(this.errors[i][k], this.errors[i + 1][k]) }]));
-    });
+    // which watches are set anew after the correction, and when: a hand goes from one to the next
+    const who = this.walk(...this.errors),
+      gap = 1 / who.length;
+    this.anew = new Map(who.map((k, j) => [k, { at: FIX[1][1] + 0.2 + gap * j, run: anew(this.errors[0][k], this.errors[1][k]) }]));
   }
   /** The watches that a change concerns, in the order of a hand that always takes the next one near by. */
   walk(was, will) {
@@ -178,10 +251,8 @@ export class Trips extends Round {
   }
   /** How watch k lies in the sheet at time t of the film: how wrong it shows, which side is up. */
   shows(k, t) {
-    for (const i of [1, 0]) {
-      const a = this.anew[i].get(k);
-      if (a && t >= a.at) return a.run.at(t - a.at);
-    }
+    const a = this.anew.get(k);
+    if (a && t >= a.at) return a.run.at(t - a.at);
     const e = this.errors[0][k];
     return { e, side: +!!e };
   }
@@ -199,20 +270,17 @@ export class Trips extends Round {
   bad(t) {
     return this.trips.filter((_, k) => t >= this.lands[k].at && this.shows(k, t).side > 0.5).length;
   }
-  /** Hours of all notes at time t. */
+  /** Hours of all notes at time t. A note is corrected as its thread is pulled, and the clocks follow in the same moment. */
   notes(t) {
     if (t >= END) return this.calm ? this.hand.h : this.hand.q;
     const { old, right } = this.N;
     return old.map((h, k) => {
       const i = this.old.indexOf(k);
-      return i < 0 ? h : h + this.notch(i, t);
+      return i < 0 ? h : mix(h, right[k], this.mends(i, t));
     });
   }
-  /** By how many hours the old note i has been changed at time t: while the thread is pulled, notch by notch. */
-  notch(i, t) {
-    const k = this.old[i],
-      c = crown(this.N.right[k] - this.N.old[k], 0.12);
-    return c.at(t - FIX[i][0] - 0.1);
+  mends(i, t) {
+    return clamp(reach(t - FIX[i][0] - 0.15, 1.2, 0));
   }
   least(h) {
     const key = h.join();
@@ -223,208 +291,252 @@ export class Trips extends Round {
     const key = h.join();
     return this.best?.[0] === key ? this.best[1] : (this.best = [key, fitted(this.N, h)])[1];
   }
-  /** The clocks of the cities at time t of the film: { turn, rest }, set one after the other. */
-  clocks(t) {
-    const steps = [ASK, FIX[0][1] + 0.4, FIX[1][1] + 0.4],
-      zero = this.N.city.map(() => 0),
-      all = [{ turn: zero, rest: this.N.links.map(() => 0) }, ...this.fits],
-      turn = zero.map((_, i) => steps.reduce((v, a, j) => v + (all[j + 1].turn[i] - all[j].turn[i]) * CLOCKS.at(t - a - 0.13 * i), 0)),
-      rest = this.N.links.map((_, k) => steps.reduce((v, a, j) => mix(v, Math.abs(all[j + 1].rest[k]), part(t, a, a + 1.3)), 0));
-    return { turn, rest };
+  /** By how many hours each clock is set away from the real time, at time t of the film; the clocks of the try are in `mine`. */
+  turns(t) {
+    const none = this.N.city.map(() => 0),
+      only = (york, paulo) => none.map((_, i) => (i === YORK ? york : i === PAULO ? paulo : 0) * this.hour),
+      go = (from, to, u) => from.map((v, i) => mix(v, to[i], u));
+    if (t < TRY) return none;
+    let at = go(this.mine?.turn ?? none, only(0, -1), reach(t - FIRST, 1.1, 0));
+    at = go(at, only(-1, -1), reach(t - SECOND, 1.45, 0));
+    at = go(at, only(-1 / 3, -2 / 3), reach(t - EVEN, 1.05, 0));
+    at = go(at, none, this.mends(0, t));
+    at = at.map((v, i) => mix(v, this.fit(this.stages[0]).turn[i], reach(t - ASK - 0.05 * i, 0.8, 0)));
+    return go(at, none, this.mends(1, t));
+  }
+  /** How many hours the note k does not fit the clocks at its two ends. */
+  rest(k, turn, h) {
+    const { s, t, real } = this.N.links[k];
+    return turn[t] - turn[s] + real - h[k];
+  }
+  /** Where the red lies on line k at time t of the film: 0 at its first end, 1 at the other. A clock that is turned first gets the red of its lines
+   * against itself; then it goes through under it. */
+  lies(k, t) {
+    const { s, t: e } = this.N.links[k],
+      to = (v) => (s === v ? 0 : e === v ? 1 : null);
+    if (t < TRY) return to(BASEL) ?? 0.5;
+    let at = this.mine?.pos[k] ?? to(BASEL) ?? to(PAULO);
+    for (const [a, long, v] of [[TRY, 0.38, PAULO], [SECOND - 0.32, 0.3, YORK]]) if (to(v) !== null && t > a) at = mix(at, to(v), reach(t - a, long, 0));
+    // the line that gets it from New York got nothing before
+    if (t >= EVEN) at = mix(at, 0.5, reach(t - EVEN, 1.05, 0));
+    return at;
   }
   /** What the globe has on top at time t. */
-  middle(t, idle) {
+  middle(t) {
     const { city } = this.N,
-      home = [city[0].lon, city[0].lat],
-      route = this.trips[this.hero];
-    if (t < LAND) {
+      home = [city[0].lon, city[0].lat];
+    if (t < PULL) {
       let at = home;
       LEGS.forEach(([a, z], i) => {
-        if (t >= a) at = this.fly(route[i], route[(i + 1) % 4], rolls(t, a + 0.12, z)).slice(0, 2);
+        if (t >= a) at = this.fly(this.route[i], this.route[(i + 1) % 3], rolls(t, a + 0.12, z)).slice(0, 2);
       });
-      return at;
+      return t > AWAY ? between(at, this.mid3, dolly(part(t, AWAY + 0.2, ROUND))) : at;
     }
-    if (t < END) return between(home, MID, rolls(t, LAND, LAND + 1.5));
+    if (t < END) return between(this.mid3, MID, dolly(part(t, PULL, WIDE)));
     const h = this.hand,
       g = h.go;
     if (g?.to) return between(g.from, g.to, rolls(h.time, g.at, g.at + g.T));
     if (g) return [g.lon.at(h.time - g.at), g.lat.at(h.time - g.at)];
     return [h.lon, h.lat];
   }
-  at(t, { idle = 0, calm = false } = {}) {
+  /** How the clock of a city lies on the globe: twelve is up the page, and it leans towards us, so that it can be read. */
+  leans(m, lon, lat) {
+    const n = this.over(m, lon, lat)[3],
+      q = [n[0], n[1], Math.max(0.2, n[2]) + 1.4],
+      l = Math.hypot(...q),
+      [x, y, z] = q.map((v) => v / l),
+      k = Math.hypot(1 - x * x, x * y, x * z),
+      [ax, ay, az] = [(1 - x * x) / k, (-x * y) / k, (-x * z) / k];
+    return { ax, ay, az, bx: y * az - z * ay, by: z * ax - x * az, bz: x * ay - y * ax };
+  }
+  at(t, { idle = 0, calm = false, trying = null } = {}) {
     this.idle = idle;
     this.calm = calm;
-    const { N, dials, globe: g, trips, hero, hand, tall } = this,
+    this.trying_ = trying === 0;
+    if (trying === null && t < TRY - 0.01) {
+      this.mine = null;
+      if (this.trial.time) this.again();
+    }
+    const { N, dials, globe: g, hand, tall, trial, route, loop } = this,
       yours = t >= END,
       cam = shot(this.shots, t),
-      [lon, lat] = this.middle(t, idle),
-      m = turned(lon, lat),
+      m = turned(...this.middle(t)),
       notes = this.notes(t),
-      route = trips[hero],
       words = [],
       px = 1 / cam.zoom,
-      back = dolly(part(t, PULL, WIDE)), // 0: with the one watch, 1: the whole globe
-      set = yours ? this.fit(notes) : t >= ASK ? this.clocks(t) : null;
-    /* the cities and their clocks */
+      off = dolly(part(t, AWAY + 0.2, ROUND)), // 0: with the watch, 1: over the three cities
+      back = dolly(part(t, PULL, WIDE)), // 1: the whole globe and the sheet
+      size = tall ? CLOCK.map((v) => 1.25 * v) : CLOCK,
+      r = mix(...size, back),
+      hint = this.trying_ && !trial.acts && !calm && idle > HINT ? 0.1 * Math.sin(5 * (idle - HINT)) * clamp(1 - (idle - HINT) / 1.4) : 0,
+      turn = this.trying_ ? trial.turn.map((v, i) => v + (i === PAULO ? hint : 0)) : yours ? (calm ? this.fit(hand.h).turn : hand.turn ?? this.turns(END - 0.001)) : this.turns(t);
+    /* the cities and their clocks: the three of the first trip, later all of them */
+    this.near = [];
     N.city.forEach((c, i) => {
-      const own = N.start + c.h - 1 + (set ? set.turn[i] : 0),
-        [x, y, z, n] = this.over(m, c.lon, c.lat, 0.014),
-        r = CLOCK;
-      dials.set(i, { x, y, z, r, ...this.lying(m, c.lon, c.lat), hour: Hour(own), minute: (own + 48) % 1, wrong: 0, off: 0, dark: 0, strap: 0, up: 1.2, shade: 0.8, alpha: 1 });
-      const size = (tall ? mix(22, 17, back) : mix(32, 21, back)) * px,
-        clear = clamp((n[2] - 0.3) * 6) * mix(clamp((n[2] - 0.93) * 30), 1, back);
-      if (clear > 0) words.push({ s: c.n, x: x + (c.n === 'New York' ? 0.3 * r * back : 0), y: y + r * 1.12 + size * 1.1, z: z - 0.02 * r, size, align: 0.5, alpha: clear });
+      const own = N.start + c.h - 1 + turn[i],
+        mine = route.includes(i),
+        here = mine ? 1 : part(back, 0.3, 0.8),
+        n = this.over(m, c.lon, c.lat)[3],
+        lies = this.leans(m, c.lon, c.lat),
+        // it leans, so its lower edge must not go into the ground
+        up = lies.bx * n[0] + lies.by * n[1] + lies.bz * n[2],
+        [x, y, z] = this.over(m, c.lon, c.lat, 0.02 + (Math.hypot(up, lies.ax * n[0] + lies.ay * n[1] + lies.az * n[2]) * r + (0.55 * r * r) / g.r) / g.r);
+      dials.set(i, { x, y, z, r, ...lies, hour: Hour(own), minute: ((own % 1) + 1) % 1, wrong: 0, off: 0, dark: 0, strap: 0, up: 2, shade: 0.8, alpha: here });
+      if (mine) this.near[i] = [x, y, z, r];
+      const letters = mix(mix(tall ? 22 : 32, tall ? 19 : 27, off), tall ? 14 : 19, back) * px,
+        clear = here * clamp((n[2] - 0.08) * 12) * mix(clamp((n[2] - 0.9) * 20), 1, off),
+        // with three cities the names keep clear of the lines
+        wide = 0.52 * letters * c.n.length,
+        aside = i === BASEL ? (tall ? [0, -r - 0.35 * letters] : [r + 0.5 * wide + 0.4 * letters, 0.3 * letters]) : i === YORK ? [-0.3 * r, -r - 0.4 * letters] : [0, 1.12 * r + 0.85 * letters],
+        under = [0, 1.12 * r + 0.85 * letters],
+        u = mine ? off * (1 - back) : 0;
+      if (clear > 0) words.push({ s: c.n, x: x + mix(under[0], aside[0], u), y: y + mix(under[1], aside[1], u), z: z - 0.02 * r, size: letters, align: 0.5, alpha: clear, top: off > 0.5 });
     });
-    /* the threads */
-    const flown = LEGS.map(([a, z]) => rolls(t, a + 0.12, z));
+    /* the threads, and the red on them: an hour is always equally long */
+    const flown = LEGS.map(([a, z]) => rolls(t, a + 0.12, z)),
+      reds = [];
     let later = 0;
     g.turn = m;
-    g.links = N.links.map((l, k) => {
-      const j = route.findIndex((v, i) => this.link(v, route[(i + 1) % 4])[0] === k),
+    const threads = N.links.map((l, k) => {
+      const j = loop.indexOf(k),
         there = j >= 0 && l.s === route[j],
-        o = { colour: PALE, alpha: 1, width: 1.4, from: 0, to: 1, sway: 0 };
+        o = { colour: BLUE.map((v, i) => mix(v, PALE[i], j < 0 ? 0.75 : 0.6 * back)), alpha: 1, width: j < 0 ? 1.5 : mix(3, 1.8, back), from: 0, to: 1, sway: 0 };
       if (j >= 0) {
         // the watch takes the thread with it, loose; there it is pulled tight
-        const pale = part(t, THREADS, THREADS + 1);
-        Object.assign(o, { colour: BLUE.map((v, i) => mix(v, PALE[i], pale)), alpha: +(flown[j] > 0.001), width: mix(2.6, 1.4, pale), sway: 0.06 * (1 - TIGHT.at(t - LEGS[j][1])) });
+        Object.assign(o, { alpha: +(flown[j] > 0.001), sway: 0.06 * (1 - TIGHT.at(t - LEGS[j][1])) });
         [o.from, o.to] = there ? [0, flown[j]] : [1 - flown[j], 1];
       } else {
-        const at = THREADS + 0.045 * later++ + 0.03 * chance(k);
+        const at = THREADS + 0.03 * later++ + 0.03 * chance(k);
         o.to = reach(t - at, 0.36, 0);
         o.alpha = +(o.to > 0.001);
         o.sway = 0.03 * (1 - TIGHT.at(t - at - 0.3));
       }
-      // red as strong as what does not fit on this line
-      if (set) {
-        const red = clamp(Math.abs(set.rest[k]) / 1.2);
-        o.colour = PALE.map((v, c) => mix(v, RED[c], red ** 0.8));
-        o.width = mix(1.4, 3.2, red);
-      }
-      const i = this.old.indexOf(k);
-      if (i >= 0 && t > ASK && !yours) {
-        const on = part(t, KNOWS, KNOWS + 0.25) * (1 - part(t, FIX[i][1] + 0.3, FIX[i][1] + 1.2));
-        o.colour = o.colour.map((v, c) => mix(v, RED[c], on));
-        o.width = mix(o.width, 3, on);
-      }
-      if (yours && k === hand.pick) o.width = 3.4;
+      if (yours && k === hand.pick) Object.assign(o, { colour: BLUE, width: 3 });
+      // the red
+      const whole = (this.ways[k].long * Math.PI * g.r * 1.06) / 180,
+        edge = Math.min(0.3, (0.92 * r) / whole),
+        shown = t < ROUND ? 0 : j >= 0 ? reach(t - ROUND - 0.05, 0.6, 0) : +(t > ASK),
+        rest = Math.abs(yours && !calm && hand.rest ? hand.rest[k] : yours ? this.fit(notes).rest[k] : this.rest(k, turn, notes)) * shown,
+        long = Math.min(1 - 2 * edge, (rest * HOUR) / whole),
+        from = edge + (1 - 2 * edge - long) * (this.trying_ ? trial.pos[k] : t >= PULL ? 0.5 : this.lies(k, t));
+      reds.push({ colour: RED, alpha: +(rest > 0.004), width: mix(tall ? 7 : 10, tall ? 5 : 7, back), from, to: from + long, sway: o.sway });
       return o;
     });
-    /* the paper tags on the threads */
-    for (let i = 0; i < 4; i++) this.cards.set(i, { alpha: 0 });
+    g.links = [...threads, ...reds];
+    /* the paper tags beside the threads: what a note says */
+    for (let i = 0; i < 3; i++) this.cards.set(i, { alpha: 0 });
     this.tag = null;
-    this.off = []; // so far each is pulled away
+    this.off = [];
     g.pull = null;
-    if (t < THREADS + 0.6)
-      LEGS.forEach(([a, z], i) => {
-        const [k, fwd] = this.link(route[i], route[(i + 1) % 4]),
-          u = 1 - NEARBY / this.ways[k].long,
-          hang = HANG.at(t - z) * (1 - part(t, THREADS, THREADS + 0.3) ** 2);
-        if (t > z) this.slip(i, { k, u: fwd ? u : 1 - u, s: N.step(route[i], route[(i + 1) % 4]), hang, size: (tall ? 22 : 30) / this.one.zoom }, m, this.one.pitch);
+    if (t < PULL + 0.4)
+      LEGS.forEach(([, z], i) => {
+        const [k, fwd] = this.link(route[i], route[(i + 1) % 3]),
+          near = 1 - NEARBY / this.ways[k].long,
+          u = mix(fwd ? near : 1 - near, 0.5, off),
+          hang = HANG.at(t - z) * (1 - part(t, PULL, PULL + 0.3) ** 2),
+          mended = k === this.old[0],
+          a = FIX[0][0],
+          pull = mended && t > a ? 26 * (t < FIX[0][1] ? reach(t - a, FIX[0][1] - a, 0) : 1 - TIGHT.at(t - FIX[0][1])) : 0;
+        if (t > z) this.slip(i, { k, u, s: Math.round(notes[k]), hang, aside: off * (tall ? 30 : 46), pull, size: mix(tall ? 22 : 30, tall ? 18 : 27, off) * px, pitch: cam.pitch }, m, px);
+        if (mended && t >= a && t < FIX[0][1] + TIGHT.T) g.pull = this.pulled;
       });
-    else if (t > ASK && !yours)
-      this.old.forEach((k, i) => {
-        const [a, z] = FIX[i],
-          pull = 24 * (N.right[k] - N.old[k]) * (t < z ? reach(t - a, z - a, 0) : 1 - TIGHT.at(t - z)),
-          hang = HANG.at(t - KNOWS - 0.12 * i) * (1 - part(t, z + 0.9, z + 1.2) ** 2),
-          s = Math.round(notes[k]);
-        if (t > KNOWS) this.slip(i, { k, u: OLD[i], s, red: s === N.old[k], hang, pull: pull * (tall ? 0.7 : 1), size: (tall ? 17 : 21) / this.end.zoom }, m, 0);
-        if (t >= a - 0.01 && t < z + TIGHT.T) g.pull = this.pulled;
-      });
+    else if (t > SEES && !yours) {
+      const k = this.old[1],
+        [a, z] = FIX[1],
+        pull = 26 * (t < z ? reach(t - a, z - a, 0) : 1 - TIGHT.at(t - z));
+      if (t > a - 0.38) this.slip(0, { k, u: OLD, s: Math.round(notes[k]), hang: HANG.at(t - a + 0.38) * (1 - part(t, z + 1.2, z + 1.5) ** 2), pull, size: (tall ? 17 : 21) * px }, m, px);
+      if (t >= a && t < z + TIGHT.T) g.pull = this.pulled;
+    }
     if (yours) {
-      const hint = this.touched || calm ? 0 : 26 * (idle < HINT + 0.4 ? reach(idle - HINT, 0.4, 0) : 1 - TIGHT.at(idle - HINT - 0.4));
-      this.slip(0, { k: hand.pick, u: hand.at, s: hand.h[hand.pick], hang: calm ? 1 : hand.ready ? HANG.at(hand.time - hand.since) : 0, pull: hand.pull + hint, size: (tall ? 17 : 21) / this.end.zoom }, m, 0);
+      const tug = this.touched || calm ? 0 : 26 * (idle < HINT + 0.4 ? reach(idle - HINT, 0.4, 0) : 1 - TIGHT.at(idle - HINT - 0.4));
+      this.slip(0, { k: hand.pick, u: hand.at, s: hand.h[hand.pick], hang: calm ? 1 : hand.ready ? HANG.at(hand.time - hand.since) : 0, pull: hand.pull + tug, size: (tall ? 17 : 21) * px }, m, px);
       g.pull = this.pulled;
     }
     // no name behind a tag
-    for (const [a, c, z, half] of this.tagged())
-      for (const w of words) if (w.z && Math.abs(w.x - a) < half * 2 && Math.abs(w.y - c - 0.02 * z) < half * 1.2) w.alpha = 0;
-    /* the watch we go with; then it is put into its place, first of all */
+    if (back > 0.5)
+      for (const [a, c, z, half] of this.tagged())
+        for (const w of words) if (w.z && Math.abs(w.x - a) < half * 2 && Math.abs(w.y - c - 0.02 * z) < half * 1.2) w.alpha = 0;
+    /* the watch we go with; then a hand takes it away */
     const w = N.city.length;
-    if (t < END) {
-      const walk = N.walk(route),
-        e = this.errors[0][hero];
+    if (t < AWAY + 0.45) {
+      const walk = N.walk(route);
       let hour = walk[0],
         up = 0,
         out = 1;
       LEGS.forEach(([a, z], i) => {
         if (t < a) return;
-        hour = walk[i] + (i === 0 || SET[i] ? crown(walk[i + 1] - walk[i], Math.abs(walk[i + 1] - walk[i]) > 9 ? 0.045 : 0.07).at(t - SET[i]) : 0);
+        hour = walk[i] + crown(walk[i + 1] - walk[i], 0.07).at(t - SET[i]);
         // a hand lifts it, holds it over the city that comes, and puts it down
         const lift = reach(t - a, 0.4, 0),
           down = part(t, z - 0.12, z);
-        up = (0.05 + this.fly(route[i], route[(i + 1) % 4], flown[i])[2]) * lift * (1 - down * down);
+        up = (0.05 + this.fly(route[i], route[(i + 1) % 3], flown[i])[2]) * lift * (1 - down * down);
         out = 1 - 0.75 * lift * (1 - reach(t - z + 0.45, 0.45, 0));
       });
-      const red = anew(0, e).at(t - RED_),
-        [X, Y] = this.place(hero),
-        v = reach(t - THREADS - 0.62, 0.72, 0),
-        [hx, hy, hz] = this.over(m, lon, lat, 0),
-        lift = 4 * v * (1 - v),
-        x = mix(hx + BESIDE * out, X, v),
-        y = mix(hy, Y, v),
-        z = mix(hz + (0.016 + up) * g.r, 1.2, v) + 40 * lift,
-        shown = t < FIX[0][1] ? { e: t < RED_ ? 0 : e, side: red.side, wedge: red.e } : this.shows(hero, t);
-      this.watch(w + hero, { x, y, z, spin: 0, up: mix(3 + up * g.r, 1.2, v) + 40 * lift, strap: mix(2.15, 1.55, v), ...shown, hour: t < RED_ ? hour : undefined });
-    }
+      const red = anew(0, this.hour).at(t - RED_),
+        gone = t < AWAY ? { x: 0, y: 0 } : drawn([90, 640], 0.45).at(t - AWAY);
+      this.watch(w + this.n, NEAR, { x: g.x + BESIDE * out + gone.x, y: g.y + gone.y, z: this.top + (0.016 + up) * g.r, spin: 0, up: 3 + up * g.r, strap: 2.15, e: t < RED_ ? 0 : this.hour, side: red.side, wedge: red.e, hour: t < RED_ ? hour : undefined });
+    } else dials.set(w + this.n, { alpha: 0 });
     for (let k = 0; k < this.n; k++) {
-      if (k === hero && !yours) continue;
       const l = this.lands[k];
       if (t < l.at) dials.set(w + k, { alpha: 0 });
       else {
-        const [x, y, spin] = yours || t >= l.T ? [...this.place(k), k === hero ? 0 : l.spin] : l.pose(t);
-        this.watch(w + k, { x, y, z: 1.2 + (t < l.T ? 0.004 * k : 0), spin, up: 1.2, strap: 1.55, ...(yours ? this.yours(k) : this.shows(k, t)) });
+        const [x, y, spin] = yours || t >= l.T ? [...this.place(k), l.spin] : l.pose(t);
+        this.watch(w + k, SMALL, { x, y, z: 1.2 + (t < l.T ? 0.004 * k : 0), spin, up: 1.2, strap: 1.55, ...(yours ? this.yours(k) : this.shows(k, t)) });
       }
     }
-    /* the one number, over the sheet */
-    const h = yours ? notes : this.counted(t),
-      least_ = this.least(h),
-      shown = yours ? 1 : part(t, KNOWS, KNOWS + 0.25);
-    if (shown > 0) {
-      const s = number(least_),
-        [x, y] = this.over_,
-        colour = least_ < 5e-10 ? 'ink' : 'red',
-        wide = [...s].reduce((a, c) => a + (c === '.' ? 0.3 : c === ' ' ? 0.25 : 0.6), 0) * this.big;
-      words.push({ s, x, y, size: this.big, align: 1, colour, alpha: shown });
-      words.push({ s: 'Does not fit:', x: x - wide - 0.3 * this.type, y, size: this.type, align: 1, colour, alpha: shown });
+    /* the one number: beside the three cities, then over the sheet */
+    const first = part(t, NUMBER, NUMBER + 0.25) * (1 - part(t, PULL, PULL + 0.25)),
+      second = yours ? 1 : part(t, KNOWS, KNOWS + 0.25);
+    if (first > 0) {
+      const { x, y, size: big } = this.beside_,
+        v = least(this.three, loop.map((k) => notes[k]));
+      large(words, number(v), x, y, big, { z: this.three_.z, colour: v < 5e-10 ? 'blue' : 'red', alpha: first, top: true });
     }
-    const say = yours ? { text: this.tell(), alpha: 1, key: this.aloud(), loud: this.aloud() } : saying(this.lines, t);
-    return { cam, globe: g, dials, cards: this.cards, words, say, live: yours && !calm && !this.touched && idle < HINT + 2, layer: this.layer, white: sink(white(tall, back), this.low, glide(t, END - 0.6, END)) };
+    if (second > 0) {
+      const v = this.least(yours ? notes : this.counted(t)),
+        [x, y] = this.over_;
+      words.push({ s: number(v), x, y, size: this.big, align: 1, colour: v < 5e-10 ? 'blue' : 'red', alpha: second });
+    }
+    const tell = this.trying_ ? this.guess() : yours ? this.tell() : null,
+      say = tell ? { text: tell, alpha: 1, key: this.aloud(tell), loud: this.aloud(tell) } : saying(this.lines, t);
+    return { cam, globe: g, dials, cards: this.cards, words, say, live: (yours || this.trying_) && !calm && !this.touched && idle < HINT + 2, layer: this.layer, white: sink(white(tall, Math.max(back, 0.68 * off)), this.low, glide(t, END - 0.6, END)) };
   }
   /** The notes for the number: it follows when the last watch is set anew. */
   counted(t) {
-    const { old, right } = this.N,
-      ends = this.anew.map((a) => Math.max(...[...a.values()].map((o) => o.at + o.run.T)));
-    return old.map((h, k) => {
-      const i = this.old.indexOf(k);
-      return i < 0 ? h : mix(h, right[k], part(t, ends[i] + 0.02, ends[i] + 0.32));
-    });
+    const k = this.old[1],
+      end = Math.max(...[...this.anew.values()].map((o) => o.at + o.run.T));
+    return this.stages[0].map((h, i) => (i === k ? mix(h, this.N.right[k], part(t, end, end + 0.25)) : h));
   }
-  /** A watch lies there, or is being turned over about its strap. side: 0 dark, 1 light. */
-  watch(i, { x, y, z, spin, up, strap, e, side, hour, wedge = e }) {
+  /** A watch of radius R lies there, or is being turned over about its strap. side: 0 dark, 1 light. */
+  watch(i, R, { x, y, z, spin, up, strap, e, side, hour, wedge = e }) {
     const start = this.N.start,
       a = Math.PI * side - (side >= 0.5 ? Math.PI : 0),
-      r = NEAR * Math.abs(Math.sin(a)),
+      r = R * Math.abs(Math.sin(a)),
       [c, s] = [Math.cos(spin), Math.sin(spin)];
     this.dials.set(i, {
-      x, y, z: z + r, r: NEAR, ax: c * Math.cos(a), ay: s * Math.cos(a), az: Math.sin(a), bx: -s, by: c, bz: 0,
+      x, y, z: z + r, r: R, ax: c * Math.cos(a), ay: s * Math.cos(a), az: Math.sin(a), bx: -s, by: c, bz: 0,
       strap, alpha: 1, hour: Hour(hour ?? start + e), minute: (((start + e) % 1) + 1) % 1, wrong: hour === undefined ? -wedge : 0, off: 0, dark: side >= 0.5 ? 0 : 1, up: up + r, shade: 1,
     });
   }
-  /** Tag i, on thread k at u of its way: what its note says, how far it has swung out (0: seen from its edge), how far the hand pulls it, in pixels up the page. */
-  slip(i, { k, u, s, red = false, hang, pull = 0, size }, m, pitch) {
+  /** Tag i, at u of thread k: what its note says, how far it has swung out (0: seen from its edge), how far it lies beside the thread, away from the middle
+   * of the globe, and how far the hand pulls it up the page, both in pixels. */
+  slip(i, { k, u, s, hang, aside = 0, pull = 0, size, pitch = 0 }, m, px) {
     const w = this.ways[k],
-      [x, y, z, n] = this.over(m, ...w.at(u), height(w, u) + 0.02),
-      by = -pull / this.end.zoom,
-      alpha = clamp(pitch ? (n[2] - 0.55) * 8 : (n[2] + 0.02) * 12) * +(Math.abs(hang) > 0.02),
-      which = this.tags.findIndex(([text, r]) => text === said(s) && r === red);
+      g = this.globe,
+      [x0, y0, z, n] = this.over(m, ...w.at(u), height(w, u) + 0.02),
+      l = Math.hypot(x0 - g.x, y0 - g.y) || 1,
+      x = x0 + ((x0 - g.x) / l) * aside * 1.25 * px,
+      y = y0 + ((y0 - g.y) / l) * aside * px,
+      by = -pull * px,
+      alpha = clamp((n[2] + 0.02) * 12) * +(Math.abs(hang) > 0.02);
     if (alpha > 0.5) this.off.push(by);
     this.pulled = { k, u, by: [0, by, 0] };
-    if (pitch || i === 0 || red || !this.tag) this.tag = [x, y + by, z];
-    this.cards.set(i, { x, y: y + by, z: z + 1.5, w: size * 3.8, h: size * 1.9, axis: Math.PI / 2, turn: ((90 * (1 - hang) + 0.8 * pitch) * Math.PI) / 180, shade: 0, alpha, front: picture(0, Math.max(0, which)), ink: 1 });
+    this.tag = [x, y + by, z];
+    this.cards.set(i, { x, y: y + by, z: z + 1.5, w: size * 2.62, h: size * 1.9, axis: Math.PI / 2, turn: ((90 * (1 - hang) + 0.8 * pitch) * Math.PI) / 180, shade: 0, alpha, front: picture(0, Math.max(0, this.tags.indexOf(said(s)))), ink: 1 });
   }
   /** Where the tags lie: x, y, z, and half their width. */
   tagged() {
-    return [0, 1, 2, 3].map((i) => this.cards.read(i)).filter((c) => c.alpha > 0.5).map((c, i) => [c.x, c.y - this.off[i], c.z, c.w / 2]);
+    return [0, 1, 2].map((i) => this.cards.read(i)).filter((c) => c.alpha > 0.5).map((c, i) => [c.x, c.y - this.off[i], c.z, c.w / 2]);
   }
 
   /** The card of the home sheet, a watch, turns into the one that we go with. */
@@ -432,28 +544,84 @@ export class Trips extends Round {
     const { x, y } = this.globe;
     return { x: x + BESIDE, y, z: this.top, w: 3.2 * NEAR };
   }
-  /* ---------- your turn ---------- */
+
+  /* ---------- the try: the clocks of the three cities ---------- */
+  /** How many minutes are red on the three lines together. */
+  red(turn = this.trial.turn) {
+    return Math.round(60 * this.loop.reduce((a, k) => a + Math.abs(this.rest(k, turn, this.N.old)), 0));
+  }
+  guess() {
+    const { acts, pick, turn } = this.trial,
+      all = this.red();
+    if (!acts) return 'Turn the clocks. Can you make<br>all the red go away?';
+    if (all > 61) return 'Now more than one hour is red.<br>Try the other way.';
+    return turn.some((v) => Math.abs(v) > 0.02) ? 'The red moves to another line.<br>Together it is still one hour.' : 'The red is back. It is still one hour.';
+  }
+  /** After the try the film goes on from there. */
+  drop() {
+    const { turn, pos } = this.trial;
+    this.mine = turn.some((v) => v) ? { turn: [...turn], pos: [...pos] } : null;
+    this.trying_ = false;
+    this.again();
+  }
+  /** The red on the lines of this clock comes to it. */
+  calls(v) {
+    const { N, trial } = this;
+    trial.want = trial.pos.map((p, k) => (N.links[k].s === v ? 0 : N.links[k].t === v ? 1 : p));
+    // where there is nothing yet, it need not come from anywhere
+    trial.pos = trial.pos.map((p, k) => (Math.abs(this.rest(k, trial.turn, N.old)) < 0.004 ? trial.want[k] : p));
+  }
+  /** Clock v goes by so many hours, by itself: after a tap, or a key. */
+  sets(v, by) {
+    const { trial } = this;
+    this.calls(v);
+    trial.to = { v, at: clamp((trial.to?.v === v ? trial.to.at : trial.turn[v]) + by, -3, 3) };
+    trial.acts++;
+    trial.since = trial.time;
+    this.touched = true;
+  }
+
+  /* ---------- your turn: the notes of all lines ---------- */
   /** How many watches are wrong with these notes. */
   wrong(h) {
     return this.trips.filter((c) => this.N.wrong(c, h)).length;
   }
   tell() {
-    const { h, last } = this.hand,
-      n = this.wrong(h);
-    if (!n) return h.every((v, k) => v === this.N.right[k]) ? 'You found them. All 160 round trips work now.' : 'All 160 round trips work now.';
-    if (last === undefined) return `Two notes are out of date. Pull the red lines until all ${b(160)} round trips work.`;
-    const how = n < last ? 'Better' : n > last ? 'Worse' : 'No better';
-    return `${how}: ${b(n)} trips end at the wrong time.${n === last ? '' : ` Before, it was ${b(last)}.`}`;
+    const { N } = this,
+      { h, moved } = this.hand,
+      n = this.wrong(h),
+      other = N.links.map((_, k) => k).filter((k) => h[k] !== N.right[k]);
+    if (!moved) return 'All 160 round trips fit. Pull a line to change<br>its note. Can the number stay at 0?';
+    if (n) {
+      const first = `The number is not 0: ${b(n)} round trip${n === 1 ? ' does' : 's do'} not fit.`,
+        [k] = other,
+        lone = [N.links[k].s, N.links[k].t].find((v) => N.links.filter((l) => l.s === v || l.t === v).length === 2);
+      return other.length === 1 && lone !== undefined ? `${first}<br>Now change ${N.city[lone].n}'s other note.` : first;
+    }
+    if (!other.length) return 'The number is 0: all 160 round trips fit.';
+    // all notes fit, but not to the real time: some clocks are set differently
+    const { turn } = this.fit(h),
+      off = turn.map((v) => Math.round(2 * face(v - turn[0])) / 2),
+      who = off.map((_, i) => i).filter((i) => off[i]);
+    return `The number is 0 again: all 160 round trips fit.<br>${who.length === 1 ? `${N.city[who[0]].n}'s clock just goes ${hours(off[who[0]])} ${off[who[0]] > 0 ? 'ahead' : 'behind'}.` : 'Only some clocks are set differently now.'}`;
   }
-  /** What is read aloud: with the keys also which line it is, and what its note says. */
-  aloud() {
-    const { pick, h } = this.hand,
-      l = this.N.links[pick],
-      s = h[pick],
-      [A, B] = [this.N.city[l.s].n, this.N.city[l.t].n];
-    return ((this.keys ? `${B}: ${s ? `${hours(s)} ${s > 0 ? 'ahead of' : 'behind'}` : 'the same time as'} ${A}. ` : '') + this.tell()).replace(/<\/?b>/g, '');
+  /** What is read aloud: with the keys also which clock or line it is, and what it says. */
+  aloud(text) {
+    const { N } = this;
+    let who = '';
+    if (this.trying_ && this.trial.pick >= 0) {
+      const v = this.trial.pick;
+      who = `${N.city[v].n}: ${time(N.start + N.city[v].h - 1 + (this.trial.to?.v === v ? this.trial.to.at : this.trial.turn[v]))}. `;
+    } else if (!this.trying_ && this.keys) {
+      const { pick, h } = this.hand,
+        l = N.links[pick],
+        s = h[pick];
+      who = `${N.city[l.t].n}: ${s ? `${hours(s)} ${s > 0 ? 'ahead of' : 'behind'}` : 'the same time as'} ${N.city[l.s].n}. `;
+    }
+    return (who + text).replace(/<br>/g, ' ').replace(/<\/?b>/g, '');
   }
   tick(dt, t) {
+    if (this.trying_) return this.ticks(dt);
     const h = this.hand;
     if (t < END) {
       if (h.time) this.fresh();
@@ -465,16 +633,15 @@ export class Trips extends Round {
       h.pull = 0;
       return false;
     }
-    // first the sentence to keep goes to its place; then two threads are old again, and the watches follow
+    // first the sentence to keep goes to its place; then the tag swings out
     if (!h.ready && h.time < 1.1) return true;
     if (!h.ready) this.follow();
     let live = h.time - h.since < HANG.T || h.runs.some((r) => h.time < r.at + r.run.T);
-    h.q = h.q.map((v, k) => {
-      const d = h.h[k] - v;
-      if (!d) return v;
-      live = true;
-      return Math.abs(d) < 0.01 ? h.h[k] : v + d * (1 - Math.exp(-dt * 12));
-    });
+    const near = (v, to) => (Math.abs(to - v) < 0.003 ? to : ((live = true), v + (to - v) * (1 - Math.exp(-dt * 10)))),
+      best = this.fit(h.h);
+    h.q = h.q.map((v, k) => near(v, h.h[k]));
+    h.turn = (h.turn ?? best.turn).map((v, i) => near(v, v + face(best.turn[i] - v)));
+    h.rest = (h.rest ?? best.rest).map((v, k) => near(v, best.rest[k]));
     if (!h.held && (h.pull || h.v)) {
       [h.pull, h.v] = spring([h.pull, h.v], 0, dt, 4.2, 0.3);
       if (Math.abs(h.pull) < 0.2 && Math.abs(h.v) < 6) h.pull = h.v = 0;
@@ -482,9 +649,22 @@ export class Trips extends Round {
     }
     if (h.go) {
       if (h.time > h.go.at + h.go.T) {
-        [h.lon, h.lat] = this.middle(t, 0);
+        [h.lon, h.lat] = this.middle(t);
         h.go = null;
       }
+      live = true;
+    }
+    return live;
+  }
+  ticks(dt) {
+    const h = this.trial;
+    h.time += dt;
+    let live = h.acts > 0 && h.time < h.since + 5.2;
+    if (h.want) h.pos = h.pos.map((p, k) => (Math.abs(p - h.want[k]) < 0.004 ? h.want[k] : ((live = true), p + (h.want[k] - p) * (1 - Math.exp(-dt * 13)))));
+    if (h.to) {
+      const d = h.to.at - h.turn[h.to.v];
+      h.turn[h.to.v] += Math.sign(d) * Math.min(Math.abs(d), dt * 0.55);
+      if (!d) h.to = null;
       live = true;
     }
     return live;
@@ -502,13 +682,25 @@ export class Trips extends Round {
       h.runs[k] = { at: h.time + 0.12 + gap * j, run: anew(Math.round(this.yours(k).e), will[k]), to: will[k] };
     });
   }
-  /** The link under a point of the screen: [which, how far along it], or null. */
+
+  /* ---------- the hand ---------- */
+  /** The clock of the first trip that is under the pointer, or -1. */
+  clock(e, lens) {
+    const near = this.route.map((v) => {
+      const [x, y, z, r] = this.near[v],
+        [a, c, k] = lens.see(x, y, z);
+      return [Math.hypot(a - e.clientX, c - e.clientY) / Math.max(30, r * k * 1.25), v];
+    });
+    const [d, v] = near.sort((a, c) => a[0] - c[0])[0];
+    return d < 1 ? v : -1;
+  }
+  /** The line under a point of the screen: [which, how far along it], or 'globe', or null. */
   find(e, lens) {
     const m = this.globe.turn,
       own = this.tag && lens.see(...this.tag);
-    if (own && Math.abs(own[0] - e.clientX) < 44 && Math.abs(own[1] - e.clientY) < 24) return [this.hand.pick, this.hand.at];
+    if (own && Math.abs(own[0] - e.clientX) < 40 && Math.abs(own[1] - e.clientY) < 24) return [this.hand.pick, this.hand.at];
     let best = null,
-      far = e.pointerType === 'mouse' ? 16 : 26;
+      far = 26;
     this.ways.forEach((w, k) => {
       for (let u = 0.12; u < 0.89; u += 0.02) {
         const [x, y, z, n] = this.over(m, ...w.at(u), height(w, u));
@@ -526,6 +718,7 @@ export class Trips extends Round {
     Object.assign(h, { pick: k, at: u, since: h.time, pull: 0, v: 0 });
   }
   hover(e, lens, t) {
+    if (this.trying_) return this.clock(e, lens) >= 0 ? 'grab' : '';
     if (t < END) return '';
     const f = this.find(e, lens);
     // the line under the mouse shows its note
@@ -533,10 +726,20 @@ export class Trips extends Round {
     return f === 'globe' ? 'grab' : f ? 'ns-resize' : '';
   }
   down(e, lens, t) {
+    if (this.trying_) {
+      const v = this.clock(e, lens);
+      if (v < 0) return false;
+      const [x, y] = lens.see(...this.near[v]),
+        h = this.trial;
+      this.calls(v);
+      Object.assign(h, { to: null, pick: -1, held: { v, x, y, last: Math.atan2(e.clientY - y, e.clientX - x), from: [e.clientX, e.clientY], far: 0 } });
+      this.touched = true;
+      return true;
+    }
     const f = t >= END && this.find(e, lens),
       h = this.hand;
     if (!f) return false;
-    [h.lon, h.lat] = this.middle(t, 0);
+    [h.lon, h.lat] = this.middle(t);
     h.go = null;
     h.held = true;
     h.way = [];
@@ -552,6 +755,20 @@ export class Trips extends Round {
     return true;
   }
   move(e, lens) {
+    if (this.trying_) {
+      // the minute hand goes with the finger: once round is an hour
+      const { held: o, turn } = this.trial;
+      o.far = Math.max(o.far, Math.hypot(e.clientX - o.from[0], e.clientY - o.from[1]));
+      if (o.far < 5 || Math.hypot(e.clientX - o.x, e.clientY - o.y) < 6) return;
+      const a = Math.atan2(e.clientY - o.y, e.clientX - o.x);
+      let d = a - o.last;
+      d -= 2 * Math.PI * Math.round(d / 2 / Math.PI);
+      o.last = a;
+      turn[o.v] = clamp(turn[o.v] + d / 2 / Math.PI, -3, 3);
+      if (!this.trial.acts) this.trial.acts = 1;
+      this.trial.since = this.trial.time;
+      return;
+    }
     const h = this.hand,
       [x, y] = h.from;
     if (h.ball) {
@@ -562,19 +779,32 @@ export class Trips extends Round {
       return;
     }
     // every 22 pixels are an hour
-    const d = (y - e.clientY) / 22,
-      n = Math.round(d);
+    const n = Math.round((y - e.clientY) / 22);
     h.pull = 110 * Math.tanh((y - e.clientY) / 110); // the farther, the harder it pulls back
     if (h.h0 + n !== h.h[h.pick]) this.set(h.h0 + n);
   }
   set(v) {
     const h = this.hand;
-    h.last = this.wrong(h.h);
     // at most six hours either way: on the face of a clock no watch can be more wrong
     h.h[h.pick] = clamp(v, this.N.right[h.pick] - 6, this.N.right[h.pick] + 6);
+    h.moved = true;
     this.follow();
   }
   up(e) {
+    if (this.trying_) {
+      const { held: o, turn } = this.trial,
+        h = this.trial;
+      h.held = null;
+      if (o.far >= 5) {
+        h.acts++;
+        h.since = h.time;
+      } else {
+        // only touched: 20 minutes on, the way in which the red does not get longer
+        const more = (by) => this.red(turn.map((v, i) => v + (i === o.v ? by : 0)));
+        this.sets(o.v, more(1 / 3) <= more(-1 / 3) ? 1 / 3 : -1 / 3);
+      }
+      return;
+    }
     const h = this.hand;
     h.held = false;
     if (!h.ball) return;
@@ -592,9 +822,17 @@ export class Trips extends Round {
   tap() {
     return false;
   }
+  /** In the try 1, 2, 3 choose a clock, up and down turn it by 20 minutes; in your turn up and down change the note. */
   key(e, t) {
-    if (t < END) return false;
     const d = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+    if (this.trying_) {
+      const h = this.trial;
+      if (/^[123]$/.test(e.key)) h.pick = this.route[+e.key - 1];
+      else if (d) this.sets((h.pick = h.pick < 0 ? PAULO : h.pick), d / 3);
+      else return false;
+      return true;
+    }
+    if (t < END) return false;
     if (d) {
       this.touched = this.keys = true;
       this.set(this.hand.h[this.hand.pick] + d);
@@ -605,7 +843,7 @@ export class Trips extends Round {
     const h = this.hand,
       k = (h.pick + 1) % this.ways.length,
       to = this.ways[k].at(0.5),
-      from = this.middle(END, 0);
+      from = this.middle(END);
     this.choose(k, 0.5);
     h.go = { at: h.time, from, to: [to[0], clamp(to[1], -40, 40)], T: 1.1 };
     this.touched = this.keys = true;

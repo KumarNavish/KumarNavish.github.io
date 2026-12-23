@@ -9,28 +9,30 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'gain-graphs',
   key: 'g',
   stills: [
-    'You fly around the world. In every city a note says how far to turn your watch. Back home, your watch is two hours wrong. One note must be out of date.',
-    'There are 160 round trips. After 80 of them your watch is wrong.',
-    'Set the clocks to fit all notes best. One number shows how badly the notes disagree: 0.022. It is 0 only when everything fits.',
+    'You fly from Basel to New York, São Paulo and back. In every city a note says how far to turn your watch. Back home, your watch is one hour wrong. So one of the three notes is old.',
+    'Now the clocks may be set as one likes. Red shows how far a note is off. Turn a clock, and the red only moves to the next line. It is still one hour.',
+    'Turn a clock: what one line loses, the other line gets.',
+    'At best, each line keeps 20 minutes. One number says how much stays: 0.015. When the old note is corrected, it is 0.',
+    'Eight cities have 160 round trips. The number is 0 exactly when all of them fit. We proved it for any cities, so nobody must check trips one by one.',
   ],
   async load(stage) {
     const film = new Trips();
     film.layer = new Globe(stage, await loadJSON('world.json'), film.ways);
     stage.add(film.layer);
-    // every opening begins now, by the clock of Basel; and the paper tags: what a note can say, in ink and in red
+    // every opening begins now, by the clock of Basel; and the paper tags: what a note can say
     film.onstage = () => {
       film.depart(basel());
-      const set = stage.pictures(0, { width: 256, height: 128, count: film.tags.length });
-      film.tags.forEach(([text, red], i) =>
+      const set = stage.pictures(0, { width: 176, height: 128, count: film.tags.length });
+      film.tags.forEach((text, i) =>
         set.set(i, (c, w, h) => {
-          c.strokeStyle = red ? '#cf3517' : '#3f5bc0';
-          c.lineWidth = 6;
+          c.strokeStyle = '#3f5bc0';
+          c.lineWidth = 5;
           c.beginPath();
           c.roundRect(3, 3, w - 6, h - 6, 12);
           c.stroke();
           c.font = '500 72px Fraunces, serif';
           c.textAlign = 'center';
-          c.fillStyle = red ? '#cf3517' : '#14182b';
+          c.fillStyle = '#14182b';
           c.fillText(text, w / 2, h / 2 + 25);
         }),
       );
