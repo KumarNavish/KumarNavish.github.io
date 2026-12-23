@@ -1,7 +1,7 @@
 /* The film of the 160 forecasters, as a pure function of time. One window in the rain: an AI gives rain 90%. 160 copies of it disagree. Each window goes
  * to the place of its answer, and one ball holds them all: left and right is their middle, further back they are further apart. They learn from the last
- * 14 days, from two starts, to the same end. Then the table shows the ground they roll on. With the spread squared a straight string cuts through it; with
- * the spread itself it is a bowl. In a bowl every round is sure to close a part of the way, so the number of rounds is promised before the start.
+ * 14 days, from two starts, to the same end. Then the table shows the ground they roll on. With the usual measure, the spread squared, a straight string cuts
+ * through it; with the spread itself it is a bowl. In a bowl every round is sure to close a part of the way, so the number of rounds is promised before the start.
  * Worked out, not drawn: the ground, every run, every promise (published-maths.mjs), and 160 runs in data/natural-gradient/starts.json. The days are real
  * days of Seattle. Drawn freely: hills, light and drops in the windows. The ground: ground.mjs, the windows: windows.mjs, the drops: glass.mjs. */
 import { Cards, clamp, fill, lens as eye, mix, picture, travel } from './stage.mjs';
@@ -60,16 +60,15 @@ const SAID = 2.4, // This AI says 90%.
   STRING = after(HILL), // a string is stretched
   CUT = STRING + 0.75, // The ground rises above it.
   MAP = after(CUT), // the squares are taken back
-  MORE = MAP + 1.75, // more strings
-  BOWL = MORE + 0.85, // Every string stays above.
-  OFF = after(BOWL), // the strings go, the ball is carried up
+  BOWL = MAP + 1.75, // Now it is a bowl, below the same string.
+  OFF = after(BOWL), // the string goes, the ball is carried up
   PROMISE = OFF + 2.0, // the promised line
   ROLL = after(PROMISE), // it rolls, and the promised line sinks
-  ROLLS = 2.8,
-  TOOK = ROLL + ROLLS + 0.15, // It was there much sooner.
+  ROLLS = 2.4,
+  TOOK = ROLL + ROLLS + 0.15, // It was faster.
   MANY = after(TOOK), // 160 balls
   FALL = MANY + 0.95,
-  FALLS = 1.9,
+  FALLS = 1.7,
   LAST = FALL + FALLS + 0.15,
   END = +after(LAST, 0.2).toFixed(1);
 export const T = { SAID, UP, ALL, LINE, DOWN, ONE, DAYS, RUN, KNOW, TRY, PULL, RUN2, SAME, RISE, HILL, STRING, CUT, MAP, BOWL, OFF, PROMISE, ROLL, TOOK, MANY, FALL, LAST, END };
@@ -135,8 +134,8 @@ export class Rain {
     this.panes = new Float32Array(EACH * N);
     this.drops = new Float32Array(DROP * 4000);
     this.found = new Float32Array((KEYS + 1) * 1200);
-    // the strings: the first one straight back from near the lowest place, and others, each between two places
-    this.strings = [[[g.m, 0.7], [g.m, FAR]], [[-3.6, 1.2], [3.2, 6.4]], [[-3.4, 5.4], [2.6, 0.5]], [[-3.2, 3.2], [3.6, 3.4]], [[-1.6, 7.6], [3.7, 1.6]]];
+    // the string: straight back from near the lowest place
+    this.tight = [[g.m, 0.7], [g.m, FAR]];
     this.length = END;
     this.chapters = [
       { name: '160 answers', at: 0, still: LINE - 0.05 },
@@ -150,14 +149,14 @@ export class Rain {
     this.lines = [
       [SAID, UP + 0.3, `Will it rain at the wedding tomorrow?<br>This AI says ${b('90%')}.`],
       [ALL, LINE + 0.3, `${b(N)} copies of it disagree.<br>How sure can we be?`],
-      [ONE, DAYS + 0.3, `The place of the ball decides all ${N} answers.<br>Further back, they spread more.`],
-      [KNOW, TRY, `They learn from the last ${b(WEEKS)} days.<br>Now ${b(this.yes([this.first.m.at(-1), this.first.c.at(-1)]))} of ${N} say rain.`],
+      [ONE, DAYS + 0.3, `The ball stands for all ${b(N)} copies.<br>Further back, their answers spread more.`],
+      [KNOW, TRY, `Learning from ${b(WEEKS)} days moves the ball.<br>Now ${b(this.yes([this.first.m.at(-1), this.first.c.at(-1)]))} of ${N} say rain.`],
       [SAME, RISE + 0.3, 'They agree again. But nobody can<br>try every start.'],
       [HILL, STRING + 0.3, `Every place has a height.<br>Low means: it fits the ${WEEKS} days.`],
-      [CUT, MAP + 0.3, 'Usually the spread is squared: the ground bulges,<br>and we cannot promise how long it takes.'],
-      [BOWL, OFF + 0.3, 'We do not square it. Now the ground<br>is a bowl, below every string.'],
-      [PROMISE, ROLL + 0.3, 'Every round leads closer. We promise:<br>the ball stays below this line.'],
-      [TOOK, MANY + 0.3, 'A careful promise, made before the start.<br>The ball was faster.'],
+      [CUT, MAP + 0.3, 'With the usual measure, the ground bulges.<br>The simple proof breaks.'],
+      [BOWL, OFF + 0.3, 'We measure the spread differently.<br>Now the ground is a bowl.'],
+      [PROMISE, ROLL + 0.3, 'We promise: this line sinks every round,<br>and the ball stays below it.'],
+      [TOOK, MANY + 0.3, 'The ball was even faster.'],
       [LAST, END, `${b(N)} starts, one answer. And we know before<br>how long it takes at most.`],
     ];
     this.tries = [{ at: TRY, done: () => this.hand.phase === 'there' && this.hand.clock > 1.3 }];
@@ -269,11 +268,11 @@ export class Rain {
     return [g[0] + (r * n[0]) / long, g[1] + (r * n[1]) / long, g[2] + (r * n[2]) / long + lift, r, colour, alpha, g[2]];
   }
   /** A string between two places, as far as `u` stretched: { lines, faces }: red where it runs under the ground. */
-  string([p, q], u, map, faces, lines, only) {
+  string([p, q], u, map, faces, lines) {
     if (u <= 0) return;
     const A = place(...p, this.height(...p), map),
       B = place(...q, this.height(...q), map),
-      n = only ? 24 : 48;
+      n = 48;
     let was = null;
     for (let k = 0; k <= n; k++) {
       const P = between(A, B, (u * k) / n),
@@ -285,12 +284,8 @@ export class Rain {
       if (was) {
         const over = P[2] + was[0][2] >= g[2] + was[1][2] - 3,
           colour = over ? 'blue' : 'red';
-        if (only) lines.push([...was[1], ...g, 0.6, 'ink', 0.4]); // its trace on the ground
-        lines.push([...was[0], ...P, only ? 1.5 : 2.4, colour, 1]);
-        if (!only) {
-          lines.push([...was[1], ...g, 1, 'ink', 0.75]);
-          for (const f of [[...was[0], ...P, ...g], [...was[0], ...g, ...was[1]]]) faces.push([f, colour, over ? 0.16 : 0.5]);
-        }
+        lines.push([...was[0], ...P, 2.4, colour, 1], [...was[1], ...g, 1, 'ink', 0.75]);
+        for (const f of [[...was[0], ...P, ...g], [...was[0], ...g, ...was[1]]]) faces.push([f, colour, over ? 0.16 : 0.5]);
       }
       was = [P, g];
     }
@@ -374,12 +369,11 @@ export class Rain {
         }
     }
     const ground = t > RISE ? { map, up, alpha: yours ? 1 : glide(t, RISE + 0.15, RISE + 0.7), ring: -1 } : null;
-    /* the strings */
+    /* the string */
     if (yours) {
-      if (hand.pulls > 0) this.string(this.strings[0], clamp(hand.pulls), hand.map, out.faces, out.lines);
+      if (hand.pulls > 0) this.string(this.tight, clamp(hand.pulls), hand.map, out.faces, out.lines);
     } else if (t > STRING && t < OFF + 0.4) {
-      const gone = clamp((t - OFF) / 0.35) ** 2;
-      this.strings.forEach((s, k) => this.string(s, (k ? reach(t - MORE - 0.12 * k, 0.45, 0) : reach(t - STRING, 0.6, 0)) * (1 - gone), map, out.faces, out.lines, k));
+      this.string(this.tight, reach(t - STRING, 0.6, 0) * (1 - clamp((t - OFF) / 0.35) ** 2), map, out.faces, out.lines);
     }
     /* the promise */
     const { first } = this;
@@ -419,7 +413,7 @@ export class Rain {
     // blue words at a place of the screen, upright on the table
     const l = eye(cam, this.w, this.h, this.free),
       [x, y] = l.touch(...this.other.at);
-    out.push({ x, y, size: this.turn.two / l.see(x, y)[2], stand: true, top: true, align: this.other.align, colour: 'blue', s: hand.goal ? 'Back to the bowl' : 'Square the spread', alpha: word(hand.time, THERE) });
+    out.push({ x, y, size: this.turn.two / l.see(x, y)[2], stand: true, top: true, align: this.other.align, colour: 'blue', s: hand.goal ? 'Our measure' : 'The usual measure', alpha: word(hand.time, THERE) });
     return out;
   }
 
@@ -437,7 +431,7 @@ export class Rain {
   }
   told() {
     const { phase, run, map, goal } = this.hand;
-    if (goal || map > 0.5) return 'Now the ground bulges above the string.<br>Here our proof fails.';
+    if (goal || map > 0.5) return 'With the usual measure, the ground bulges<br>above a tight string. The simple proof breaks.';
     if (phase === 'held') return `From here we promise:<br>at most ${b(number(this.ground.promise(...this.hand.at).rounds))} rounds.`;
     if (phase === 'rolls') return `Our promise: at most ${b(number(run.rounds))} rounds.`;
     if (phase === 'there') return `The ball needed ${b(number(run.took))} rounds. Our careful promise,<br>made before the start, was at most ${b(number(run.rounds))}.`;
@@ -520,7 +514,7 @@ export class Rain {
       [a, c, unit] = lens.see(x, y, z);
     return Math.hypot(e.clientX - a, e.clientY - c) < Math.max(30, r * unit * 1.8);
   }
-  /** On the words that square the spread. */
+  /** On the words that change the measure. */
   onWords(e, t) {
     const { at: [x, y], align } = this.other,
       { two } = this.turn,
@@ -533,7 +527,7 @@ export class Rain {
     if (!this.here(t)) return '';
     return this.onWords(e, t) ? 'pointer' : !this.hand.goal && this.onBall(e, lens, t) ? 'grab' : '';
   }
-  /** The spread squared, or not. */
+  /** The usual measure, the spread squared, or not. */
   square() {
     this.hand.goal = 1 - this.hand.goal;
   }

@@ -34,11 +34,11 @@ test('the numbers of the sentences', () => {
   assert.match(said(f, T.SAID + 1), /says 90%\.$/);
   assert.equal(yes(f.first.m.at(-1), f.first.c.at(-1)), 130);
   assert.equal(yes(...f.ball(T.KNOW + 1)), 130);
-  assert.match(said(f, T.KNOW + 1), /last 14 days\.<br>Now 130 of 160 say rain\.$/);
+  assert.match(said(f, T.KNOW + 1), /^Learning from 14 days moves the ball\.<br>Now 130 of 160 say rain\.$/);
   // the promise, and the round in which the real run is there
   assert.deepEqual([f.first.rounds, f.first.took], [4817, 220]);
-  assert.match(said(f, T.PROMISE + 1), /the ball stays below this line\.$/);
-  assert.match(said(f, T.TOOK + 1), /careful promise, made before the start\.<br>The ball was faster\.$/);
+  assert.match(said(f, T.PROMISE + 1), /this line sinks every round,<br>and the ball stays below it\.$/);
+  assert.match(said(f, T.TOOK + 1), /^The ball was even faster\.$/);
   assert.match(said(f, T.LAST + 1), /^160 starts, one answer\./);
   sentences(f);
   titled(f, 48);
@@ -80,11 +80,14 @@ test('the 160 other starts: the kept runs are the real ones, every promise is ke
   assert.equal(f.at(T.LAST + 0.5).balls.length, 161);
 });
 
-test('the strings: red under the squared ground, blue above the bowl', () => {
+test('one string at the same place: red under the ground of the usual measure, blue above the bowl', () => {
   const f = film(),
     colours = (t) => new Set(f.at(t).lines.filter((l) => l[7] !== 'ink').map((l) => l[7]));
   assert.ok(colours(T.CUT + 0.5).has('red'));
   assert.deepEqual([...colours(T.BOWL + 0.5)], ['blue']);
+  const ends = (t) => ((l) => [l[0].slice(0, 3), l.at(-1).slice(3, 6)])(f.at(t).lines.filter((l) => l[7] !== 'ink'));
+  ends(T.CUT + 0.5).flat().forEach((v, i) => i === 1 || assert.ok(Math.abs(v - ends(T.BOWL + 0.5).flat()[i]) < 1, String(i)));
+  assert.ok(f.lines.every(([, , s]) => !/squar/.test(s)));
   // the two grounds have the same edges and the same heights; only the places of the spreads differ
   assert.deepEqual([back(0, 1), back(FAR, 1)].map(Math.abs), [back(0, 0), back(FAR, 0)].map(Math.abs));
   assert.equal(place(1, 2, 3, 0)[2], place(1, 2, 3, 1)[2]);
@@ -148,15 +151,15 @@ test('your turn: anywhere on the ground, the promise is that of the theorem and 
       run.m.forEach((v, k) => k % 50 || assert.ok(f.height(v, run.c[k]) <= run.gap * run.share ** k + 1e-9));
       assert.equal(said(f, end), `The ball needed ${number(run.took)} rounds. Our careful promise,<br>made before the start, was at most ${number(rounds)}.`);
     }
-    // the blue words square the spread, and take it back
+    // the blue words change the measure, and take it back
     const { at, align } = f.other,
       e = { clientX: at[0] + (align ? -40 : 40), clientY: at[1] - 4 };
     assert.equal(f.hover(e, see, end), 'pointer');
     f.tap(e, see, end);
     settle(f, 3);
-    assert.match(said(f, end), /^Now the ground bulges above the string/);
+    assert.match(said(f, end), /^With the usual measure, the ground bulges/);
     assert.ok(f.at(end).lines.some((l) => l[7] === 'red'));
-    assert.ok(f.at(end).words.some((v) => v.s === 'Back to the bowl'));
+    assert.ok(f.at(end).words.some((v) => v.s === 'Our measure'));
     f.tap(e, see, end);
     settle(f, 3);
     assert.equal(f.at(end).lines.length, 0);
@@ -166,7 +169,7 @@ test('your turn: anywhere on the ground, the promise is that of the theorem and 
   }
 });
 
-test('your turn with the keys: up and down move the start, s squares, the button lets go', () => {
+test('your turn with the keys: up and down move the start, s changes the measure, the button lets go', () => {
   const f = film(),
     end = f.length;
   settle(f);
@@ -179,7 +182,7 @@ test('your turn with the keys: up and down move the start, s squares, the button
   assert.match(f.at(end).say.loud, /^The ball needed \d+ rounds/);
   f.key({ key: 's' }, end);
   settle(f, 3);
-  assert.match(f.at(end).say.loud, /proof fails/);
+  assert.match(f.at(end).say.loud, /simple proof breaks/);
   assert.equal(f.key({ key: 'ArrowUp' }, 5), false);
 });
 
