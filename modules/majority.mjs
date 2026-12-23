@@ -52,7 +52,6 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
     const colour = (q, a) => (a === film.gold[q] ? INK : RED),
       sets = [
         [0, { width: 160, height: 120 }, [...keys, ...Array.from(film.gold, (_, q) => -1 - q)], (q, a) => (a < 0 ? print(word(q, film.gold[q]), BLUE, '#fff') : print(word(q, a), colour(q, a), '#fff'))],
-        [1, { width: 128, height: 96 }, keys, (q, a) => print(word(q, a), '#fff', INK)],
         [2, { width: 640, height: 480 }, new Set([0, 1, 2].map((j) => film.first * 5 + film.draws[(3 * film.first + j) * 32])), null],
       ],
       places = [];
@@ -80,10 +79,23 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
       });
       s.ready();
     }
+    // the first question on paper, once for wide pictures and once for tall ones
+    const paper = stage.pictures(1, { width: 1400, height: 480, count: 2 });
+    for (const tall of [false, true])
+      paper.set(+tall, (c, w, h) => {
+        const { sheet, lines, size } = film.question(tall);
+        c.save(); // the canvas is used for both
+        c.scale(w / sheet.w, h / sheet.h);
+        Object.assign(c, { fillStyle: INK, font: `${size}px Fraunces`, textAlign: 'center', textBaseline: 'alphabetic' });
+        lines.forEach((l, k) => c.fillText(l, sheet.w / 2, sheet.h / 2 + (k - (lines.length - 1) / 2) * size * 1.22 + 0.34 * size));
+        c.restore();
+      });
+    paper.ready();
     film.pictures = {
       word: (w) => places[w],
       said: (q, a) => (places[2].get(q * 5 + a) ?? places[0].get(q * 5 + a)),
-      answer: (q, a) => (places[2].has(q * 5 + a) ? places[2].get(q * 5 + a) + 1 : places[1].get(q * 5 + a)),
+      answer: (q, a) => places[2].get(q * 5 + a) + 1, // of the first question: not said yet if it is right
+      question: (tall) => paper.at(+tall),
       fixed: (q) => (q === film.first ? places.fixed : places[0].get(-1 - q)),
       thin: (q) => places[0].get(-1 - q),
     };

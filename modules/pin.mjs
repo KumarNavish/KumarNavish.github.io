@@ -1,5 +1,7 @@
-// A thin circle on the floor and a pin that stands in it: { circle: [x, y, radius, alpha], pin: { x, y, z, alpha, big }, tie: [x, y, X, Y, alpha, red], old: [x, y, X, Y, alpha] }
-// in the state of a film. big: its size; tie: a thin line on the floor from the pin to a photo; old: the small mark where the pin stood, and the thin way to where it stands.
+// A pin that stands on the floor, a thread that is laid round it in a circle, and threads to photos, in the state of a film:
+// pin: { x, y, z, alpha, big, lean: [x, y] }: big: its size, lean: how far its head stands beside its point, in parts of its length;
+// circle: [x, y, radius, from, to]: from which angle to which it lies there, in radians; hand: [x, y] where a hand holds the end of the thread that draws it;
+// ties: [[x, y, X, Y, slack], ...]: threads on the table; slack: how far each hangs to the side, in parts of its length.
 import { ROOM } from './stage.mjs';
 
 export const PIN = { high: 104, head: 10.5 }; // the middle of its head above the point, and the head's radius
@@ -18,9 +20,10 @@ void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q=c;vec3 p;float g=0
  wp=p;gl_Position=see(p);}`;
 const FS = `#version 300 es
 precision highp float;${ROOM}
-in vec2 q;in vec3 wp;flat in float px;flat in float unit;uniform vec4 uP;uniform vec4 uI;uniform float uK,uT;out vec4 o;
+in vec2 q;in vec3 wp;flat in float px;flat in float unit;uniform vec4 uP;uniform vec4 uI;uniform vec4 uQ;uniform float uK,uT;out vec4 o;
 void main(){float a;vec3 c=uI.rgb;
- if(uK<.5){float l=length(q),e=fwidth(l),b=soft(wp)*e;a=clamp((uT*e+e*.7+b-abs(l-uP.w))/(e*1.4+2.*b),0.,1.)*min(1.,(uT*e+.4*e)/(uT*e+.7*b));}
+ if(uK<.5){float l=length(q),e=fwidth(l),b=soft(wp)*e;a=clamp((uT*e+e*.7+b-abs(l-uP.w))/(e*1.4+2.*b),0.,1.)*min(1.,(uT*e+.4*e)/(uT*e+.7*b));
+  if(uQ.y-uQ.x<6.283){float w=mod(atan(q.y,q.x)-uQ.x,6.2831853),n=uQ.y-uQ.x;a*=clamp(.5+min(w,n-w)*uP.w/(2.*e),0.,1.)*step(w,n+.1);}}
  else if(uK<1.5){float b=soft(wp)/uS.z,w=max(uP.w*unit,.8);a=clamp((w+.6+b-abs(q.x))/(1.2+2.*b),0.,1.)*min(1.,w/(w+.6*b));c=mix(c,vec3(1),.35*clamp(.5-q.x/w*.5,0.,1.));}
  else if(uK<2.5){float r=length(q)/uP.w,e=fwidth(r)*(.8+soft(wp));a=clamp((1.+e-r)/(2.*e),0.,1.);
   vec3 n=vec3(q.x,-q.y,0.)/uP.w;n.z=sqrt(max(0.,1.-min(1.,r*r)));vec3 N=n.x*uR+n.y*-uN*1.-n.z*uF;
@@ -65,28 +68,33 @@ export function middle(stage) {
     },
   });
 }
+/** The points of a thread that is not quite tight: it lies in one long bend. */
+const thread = ([x, y, X, Y, slack]) =>
+  Array.from({ length: Math.abs(slack) > 0.002 ? 11 : 2 }, (_, k, n = Math.abs(slack) > 0.002 ? 10 : 1) => {
+    const u = k / n,
+      off = 4 * u * (1 - u) * slack * (1 + 0.5 * (u - 0.5));
+    return [x + (X - x) * u - (Y - y) * off, y + (Y - y) * u + (X - x) * off];
+  });
 export function pins(stage) {
   const { start, part: brushed } = brush(stage);
   stage.add({
     order: 'top',
-    draw(_, lens, { circle, pin, old, tie, come = 1 }) {
+    draw(_, lens, { circle, hand, pin, ties = [], come = 1 }) {
       if ((!circle && !pin) || come < 0.004) return;
       const part = (kind, at, colour, alpha, ...more) => brushed(kind, at, colour, alpha * come, ...more);
       start(lens);
-      if (old?.[4]) {
-        part(1, [old[0], old[1], 0, 1], BLUE, 0.75 * old[4], 1, [old[2], old[3], 0, 0]);
-        part(0, [old[0], old[1], 0, 9], BLUE, old[4], 1);
-        part(0, [old[2], old[3], 0, 9], BLUE, old[4], 1);
-      }
-      if (circle) part(0, [circle[0], circle[1], 0, circle[2]], BLUE, circle[3], 1.1);
-      if (tie?.[4]) part(1, [tie[0], tie[1], 0, 0.9], BLUE.map((v, i) => v + (RED[i] - v) * tie[5]), tie[4], 1, [tie[2], tie[3], 8, 0]);
+      if (circle) part(0, [circle[0], circle[1], 0, circle[2]], BLUE, 1, 1.1, [circle[3], circle[4], 0, 0]);
+      if (hand) part(1, [pin.x, pin.y, 0, 0.8], BLUE, 1, 1, [hand[0], hand[1], 0, 0]);
+      for (const t of ties) thread(t).forEach((p, k, all) => k && part(1, [...all[k - 1], 1, 1], BLUE, 0.9, 1, [...p, 1, 0]));
       if (!pin) return;
-      const { x, y, z = 0, alpha = 1, big = 1 } = pin,
-        h = z + PIN.high;
-      part(3, [x + 0.34 * h, y + 0.46 * h, 0, PIN.head * big * (0.8 + 0.006 * h)], [0.17, 0.25, 0.6], 0.3 * alpha);
-      part(1, [x + 0.34 * z, y + 0.46 * z, 0, 1.6], [0.17, 0.25, 0.6], 0.13 * alpha, 1, [x + 0.34 * h, y + 0.46 * h, 0, 0]);
-      part(1, [x, y, z, 1.15 * big], [0.23, 0.29, 0.52], alpha, 1, [x, y, h, 0]);
-      part(2, [x, y, h, PIN.head * big], RED, alpha);
+      const { x, y, z = 0, alpha = 1, big = 1, lean = [0, 0] } = pin,
+        h = z + PIN.high,
+        X = x + lean[0] * PIN.high,
+        Y = y + lean[1] * PIN.high;
+      part(3, [X + 0.34 * h, Y + 0.46 * h, 0, PIN.head * big * (0.8 + 0.006 * h)], [0.17, 0.25, 0.6], 0.3 * alpha);
+      part(1, [x + 0.34 * z, y + 0.46 * z, 0, 1.6], [0.17, 0.25, 0.6], 0.13 * alpha, 1, [X + 0.34 * h, Y + 0.46 * h, 0, 0]);
+      part(1, [x, y, z, 1.15 * big], [0.23, 0.29, 0.52], alpha, 1, [X, Y, h, 0]);
+      part(2, [X, Y, h, PIN.head * big], RED, alpha);
     },
   });
 }

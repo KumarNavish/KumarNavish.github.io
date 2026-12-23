@@ -8,7 +8,7 @@ import { STEP, viewAt, VIEWS } from '../modules/birds-film.mjs';
 import * as c from '../modules/content.mjs';
 globalThis.matchMedia ??= () => ({ matches: false });
 globalThis.document ??= { title: '', querySelector: () => null };
-const { moments, card, N } = await import('../modules/home.mjs');
+const { moments, steps, strength, lasts, N } = await import('../modules/home.mjs');
 const ids = [...c.projects, ...c.papers].map((p) => p.id),
   side = (id) => JSON.parse(read(`data/home/${id}.json`));
 
@@ -57,25 +57,39 @@ test('pizza: always 60 in full colour', () => {
   for (const m of moments(side('drift').moments)) assert.equal(m.ink.filter((v) => v === 1).length, 60);
 });
 
-test('a card depends on the time alone, and changes only while its back is up', () => {
+test('on the table a side changes a little at a time: a few prints get another one put on them, what only goes back is left out, then all rests', () => {
+  const order = Array.from({ length: N }, (_, i) => i);
   for (const id of ids) {
-    const M = moments(side(id).moments);
+    const M = moments(side(id).moments),
+      S = steps(M, order),
+      end = lasts(S);
+    assert.deepEqual([S[0].look, S[0].ink, S[0].put], [M[0].look, M[0].ink, []]);
+    assert.ok(end < 7.5, `${id} ${end}`);
+    S.slice(1).forEach((s, k) => {
+      assert.ok(s.put.length <= 44, `${id} ${s.put.length}`);
+      const m = M.find((m) => m.at === s.at);
+      // a picture changes only under a new print, and what is seen is always what the work says of this place
+      s.look.forEach((v, i) => assert.ok(s.put.includes(i) ? v === m.look[i] && v !== S[k].look[i] : v === S[k].look[i], `${id} ${i}`));
+      s.ink.forEach((v, i) => v !== S[k].ink[i] && assert.equal(v, m.ink[i]));
+    });
     for (const i of [0, 55, 159]) {
-      let was = card(M, i, 0, 0.5);
-      assert.deepEqual([was.look, was.ink], [M[0].look[i], M[0].ink[i]]);
-      for (let s = 0; s < 8; s += 1 / 60) {
-        const now = card(M, i, s, 0.5);
-        if (now.look !== was.look && !was.melt) assert.ok(Math.abs(now.u - 0.5) < 0.03, `${id} ${i} ${s}`);
-        was = now;
+      const from = Math.max(0, S.findLastIndex((s) => s.put.includes(i)));
+      assert.deepEqual(strength(S, i, 0, from), { ink: S[from].ink[i], rough: 0 });
+      let was = strength(S, i, 0, from).ink;
+      for (let t = 0; t < end + 0.5; t += 1 / 60) {
+        const { ink } = strength(S, i, t, from);
+        assert.ok(Math.abs(ink - was) < 0.08, `${id} ${i} ${t}`);
+        was = ink;
       }
-      const end = card(M, i, 9, 0.5);
-      assert.deepEqual([end.look, end.ink, end.u, end.melt], [M.at(-1).look[i], M.at(-1).ink[i], 0, 0]);
+      assert.deepEqual(strength(S, i, end, from), strength(S, i, 99, from));
+      assert.ok(Math.abs(was - S.at(-1).ink[i]) < 1e-6 && strength(S, i, end, from).rough < 1e-6);
+      assert.equal(strength(S, i, 99, from, -1).ink, S[from].ink[i]); // another work came before anything began
     }
   }
 });
 
 test('the first screen is light: under 450 KB before anything is chosen', () => {
-  const files = ['index.html', 'site.css', 'film.css', 'assets/fraunces.woff2', 'assets/dm-sans.woff2', `data/home/${c.projects[0].id}.webp`, `data/home/${c.projects[0].id}.json`, ...['app', 'frame', 'address', 'home', 'stage', 'film', 'known'].map((m) => `modules/${m}.mjs`)];
+  const files = ['index.html', 'site.css', 'film.css', 'assets/fraunces.woff2', 'assets/dm-sans.woff2', `data/home/${c.projects[0].id}.webp`, `data/home/${c.projects[0].id}.json`, ...['app', 'frame', 'address', 'home', 'stage', 'film', 'nature', 'known'].map((m) => `modules/${m}.mjs`)];
   const all = files.map((f) => (assert.ok(existsSync(new URL(f, root)), f), statSync(new URL(f, root)).size)).reduce((a, b) => a + b);
   assert.ok(all < 450e3, String(all));
 });

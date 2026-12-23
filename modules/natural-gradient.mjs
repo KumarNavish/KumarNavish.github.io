@@ -4,28 +4,7 @@
 import { $, loadJSON } from './frame.mjs';
 import { filmPage } from './film-page.mjs';
 import { windows } from './windows.mjs';
-import { Rain } from './rain-film.mjs';
-
-/** A day on the band: rain or none. */
-const tile = (wet) => (c, w, h) => {
-  c.fillStyle = wet ? '#3f5bc0' : '#cdd6f1';
-  c.fillRect(0, 0, w, h);
-  if (wet) {
-    c.strokeStyle = '#fff';
-    c.lineWidth = w * 0.045;
-    c.beginPath();
-    for (const [x, y] of [[0.3, 0.18], [0.68, 0.1], [0.5, 0.42], [0.22, 0.6], [0.76, 0.58]]) {
-      c.moveTo(x * w, y * h);
-      c.lineTo(x * w - 0.03 * w, (y + 0.24) * h);
-    }
-    c.stroke();
-  } else {
-    c.fillStyle = '#fff';
-    c.beginPath();
-    c.arc(w / 2, h * 0.4, w * 0.27, 0, 7);
-    c.fill();
-  }
-};
+import { prepare, Rain } from './rain-film.mjs';
 
 export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'natural-gradient',
@@ -37,12 +16,11 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
     'On 45 days the forecast said 60 to 70%. On 28 of them it rained: 62 in 100.',
   ],
   async load(stage) {
-    const [weather, learned] = await Promise.all([loadJSON('weather.json'), loadJSON('forecast.json')]),
+    const [weather, learned] = await Promise.all([loadJSON('weather.json'), loadJSON('forecast.json'), prepare()]),
       film = new Rain(weather, learned);
-    windows(stage);
-    const days = stage.pictures(0, { width: 64, height: 96, count: 2 });
-    days.set(0, tile(false));
-    days.set(1, tile(true));
+    const print = windows(stage),
+      days = stage.pictures(0, { width: 264, height: 198, count: film.like.length }); // the 45 days as photos
+    film.like.forEach((_, j) => print(stage.sets[0], j, film.print(j), 264, 198));
     days.ready();
     film.entered = (player) => {
       $('#n-turn').onclick = () => {

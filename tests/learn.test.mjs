@@ -102,12 +102,12 @@ test('in the film: it is laid down, learned, answered in a sentence, and taken a
   for (const size of [[1440, 900], [390, 844]]) {
     f.frame(...size);
     for (const [row, col] of [[4, 4], [0, 0], [8, 8], [2, 7]]) {
-      f.put({ row, col });
+      f.place({ x: col / (SIDE - 1), y: row / (SIDE - 1) });
       run(1);
       const p = grids.map((g) => g[viewAt(2, row, col)] / 255);
       sure().forEach((s, k) => assert.ok(Math.abs(s - 100 * p[k]) < 1.01));
       if (p[0] < 0.5 && p[1] >= 0.5) assert.equal(f.means(), 'Only the one with new views still knows it.');
-      if (p[0] >= 0.5 && p[1] >= 0.5) assert.equal(f.means(), 'Here both know it. Now find a pale square.');
+      if (p[0] >= 0.5 && p[1] >= 0.5) assert.equal(f.means(), 'Here both know it. Now move the frame.');
     }
   }
   f.dismiss();
@@ -116,5 +116,5 @@ test('in the film: it is laid down, learned, answered in a sentence, and taken a
     f.tick(1 / 60, f.length);
   }
   assert.equal(f.own, null);
-  assert.deepEqual([f.unsure(0), f.unsure(1)], [117, 15]);
+  assert.equal(f.hand.pick, f.hero);
 });

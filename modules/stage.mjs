@@ -2,6 +2,7 @@
 // The floor is z = 0; x runs to the right, y towards the viewer (down the page), z up to the camera. Seen straight from above
 // at zoom 1, one unit is one CSS pixel. README-stage.md says how a film uses it.
 
+import { SHADE as SHADOWS } from './nature.mjs';
 export const LENS = 26; // degrees, over the height of the window
 const TAN = Math.tan((LENS * Math.PI) / 360);
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -95,9 +96,13 @@ const CARD = {
   pw: 1, ph: 1, // the part of the card that the picture covers; pw below 0: the picture is mirrored
   shade: 1, // strength of its shadow
   edge: 1, // strength of its edge
+  curl: 0, len: 0.5, // paper that is lifted at one edge: the angle of that edge, and how much of the width curls (below 0: from the left)
+  rough: 0, // 0 to 1: how unevenly the picture comes or goes just now; the mean strength stays `ink`. 0 at rest
+  own: 0, // any number: every print develops in its own way
+  film: 0, // 1: where the picture has not come yet one sees the pale blue film, not white; `ink` is the share between the two
 };
 const KEYS = Object.keys(CARD);
-export const STRIDE = KEYS.length;
+export const STRIDE = 4 * Math.ceil(KEYS.length / 4); // the graphics card takes four at a time
 const AT = Object.fromEntries(KEYS.map((k, i) => [k, i]));
 export const ALPHA = AT.alpha,
   SHADE = AT.shade;
@@ -167,7 +172,7 @@ void main(){vec2 s=vec2(gl_FragCoord.x,uZ.y-gl_FragCoord.y)/uZ.z,z=vec2(uZ.x,uZ.
  vec4 a=smoothstep(-uZ.w,0.,d);float k=max(max(a.x,a.y),max(a.z,a.w));o=vec4(k);}`;
 
 // Corners of the mesh: xy in the card from -1 to 1, the way out at the rim, and the part: 0 shadow, 1 rim, 2 back, 3 front.
-const SEG = 8;
+const SEG = 12;
 function mesh() {
   const v = [],
     ix = [],
@@ -206,38 +211,41 @@ const LIGHT = '-.34,-.46'; // where the light comes from, for every unit of heig
 const CARD_V = `#version 300 es
 precision highp float;${ROOM}
 layout(location=0)in vec2 a;layout(location=1)in vec3 e;
-layout(location=2)in vec4 i0;layout(location=3)in vec4 i1;layout(location=4)in vec4 i2;layout(location=5)in vec4 i3;layout(location=6)in vec4 i4;layout(location=7)in vec4 i5;
-out vec2 p;out vec3 wp;flat out vec4 k0;flat out vec4 k1;flat out vec4 k2;flat out vec4 k3;flat out vec4 k4;flat out float part;out vec3 nrm;flat out vec2 so;
+layout(location=2)in vec4 i0;layout(location=3)in vec4 i1;layout(location=4)in vec4 i2;layout(location=5)in vec4 i3;layout(location=6)in vec4 i4;layout(location=7)in vec4 i5;layout(location=8)in vec4 i6;layout(location=9)in vec4 i7;
+out vec2 p;out vec3 wp;flat out vec4 k0;flat out vec4 k1;flat out vec4 k2;flat out vec4 k3;flat out vec4 k4;flat out float part;out vec3 nrm;flat out vec2 so;flat out vec3 k5;
 mat2 rot(float t){float c=cos(t),s=sin(t);return mat2(c,s,-s,c);}
+// across and up, and its angle there: the same as shape() in nature.mjs
+vec3 shape(float q,float h,float bend){
+ float kk=bend/h,th=kk*q;vec2 w=abs(kk)<1e-5?vec2(q,0.):vec2(sin(th)/kk,(1.-cos(th))/kk-(1.-cos(bend))/kk*.33);
+ float d=sign(i6.y),L=2.*h*abs(i6.y),s=max(0.,d*q-h+L),a=i6.x*s/L;
+ if(abs(a)>1e-5){w+=vec2(d*(sin(a)*s/a-s),(1.-cos(a))*s/a);th+=d*a;}
+ return vec3(w,th);}
 void main(){
  vec3 at=i0.xyz;vec2 half_=vec2(i0.w,i1.x)*.5;float spin=i1.y,axis=i1.z,turn=i1.w,bend=i2.x;
  float front=i2.y,back=i2.z,ink=i2.w,wash=i3.x,alpha=i3.y,cut=i3.z,frame=i3.w;vec4 view=i4;vec2 pic=i5.xy;float shade=i5.z,edge=i5.w;
- part=e.z;float t=.013*i0.w,r=.028*i0.w;
- k0=vec4(half_,r,ink);k1=view;k2=vec4(pic,cut,frame);k3=vec4(front,back,wash,alpha);k4=vec4(0);so=vec2(0);
- mat2 A=rot(axis),S=rot(spin);
+ part=e.z;float t=.009*min(i0.w,100.),r=.028*min(i0.w,100.);
+ k0=vec4(half_,r,ink);k1=view;k2=vec4(pic,cut,frame);k3=vec4(front,back,wash,alpha);k4=vec4(0);so=vec2(0);k5=vec3(i6.zw,i7.x);
+ mat2 A=rot(axis),S=rot(spin);float c=cos(turn),s=sin(turn),hu=dot(abs(A[0]),half_),hv=dot(abs(A[1]),half_);
  if(part<.5){
-  // the shadow: the card as the light sees it, softer the higher it is
-  vec2 L=-vec2(${LIGHT});float z=max(at.z,0.);
-  vec2 u=A*vec2(1,0),v=A*vec2(0,1);
-  float hu=abs(u.x)*half_.x+abs(u.y)*half_.y,hv=abs(v.x)*half_.x+abs(v.y)*half_.y;
-  vec2 U=S*u*cos(turn)*hu+L*(-sin(turn))*hu,V=S*v*hv,c=at.xy+L*z;
-  if(length(U)<.02*hu)U=S*u*.02*hu;
-  float s=.016*i0.w+.19*z,lu=length(U),lv=length(V);
-  p=a*(1.+vec2(2.6*s/lu,2.6*s/lv));
-  wp=vec3(c+U*p.x+V*p.y,0);
-  k4=vec4(s/lu,s/lv,.0,0);so=vec2(shade*alpha*mix(.34,.105,min(1.,z/(.5*i0.w))),0);nrm=vec3(0,0,1);
+  // the shadow: the middles of its four edges as the light sees them. Where an edge touches the floor it closes; the higher, the softer
+  vec2 L=-vec2(${LIGHT}),P[4];float up[4];
+  for(int i=0;i<4;i++){vec2 q=(i<2?vec2(float(2*i-1)*half_.x,0):vec2(0,float(2*i-5)*half_.y))*A;vec3 e=shape(q.x,hu,bend);
+   up[i]=max(0.,at.z-s*e.x+c*e.y);P[i]=S*(A*vec2(c*e.x+s*e.y,q.y))+L*up[i];}
+  vec2 U=.5*(P[1]-P[0]),V=.5*(P[3]-P[2]);
+  float over=max(abs(U.x*V.y-U.y*V.x),.03*half_.x*half_.y),z=.25*(up[0]+up[1]+up[2]+up[3]),dx=.5*(up[1]-up[0]),dy=.5*(up[3]-up[2]);
+  k1=vec4(z,dx,dy,.017*min(i0.w,100.));k4=vec4(min(9./(.19*i0.w),length(V)/over),min(9./(.19*i0.w),length(U)/over),0,0);
+  p=a*(1.+2.6*(k1.w+.19*max(0.,z+abs(dx)+abs(dy)))*k4.xy);
+  wp=vec3(at.xy+.25*(P[0]+P[1]+P[2]+P[3])+U*p.x+V*p.y,0);so=vec2(shade*alpha,2./i0.w);nrm=vec3(0,0,1);
   gl_Position=see(wp);return;
  }
  vec2 l;float up=.5;
  if(part<1.75){l=a*(half_-r)+e.xy*r;up=part<1.25?.5:-.5;part=1.;}
  else{float b=soft(at)/uS.z;float g=1.5+b*1.25;l=a*(half_+g*dot(at-uE,uF)/uC.z*1.4);up=part<2.5?-.5:.5;}
  vec2 q=l*A;              // along and across the line it turns around
- float kk=bend/half_.x,th=kk*q.x;
- vec2 w=abs(kk)<1e-5?vec2(q.x,0.):vec2(sin(th)/kk,(1.-cos(th))/kk-(1.-cos(bend))/kk*.33);
+ vec3 b3=shape(q.x,hu,bend);vec2 w=b3.xy;float th=b3.z;
  vec2 n=vec2(-sin(th),cos(th));
  w+=n*(up*t);
  vec2 f=(part<1.5?vec2(cos(th),sin(th))*dot(e.xy,A*vec2(1,0)):n*sign(up));
- float c=cos(turn),s=sin(turn);
  vec3 o=vec3(c*w.x+s*w.y,q.y,-s*w.x+c*w.y),N=vec3(c*f.x+s*f.y,part<1.5?dot(e.xy,A*vec2(0,1)):0.,-s*f.x+c*f.y);
  o.xy=S*(A*o.xy);N.xy=S*(A*N.xy);
  wp=at+o+vec3(0,0,t*.5);nrm=N;p=l;k4.xy=vec2(edge,axis);
@@ -245,17 +253,20 @@ void main(){
 }`;
 const CARD_F = `#version 300 es
 precision highp float;precision highp sampler2DArray;${ROOM}
-in vec2 p;in vec3 wp;flat in vec4 k0;flat in vec4 k1;flat in vec4 k2;flat in vec4 k3;flat in vec4 k4;flat in float part;in vec3 nrm;flat in vec2 so;
+in vec2 p;in vec3 wp;flat in vec4 k0;flat in vec4 k1;flat in vec4 k2;flat in vec4 k3;flat in vec4 k4;flat in float part;in vec3 nrm;flat in vec2 so;flat in vec3 k5;
 uniform sampler2DArray ${Array.from({ length: SETS }, (_, k) => 't' + k).join()};out vec4 o;
 float bell(float x){float s=sign(x),a=abs(x);x=1.+(.278393+(.230389+.078108*(a*a))*a)*a;x*=x;return s-s/(x*x);}
+// how a print develops: the same as inkAt() in nature.mjs, where it says why the mean stays exact
+float spots(vec2 p,float o){return(cos(6.2831853*p.x+2.1*sin(3.1*p.y+o)+1.7*o)+cos(6.2831853*p.y+1.8*sin(4.3*p.x+2.3*o)+2.9*o)+.6*cos(12.5663706*p.x-5.2*p.y+1.3*sin(6.1*p.y+o)+4.1*o))/2.6;}
 float box(vec2 q,vec2 h,float r){vec2 d=abs(q)-h+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
 vec4 pic(int set,vec3 uv,float px){
 ${Array.from({ length: SETS }, (_, k) => ` if(set==${k})return textureLod(t${k},uv,log2(max(px*float(textureSize(t${k},0).x),1.)));`).join('')}
  return vec4(1);}
 void main(){
- if(part<.5){vec2 s=k4.xy*1.42;
-  float a=.25*(bell((p.x+1.)/s.x)-bell((p.x-1.)/s.x))*(bell((p.y+1.)/s.y)-bell((p.y-1.)/s.y));
-  a*=so.x;o=vec4(vec3(.17,.25,.60)*a,a);return;}
+ if(part<.5){vec2 m=clamp(p,-1.,1.);float h=k1.x+k1.y*m.x+k1.z*m.y; // how high the card is over this place
+  vec4 e=1.42*(k1.w+.19*max(vec4(0),k1.x+vec4(k1.z*m.y+k1.y*vec2(-1,1),k1.y*m.x+k1.z*vec2(-1,1))))*k4.xxyy;
+  float a=.25*(bell((p.x+1.)/e.x)-bell((p.x-1.)/e.y))*(bell((p.y+1.)/e.z)-bell((p.y-1.)/e.w));
+  a*=so.x*mix(.46,.105,clamp(h*so.y,0.,1.));o=vec4(vec3(.17,.25,.60)*a,a);return;}
  vec3 N=normalize(nrm);float lit=dot(N,normalize(vec3(${LIGHT},1.)))/ .868;
  float alpha=k3.w;
  if(part<1.5){float a=alpha*k4.x*(1.-smoothstep(.6,2.6,soft(wp)));vec3 c=mix(vec3(.66,.72,.90),vec3(.90,.925,.985),clamp(.5+.5*lit,0.,1.));o=vec4(c*a,a);return;}
@@ -269,6 +280,9 @@ void main(){
  float layer=mod(max(who,0.),1024.),e=n==1?.55*px:max(.55,1.15*r/sqrt(float(n)))*px,lod=n==1?m:max(m,r*m*1.5/sqrt(float(n)));
  vec2 V=(k1.xy*2.-1.)*ph,W=(k1.zw*2.)*ph;
  vec4 sum=vec4(0);
+ const vec3 LUM=vec3(.299,.587,.114);float mean=0.,room=0.;
+ bool wet=!isBack&&who>=0.&&k5.x>0.&&ink>0.&&ink<1.;
+ if(wet){mean=dot(pic(set,vec3(.5,.5,layer),1.).rgb,LUM);room=k5.x*pow(pow(ink,-3.)+pow(1.-ink,-3.),-1./3.);}
  for(int i=0;i<n;i++){
   vec2 q=p;
   if(n>1){float a=2.39996*float(i),d=r*sqrt((float(i)+.5)/float(n));q+=ax*cos(a)*d+ay*sin(a)*d;}
@@ -280,7 +294,9 @@ void main(){
    vec2 uv=q/ph*.5+.5;if(isBack)uv=abs(cos(k4.y))>.7?vec2(1.-uv.x,uv.y):vec2(uv.x,1.-uv.y);else if(k2.x<0.)uv.x=1.-uv.x;
    vec2 d2=max(V-q,q-V-W);float inside=clamp(.5-max(d2.x,d2.y)/(2.*e),0.,1.);
    vec3 tx=pic(set,vec3(clamp(uv,0.,1.),layer),lod/(2.*max(ph.x,.01))).rgb;
-   c=mix(c,tx,on*ink*(1.-(isBack?0.:k2.z)*(1.-inside)));
+   float at_=ink;if(wet)at_+=room*(${SHADOWS}*(mean-dot(tx,LUM))/max(mean,1.-mean)+${(1 - SHADOWS).toFixed(4)}*spots(uv,k5.y));
+   if(!isBack)c=mix(c,vec3(.93,.95,.985),on*k5.z);
+   c=mix(c,tx,on*at_*(1.-(isBack?0.:k2.z)*(1.-inside)));
   }
   if(!isBack&&k2.w>0.){
    vec2 mid=V+W*.5,hw=W*.5;vec2 d2=abs(q-mid)-hw;float d=length(max(d2,0.))+min(max(d2.x,d2.y),0.);
@@ -512,7 +528,7 @@ export class Stage {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.ix, gl.STATIC_DRAW);
     this.bCard = gl.createBuffer();
-    for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < STRIDE / 4; k++) {
       gl.enableVertexAttribArray(2 + k);
       gl.vertexAttribDivisor(2 + k, 1);
     }
@@ -631,7 +647,7 @@ export class Stage {
     for (const c of [state.cards ?? []].flat()) this.cards(c, l);
     for (const y of layers) if (y.order !== 'floor') y.draw(this, l, state);
     if (top.length) this.words(top, l);
-    for (const w of [state.white].flat()) if (w) this.edges(w);
+    for (const w of [state.white].flat(2)) if (w) this.edges(w);
     gl.bindVertexArray(null);
     return l;
   }
@@ -671,7 +687,7 @@ export class Stage {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bCard);
     gl.bufferData(gl.ARRAY_BUFFER, this.sorted.subarray(0, N * STRIDE), gl.DYNAMIC_DRAW);
     const from = (first) => {
-        for (let k = 0; k < 6; k++) gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, STRIDE * 4, (first * STRIDE + 4 * k) * 4);
+        for (let k = 0; k < STRIDE / 4; k++) gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, STRIDE * 4, (first * STRIDE + 4 * k) * 4);
       },
       { shadow, ix } = this.mesh;
     if (low.length) {

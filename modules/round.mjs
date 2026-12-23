@@ -1,6 +1,7 @@
 /* What the two films with the globe share: the globe beside its sheet, the cities on it, the ways between them, and the hand that turns it. */
 import { LENS, clamp, fill, mix } from './stage.mjs';
 import { freePart } from './film.mjs';
+import { margins, settle, turnPart } from './turn.mjs';
 import { height, onGlobe, turn, way } from './globe.mjs';
 
 export const BLUE = [0.247, 0.357, 0.753],
@@ -40,8 +41,9 @@ export class Round {
       // how large the globe is seen at the end
       seen = tall ? clamp(((free[3] / free[2]) * W - T - head - 60) / 2, 230, 330) : 250,
       all = tall ? [W, 2 * seen + 50 + head + T] : [2 * seen + 74 + W, T + head],
-      zoom = fill(free, ...all),
-      D = f / zoom;
+      last = turnPart(w, h),
+      end = settle(last, free, ...all),
+      D = f / end.zoom;
     let r = seen,
       up;
     for (let k = 0; k < 30; k++) {
@@ -50,9 +52,12 @@ export class Round {
     }
     const k = (D - up) / D,
       [X, Y] = tall ? [0, -all[1] / 2 + seen] : [-all[0] / 2 + seen, 0];
-    this.globe = { x: X * k, y: Y * k, z: up, r, turn: null, alpha: 1, links: [] };
+    // it is high: from the camera it is seen farther out than it is
+    this.globe = { x: mix(end.x, X, k), y: mix(end.y, Y, k), z: up, r, turn: null, alpha: 1, links: [] };
     this.top = up + r;
-    this.end = { zoom };
+    this.end = end;
+    this.low = margins(last, h).bottom; // so high the white stands under the scene in the end
+    this.type = last.two / end.zoom;
     this.sheet = tall ? [0, all[1] / 2 - T / 2] : [all[0] / 2 - W / 2, head / 2];
     return free;
   }

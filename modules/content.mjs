@@ -56,7 +56,7 @@ export const projects = [
     measured: [
       'The chances are those of one open AI. A word is as large as its chance; red: all but the four likeliest.',
       'Chat programs call the dial “temperature”: 1 is the AI as it comes, careful is 0.6, daring 1.5.',
-      'Red that moves: from its four words and one number, taken at daring, the small AI cannot know how much is red elsewhere. It moves between the least and the most that is possible. The second number is taken in the middle of the dial, so the pages agree there and at daring; between and beyond, the small AI is surer than before, but not sure.',
+      'Pale red: from its four words and one number, taken at daring, the small AI cannot know how much is red elsewhere. Red is the least that is possible, pale red reaches up to the most. The second number is taken in the middle of the dial, so the pages agree there and at daring; between and beyond, the small AI is surer than before, but not sure.',
       'The draws are by chance, from the 48 likeliest words. Red: any other word.',
     ],
     research:
@@ -92,9 +92,10 @@ export const papers = [
     key: 'u',
     measured: 'The shares of long stops are read off Figure 1 of the paper, ±3 in 100. 95 and 147 seconds: half of the stops there are shorter, half longer; the drive between them is not counted. The drive and the places of the stops are an example. The streets are those of OpenStreetMap and Overture Maps.',
     line: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    turn: '<a class="map" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>',
     ask: 'Where in Boston does a delivery take longest?',
     keep: 'A round in the city takes half as long again.',
-    caption: '160 pieces of Boston. Red: many long stops. Blue: none or few.',
+    caption: '160 pieces of Boston. Red: many long stops. Blue: none or few. © OpenStreetMap',
     paper:
       'delivery performance across urban micro-regions, clustered by their streets.',
     title: 'Modelling the performance of delivery vehicles across urban micro-regions to accelerate the transition to cargo-bike logistics',

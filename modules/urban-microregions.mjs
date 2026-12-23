@@ -14,6 +14,7 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
     'A van brings parcels in Boston. In this piece of the city, 59 of 100 stops take longer than 2½ minutes: the red ones.',
     'Boston, in 795 pieces. The redder, the more stops are long.',
     'In order: few long stops mostly in residential streets, many mostly in big city streets.',
+    '100 stops: 2h 38 in residential streets, 4h 05 in the city.',
   ],
   async load(stage) {
     const [{ boston }, lines] = await Promise.all([loadJSON('published.json'), load('streets.bin')]),

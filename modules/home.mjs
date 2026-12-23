@@ -1,99 +1,97 @@
-/* The home page: 160 cards on the floor beside the words, seen from low over them, and every work is another side of them. The camera
- * glides along them all the time; the sheet has no end, because the card that leaves at one edge comes back at the other, unseen.
- * It follows the reader to the published papers, and is what the camera dives into when a film begins. README-stage.md says what a side
- * is made of. */
+/* The home page: a table beside the words, seen from low over it, and on it 160 prints of one work. The camera stands still. Now and then unseen hands lay the
+ * prints of the next work over them, handful after handful; then all rests, and only what the work itself shows happens: some prints bleach, some get another
+ * one put on them. What is covered is taken off the pile, so it never grows; while nothing moves nothing is drawn. The table follows the reader to the published
+ * papers, and is what the camera goes down to when a film begins. README-stage.md says what a side is made of. */
 import { $, still, load, loadJSON } from './frame.mjs';
-import { Cards, camera, clamp, flip, keepUp, lens, mix, picture, stage, travel } from './stage.mjs';
+import { Cards, camera, clamp, keepUp, lens, mix, picture, stage, travel } from './stage.mjs';
 import { chance, glide, part, veiled } from './film.mjs';
+import { dealt, develop, dolly, layOut } from './nature.mjs';
 
 export const N = 160;
-const CW = 96, // a place on the sheet, in units of the floor, and a card on it
+const CW = 96, // a place on the table, in units of the floor, and a print on it
   CH = 72,
   W = 88,
   H = 66,
   COLS = 16,
   ROWS = N / COLS,
-  WIDE = COLS * CW, // after so much the sheet begins again
-  DEEP = ROWS * CH,
   OWN = 4, // the sets of pictures before it belong to the film that is open
-  STAY = 7.4, // so long a side stays
-  RISE = 3.4, // so long the camera takes to its place at the start
-  TURN = 0.95, // so long a card takes to turn over
-  WAVE = 0.95, // and so much later the last one starts
+  FEW = 22, // so many prints get another one put on them at most
+  BATH = 1.3, // so long a print bleaches or develops
+  CALM = 0.8, // when the last print lies, all rests so long before something happens
+  STAY = 5.4, // and so long a work lies there before the next one is laid over it
   BACK = 1.9,
-  SPEED = 7, // of the camera along the sheet, in units of the floor a second
   now = () => performance.now() / 1000;
 
 /* ---------- a side, as a pure function of time ---------- */
-/** The moments of a side with everything written out: { at, look, ink, melt }. */
+/** The moments of a side with everything written out: { at, look, ink }. */
 export function moments(list) {
   let look = Array(N).fill(-1),
     ink = Array(N).fill(1);
-  return list.map((m) => ({ at: m.at, look: (look = m.look ?? look), ink: (ink = m.ink ?? ink), melt: m.how === 'melt' }));
+  return list.map((m) => ({ at: m.at, look: (look = m.look ?? look), ink: (ink = m.ink ?? ink) }));
 }
-/** Card i, `s` seconds after the side came up: which picture, how strong, how far it has turned, and what melts into it. late: 0 to 1. */
-export function card(M, i, s, late) {
-  let o = { look: M[0].look[i], ink: M[0].ink[i], u: 0, turns: 0, over: -1, melt: 0 };
-  for (let k = 1; k < M.length; k++) {
-    const m = M[k],
-      was = M[k - 1],
-      other = m.look[i] !== was.look[i],
-      again = Math.abs(m.ink[i] - was.ink[i]) > 0.02,
-      at = m.at + late * (m.melt ? 0.7 : 0.6);
-    if (s < at) break;
-    if (m.melt && other) {
-      const u = glide(s, at, at + 0.9);
-      o = u < 1 ? { ...o, over: m.look[i], melt: u } : { ...o, look: m.look[i], ink: m.ink[i] };
-      continue;
-    }
-    if (!other && !again) {
-      o = { ...o, ink: m.ink[i] };
-      continue;
-    }
-    // another picture: over to the other side. The same one again: all the way round, and stronger or weaker when it is back
-    const u = part(s, at, at + 0.85),
-      done = u >= 0.5;
-    o = { look: done ? m.look[i] : was.look[i], ink: done ? m.ink[i] : was.ink[i], u: u < 1 ? u : 0, turns: u < 1 ? (other ? 1 : 2) : 0, over: -1, melt: 0 };
+const same = (a, b) => a.look.every((v, i) => v === b.look[i]) && a.ink.every((v, i) => Math.abs(v - b.ink[i]) < 0.02);
+/** What happens on the table after a work was laid: steps { at, look, ink, put }. put: the places that get another print; where a work would change them all it is
+ * the nearest few of them, the others stay as they are. What would only go back to the beginning is left out. order: the places, the nearest first. */
+export function steps(M, order) {
+  const out = [{ at: 0, look: M[0].look, ink: M[0].ink, put: [] }];
+  for (const m of M.slice(1)) {
+    const was = out.at(-1);
+    if (same(m, M[0])) continue;
+    let put = order.filter((i) => m.look[i] !== was.look[i]);
+    if (put.length > 2 * FEW) put = put.slice(0, FEW);
+    const on = new Set(put);
+    out.push({ at: m.at, put, look: was.look.map((v, i) => (on.has(i) ? m.look[i] : v)), ink: m.ink.map((v, i) => (on.has(i) || m.look[i] === was.look[i] ? v : was.ink[i])) });
+  }
+  return out;
+}
+/** When something begins on place i in a step: every print has its own moment. */
+const begins = (s, i) => 0.62 * s.at + 1.1 * chance(i, 2);
+/** How strong the print on place i is, `t` seconds after all lay still: { ink, rough }. from: the step with which this print came; what would begin after
+ * `until` does not begin, because another work was laid by then. */
+export function strength(S, i, t, from = 0, until = Infinity) {
+  let o = { ink: S[from].ink[i], rough: 0 };
+  for (let k = from + 1; k < S.length; k++) {
+    if (S[k].put.includes(i) || Math.abs(S[k].ink[i] - S[k - 1].ink[i]) < 1e-9 || begins(S[k], i) > until) continue;
+    const u = develop(t - begins(S[k], i), 0, 1, BATH);
+    o = { ink: mix(o.ink, S[k].ink[i], u.ink), rough: Math.max(o.rough, u.rough) };
   }
   return o;
 }
-/** Half a turn shows the other side: from the middle on it is the front again, seen from the other way round. */
-const turned = (u, turns, hop) => {
-  const p = flip(u, W, turns, hop);
-  return turns === 1 && u >= 0.5 ? { ...p, turn: p.turn - Math.PI, bend: -p.bend } : p;
-};
+/** All that happens is over so long after all lay still. */
+export const lasts = (S) => (S.length > 1 ? 0.62 * S.at(-1).at + 1.1 + BATH : 0);
 
-/* ---------- the sheet ---------- */
-const sides = {}; // by the id of the work: { set, moments, card, late, ready }
-const places = []; // where it can lie: { slot, ids, chosen, box }
+/* ---------- the table ---------- */
+// where the prints lie: not one exactly in its row. A new one comes to lie exactly over the one before, so that this can be taken away
+const X = Float64Array.from({ length: N }, (_, i) => ((i % COLS) + 0.5 - COLS / 2) * CW + 3.6 * (chance(i, 3) - 0.5)),
+  Y = Float64Array.from({ length: N }, (_, i) => (Math.floor(i / COLS) + 0.5 - ROWS / 2) * CH - 40 + 3.2 * (chance(i, 5) - 0.5)),
+  SPIN = Float64Array.from({ length: N }, (_, i) => 0.044 * (chance(i, 7) - 0.5)),
+  ORDER = [...X.keys()].sort((a, b) => Math.hypot(X[a], Y[a]) - Math.hypot(X[b], Y[b])),
+  hero = ORDER[0]; // the one to which the camera goes down
+const sides = {}; // by the id of the work: { set, steps, card, first, ready }
+const places = []; // where the table can stand: { slot, ids, chosen, box }
 let room,
   onside = () => {},
   here = 0,
-  glided = 0, // how far the camera has come along the sheet
   last = 0,
-  X = new Float64Array(N), // where the cards lie now
-  Y = new Float64Array(N),
-  cards = new Cards(2 * N),
-  // every card has the side it shows, the picture of it, and the turns that are still to come: { side, seat, turns: [{ side, seat, at }] }
-  pile = Array.from({ length: N }, (_, i) => ({ side: null, seat: i, turns: [] })),
-  born = {}, // when a side came up
+  // on every place the prints that lie and fly there, the lowest first: { side, step (FIRST: the first thing of its film), move: { start, T, at(t) } or nothing }
+  pile = Array.from({ length: N }, () => []),
+  lies = {}, // when the last print of a side was down
   shown = null, // the side that is up, or coming
-  since = 0,
+  since = 0, // when it lay there
   held = false,
-  rise = Infinity, // when the camera started
+  ready_ = false, // the first pictures are there
   slide = null, // on its way from one place to the other
   dive = null,
+  pale = null, // since when all but the one bleach, because a film begins
   way = null, // back from a film
   running = false,
+  timer = 0,
+  hands = 0, // how often something was laid: never the same way twice
   raf = 0;
-const sway = { x: 0, y: 0, tx: 0, ty: 0 };
+const FIRST = -1;
 
-const side = (id) =>
-  (sides[id] ??= {
-    set: OWN + Object.keys(sides).length,
-    late: Array.from({ length: N }, (_, i) => chance(i)),
-  });
-/** Fetches a side; what has come is on the card. */
+const side = (id) => (sides[id] ??= { set: OWN + Object.keys(sides).length });
+/** Fetches a side; what has come is on the prints. */
 export const ready = (id) =>
   (side(id).coming ??= Promise.all([loadJSON(`home/${id}.json`), load(`home/${id}.webp`).then((b) => createImageBitmap(new Blob([b], { type: 'image/webp' })))])
     .then(([d, all]) => {
@@ -105,7 +103,7 @@ export const ready = (id) =>
       for (let i = 0; i < n; i++) set.set(i, (c) => c.drawImage(all, (i % 16) * w, Math.floor(i / 16) * h, w, h, 0, 0, w, h));
       set.ready();
       all.close();
-      Object.assign(s, { moments: moments(d.moments), card: d.card, first: d.first, ready: true });
+      Object.assign(s, { steps: steps(moments(d.moments), ORDER), card: d.card, first: d.first, ready: true });
       again();
     })
     .catch((e) => {
@@ -113,69 +111,96 @@ export const ready = (id) =>
       throw e;
     }));
 
-const round = (v, all) => v - all * Math.floor(v / all + 0.5); // to the nearest of all places that are the same
-function lay() {
-  for (let i = 0; i < N; i++) {
-    X[i] = glided + round(((i % COLS) + 0.5) * CW - glided, WIDE);
-    Y[i] = -40 + round((Math.floor(i / COLS) + 0.5) * CH + 40, DEEP);
-  }
+/** Where the hands are: on the visitor's side of the table, just outside the window. */
+function edge() {
+  const { box } = places[here],
+    l = lens(over(), innerWidth, innerHeight, box.free),
+    [x, , w] = box.free;
+  return [0.8, 0.25].map((k) => l.touch(x + k * w, innerHeight + 30).slice(0, 2));
 }
-/** The card that lies nearest to what the camera looks at. */
-const middle = () => {
-  let best = 0;
-  for (let i = 1; i < N; i++) if (Math.hypot(X[i] - glided, Y[i]) < Math.hypot(X[best] - glided, Y[best])) best = i;
-  return best;
-};
-/** When card i follows in a wave through what is seen, 0 to 1: from the front to the far end and from left to right. */
-const lateNow = (i) => clamp(0.4 * clamp((X[i] - glided + 340) / 760) + 0.4 * clamp((250 - Y[i]) / 640) + 0.2 * chance(i));
-
-/** Turns the sheet to a side. */
+/** Hands lay prints on these places, from the moment `at`. Returns when the last one lies. */
+function put(id, step, list, at, o) {
+  const moves = layOut(list.map((i) => [X[i], Y[i]]), { hands: edge(), seed: ++hands, start: at, ...o });
+  list.forEach((i, k) => pile[i].push({ side: id, step, move: moves[k] }));
+  return Math.max(at, ...moves.map((m) => m.T));
+}
+/** What has not begun is forgotten. */
+const forget = (t) => pile.forEach((p, i) => (pile[i] = p.filter((q) => !q.move || q.move.start <= t)));
+/** A work is laid on the table, over what lies there. */
 function turnTo(id, t = now()) {
   if (shown === id) return;
+  if (sides[shown]) sides[shown].until = now() - (lies[shown] ?? Infinity) - CALM;
   shown = id;
-  since = t;
-  born[id] = t + 0.55;
-  side(id).late = Array.from({ length: N }, (_, i) => lateNow(i));
-  for (let i = 0; i < N; i++) turnCard(i, id, i, t + side(id).late[i] * WAVE, t);
+  pale = null;
+  forget(now());
+  // at first the pictures of a side are fetched; until then nothing is laid
+  side(id).wants = t + 0.05;
+  since = Infinity;
+  ready(id).catch(() => {});
 }
-function turnCard(i, id, seat, at, t) {
-  const p = pile[i];
-  p.turns = p.turns.filter((q) => q.at <= t); // what has not begun is forgotten
-  const before = p.turns.at(-1);
-  p.turns.push({ side: id, seat, at: Math.max(at, before ? before.at + TURN : 0) });
+function lay(t) {
+  const s = sides[shown];
+  if (!s?.ready || !s.wants || t < s.wants) return;
+  s.wants = 0;
+  s.until = Infinity;
+  since = lies[shown] = put(shown, 0, [...X.keys()], t, { every: 0.2, size: 14 });
+  s.steps.forEach((q, k) => q.put.length && put(shown, k, q.put, since + CALM + 0.62 * q.at, { every: 0.24, size: 3 }));
 }
-const FIRST = -1;
-/** What card i shows of a side at time t: the picture of place `seat`, or the first thing of the film (FIRST). */
-function face(id, seat, i, t) {
-  const s = sides[id];
-  const still_ = { look: -1, ink: 1, u: 0, turns: 0, over: -1, melt: 0 };
-  if (!id || !s?.ready) return still_;
-  if (seat === FIRST) return { ...still_, look: s.first ?? s.moments[0].look[s.card], set: s.set };
-  const M = s.moments,
-    c = still.matches ? { look: M.at(-1).look[seat], ink: M.at(-1).ink[seat], u: 0, turns: 0, over: -1, melt: 0 } : card(M, seat, t - (born[id] ?? -99), s.late[i]);
-  return { ...c, set: s.set };
+/** The print q on place i: what is on it, and where it is just now. */
+function print(q, i, t) {
+  const s = sides[q.side],
+    o = q.move && t < q.move.T ? q.move.at(t) : { x: X[i], y: Y[i], z: 0, spin: 0, axis: 0, turn: 0, bend: 0, curl: 0 };
+  o.spin += SPIN[i];
+  let look = -1,
+    shown_ = { ink: 1, rough: 0 };
+  if (s?.ready) {
+    if (q.step === FIRST) look = s.first ?? s.steps[0].look[s.card];
+    else {
+      look = s.steps[q.step].look[i];
+      shown_ = strength(s.steps, i, still.matches ? 99 : t - (lies[q.side] ?? -99) - CALM, q.step, s.until);
+      if (pale !== null && i !== hero) {
+        const u = develop(t - pale - 0.35 * chance(i, 4), 0, 1, 0.8);
+        shown_ = { ink: shown_.ink * (1 - u.ink), rough: Math.max(shown_.rough, u.rough) };
+      }
+    }
+  }
+  return { ...o, w: W, h: H, ...shown_, own: 1.7 * i, front: look < 0 ? -1 : picture(s.set, look), alpha: 1, shade: 1 };
 }
-/** Puts all cards where they are at time t. */
-function put(t) {
-  // when everything has happened, now and then one near the middle is taken up and looked at
-  const done = shown && sides[shown]?.ready ? t - born[shown] - sides[shown].moments.at(-1).at - 2 : -1,
-    count = Math.floor(done / 1.9),
-    one = done > 0 && !dive && !still.matches ? middle() + [1, -16, 18, -1, 15, -18][count % 6] : -1;
+const CARDS = new Cards(6 * N),
+  owner = new Int16Array(6 * N); // the place of each
+let count = 0,
+  moving = false;
+/** Puts all prints where they are at time t. */
+function set(t) {
+  count = 0;
+  moving = false;
   for (let i = 0; i < N; i++) {
-    const p = pile[i];
-    while (p.turns.length && t >= p.turns[0].at + TURN) Object.assign(p, { side: p.turns[0].side, seat: p.turns.shift().seat });
-    const q = p.turns[0],
-      u = q ? part(t, q.at, q.at + TURN) : 0,
-      up = u >= 0.5 ? q : p,
-      f = face(up.side, up.seat, i, t);
-    let pose = u > 0 ? turned(u, 1, 0.14 + 0.1 * chance(i, 1)) : f.turns ? turned(f.u, f.turns, 0.1 + 0.08 * chance(i, 1)) : flip(0);
-    if (i === one && u === 0 && !f.turns && done - count * 1.9 < 1.5) pose = turned(part(done - count * 1.9, 0, 1.5), 2, 0.25);
-    cards.set(i, { x: X[i], y: Y[i], w: W, h: H, ...pose, ink: f.ink, front: f.look < 0 ? -1 : picture(f.set, f.look), alpha: 1, shade: 1 });
-    // what grows into its place lies on it
-    if (f.over >= 0) cards.set(N + i, { x: X[i], y: Y[i], w: W, h: H, ...pose, ink: 1, front: picture(f.set, f.over), alpha: f.melt, shade: 0 });
-    else cards.set(N + i, { alpha: 0 });
+    const p = pile[i],
+      top = p.findLastIndex((q) => !q.move || t >= q.move.T);
+    if (top > 0) p.splice(0, top); // all under it is covered
+  }
+  for (let deep = 0, any = true; any; deep++) {
+    any = false;
+    for (let i = 0; i < N; i++) {
+      const p = pile[i],
+        q = p[deep];
+      if (!q) continue;
+      any = true;
+      if (q.move && t < q.move.start) {
+        if (q.move.start - t < 0.4) moving = true;
+        continue;
+      }
+      if (count >= 6 * N) continue;
+      const o = print(q, i, t),
+        next = p[deep + 1]?.move;
+      if ((q.move && t < q.move.T) || (o.rough > 0 && !still.matches)) moving = true;
+      if (next && t > next.T - 0.12) o.shade = clamp((next.T - t) / 0.12); // two shadows in one place would be darker
+      CARDS.set(count, o);
+      owner[count++] = i;
+    }
   }
 }
+const cards = () => ({ n: count, data: CARDS.data });
 
 /* ---------- where it lies on the page ---------- */
 const phone = () => innerWidth < 700;
@@ -197,15 +222,10 @@ function measure(k) {
     white: phone() ? { top: y + 8, bottom: h - y - r.height + 8, soft: 54 } : { left: r.left, top: words + 10, soft: 0.1 * h },
   });
 }
-/** The camera at rest: low over the cards, sharp in the middle of what is seen. */
+/** The camera: it stands low over the prints, sharp in the middle of what is seen. */
 const over = (h = innerHeight) => {
   const zoom = phone() ? h / 844 * 1.16 : (h / 900) * 1.95;
-  return camera({ x: glided, zoom, pitch: 52, yaw: -13, blur: phone() ? 20 : 29, focus: [glided, 0, 0] });
-};
-/** Lower still and closer, where it starts. */
-const low = () => {
-  const c = over();
-  return { ...c, x: c.x + 40, y: 60, zoom: c.zoom * 1.6, pitch: 62, yaw: -22, blur: c.blur * 1.5, focus: [c.x + 20, 40, 0] };
+  return camera({ zoom, pitch: 52, yaw: -13, blur: phone() ? 20 : 29, focus: [0, 0, 0] });
 };
 function resize() {
   if (!running) return;
@@ -230,7 +250,7 @@ function follow(atOnce) {
   const p = places[here];
   if (here === 1) ready(p.chosen).catch(() => {});
   if (still.matches) swap(p.chosen);
-  else turnTo(p.chosen, t);
+  else turnTo(p.chosen, atOnce ? t : t + 1); // when the table is there
   onside(p.chosen, here);
   again();
 }
@@ -240,31 +260,27 @@ function follow(atOnce) {
 const whiter = (white, a) => a > 0.01 && { ...Object.fromEntries(Object.entries(white).map(([k, v]) => [k, v * a])), clear: true };
 function draw() {
   raf = 0;
+  clearTimeout(timer);
   if (!running || document.hidden) return;
   const t = now(),
-    dt = Math.min(0.05, t - last),
     r = places[here].slot.getBoundingClientRect(),
-    box = dive ? places[here].box : measure(here),
-    q = 1 - Math.exp(-dt * 2.2);
-  keepUp(t - last);
-  last = t;
-  if (!still.matches && !dive) {
-    glided += SPEED * dt;
-    sway.x += (sway.tx - sway.x) * q;
-    sway.y += (sway.ty - sway.y) * q;
-  }
-  lay();
-  put(t);
+    box = dive ? places[here].box : measure(here);
+  keepUp(last ? t - last : 0);
+  lay(t);
+  set(t);
   let { free, white, top } = box,
     cam = over(),
+    live = moving || !!dive || !!way || !!slide,
     room_ = 1; // how much of the white at the edges is there
   // the white above follows the height of the words
-  if (!dive) white.top = box.top_ = places[here].high = mix(places[here].high ?? white.top, white.top, still.matches ? 1 : 1 - Math.exp(-dt * 6));
-  const up = still.matches ? 1 : part(t, rise, rise + RISE);
-  if (up < 1) cam = travel(low(), cam, glide(up, 0, 1));
-  cam = { ...cam, yaw: cam.yaw + 1.3 * sway.x, pitch: cam.pitch + sway.y };
+  if (!dive) {
+    const high = places[here].high ?? white.top,
+      to = white.top;
+    white.top = places[here].high = still.matches || Math.abs(high - to) < 0.5 ? to : mix(high, to, 1 - Math.exp(-(last ? Math.min(0.05, t - last) : 0.016) * 6));
+    live ||= white.top !== to;
+  }
   if (slide) {
-    const u = glide(t, slide.at, slide.at + 1.15),
+    const u = dolly(part(t, slide.at, slide.at + 1.15)),
       a = places[slide.from].box;
     if (u >= 1) slide = null;
     else {
@@ -272,80 +288,91 @@ function draw() {
       free = free.map((v, i) => mix(a.free[i], v, u));
     }
   }
-  let state = { cam, cards, floor: 1 };
+  let state = { cam, cards: cards(), floor: 1 };
   if (way) {
-    // back from a film: the way of the film's camera to this place, the film going, the sheet coming
-    const u = glide(t, way.at, way.at + BACK),
-      { door, card: hero } = way;
+    // back from a film: the way of the film's camera to this place, the film going, the table coming
+    const u = part(t, way.at, way.at + BACK),
+      { door } = way;
     if (u >= 1) {
       way = null;
       stage().guest = null;
       document.documentElement.classList.remove('returning');
     } else {
       const off = top - scrollY,
-        then = way.free.map((v, i) => v - (i === 1 ? off : 0));
-      cam = travel(camera(way.state.cam), there(cam, door, hero), u);
-      free = free.map((v, i) => mix(then[i], v, u));
-      state = veiled(way.state, 1 - part(u, 0.01, 0.22), sheetAt(door, hero, part(u, 0.2, 0.3)));
+        then = way.free.map((v, i) => v - (i === 1 ? off : 0)),
+        go = dolly(u);
+      cam = travel(camera(way.state.cam), there(cam, door), go);
+      free = free.map((v, i) => mix(then[i], v, go));
+      state = veiled(way.state, 1 - part(go, 0.01, 0.22), sheetAt(door, part(go, 0.2, 0.3)));
       Object.assign(state, { cam, floor: 1 });
-      room_ = glide(u, 0.45, 1);
+      room_ = glide(go, 0.45, 1);
     }
   }
   if (dive) {
-    // until the film is there: a slow approach to the card
-    const u = 1 - Math.exp(-(t - dive.at) * 1.5),
-      s = dive.hero;
-    state.cam = dive.cam = { ...cam, x: mix(cam.x, X[s], 0.4 * u), y: mix(cam.y, Y[s], 0.4 * u), zoom: cam.zoom * (1 + 0.25 * u) };
+    // until the film is there: slowly at first, towards the one print
+    const s = 1.9 * (t - dive.at),
+      u = 1 - (1 + s) * Math.exp(-s);
+    state.cam = dive.cam = { ...cam, x: mix(cam.x, X[hero], 0.4 * u), y: mix(cam.y, Y[hero], 0.4 * u), zoom: cam.zoom * (1 + 0.25 * u) };
     dive.white = room_ = 1 - glide(t, dive.at, dive.at + 0.9);
   }
   room.style.translate = `0 ${dive ? 0 : top}px`;
-  document.documentElement.classList.toggle('risen', up > 0.4 && !(way && t < way.at + BACK * 0.8));
+  document.documentElement.classList.toggle('risen', !(way && t < way.at + BACK * 0.8));
   // scrolled up, the lower edge of the picture is seen: it fades too
   const gone = dive ? 0 : clamp(scrollY - top, 0, 110);
   state.white = [whiter(white, room_), gone > 1 && !phone() && { bottom: 0.2 * gone + 1, soft: gone, clear: true }].filter(Boolean);
   stage().show(state, free);
+  last = live ? t : 0;
+  if (still.matches && !way) return;
   // the next side of the current work, once this one has said its thing
-  const seen = r.bottom > 0 && r.top < innerHeight;
-  if (here === 0 && !held && !dive && !way && !still.matches && seen && t > since + STAY) {
+  const seen = r.bottom > 0 && r.top < innerHeight,
+    next = since + Math.max(STAY, CALM + lasts(sides[shown]?.steps ?? []) + 1.4);
+  if (here === 0 && !held && !dive && !way && seen) {
     const { ids } = places[0],
       to = ids[(ids.indexOf(shown) + 1) % ids.length];
-    ready(to).catch(() => {});
-    if (sides[to]?.ready) {
+    if (t > since) ready(to).catch(() => {}); // fetched when this one lies
+    if (t >= next && sides[to]?.ready) {
       places[0].chosen = to;
       turnTo(to, t);
       onside(to, 0);
+      live = true;
     }
-  } else if (here === 0 && t > since + STAY - 4.5) {
-    const { ids } = places[0];
-    ready(ids[(ids.indexOf(shown) + 1) % ids.length]).catch(() => {}); // fetched when its turn comes
   }
-  if (!seen && !slide && !dive && !way) return; // scrolling wakes it
-  if (!still.matches || way) raf = requestAnimationFrame(draw);
+  if (live || sides[shown]?.wants) raf = sides[shown]?.ready || live ? requestAnimationFrame(draw) : 0;
+  else if (seen) {
+    // nothing moves now: the picture gets as fine as it can be, and the table waits for what comes next
+    if (keepUp(null)) stage().show(state, free);
+    const starts = pile.flatMap((p) => p.filter((q) => q.move?.start > t).map((q) => q.move.start - 0.05)),
+      s = sides[shown]?.steps ?? [],
+      inks = s.slice(1).flatMap((q, k) => q.ink.flatMap((v, i) => (Math.abs(v - s[k].ink[i]) > 1e-9 && lies[shown] + CALM + begins(q, i) > t ? [lies[shown] + CALM + begins(q, i)] : []))),
+      wake = Math.min(...starts, ...inks, here === 0 && !held && next > t ? next : here === 0 && !held ? t + 0.5 : Infinity);
+    if (wake < Infinity) timer = setTimeout(again, Math.max(20, 1000 * (wake - t)));
+  }
 }
-const again = () => running && rise < Infinity && !document.hidden && (raf ||= requestAnimationFrame(draw));
+const again = () => running && ready_ && !document.hidden && (raf ||= requestAnimationFrame(draw));
 
-/* ---------- from the sheet to a film and back: its card `hero` lies exactly where the film's first thing is ---------- */
+/* ---------- from the table to a film and back: the print in the middle lies exactly where the film's first thing is ---------- */
 const DOOR = { x: 0, y: 0, w: W };
-/** A camera over the sheet, as one over the film's floor. */
-function there(c, door, hero) {
+/** A camera over the table, as one over the film's floor. */
+function there(c, door) {
   const k = door.w / W,
     at = ([x, y, z]) => [door.x + (x - X[hero]) * k, door.y + (y - Y[hero]) * k, (door.z ?? 0) + (z || 0) * k],
     [x, y, z] = at([c.x, c.y, c.z]);
   return { ...c, x, y, z, zoom: c.zoom / k, focus: c.focus && at(c.focus) };
 }
-const moved = new Cards(2 * N);
-/** The cards on the film's floor. alpha: of all but the one; own: of the one. */
-function sheetAt(door, hero, alpha, own = alpha) {
+const moved = new Cards(6 * N);
+/** The prints on the film's floor. alpha: of all but the one; own: of the one, which comes to lie as straight as the film's first thing. */
+function sheetAt(door, alpha, own = alpha, straight = 0) {
   const k = door.w / W;
-  for (let i = 0; i < 2 * N; i++) {
-    const c = cards.read(i),
-      a = i % N === hero ? own : alpha;
-    moved.set(i, { ...c, x: door.x + (c.x - X[hero]) * k, y: door.y + (c.y - Y[hero]) * k, z: (door.z ?? 0) + c.z * k, w: c.w * k, h: c.h * k, alpha: c.alpha * a, shade: door.z ? 0 : c.shade * glide(a, 0.5, 1) });
+  for (let i = 0; i < count; i++) {
+    const c = CARDS.read(i),
+      one = owner[i] === hero,
+      a = one ? own : alpha;
+    moved.set(i, { ...c, x: door.x + (c.x - X[hero]) * k, y: door.y + (c.y - Y[hero]) * k, z: (door.z ?? 0) + c.z * k, w: c.w * k, h: c.h * k, spin: one ? c.spin * (1 - straight) : c.spin, alpha: c.alpha * a, shade: door.z ? 0 : c.shade * glide(a, 0.5, 1) });
   }
-  return moved;
+  return { n: count, data: moved.data };
 }
-/** A question was chosen: the card in the middle turns to the first thing of the film, all others turn white, and the camera leans
- * towards it. Answers at once; the film may still be on its way. */
+/** A question was chosen: a print of the first thing of the film is put on the one in the middle, all others bleach, and the camera goes down to it. Answers
+ * at once; the film may still be on its way. */
 export function begin(id) {
   if (!running || still.matches) return null;
   const k = places.findIndex((p) => p.ids.includes(id)),
@@ -356,39 +383,41 @@ export function begin(id) {
     here = k;
     slide = null;
   }
-  rise = Math.min(rise, t - RISE);
-  places[k].chosen = id;
-  const hero = middle();
-  if (shown !== id) {
-    shown = id;
-    born[id] = -99;
-  }
-  if (pile[hero].side !== id || pile[hero].seat !== FIRST || pile[hero].turns.length) turnCard(hero, id, FIRST, t, t);
-  for (let i = 0; i < N; i++) if (i !== hero) turnCard(i, null, i, t + Math.hypot(X[i] - X[hero], Y[i] - Y[hero]) / 1900 + 0.1 * chance(i), t);
   measure(k);
+  places[k].chosen = id;
+  forget(t);
+  if (shown) side(shown).wants = 0;
+  shown = id;
+  if (!pile[hero].some((q) => q.side === id && q.step === FIRST)) {
+    const [x, y] = edge()[0],
+      m = dealt([X[hero] - x, Y[hero] - y], 1);
+    pile[hero].push({ side: id, step: FIRST, move: { start: t, T: t + m.T, at: (s) => ((o) => ((o.x += X[hero]), (o.y += Y[hero]), (o.z += 1.2), o))(m.at(s - t)) } });
+  }
   const free = [r.left, r.top, r.width, r.height],
     { white } = places[k].box;
   places[k].box = { ...places[k].box, free, white: phone() ? { top: r.top + 8, bottom: innerHeight - r.bottom + 8, soft: 54 } : { ...white, top: Math.max(1, places[k].high ?? white.top) - scrollY + places[k].box.top } };
   room.classList.add('film');
   way = null;
-  dive = { id, hero, at: t, cam: over(), white: 1 };
+  pale = t;
+  dive = { id, at: t, cam: over(), white: 1 };
+  ready_ = true;
   again();
   return {
     /** What the film's player needs to come from here. */
     from(door = DOOR) {
-      const { cam, white: left } = dive;
+      const from = dive;
       rest();
       return {
-        cam: there(camera(cam), door, hero),
+        cam: there(camera(from.cam), door),
         free,
         floor: 1,
-        /** The sheet while the camera comes in, 0 to 1. */
+        /** The table while the camera comes in, 0 to 1. */
         sheet(come) {
-          put(now());
-          return sheetAt(door, hero, 1 - part(come, 0.5, 0.8), 1 - part(come, ...(door.fade ?? [0.86, 0.98])));
+          set(now());
+          return sheetAt(door, 1 - part(come, 0.5, 0.8), 1 - part(come, ...(door.fade ?? [0.86, 0.98])), glide(come, 0.3, 0.8));
         },
         /** What is left of the white at the edges. */
-        white: (come) => whiter(places[k].box.white, left * (1 - glide(come, 0, 0.4))),
+        white: (come) => whiter(places[k].box.white, from.white * (1 - glide(come, 0, 0.4))),
       };
     },
   };
@@ -396,38 +425,43 @@ export function begin(id) {
 /** Another page has the canvas now. */
 export function rest() {
   cancelAnimationFrame(raf);
+  clearTimeout(timer);
   raf = 0;
   running = false;
   dive = slide = way = null;
+}
+/** A work lies on the table and has said its thing. */
+function lying(id) {
+  shown = id;
+  lies[id] = -99;
+  Object.assign(side(id), { wants: 0, until: Infinity });
+  const s = sides[id]?.steps ?? [];
+  pile = Array.from({ length: N }, (_, i) => [{ side: id, step: Math.max(0, s.findLastIndex((q) => q.put.includes(i))) }]);
 }
 /** The film is left. film: { state, free, door } to come back from, or nothing. */
 export function back(id, film) {
   const t = now(),
     k = Math.max(0, places.findIndex((p) => p.ids.includes(id)));
   here = k;
-  dive = slide = null;
+  dive = slide = pale = null;
   room.classList.remove('film', 'away');
-  running = true;
-  rise = -99;
-  last = t;
-  lay();
+  running = ready_ = true;
+  last = 0;
   if (id) {
     places[k].chosen = id;
     onside(id, k);
-    ready(id).catch(() => {});
-    // the card in the middle has the first thing of the film; the white ones turn over again, from it outwards
-    const hero = middle();
-    pile.forEach((p, i) => {
-      p.side = i === hero || still.matches ? id : null;
-      p.seat = i === hero && !still.matches ? FIRST : i;
-      // that first thing goes back to its place when it has been seen
-      p.turns = still.matches ? [] : [{ side: id, seat: i, at: i === hero ? t + BACK + 1.2 : t + 0.5 + Math.hypot(X[i] - X[hero], Y[i] - Y[hero]) / 1300 + 0.1 * chance(i) }];
-    });
-    shown = id;
+    // all lies there at rest, and in the middle the first thing of the film
+    const there_ = () => {
+      if (shown === id && since <= now() + BACK) lying(id);
+      if (!still.matches) pile[hero] = [{ side: id, step: FIRST }];
+      again();
+    };
     since = t + 1;
-    born[id] = -99; // it has already said its thing
-    way = film && !still.matches ? { ...film, door: film.door ?? DOOR, card: hero, at: t } : null;
-  }
+    shown = id;
+    there_();
+    if (!sides[id]?.ready) ready(id).then(() => shown === id && !dive && pile[hero][0]?.step === FIRST && there_(), () => {});
+    way = film && !still.matches ? { ...film, door: film.door ?? DOOR, at: t } : null;
+  } else if (!shown) turnTo(places[0].chosen);
   if (!way) stage().guest = null;
   // the camera comes back to a sheet that fills the window from top to bottom: only there the canvas covers all of it
   if (id) {
@@ -447,12 +481,11 @@ export function back(id, film) {
 
 /* ---------- choosing ---------- */
 function swap(id) {
-  shown = id;
-  born[id] = -99;
-  pile.forEach((p, i) => Object.assign(p, { side: id, seat: i, turns: [] }));
+  lying(id);
+  ready(id).then(() => shown === id && lying(id), () => {});
   room.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 350, easing: 'ease' });
 }
-/** Turns the sheet to a work, and keeps it there until let(). */
+/** Lays a work on the table, and keeps it there until let_(). */
 export function point(id) {
   const k = places.findIndex((p) => p.ids.includes(id));
   if (!running) return onside(id, k); // no room to draw in, or a film is open
@@ -468,8 +501,9 @@ export function point(id) {
 export function let_() {
   held = false;
   since = Math.max(since, now() - STAY + 3); // a moment more, then it goes on
+  again();
 }
-/** hosts: [{ slot, ids }]; onsideup(id, k): the sheet turns to this work in place k. quiet: without the way in. */
+/** hosts: [{ slot, ids }]; onsideup(id, k): the table shows this work in place k. quiet: without the way in. */
 export function start(hosts, onsideup, quiet) {
   room = $('#room');
   onside = onsideup;
@@ -481,32 +515,22 @@ export function start(hosts, onsideup, quiet) {
   room.append(stage().canvas);
   addEventListener('resize', resize);
   addEventListener('scroll', () => running && !dive && (follow(), again()), { passive: true });
-  addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'mouse') Object.assign(sway, { tx: clamp((e.clientX / innerWidth) * 2 - 1, -1, 1), ty: clamp((e.clientY / innerHeight) * 2 - 1, -1, 1) });
+  document.addEventListener('visibilitychange', () => {
+    last = 0;
+    again();
   });
-  document.addEventListener('visibilitychange', again);
   document.fonts?.ready.then(() => resize());
   if (quiet) return;
   running = true;
   room.classList.remove('away');
   resize();
-  const [id] = places[0].ids,
-    begins = (then) => {
-      if (rise < Infinity) return;
-      rise = now();
-      performance.mark('sheet');
-      last = now();
-      then();
-      again();
-    };
-  // the sheet is there as soon as its first pictures are, already on the cards
-  ready(id).then(
-    () =>
-      begins(() => {
-        swap(places[here].chosen);
-        born[shown] = now() + 0.9;
-        since = now();
-      }),
-    () => begins(() => {}),
-  );
+  const begins_ = () => {
+    if (ready_) return;
+    ready_ = true;
+    performance.mark('sheet');
+    still.matches ? swap(places[here].chosen) : turnTo(places[here].chosen);
+    again();
+  };
+  // the hands begin as soon as the first pictures are there
+  ready(places[0].ids[0]).then(begins_, begins_);
 }

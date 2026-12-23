@@ -34,7 +34,7 @@ export function way([a, b], [c, d]) {
   let high = 0;
   for (let i = 1; i < 20; i++) high = Math.max(high, Math.abs(great(i / 20)[1]));
   const at = high < 64 ? great : (u) => [a + far * u, mix(b, d, u) + Math.sign(b + d || 1) * (62 - Math.abs(b + d) / 2) * 0.62 * Math.sin(Math.PI * u)];
-  return { at, high: 0.03 + 0.13 * Math.min(1, w / 2.4) };
+  return { at, long: (w * 180) / Math.PI, high: 0.03 + 0.13 * Math.min(1, w / 2.4) };
 }
 /** How high above the ground a link runs, as a part of the radius. */
 export const height = (l, u) => 0.012 + l.high * Math.sin(Math.PI * u) ** 0.8;
@@ -122,10 +122,11 @@ void main(){
 const LINK_V = `#version 300 es
 precision highp float;${ROOM}${BALL}
 layout(location=0)in vec4 a;layout(location=1)in vec4 b;layout(location=2)in float id;
-uniform mat3 uT;uniform vec4 uK[42];out vec3 wp;out vec2 k;flat out vec4 col;flat out vec4 run;out float half_;
+uniform mat3 uT;uniform vec4 uK[42];uniform vec4 uPull;uniform float uWho;out vec3 wp;out vec2 k;flat out vec4 col;flat out vec4 run;out float half_;
 vec2 px(vec4 q){return vec2(q.x,-q.y)/q.w*uS.xy*.5;}
 void main(){int i=int(id);col=uK[2*i];run=uK[2*i+1];
- vec3 p=uG.xyz+uG.w*(uT*a.xyz),q=uG.xyz+uG.w*(uT*b.xyz);
+ float v=a.w+1./64.;vec3 p=uG.xyz+uG.w*(uT*a.xyz)*(1.+run.w*sin(3.14159*min(1.,a.w))),q=uG.xyz+uG.w*(uT*b.xyz)*(1.+run.w*sin(3.14159*min(1.,v)));
+ if(id==uWho){p+=uPull.xyz*max(0.,min(a.w/uPull.w,(1.-a.w)/(1.-uPull.w)));q+=uPull.xyz*max(0.,min(v/uPull.w,(1.-v)/(1.-uPull.w)));}
  vec4 P=see(p),Q=see(q);vec2 d=px(Q)-px(P);float l=length(d);d=l>1e-4?d/l:vec2(1,0);
  float s=soft(p)/uS.z,h=run.z*.5+1.+s*1.4;vec2 n=vec2(-d.y,d.x)*b.w*h;
  P.xy+=vec2(n.x,-n.y)/uS.xy*2.*P.w;wp=p;k=vec2(a.w,b.w*h);half_=run.z*.5;gl_Position=P;}`;
@@ -219,7 +220,8 @@ void main(){
  o=s/float(n)*see_;
 }`;
 
-/** The layer. world: data/world.json. links: [way, ...], drawn as state.globe.links = [{ colour: [r, g, b], alpha, from, to, width }, ...] */
+/** The layer. world: data/world.json. links: [way, ...], drawn as state.globe.links = [{ colour: [r, g, b], alpha, from, to, width, sway }, ...]
+ * sway: so much of the radius its middle stands out as it swings. globe.pull: { k, u, by: [x, y, z] }: link k is pulled away by a hand at u of its way. */
 const STEPS = 64;
 export class Globe {
   constructor(stage, world, links) {
@@ -291,12 +293,14 @@ export class Globe {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (g.links) {
         const K = new Float32Array(42 * 4);
-        g.links.forEach((l, i) => K.set([...l.colour, l.alpha * g.alpha, l.from ?? 0, l.to ?? 1, l.width, 0], 8 * i));
+        g.links.forEach((l, i) => K.set([...l.colour, l.alpha * g.alpha, l.from ?? 0, l.to ?? 1, l.width, l.sway ?? 0], 8 * i));
         stage.use(this.pLink, lens);
         const b = this.pLink.at;
         gl.uniform4f(b.uG, g.x, g.y, g.z, g.r);
         gl.uniformMatrix3fv(b.uT, false, T);
         gl.uniform4fv(b['uK[0]'], K);
+        gl.uniform1f(b.uWho, g.pull ? g.pull.k : -1);
+        gl.uniform4f(b.uPull, ...(g.pull ? [...g.pull.by, g.pull.u] : [0, 0, 0, 0.5]));
         gl.bindVertexArray(this.vLink);
         gl.drawArrays(gl.TRIANGLES, 0, this.n * STEPS * 6);
       }

@@ -15,6 +15,6 @@ npm run build   # writes index.html
 npm run serve   # http://127.0.0.1:8765
 ```
 
-Every film ends in "Your turn". What is measured, read off or only an example in a picture stands behind "About this picture" on its page (`measured` in `content.mjs`). On a slow computer the pictures get coarser by themselves (`Pace` in `stage.mjs`); without WebGL each chapter is a picture and a sentence.
+Every film ends in "Your turn". What is measured, read off or only an example in a picture stands in the card "About this work" on its page (`measured` in `content.mjs`). On a slow computer the pictures get coarser by themselves (`Pace` in `stage.mjs`); without WebGL each chapter is a picture and a sentence.
 
 There are no dependencies. Sources and licences of data and fonts: [CREDITS.md](CREDITS.md).

@@ -28,7 +28,7 @@ const life = () => {
     const own = c.works.filter(([w]) => w === y),
       free = ROWS * (y === last ? 2 : 1) - own.length;
     return `
-  <li class="year" style="--n:${column(y)}"><h3>${y}</h3><ul>${'<li class="free" aria-hidden="true"><i class="tile none"></i></li>'.repeat(free)}${own.map(work).join('')}</ul></li>`;
+  <li class="year" style="--n:${column(y)}"><h3>${y}</h3><ul>${'<li class="free" aria-hidden="true"></li>'.repeat(free)}${own.map(work).join('')}</ul></li>`;
   };
   return `<div class="life"><ol>${Array.from({ length: last - first + 1 }, (_, k) => year(first + k)).join('')}</ol>${c.places
     .map(
@@ -53,7 +53,7 @@ export const home = () => `<div id="home">
   </ol>
  </section>
  <section id="published"><h2>Published</h2>${sheet(2)}<ol id="papers">${c.papers.map(paper).join('')}</ol></section>
- <section id="background"><div class="title"><h2>Background</h2><p class="sent"><b>${c.years[1] - c.years[0] + 1}</b> years, <b>${c.works.length}</b> works</p></div>${life()}</section>
+ <section id="background"><h2>Background</h2>${life()}</section>
  </main>
  <footer id="contact"><h2>Contact</h2><p class="mail"><a href="mailto:${c.email}">${c.email}</a></p>${links(c.profiles)}<p class="credits"><a href="https://github.com/KumarNavish/KumarNavish.github.io/blob/master/CREDITS.md">Credits</a></p></footer>
 </div>`;
@@ -61,24 +61,26 @@ export const home = () => `<div id="home">
 const all = [...c.projects, ...c.papers],
   /** The film after this one. */
   next = (p) => all[(all.indexOf(p) + 1) % all.length];
-/** The page of a film: one line of words, one line of time, and what there is to say after it. */
-const filmed = (p) => {
-  const about = `<button type="button" class="open" id="${p.key}-open" aria-haspopup="dialog">About this picture</button>`,
-    urls = p.links?.map(([text, url]) => `<a href="${esc(url)}">${text}</a>`).join(' ');
-  return `
+/** Words with a hyphen stay on one line. */
+const whole = (s) => esc(s).replace(/\S+-\S+/g, '<span>$&</span>');
+/** Who made it, how, and where to read on: what a card says when it is asked. Set like the last page of a book. */
+const colophon = (p) => {
+  const lines = (list) => list.flat().filter(Boolean).map((s) => `<p>${s}</p>`).join('');
+  return `<dialog id="${p.key}-about" aria-label="About this work">${
+    p.paper
+      ? `<h2>${whole(p.title)}</h2><p class="by">${p.authors.join(', ')}</p><p class="in">${p.venue}</p><p class="says">In the paper: ${p.paper}</p>${links(p.links)}`
+      : `<h2>${whole(p.research)}</h2><p class="in">Current work, paper in preparation</p>${links([['Ask me for the paper', mail(p.question)]])}`
+  }<div class="made"><h3>How the picture was made</h3>${lines([p.measured, p.line])}</div><form method="dialog"><button>Close</button></form></dialog>`;
+};
+/** The page of a film: the name, the sentence to keep, the paper; one line of words; about this work, and the next question; the line of time. */
+const filmed = (p) => `
 <div id="${p.id}-page" class="project film-page" hidden>
  <header class="top"><a href="#" id="${p.key}-back">${c.name}</a><h1 tabindex="-1">${p.question ?? p.ask}</h1><p class="keep">${p.keep}</p>${p.paper ? `<a class="paper" href="${esc(p.links[0][1])}">Read the paper</a>` : `<a class="paper" href="${mail(p.question)}">Ask me for the paper</a>`}</header>
  <main>
-  <div class="foot"><div class="work">${
-    p.paper
-      ? `<p class="t">${esc(p.title)}</p><p><span class="by">${p.authors.join(', ')}.</span> <span class="in">${p.venue}</span> <span class="go">${urls} ${about}`
-      : `<p>For researchers: ${p.research}</p><p><span class="go"><a href="${mail(p.question)}">Ask me for the paper</a> ${about}`
-  }${p.line ? ` <span>${p.line}</span>` : ''}</span></p></div>
-  <p id="${p.key}-say" class="say text"></p>
+  <div class="foot"><p id="${p.key}-say" class="say text"></p><button type="button" class="open" id="${p.key}-open" aria-haspopup="dialog">About this work</button>
   <a class="next" href="#${next(p).id}/1"><small>Next</small> ${next(p).question ?? next(p).ask}</a></div>${p.turn ?? ''}
   <div id="${p.key}-bar" class="bar" role="group" aria-label="The film"></div><p id="${p.key}-live" class="unseen" aria-live="polite"></p>
-  <dialog id="${p.key}-about" aria-labelledby="${p.key}-about-h"><h2 id="${p.key}-about-h">About this picture</h2>${[p.measured, p.paper && `In the paper: ${p.paper}`, p.line].flat().filter(Boolean).map((s) => `<p>${s}</p>`).join('')}<form method="dialog"><button>Close</button></form></dialog>
+  ${colophon(p)}
  </main>
 </div>`;
-};
 export const pages = () => '<div id="room" class="stage" aria-hidden="true"></div><p id="title" aria-hidden="true"></p>' + all.map(filmed).join('');

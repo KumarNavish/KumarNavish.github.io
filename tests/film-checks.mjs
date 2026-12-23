@@ -4,7 +4,7 @@ import { camera } from '../modules/stage.mjs';
 import { TITLE } from '../modules/film.mjs';
 
 const plain = (s) => s.replace(/<\/?b>/g, '');
-/** At most nine words; one sentence line at a time; and what is read aloud is what stands there when the chapter is read. */
+/** At most nine words in a line, at most two lines, one sentence or pair of them at a time; and what is read aloud is what stands there when the chapter is read. */
 export function sentences(f) {
   f.frame(1440, 900);
   let last = 0;
@@ -12,7 +12,8 @@ export function sentences(f) {
     assert.ok(a >= last - 0.31 && z - a > 1.2, `${a}`);
     last = z;
     const s = plain(typeof text === 'function' ? text(z) : text);
-    assert.ok(s.split(/\s+/).length <= 9, s);
+    const lines = s.split('<br>');
+    assert.ok(lines.length <= 2 && lines.every((l) => l.split(/\s+/).length <= 9), s);
     if (loud) assert.equal(plain(loud), s);
   }
   assert.ok(last <= f.length && f.length >= 25 && f.length <= 37.5);

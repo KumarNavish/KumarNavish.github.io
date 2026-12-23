@@ -32,7 +32,7 @@
 
 :root {
   --ink: #14182b;
-  --ink2: #3b4b86;
+  --ink2: #34416f;
   --red: #cf3517;
   --blue: #3f5bc0;
   --rule: #b9c3e6;
@@ -171,10 +171,10 @@ h1:focus {
   text-wrap: pretty;
 }
 .question {
-  font: 400 30px/118% var(--disp);
+  font: 400 28px/1.2 var(--disp);
   letter-spacing: -0.014em;
   margin-top: clamp(26px, 5vh, 48px);
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 #home #first h2 {
   font: 400 16px/1.4 var(--txt);
@@ -208,7 +208,7 @@ h1:focus {
   padding: 0 0 6px;
   font: 400 18px/1.26 var(--disp);
   letter-spacing: -0.006em;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 .js #home li:not(.known) > .keep {
   display: none;
@@ -241,14 +241,14 @@ h1:focus {
   transition: opacity 0.16s;
 }
 #home h2 {
-  font-size: clamp(34px, 3.4vw, 52px);
-  letter-spacing: -0.025em;
+  font-size: clamp(34px, 3.05vw, 44px);
+  letter-spacing: -0.024em;
   line-height: 1.1;
-  margin: 0 0 44px;
+  margin: 0 0 32px;
 }
 #published,
 #contact {
-  margin-top: 128px;
+  margin-top: 112px;
 }
 #contact {
   padding-bottom: 128px !important;
@@ -257,9 +257,9 @@ h1:focus {
   margin-left: 24px;
 }
 .mail {
-  font: 400 clamp(26px, 3vw, 44px)/1.2 var(--disp);
-  letter-spacing: -0.02em;
-  margin-bottom: 20px;
+  font: 400 28px/1.2 var(--disp);
+  letter-spacing: -0.014em;
+  margin-bottom: 14px;
 }
 .project main {
   padding: 0 var(--left);
@@ -318,7 +318,7 @@ h1:focus {
     line-height: 1.36;
   }
   #home .question {
-    margin-top: 16px;
+    margin-top: 18px;
     font-size: 24px;
   }
   .before {
@@ -337,11 +337,45 @@ h1:focus {
     font-size: 17px;
   }
   #home #work .known > .ask {
-    padding: 4px 0 0;
+    padding: 6px 0 0;
   }
   #home #work .keep {
     padding-bottom: 3px;
     font-size: 16px;
+  }
+}
+@media (min-width: 700px) and (max-height: 760px) {
+  #published {
+    min-height: max(100svh, 600px) !important;
+    padding-top: 40px !important;
+  }
+  #published .slot {
+    height: 100% !important;
+  }
+  #home #published h2 {
+    font-size: 34px;
+    margin-bottom: 14px;
+  }
+  #home #sheet2 .sent {
+    top: 48px;
+  }
+  #published .ask {
+    padding: 5px 0;
+    font-size: 17px;
+  }
+  #home #published .known > .ask {
+    padding: 6px 0 0;
+  }
+  #home #published .keep {
+    padding-bottom: 3px;
+    font-size: 16px;
+  }
+  #home #published {
+    padding-bottom: 196px !important;
+  }
+  #sheet2 .p {
+    font-size: 15px;
+    bottom: 24px !important;
   }
 }
 @media (max-width: 1199px) {
@@ -416,7 +450,7 @@ h1:focus {
   display: none;
 }
 .sent {
-  font: 400 clamp(13px, 1.45vw, 24px)/1.25 var(--disp);
+  font: 400 clamp(14px, 1.45vw, 21px)/1.25 var(--disp);
   text-wrap: balance;
 }
 .p {
@@ -474,7 +508,7 @@ html:not(.risen, .flat) #sheet1 :is(.sent, .p) {
     margin-top: 0;
   }
   .panel .p {
-    top: calc(32px + 1.25 * clamp(13px, 1.45vw, 24px));
+    top: calc(32px + 1.25 * clamp(14px, 1.45vw, 21px));
   }
   #sheet2 .sent {
     top: 64px;
@@ -488,7 +522,7 @@ html:not(.risen, .flat) #sheet1 :is(.sent, .p) {
     right: auto;
     width: min(37%, 492px);
     top: auto;
-    bottom: 40px;
+    bottom: 34px;
   }
 }
 #room {
@@ -513,16 +547,10 @@ html:not(.risen, .flat) #sheet1 :is(.sent, .p) {
   max-width: min(37%, 492px);
 }
 #home #published h2 {
-  margin-bottom: 26px;
+  margin-bottom: 22px;
 }
 #published .ask {
   padding: 9px 0;
-}
-.sent b {
-  font-weight: 400;
-  font-size: 1.5em;
-  letter-spacing: -0.025em;
-  line-height: 1;
 }
 @media (max-width: 699px) {
   /* a band over the whole width, and its words under it */
@@ -550,6 +578,12 @@ html:not(.risen, .flat) #sheet1 :is(.sent, .p) {
     min-height: 0;
     padding-top: 24px !important;
   }
+  .panel .p {
+    margin-top: 8px;
+  }
+  .links a + a {
+    margin-left: 14px;
+  }
   #published > * {
     max-width: none;
   }
@@ -561,9 +595,7 @@ html:not(.risen, .flat) #sheet1 :is(.sent, .p) {
 }
 
 .credits {
-  margin-top: 40px;
-  font-size: 15px;
-  color: var(--ink2);
+  margin-top: 32px;
 }
 
 /* background: the years as one sheet, every work a tile in its column */
@@ -573,16 +605,6 @@ html:not(.risen, .flat) #sheet1 :is(.sent, .p) {
 #home #background {
   margin-top: 64px;
   scroll-margin-top: 0;
-}
-#background .title {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 6px 40px;
-}
-#home #background h2 {
-  margin: 0;
 }
 .life {
   --tile: calc((min(100vw - 2 * var(--left), 1296px) - 30px) / 11);
@@ -611,7 +633,7 @@ html:not(.risen, .flat) #sheet1 :is(.sent, .p) {
   grid-template-columns: 1fr 1fr;
 }
 .year h3 {
-  font-size: 23px;
+  font-size: 21px;
   letter-spacing: -0.012em;
   font-variant-numeric: tabular-nums;
 }
@@ -660,15 +682,6 @@ html:not(.risen, .flat) #sheet1 :is(.sent, .p) {
     transform: none;
   }
 }
-/* a place without a work keeps the corner of an empty tile */
-.tile.none::before {
-  content: "";
-  position: absolute;
-  width: 15%;
-  height: 15%;
-  border: solid #a9b6e0;
-  border-width: 1px 0 0 1px;
-}
 .year li a {
   display: block;
   text-decoration: none;
@@ -681,8 +694,8 @@ html:not(.risen, .flat) #sheet1 :is(.sent, .p) {
   display: block;
   padding: 5px 4px 0 0;
   font-weight: 400;
-  font-size: 15px;
-  line-height: 1.25;
+  font-size: 14px;
+  line-height: 1.3;
   text-wrap: balance;
 }
 .year li small {
@@ -723,15 +736,15 @@ html:not(.risen, .flat) #sheet1 :is(.sent, .p) {
 }
 .place b {
   display: block;
-  font: 400 26px/1.2 var(--disp);
-  letter-spacing: -0.014em;
+  font: 400 21px/1.25 var(--disp);
+  letter-spacing: -0.01em;
   color: var(--ink);
   margin-bottom: 3px;
 }
 @media (min-width: 700px) and (max-width: 899px) {
   /* here the sentence takes two lines */
   .panel .p {
-    top: calc(32px + 2.5 * 13px);
+    top: calc(32px + 2.5 * 14px);
   }
 }
 @media (min-width: 700px) and (max-height: 820px) {
@@ -761,7 +774,7 @@ html:not(.risen, .flat) #sheet1 :is(.sent, .p) {
     padding-top: 10px;
   }
   .year h3 {
-    font-size: 20px;
+    font-size: 19px;
     line-height: 1.2;
   }
   .year ul,
@@ -803,11 +816,23 @@ html:not(.risen, .flat) #sheet1 :is(.sent, .p) {
   .place.p1 p {
     grid-row: 7 / span 2;
   }
-  .place b {
-    font-size: 22px;
-  }
 }
 /* links in small type stay easy to touch */
 :is(.links, .credits, .p) a {
   padding: 5px 0;
+  white-space: nowrap;
+}
+/* all links are of one family: blue, and underlined under the pointer */
+:is(.links, .credits, .p, .mail) a {
+  color: var(--blue);
+  text-decoration-color: transparent;
+}
+:is(.links, .credits, .p, .mail) a:hover {
+  text-decoration-color: currentColor;
+}
+.p .t {
+  margin-bottom: 3px;
+}
+.p .links {
+  margin-top: 6px;
 }

@@ -1,10 +1,12 @@
 // The film of the questions: every number it says, counted again from the answers.
+import { turnPart } from '../modules/turn.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { read } from './files.mjs';
-import { Votes, verdict } from '../modules/votes-film.mjs';
-import { lines, plain, pure, steady } from './steady.mjs';
-import { titled } from './film-checks.mjs';
+import { T, Votes, verdict } from '../modules/votes-film.mjs';
+import { plain, pure, steady } from './steady.mjs';
+import { seen, titled } from './film-checks.mjs';
+import { motion } from '../scripts/motion.mjs';
 const D = JSON.parse(read('data/majority.json')),
   film = () => new Votes(D);
 
@@ -77,14 +79,12 @@ test('the numbers: three AIs once, and one AI three times', () => {
 
 test('the sentences say these numbers', () => {
   const f = film(),
-    said = (t) => plain(f.at(t).say.text).replaceAll('\u00a0', ' ');
-  assert.equal(said(15.6), 'All three the same: 94 in 100 right.');
-  assert.equal(said(18.2), 'Only two the same: 78 in 100 right.');
-  assert.equal(said(23), '98 of 100 times it repeats itself.');
-  assert.equal(said(25.6), 'But only 57 in 100 are right.');
-  assert.equal(said(28), 'Back to the runner: two were wrong.');
-  assert.equal(said(31), 'Correct one, and the two right ones win.');
-  assert.equal(said(34), 'Eight such corrections: 95 in 100 right.');
+    said = (t) => plain(f.at(t).say.text).replaceAll('\u00a0', ' ').replace('<br>', ' ');
+  assert.equal(said(T.ALIKE + 1), '160 questions, all three agree: 94 in 100 right.');
+  assert.equal(said(T.TWO + 1), 'Only two agree: 78 in 100 right.');
+  assert.equal(said(T.ITSELF + 1), 'It repeats itself: 98 in 100. Right: only 57 in 100.');
+  assert.equal(said(T.WIN + 1), 'Correct one, and the two right ones win.');
+  assert.equal(said(T.LAST + 1), 'Eight such corrections: 95 in 100 right.');
   // before the corrections 131 of 146 were right, after them 139
   const right = (of) => {
     const v = D.q.map((_, q) => verdict(...of.subarray(3 * q, 3 * q + 3)));
@@ -92,7 +92,18 @@ test('the sentences say these numbers', () => {
   };
   assert.deepEqual([right(f.plan.old), right(f.plan.now)], [[131, 146], [139, 146]]);
   assert.equal(Math.round((100 * 139) / 146), 95);
-  lines(f);
+  for (const [a, z, text] of f.lines) assert.ok(z - a > 1.2 + 0.1 * plain(text.replace('<br>', ' ')).split(' ').length && text.split('<br>').every((l) => plain(l).split(' ').length <= 9), text);
+});
+
+test('one thing at a time: a sentence comes when all is still, and nothing moves for a second and more', () => {
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    const m = motion(film(), w, h);
+    assert.equal(m.sentences.length, 8);
+    for (const s of m.sentences) assert.ok(!s.comes.length && s.rest > 1.18, `${w} ${s.at} ${s.comes} ${s.rest}`);
+    assert.ok(m.camera.length <= 3 && m.together === 0, JSON.stringify(m.camera));
+    assert.ok(m.movements > 300 && m.alike < m.movements / 50, `${m.alike} of ${m.movements} movements alike`);
+    assert.ok(m.still > 0.4);
+  }
 });
 
 test('the sheet shows the questions that the sentence speaks of, dark if right and red if wrong', () => {
@@ -100,32 +111,42 @@ test('the sheet shows the questions that the sentence speaks of, dark if right a
     // the picture of a card says its question, its letter and in which colours
     code = (kind) => (q, a) => q * 40 + a * 5 + kind;
   f.pictures = { said: code(0), answer: code(1), thin: (q) => q * 40 + 1000 * 40, fixed: (q) => q * 40 + 1000 * 40, word: () => 0 };
-  const strong = (t) => {
-    const [, cards] = f.at(t).cards,
-      out = [0, 0];
-    for (let q = 0; q < 160; q++) {
-      const v = cards.get(q, 'front');
-      if (cards.get(q, 'alpha') < 1 || cards.get(q, 'ink') < 0.9 || v < 0) continue;
-      assert.equal(v % 5, 0, 'open');
+  const count = (cards, of = (k) => k) => {
+    const out = [0, 0];
+    for (let k = 0; k < cards.n; k++) {
+      const q = of(k),
+        v = cards.get(k, 'front');
+      if (cards.get(k, 'alpha') < 1 || cards.get(k, 'ink') < 0.9 || v < 0) continue;
       assert.equal(Math.floor(v / 40), q);
       out[+(L[(v % 40) / 5] === D.q[q][2])]++;
     }
     return out;
   };
-  assert.deepEqual(strong(15.6), [5, 81]); // 94 in 100
-  assert.deepEqual(strong(18), [13, 49]); // 79 in 100 in this round, 78 over all
-  assert.deepEqual(strong(25.9), [67, 88]); // 57 in 100
+  f.at(T.ALIKE);
+  assert.deepEqual(count(f.cards), [5, 81]); // 94 in 100
+  f.at(T.TWO);
+  assert.deepEqual(count(f.cards), [13, 49]); // 79 in 100 in this round, 78 over all
+  f.at(T.ITSELF);
+  assert.deepEqual(count(f.tops), [67, 88]); // 57 in 100
   // the visitor's hand
-  Object.assign(f.hand, { on: { 1: 0, 2: 1, 3: 0 }, ans: [0, 0, 1] });
-  assert.deepEqual(strong(f.length), [13, 49]);
-  Object.assign(f.hand, { m: 1, mode: 1, ans: [0, 0, 0], on: { 1: 0, 2: 0, 3: 1 } });
-  const [answers, cards] = f.at(f.length).cards,
-    right = [0, 0, 0],
+  const after = (doing) => {
+    doing();
+    f.finish();
+    f.at(f.length);
+  };
+  after(() => {});
+  assert.deepEqual(count(f.desk), [5, 81]);
+  after(() => f.turn(1));
+  assert.deepEqual(count(f.desk), [13, 49]);
+  after(() => f.turn([0, 1, 2].find((j) => f.label(j) === 'other')));
+  after(() => f.ask(1));
+  assert.deepEqual(count(f.desk), [0, 0]);
+  const right = [0, 0, 0],
     wrong = [0, 0, 0];
   for (let k = 0; k < 480; k++) {
-    assert.equal(cards.get(Math.floor(k / 3), 'alpha'), 0);
-    if (answers.get(k, 'ink') < 0.9 || answers.get(k, 'front') < 0) continue;
-    (L[(answers.get(k, 'front') % 40) / 5] === D.q[Math.floor(k / 3)][2] ? right : wrong)[k % 3]++;
+    const v = f.trio.get(k, 'front');
+    if (f.trio.get(k, 'ink') < 0.9 || v < 0) continue;
+    (L[(v % 40) / 5] === D.q[Math.floor(k / 3)][2] ? right : wrong)[k % 3]++;
   }
   assert.deepEqual([right, wrong], [[129, 113, 88], [10, 8, 67]]);
 });
@@ -158,15 +179,17 @@ test('the visitor’s three answers: a tap changes one, and the sentence says wh
     seen.push(f.alike);
   }
   assert.deepEqual(seen, [2, 1, 3, 2, 1, 3]);
-  // the three cards are the largest thing in every window, everything lies inside the free part, and nothing on anything else
+  // the three cards are the largest thing in every window, everything lies inside the part that is free then, and nothing on anything else
   for (const [w, h, least] of [[1440, 900, 300], [1366, 640, 220], [1185, 610, 200], [390, 844, 110]]) {
-    const [, , fw, fh] = f.frame(w, h),
+    const [, fy, , fh] = f.frame(w, h),
       zoom = f.last.zoom,
-      { cards, wide, high, under, over } = f.panel,
-      [mx, my] = [fw / 2 / zoom + 0.5, fh / 2 / zoom + 0.5];
+      { cards, wide, high, blocks } = f.panel,
+      { box } = turnPart(w, h),
+      over = cards[0][1] + high / 2,
+      [mx, top, my] = [box[2] / 2 / zoom + 0.5, (box[1] - fy - fh / 2) / zoom - 0.5, (box[1] + box[3] - fy - fh / 2) / zoom + 0.5];
     assert.ok(wide * zoom > least, `${w}: ${wide * zoom}`);
-    assert.ok(cards[0][0] - wide / 2 > -mx && cards[2][0] + wide / 2 < mx && cards[0][1] - high / 2 > -my);
-    assert.ok(cards[1][0] - cards[0][0] > wide && under > cards[0][1] + high / 2 && over > under);
+    assert.ok(cards[0][0] - wide / 2 > -mx && cards[2][0] + wide / 2 < mx && cards[0][1] - high / 2 > top);
+    assert.ok(cards[1][0] - cards[0][0] > wide && blocks.every(([, y]) => y > over));
     for (const at of [(q) => [f.home[q]], (q) => [0, 1, 2].map((j) => f.spot(q, j))]) {
       const taken = new Set();
       for (let q = 0; q < 160; q++)
@@ -190,20 +213,31 @@ test('eight corrections, one after the other: each makes one wrong card right, a
     assert.equal(f.plan.now[k], gold);
     assert.equal([0, 1, 2].filter((j) => f.plan.old[3 * q + j] === gold).length, 1);
   }
-  const face = (t) => Array.from({ length: 160 }, (_, q) => f.at(t).cards[1].get(q, 'front')),
-    blue = (t) => face(t).filter((v) => v >= 10000).length;
-  assert.deepEqual([31.2, 32.9, 33.2, 34.3].map(blue), [1, 2, 4, 8]);
-  const [a, z] = [face(32.3), face(34.3)];
-  assert.equal(a.filter((v, q) => v !== z[q]).length, 7); // the first of the eight is already right
-  assert.ok(f.turns[0] === D.first && f.at(34.3).cards[1].get(D.first, 'front') === 10000 + D.first);
+  // the first one is put down beside the question, the others on the sheet
+  const there = (t) => {
+    f.at(t);
+    return f.turns.filter((_, k) => f.blues.get(k, 'alpha') === 1 && f.blues.get(k, 'z') < 1.2 && f.blues.get(k, 'front') === 10000 + f.turns[k]);
+  };
+  assert.equal(f.turns[0], D.first);
+  assert.deepEqual(there(T.FIX - 0.05), []);
+  assert.deepEqual(there(T.WIN), [D.first]);
+  assert.deepEqual(there(T.LAST), f.turns);
+  assert.equal(new Set(f.turns).size, 8);
+  // each lies on its own question
+  f.at(T.LAST);
+  f.turns.forEach((q, k) => assert.ok(Math.hypot(f.blues.get(k, 'x') - f.x[q], f.blues.get(k, 'y') - f.y[q]) < 9, String(q)));
 });
 
 test('the same forwards and backwards, and a steady camera', () => {
   pure(film, (f, t) => {
     const s = f.at(t);
-    return JSON.stringify([s.cam, s.cards.map((c) => [...c.data]), s.words, s.say]);
+    return JSON.stringify([s.cam, s.cards.map(seen), s.words, s.say]);
   });
-  steady(film(), 'votes');
+  // the camera of the film itself: where it ends, the way over to the desk begins
+  const f = film(),
+    at = f.at.bind(f);
+  f.at = (t) => at(t, { idle: 0 });
+  steady(f, 'votes');
 });
 
 test('the question stands first, alone', () => titled(film()));

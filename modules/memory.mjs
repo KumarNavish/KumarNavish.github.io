@@ -9,7 +9,7 @@
  *               photo, then 9 x 9 places (row, column) for each of seven sizes of the frame, see SIZES in birds-film.mjs. All from one run. */
 import { $, load, loadJSON } from './frame.mjs';
 import { filmPage } from './film-page.mjs';
-import { Birds, classmates } from './birds-film.mjs';
+import { Birds, classmates, PUT } from './birds-film.mjs';
 import { PIX, seedOf, teach } from './learn.mjs';
 
 /** The back of a card: the name of the bird, as large as it fits. */
@@ -99,18 +99,13 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
     ]);
     const film = new Birds(D, grid),
       cards = stage.pictures(0, { width: 128, count: film.n }),
-      names = stage.pictures(1, { width: 192, height: 144, count: film.n + 2 }),
-      big = stage.pictures(2, { width: 512, count: 4 }), // the last one: the visitor's
+      names = stage.pictures(1, { width: 192, height: 144, count: film.n }),
+      big = stage.pictures(2, { width: 512, count: 5 }), // the two last ones: the visitor's, the one that comes and the one that goes
       name = stage.pictures(3, { width: 1024, height: 768, count: 3 });
     let o = 0;
     const files = D.bytes.slice(0, film.n).map((n) => new Blob([u.subarray(o, (o += n))], { type: 'image/jpeg' }));
     (await Promise.all(files.map((f) => createImageBitmap(f)))).forEach((p, i) => cards.set(i, p));
     D.lab.forEach((l, i) => names.set(i, back(D.names[l])));
-    // two colours for the maps
-    film.dye = Object.fromEntries(['#14182b', '#3f5bc0'].map((colour, k) => {
-      names.set(film.n + k, (c, w, h) => ((c.fillStyle = colour), c.fillRect(0, 0, w, h)));
-      return [k ? 'blue' : 'ink', names.at(film.n + k)];
-    }));
     big.set(0, await createImageBitmap(new Blob([large], { type: 'image/webp' })));
     name.set(0, back(D.names[D.lab[film.hero]]));
     for (const s of [cards, names, big, name]) s.ready();
@@ -155,13 +150,13 @@ function own(film, player, files, big) {
     birds = $('#f-birds'),
     choose = $('#f-choose');
   let stop = null,
-    turn = 0;
+    turn = 0,
+    place = 3;
   page.querySelector('.say').after(line);
   const say = (text) => {
       film.sorry = text;
-      birds.hidden = !film.own?.to;
-      line.querySelector('span').hidden = !birds.hidden; // it has been read by then
-      choose.textContent = film.own?.to ? 'Another photo' : 'Choose a photo';
+      birds.hidden = !film.own;
+      line.querySelector('span').hidden ||= !!film.own; // it has been read by then
       film.told();
     },
     take = async (f) => {
@@ -178,10 +173,12 @@ function own(film, player, files, big) {
         if (now !== turn) return; // another one has come meanwhile
         all.forEach((p, k) => rgb.set(p, k * mine.length));
         stop?.();
-        big.set(3, pic);
+        place = 7 - place;
+        big.set(place, pic);
         big.ready();
-        film.big.mine = { front: big.at(3), back: -1 };
-        film.bring({ front: [big.at(3), ...ids], ids, shape });
+        const front = big.at(place);
+        film.bring({ front: [front, ...ids], ids, shape });
+        film.big.mine = { front, back: -1 };
         const { own } = film;
         stop = teach(rgb, seed, (k, told) => {
           if (film.own !== own) return;
@@ -195,6 +192,12 @@ function own(film, player, files, big) {
       }
     };
   choose.onclick = () => file.click();
+  // before a photo is in, words of the sentence open it; when the sentence says something else, so does the row
+  page.querySelector('.say').onclick = (e) => e.target.closest('button') && file.click();
+  film.drawn = (state) => {
+    choose.hidden = !film.own && !!state.say?.text.includes(PUT);
+    choose.textContent = film.own ? 'Another photo' : 'Choose a photo';
+  };
   file.onchange = () => {
     take(file.files[0]);
     file.value = '';

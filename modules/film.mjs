@@ -1,6 +1,7 @@
 // A film is a pure function of time: at(t) gives the whole picture, so it runs both ways, can be tested and photographed.
 // This file has the tools for writing one (first half, no browser needed) and the player (second half).
 import { clamp, fill, mix, travel, camera, stage, keepUp, STRIDE, ALPHA, SHADE } from './stage.mjs';
+import { dolly } from './nature.mjs';
 
 /* ---------- time ---------- */
 /** Slow in, slow out: 0 before a, 1 after b. */
@@ -14,18 +15,18 @@ export const part = (t, a, b) => clamp((t - a) / (b - a || 1e-9));
 export const during = (t, a, b, soft = 0.4) => glide(t, a, a + soft) * (1 - glide(t, b - soft, b));
 /** A number between 0 and 1 that belongs to thing i, always the same: neighbours never start together. */
 export const chance = (i, k = 0) => (((i + 1) * 0.6180339887 + k * 0.7548776662) % 1 + 1) % 1;
-/** The camera at time t. shots: [[time, camera], ...]; between two it travels. Two equal ones hold it. */
+/** The camera at time t, a heavy thing on wheels. shots: [[time, camera], ...]; between two it travels, two equal ones hold it: it stands still. */
 export function shot(shots, t) {
   let k = 0;
   while (k < shots.length - 1 && shots[k + 1][0] <= t) k++;
   const [a, from] = shots[k],
     [b, to] = shots[k + 1] ?? shots[k];
-  return travel(camera(from), camera(to), b > a ? glide(t, a, b) : 0);
+  return travel(camera(from), camera(to), b > a ? dolly(part(t, a, b)) : 0);
 }
 /** The line that is on screen at time t. lines: [from, to, text or function of t, what is read aloud if that is another]. */
 export function saying(lines, t) {
   const l = lines.find(([a, b]) => t >= a && t < b);
-  return l ? { text: typeof l[2] === 'function' ? l[2](t) : l[2], alpha: during(t, l[0], l[1], 0.35), key: l[0], loud: l[3] } : null;
+  return l ? { text: typeof l[2] === 'function' ? l[2](t) : l[2], alpha: during(t, l[0], l[1], 0.2), key: l[0], loud: l[3] } : null;
 }
 /** The chapter that is running at time t. */
 export const chapterAt = (chapters, t) => Math.max(0, chapters.findLastIndex((c) => t >= c.at - 1e-6));
@@ -47,7 +48,10 @@ export const settled = (free, tall, W, H, { x = 0, y = 0, ...o }) => {
 /** That strip: white, and over `soft` pixels above it the scene fades. */
 const FOOT = { bottom: 132, soft: 36 }, // and once more words stand there
   LAST = { bottom: 160, soft: 10 },
-  FOOT_TALL = { bottom: 142, soft: 34 };
+  FOOT_TALL = { bottom: 142, soft: 34 },
+  LAST_TALL = { bottom: 218, soft: 12 };
+
+const strip = (a, b, u) => ({ bottom: mix(a.bottom, b.bottom, u), soft: mix(a.soft, b.soft, u) });
 
 /** A film's picture as strong as `a`, on the way in and out; sheet: the cards of the home page under it. */
 export function veiled(state, a, sheet) {
@@ -153,7 +157,7 @@ const still = globalThis.matchMedia?.('(prefers-reduced-motion:reduce)') ?? { ma
  *   chapters    [{ name, at, still }]: at: when it starts; still: the moment that stands for it (none: its end). The last one is
  *               "Your turn" and starts at `length`.
  *   at(t, now)  the picture: { cam, cards, words, floor, say: { text, alpha, key }, live }. `now` = { idle: seconds at rest,
- *               come: 0 to 1 while the camera comes in from the home page, else 1 }.
+ *               calm: the visitor wants no motion, come: 0 to 1 while the camera comes in from the home page, else 1 }.
  *               live: true as long as the picture still moves although the time stands; later: seconds until it does so again
  *   frame(w, h) told once for each size of the window; returns the free part [x, y, w, h] in which the camera's middle lies
  *   tick(dt, t)  optional: moves on what the visitor has set going; true while it moves
@@ -175,7 +179,6 @@ export class Player {
     this.playing = false;
     this.open = false;
     this.idle = 0;
-    this.sway = { x: 0, y: 0, tx: 0, ty: 0 };
     this.chapter = -1;
     this.loop = this.loop.bind(this);
     this.bar();
@@ -284,12 +287,10 @@ export class Player {
       live = true;
     } else this.idle = (now - (this.rest ??= now)) / 1000;
     if (this.playing) this.rest = null;
-    const s = this.sway,
-      q = 1 - Math.exp(-dt * 2.2);
-    s.x += (s.tx - s.x) * q;
-    s.y += (s.ty - s.y) * q;
-    if (Math.abs(s.tx - s.x) + Math.abs(s.ty - s.y) > 0.002) live = true;
-    if (this.film.tick?.(dt, this.ft)) live = true;
+    // an impatient hand: what is still being laid out for the visitor goes three times as fast for a moment
+    const times = now < this.haste ? 3 : 1;
+    if (times > 1 && this.rest) this.rest -= dt * 1000 * (times - 1);
+    for (let i = 0; i < times; i++) if (this.film.tick?.(dt, this.ft)) live = true;
     if (this.draw(now)) live = true;
     clearTimeout(this.next);
     if (live) this.wake();
@@ -304,7 +305,7 @@ export class Player {
   draw(now = performance.now()) {
     const f = this.from,
       come = f ? part(now, f.at, f.at + f.ms) : 1;
-    let state = { come: 1, ...this.film.at(this.ft, { idle: still.matches ? 0 : this.idle, come }) };
+    let state = { come: 1, ...this.film.at(this.ft, { idle: still.matches ? 0 : this.idle, calm: still.matches, come }) };
     this.later = still.matches ? 0 : state.later;
     let { cam } = state,
       free = this.free,
@@ -326,13 +327,10 @@ export class Player {
       live = true;
       if (come >= 1) this.from = null;
     }
-    // the camera leans after the pointer, least where the picture is read straight from above
-    const lean = mix(0.4, 1.3, clamp(cam.pitch / 25));
-    if (!still.matches) cam = { ...cam, yaw: cam.yaw + this.sway.x * lean, pitch: Math.max(0, cam.pitch + this.sway.y * lean) };
     const { w, h } = stage();
     this.state = { ...state, cam };
     const last = glide(this.t, this.end - 0.6, this.end);
-    this.seen = stage().show({ ...state, white: [state.white === undefined ? (w < 0.8 * h ? FOOT_TALL : { bottom: mix(FOOT.bottom, LAST.bottom, last), soft: mix(FOOT.soft, LAST.soft, last) }) : state.white, state.more], cam }, free);
+    this.seen = stage().show({ ...state, white: [state.white === undefined ? strip(...(w < 0.8 * h ? [FOOT_TALL, LAST_TALL] : [FOOT, LAST]), last) : state.white, state.more], cam }, free);
     // its question first, then its words, then the sentence to keep, which goes up to the top
     const named = this.t < TITLE && !this.run_ && !still.matches,
       kept = this.t >= this.film.length && this.t < this.end,
@@ -438,10 +436,6 @@ export class Player {
     el.addEventListener('pointerdown', awake, { capture: true });
     el.addEventListener('pointermove', (e) => {
       if (Math.abs(e.movementX) + Math.abs(e.movementY) > 1) awake();
-      if (e.pointerType === 'mouse') {
-        this.sway.tx = clamp((e.clientX / innerWidth) * 2 - 1, -1, 1);
-        this.sway.ty = clamp((e.clientY / innerHeight) * 2 - 1, -1, 1);
-      }
       if (held) this.film.move?.(e, this.seen);
       else if (!own(e)) el.style.cursor = this.film.hover?.(e, this.seen, this.ft) || '';
       this.wake(!!held);
@@ -452,9 +446,13 @@ export class Player {
       if (this.seen && this.film.down?.(e, this.seen, this.ft)) {
         held = true;
         from = null;
+        this.haste = 0;
         this.playing = false;
         this.marks();
         el.setPointerCapture(e.pointerId);
+        this.wake(true);
+      } else if (this.t >= this.end && this.idle < 8 && !this.film.hover?.(e, this.seen, this.ft)) {
+        this.haste = performance.now() + 1500;
         this.wake(true);
       }
     });

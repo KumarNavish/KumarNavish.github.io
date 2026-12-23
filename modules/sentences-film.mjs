@@ -1,10 +1,13 @@
-/* The film of the 160 sentences, as a pure function of time. The area of every word is its chance, exactly, at every moment.
+/* The film of the 160 sentences, as a pure function of time. The area of every word is its chance, exactly, wherever the dial stands.
  * T is where the dial stands: 1 is the AI as it comes, below it careful, above it daring. A small AI is given the four likeliest words and one
  * number for all the others, as they are at daring. From that it knows the four at every T, but how much the others are worth only between
- * two bounds (gap.mjs): between these two its red moves. The movement shows what is not known, not something that happens by chance.
- * The second number is taken in the middle of the dial (1): there both pages are the same again. */
-import { Cards, clamp, fill, flip, mix } from './stage.mjs';
-import { chance, freePart, glide, part, saying, settled, shot } from './film.mjs';
+ * two bounds (gap.mjs): what is sure is red, what is possible pale. The second number is taken in the middle of the dial (1): there both pages are
+ * the same again.
+ * All of it lies on a table: the page, slips of paper that a hand draws, lays out and takes away, and a dial with weight. How things move: nature.mjs. */
+import { Cards, clamp, fill, mix } from './stage.mjs';
+import { chance, freePart, saying, shot } from './film.mjs';
+import { settle, turnPart } from './turn.mjs';
+import { brought, coast, drawn, layOut, spring, stone, turnOver } from './nature.mjs';
 
 const CELL = 108, // a place of the sheet, in units of the floor
   S = 100, // a page on it
@@ -24,61 +27,90 @@ export const dice = (seed) => () => {
 };
 
 /* ---------- the times ---------- */
-const RISE = 4.3, // the words come out of the page
-  DRAW = [7.6, 9.7], // one is drawn
-  DESK = 11.6, // the dial comes, and twenty draws
-  DOWN = 13.0, // to careful
-  UP = 15.2, // to daring
-  KID = 17.5, // the draws go, the page of the small AI comes, empty
-  SEND = 19.9, // four words and a number go over
-  STRICT = 22.6, // back to the middle
-  SECOND = 27.3, // the second number
-  WIDE = 29.7, // all pages
-  TAKE = 33.0, // the visitor's place
-  END = 35.4;
-export const T = { dial: DESK, small: KID, careful: STRICT, end: END };
+/* One thing at a time: the camera, or things, or words. A sentence comes when all is at rest, and nothing moves for READ seconds from then on. */
+const READ = 1.42,
+  after = (t, more = 0) => +(t + READ + more).toFixed(2),
+  HEAVY = { stop: 2.5, force: 10 }, // the dial: how friction slows it, and how a hand pushes it; in its own units a second a second
+  AWAY = 0.36, // so long the hand takes to draw something away
+  RISE = 2.1, // the words develop on the page
+  EVERY = RISE + 1.85, // A big AI gives every word a chance.
+  DRAW = [after(EVERY)], // a slip is drawn out from under the page
+  AGAIN = DRAW[0] + 1.05; // it is taken away, and another one drawn
+DRAW[1] = AGAIN + 0.3;
+const DRAWN = DRAW[1] + 0.62, // Then it draws one. Draw again: another word.
+  DESK = after(DRAWN), // the camera makes room
+  RAIL = DESK + 1.7, // the dial is pushed in
+  DOWN = RAIL + 0.95, // to careful
+  LAY = [DOWN + 0.6], // twenty draws
+  CARE = LAY[0] + 1.25, // Careful: ...
+  UP = after(CARE), // they are taken away, the dial goes to daring
+  LAY2 = UP + 1.2,
+  DARE = LAY2 + 1.12, // Daring: ...
+  KID = after(DARE), // the draws go, the empty page of the small AI is put down
+  LEARNS = KID + 0.96, // A small AI on your phone learns this page.
+  SEND = after(LEARNS), // four words develop on it,
+  NUMBER = SEND + 0.88, // a slip with a number goes over, and so much soaks in
+  GETS = NUMBER + 1.45, // It gets four words, one number for all others.
+  STRICT = after(GETS), // the slip goes, the dial goes back to the middle
+  UNSURE = STRICT + 1.05, // How much is red? It cannot know.
+  SECOND = after(UNSURE), // the second number
+  SAME = SECOND + 1.28, // One more number, and both pages are the same.
+  WIDE = after(SAME), // all pages
+  ALL = WIDE + 1.51, // are laid out, and develop
+  LAST = ALL + 3.37, // So it is with all 160 sentences.
+  END = +(LAST + 2).toFixed(1);
+LAY[1] = LAY2;
+export const T = { EVERY, DRAW, DRAWN, DESK, RAIL, DOWN, LAY, CARE, UP, DARE, KID, LEARNS, SEND, NUMBER, GETS, STRICT, UNSURE, SECOND, SAME, WIDE, ALL, LAST, END };
+const RISES = 0.9, // in the end the sentence to keep goes up first, then the camera goes over to the desk
+  THERE = 3.1;
+/** Words come and go in a fifth of a second. */
+const word = (t, a, z = Infinity) => clamp(Math.min((t - a) / 0.2, z === Infinity ? 1 : (z - t) / 0.2));
+/** How far something has come that begins at a and needs so long. */
+const goes = (t, a, long) => clamp((t - a) / long);
+const TO = [[DOWN, 1, CAREFUL], [UP + 0.4, CAREFUL, DARING], [STRICT + 0.2, DARING, 1]].map(([at, x, to]) => ({ at, x, move: stone({ ...HEAVY, x, to }) })); // the ways of the dial
+const kept = new Map(),
+  once = (key, make) => kept.get(key) ?? (kept.set(key, make()), kept.get(key));
+export const FACE = 236 / 128; // the pictures of the slips: how wide, for their height
+const PLATE = [114 * U, 62 * U]; // a slip with a number
+export const ELSE = 'something else'; // stands on a slip, in red, for a word that is not in the list
 
 export class Sentences {
   /** gaps: the sentences (Gap); first: the one of the film */
   constructor(gaps, first) {
     Object.assign(this, { gaps, first, n: gaps.length });
-    this.cards = new Cards(this.n + 1); // the last one is the page of the big AI
-    this.slips = new Cards(DRAWS); // the visitor's twenty
+    this.cards = new Cards(this.n + 3); // the 160; the page of the big AI, that of the small one, and one that is just drawn away
+    this.under = new Cards(4); // two slips under the page, and two with a number
+    this.slips = new Cards(2 * DRAWS); // twenty, and twenty that are just drawn away
     this.knob = new Cards(1);
     const sure = gaps.reduce((a, g, i) => (g.shares(CAREFUL)[0] > gaps[a].shares(CAREFUL)[0] ? i : a), 0);
     // the visitor's sentences: the second one is the one of which the AI is surest, the others come in no order
     this.order = [...Array(this.n).keys()].sort((i, j) => (j === first) - (i === first) || (j === sure) - (i === sure) || chance(i, 7) - chance(j, 7));
     this.length = END;
     this.chapters = [
-      { name: 'What comes next?', at: 0, still: 9.3 },
-      { name: 'Careful or daring', at: T.dial, still: 17.2 },
-      { name: 'A small AI', at: T.small, still: 22.1 },
-      { name: 'Both the same', at: T.careful, still: 29.3 },
-      { name: 'Your turn', at: T.end },
+      { name: 'What comes next?', at: 0, still: DESK - 0.05 },
+      { name: 'Careful or daring', at: DESK, still: KID - 0.05 },
+      { name: 'A small AI', at: KID, still: STRICT - 0.05 },
+      { name: 'Both the same', at: STRICT, still: WIDE - 0.05 },
+      { name: 'Your turn', at: END },
     ];
     this.rest();
-    this.frame(1440, 900);
     const roll = dice(3);
     this.luckyOnes = DRAW.map(() => this.pick(first, 1, roll()));
-    // the twenty draws of the film: the same twenty numbers by chance at each place of the dial
-    this.stages = [1, CAREFUL, DARING].map((T) => this.hand.chance.map((u) => this.pick(first, T, u)));
+    // the twenty draws of the film: the same twenty numbers by chance at both ends of the dial
+    this.stages = [CAREFUL, DARING].map((T) => this.hand.chance.map((u) => this.pick(first, T, u)));
     const [one, two, three] = gaps[first].w;
     this.lines = [
-      [2.6, 4.6, 'What comes next?'],
-      [5.0, 7.2, 'A big AI gives every word a chance.'],
-      [7.5, 9.5, 'Then it draws one.'],
-      [9.7, 11.7, 'Draw again: another word.'],
-      [12.7, 15.0, `Careful: almost always ${one}, ${two} or ${three}.`],
-      [15.3, 17.4, 'Daring: almost any word can come.'],
-      [17.7, 19.8, 'A small AI on your phone learns this page.'],
-      [20.1, 22.4, 'It gets four words, one number for all others.'],
-      [22.6, 24.8, 'Turn the dial back: how much is red?'],
-      [24.9, 27.1, 'The small AI cannot know.'],
-      [27.4, 29.6, 'One more number, and both pages are the same.'],
-      [30.8, 33.2, `So it is with all ${b(this.n)} sentences.`],
+      [EVERY, DRAW[0] + 0.62, 'A big AI gives every word a chance.'],
+      [DRAWN, DESK + 0.6, 'Then it draws one. Draw again: another word.'],
+      [CARE, UP + 0.6, `Careful: almost always ${one}, ${two} or ${three}.`],
+      [DARE, KID + 0.6, 'Daring: almost any word can come.'],
+      [LEARNS, SEND + 0.7, 'A small AI on your phone learns this page.'],
+      [GETS, STRICT + 0.7, 'It gets four words, one number for all others.'],
+      [UNSURE, SECOND + 0.7, 'Dial back: how much is red? It cannot know.'],
+      [SAME, WIDE + 0.7, 'One more number, and both pages are the same.'],
+      [LAST, END, `So it is with all ${b(this.n)} sentences.`],
     ];
-    this.pace = Array.from({ length: this.n }, (_, i) => [2.7 + 1.5 * chance(i, 3), chance(i, 5)]);
-    this.pace[first] = [2.4, 0];
+    this.frame(1440, 900);
   }
   /** Which word is drawn if chance says u (0 to 1): its place in the list, or -1 for one that is not in it. */
   pick(i, T, u) {
@@ -94,229 +126,303 @@ export class Sentences {
     const tall = (this.tall = w < 0.8 * h),
       cols = tall ? 10 : 18,
       rows = Math.ceil(this.n / cols),
-      cell = tall ? 6 * cols + 4 : 4 * cols + 8;
+      cell = tall ? 6 * cols + 4 : 4 * cols + 8,
+      free = (this.free = freePart(w, h));
     this.w = cols * CELL - 8;
     this.h = rows * CELL - 8;
     this.x = new Float64Array(this.n);
     this.y = new Float64Array(this.n);
     for (let i = 0; i < this.n; i++) {
       const k = (i - this.first + cell + this.n) % this.n;
-      this.x[i] = ((k % cols) + 0.5 - cols / 2) * CELL;
-      this.y[i] = (Math.floor(k / cols) + 0.5 - rows / 2) * CELL;
+      this.x[i] = ((k % cols) + 0.5 - cols / 2) * CELL + 2.4 * (chance(i, 3) - 0.5);
+      this.y[i] = (Math.floor(k / cols) + 0.5 - rows / 2) * CELL + 2.4 * (chance(i, 5) - 0.5);
     }
-    // the place of the dial, left of the sheet: the page of the big AI, the dial and twenty slips; for a time the small page lies there
+    // the desk, left of the sheet and so far that the one is not seen from the other: the page of the big AI, the dial and twenty slips; for a time
+    // the page of the small AI lies where the slips are
     const W = (tall ? 1000 : 1884) * U,
       H = (tall ? 1310 : 790) * U,
-      left = -this.w / 2 - 70 - W,
+      turn = turnPart(w, h),
+      sheet = { zoom: fill(free, this.w, this.h) },
+      near = fill(free, W, H),
+      left = -W - Math.max(120, w / 2 / sheet.zoom - this.w / 2 + 40, w / 2 / near - W / 2 + 40) - this.w / 2,
       top = -H / 2,
       X = (v) => left + v * U,
       Y = (v) => top + v * U,
       size = (tall ? 410 : 560) * U,
       head = tall ? 320 : 140;
-    this.big = { x: left + size / 2, y: Y(head) + size / 2, size };
+    this.big = { x: left + size / 2, y: Y(head) + size / 2, size, spin: 0.006 };
     this.kid = { x: X(tall ? 795 : 1277), y: this.big.y, size };
     this.desk = tall
       ? { left, top, W, H, head: 140 * U, size: 60, room: 990, dial: [X(70), X(930), Y(196)], slip: [238 * U, 96 * U, 16 * U, 4, left, Y(768)], say: [[X(470), Y(480)], [X(470), Y(600)]], names: Y(800) }
-      : { left, top, W, H, head: head * U, size: 49, room: 685, dial: [X(730), X(1824), Y(44)], slip: [236 * U, 128 * U, 16 * U, 5, X(640), Y(head)], say: [[left, Y(768)], [X(640), Y(768)]], names: Y(768) };
-    const { x, y } = this.big;
-    const free = (this.free = freePart(w, h)),
-      z = (W, H) => fill(free, W * size, H * size),
-      at = (dx, dy) => ({ x: x + dx * size, y: y + dy * size }),
-      ask = tall ? { ...at(0, -0.26), zoom: z(1.22, 1.9) } : { ...at(-0.58, 0.01), zoom: z(2.56, 1.28) },
-      desk = { x: left + W / 2, y: 0, zoom: fill(free, W, H) },
-      pair = tall ? { x: left + W / 2, y: Y(480), zoom: z(1000 / 410, 2) } : desk,
-      all = { zoom: fill(free, this.w, this.h), blur: 40 },
-      soft = tall ? 14 : 30,
-      last = tall ? settled(free, tall, W, H, { x: left + W / 2, y: 0, blur: 0 }) : { ...desk, blur: 0 };
-    this.last = last;
-    this.shots = [
-      [0, { ...ask, zoom: ask.zoom * 0.9, pitch: 48, yaw: tall ? -7 : -13, blur: 90, focus: [x, y, 1.9 * size] }], // the title: the words are still soft
-      [2.7, { ...ask, zoom: ask.zoom * (tall ? 0.95 : 1), pitch: 43, yaw: tall ? -5 : -8, blur: soft, focus: [x, y, 0] }],
-      [RISE + 0.6, { ...ask, pitch: 40, yaw: tall ? -4 : -6, blur: soft }],
-      [DESK, { ...ask, zoom: ask.zoom * 1.05, pitch: 32, yaw: -2, blur: soft }],
-      [DESK + 1.6, { ...desk, pitch: 22, yaw: 4, blur: soft / 2 }],
-      [KID, { ...desk, zoom: desk.zoom * 1.02, pitch: 16, yaw: -2, blur: soft / 2 }],
-      [KID + 1.8, { ...pair, pitch: 18, yaw: 3, blur: soft / 2 }],
-      [WIDE, { ...pair, zoom: pair.zoom * 1.02, pitch: 8, yaw: -2, blur: soft / 2 }],
-      [WIDE + 2.2, all],
-      [TAKE, all],
-      [END - 0.05, last],
-    ];
+      : { left, top, W, H, head: head * U, size: 49, room: 685, dial: [X(730), X(1824), Y(30)], slip: [236 * U, 128 * U, 16 * U, 5, X(640), Y(head)], say: [[left, Y(768)], [X(640), Y(768)]], names: Y(768) };
+    // a slip is drawn out from under the page, to the right, where the sentence goes on
+    this.slot = tall ? { from: X(270), x: X(560), y: Y(400) } : { from: X(420), x: X(712), y: Y(214) };
+    const ask = tall ? { x: X(410), y: Y(430), zoom: fill(free, 830 * U, 760 * U) } : { x: X(415), y: Y(385), zoom: fill(free, 900 * U, 710 * U) },
+      desk = { x: left + W / 2, y: 0, zoom: near };
+    this.last = settle(turn, free, W, H, { x: left + W / 2, blur: 0 });
+    this.type = turn.two / this.last.zoom;
+    const a = { ...ask, pitch: tall ? 16 : 26, yaw: tall ? 0 : -4, blur: tall ? 0 : 14 };
+    this.shots = [[0, a], [DESK, a], [DESK + 1.5, desk], [WIDE, desk], [WIDE + 1.5, sheet]];
+    this.back = [[0, sheet], [RISES, sheet], [THERE, this.last]];
+    const edge = (zoom) => (h - free[1] - free[3] / 2) / zoom; // from the middle to where the picture ends below
+    this.low = [this.shots[0][1].y + edge(ask.zoom), edge(near), edge(this.last.zoom)].map((v) => v + 15);
+    this.off = left + W / 2 + w / 2 / near - this.desk.dial[0] + 20; // so far on the right the dial is not seen
+    this.rail = stone({ x: this.off, to: 0, stop: 1500, force: 5000 });
+    // the sheets are laid out from the edge of the table where the visitor sits, the twenty slips too
+    const wide = Math.min(this.w * 0.3, (0.4 * w) / sheet.zoom),
+      foot = edge(sheet.zoom) + 90;
+    this.laid = layOut([...this.x.keys()].map((i) => [this.x[i], this.y[i]]), { hands: [[wide, foot], [-wide, foot]], every: 0.15, size: 27, seed: 6, start: 0.03 });
+    this.places = Array.from({ length: DRAWS }, (_, j) => {
+      const [sw, sh, gap, n, sx, sy] = this.desk.slip;
+      return [sx + sw / 2 + (j % n) * (sw + gap) + 0.9 * (chance(j, 3) - 0.5), sy + sh / 2 + Math.floor(j / n) * (sh + gap) + 0.9 * (chance(j, 5) - 0.5)];
+    });
+    this.deals = [];
+    this.rest();
     return free;
   }
-  far(i) {
-    return Math.hypot(this.x[i] - this.x[this.first], this.y[i] - this.y[this.first]);
+  /** The twenty are laid out: so many movements, always other ones; k: which time it is. */
+  deal(k, low = this.low[1]) {
+    const { slip } = this.desk,
+      x = slip[4] + (slip[3] / 2) * (slip[0] + slip[2]);
+    return (this.deals[k] ??= layOut(this.places, { hands: [[x + 45, low + 20], [x - 30, low + 20]], every: 0.19, size: 7, seed: 20 + k, start: 0.02 }));
+  }
+  /** Slip j as it lies: not quite straight. */
+  crook(j) {
+    return 0.05 * (chance(j, 9) - 0.5);
   }
   /** Where the dial stands at time t. */
   asked(t) {
     if (t >= END) return this.hand.T;
-    if (t < UP) return mix(1, CAREFUL, glide(t, DOWN, DOWN + 1.0));
-    return t < STRICT ? mix(CAREFUL, DARING, glide(t, UP, UP + 1.2)) : mix(DARING, 1, glide(t, STRICT, STRICT + 1.3));
+    const way = TO.findLast((o) => t >= o.at);
+    return way ? way.move.at(t - way.at) : 1;
   }
-  /** How far the second number has come to page i: first to the one of the film, then to all others. */
-  second(i, t) {
-    const at = i === this.first ? SECOND + 0.75 : WIDE + 0.9 + this.far(i) / 900 + 0.25 * chance(i);
-    return glide(t, at, at + 0.75);
-  }
-  /** What the small AI can know of the red share of page i: from, to. */
+  /** What the small AI can know of the red share of page i: from, to. It is sure again when the second number has come. */
   bounds(i, t) {
     const g = this.gaps[i],
       T = Math.max(1, this.asked(t)),
-      u = this.second(i, t),
+      u = 1 - (1 - goes(t, SECOND + 0.6, 0.55)) ** 2,
       real = g.rest(T);
     return g.guess(T, DARING).map((v) => mix(v, real, u));
   }
-  /** The red share that is shown: it moves between the bounds. It starts at the largest, where the dial has left it. */
-  shown(i, t, clock = t) {
-    const [lo, hi] = this.bounds(i, t),
-      [long, from] = this.pace[i];
-    return mix(hi, lo, 0.5 - 0.5 * Math.cos(2 * Math.PI * (Math.max(0, clock - STRICT - 1.3) / long + from)));
+  /** What is printed on a card, a word or a number: its picture. */
+  face(s) {
+    return this.pictures?.(s) ?? -1;
   }
-  /** A page of the print layer from its card: inside the white border. */
-  static inside(o) {
-    return { ...o, w: o.w * (1 - 2 * BORDER), z: o.z + 0.02 * o.w };
+  named(k, i) {
+    return k < 0 ? ELSE : this.gaps[i].w[k];
   }
-  /** Where word k of a page lies on the floor, and how large its letters are: from the print layer, if there is one. */
-  spot(page, k) {
-    const [x, y, w, h] = this.cell?.(page, k) ?? [0.4, 0.4, 0.2, 0.2],
-      s = page.size * (1 - 2 * BORDER);
-    return [page.x + (x + w / 2 - 0.5) * s, page.y + (y + h / 2 - 0.5) * s, Math.min(h, (0.95 * w) / this.wide(this.gaps[page.i].w[k] ?? '')) * s];
-  }
-  at(t, { idle = 0 } = {}) {
-    const { first, cards, big, kid, gaps, hand } = this,
+  at(t, { idle = 0, calm = false } = {}) {
+    const { first, cards, big, kid, n } = this,
       yours = t >= END,
-      clock = t + idle,
+      since = (this.since = yours ? (calm ? Infinity : idle) : -1),
       T = this.asked(t),
       pages = [],
-      lift = [];
-    let live = false;
-    // the page of the big AI: always all of it. While the camera is over all pages, it and the dial are not there
-    const off = glide(t, WIDE + 0.4, WIDE + 1.4) * (1 - glide(t, TAKE + 0.4, TAKE + 1.4)),
-      here = { i: yours ? hand.i : first, x: big.x, y: big.y, z: 0, w: big.size, alpha: glide(t, RISE - 0.5, RISE + 0.4), T, whole: true };
-    if (t < DRAW[0]) {
-      here.up = [0, 1, 2, 3].map((k) => part(t, RISE + 0.3 * k, RISE + 0.3 * k + 0.75));
-      here.grow = part(t, RISE + 1.4, RISE + 2.9);
+      sheet = (id, o) => {
+        cards.set(id, { z: 0, axis: 0, turn: 0, bend: 0, curl: 0, w: o.size, h: o.size, alpha: 1, shade: 1, front: -1, back: -1, ...o, size: undefined, i: undefined });
+      },
+      page = (o) => pages.push({ T, alpha: 1, z: 0, ...o, w: o.size * (1 - 2 * BORDER) });
+    // the page of the big AI: always all of it
+    const main = { ...big, i: first },
+      { hand } = this;
+    if (yours) {
+      const h = hand.page,
+        u = hand.time - h.at;
+      main.i = hand.i;
+      if (u < h.T) main.x += h.move(u);
+      const gone = h.old && u < AWAY ? drawn([-this.desk.W * 0.6, 14], AWAY, -0.05).at(Math.max(0, u)) : null;
+      this.lies(n + 2, gone && { ...big, x: big.x + gone.x, y: big.y + gone.y, spin: big.spin + gone.spin });
+      if (gone) page({ ...big, x: big.x + gone.x, y: big.y + gone.y, spin: big.spin + gone.spin, i: h.old.i, whole: true, T: h.old.T });
+    } else {
+      this.lies(n + 2, null);
+      if (t < DRAW[0]) {
+        main.four = [0, 1, 2, 3].map((k) => goes(t, RISE + 0.16 * k, 0.75));
+        main.rest = goes(t, RISE + 0.55, 1.2);
+      }
     }
-    here.alpha *= yours ? hand.u : 1 - off;
-    cards.set(this.n, { x: big.x, y: big.y, z: 0, w: big.size, h: big.size, alpha: yours ? 1 : here.alpha, shade: yours ? 1 : glide(here.alpha, 0.4, 1), front: -1, back: -1 });
-    pages.push(Sentences.inside(here));
-    // the pages of the small AI
-    const come = glide(t, KID + 0.2, KID + 1.2),
-      home = glide(t, WIDE, WIDE + 2.0),
-      gone = glide(t, TAKE - 0.1, TAKE + 0.8);
-    for (let i = 0; i < this.n; i++) {
-      const one = i === first,
-        there = one ? come : glide(t, WIDE + 0.6 + 0.2 * chance(i, 2), WIDE + 1.4 + 0.2 * chance(i, 2)),
-        o = { i, x: this.x[i], y: this.y[i], z: 0, w: S, alpha: clamp(there * 3), T: yours ? 1 : T, fold: 1 };
-      if (one) {
-        o.x = mix(kid.x, o.x, home);
-        o.y = mix(kid.y, o.y, home);
-        o.w = mix(kid.size, S, home);
-        o.z = 0.5 * big.size * (1 - come) + 40 * Math.sin(Math.PI * home) ** 2;
-        o.up = [0, 1, 2, 3].map((k) => +(t >= SEND + 0.25 * k + 0.9));
-        o.fold = glide(t, SEND + 1.75, SEND + 2.15);
-      } else o.w *= there;
-      o.w *= 1 - gone;
-      if (!(o.alpha > 0) || gone === 1) {
-        cards.set(i, { x: o.x, y: o.y, z: 0, w: S, h: S, alpha: 0, shade: 0 });
+    sheet(n, { x: main.x, y: main.y, spin: main.spin, size: big.size });
+    page({ ...main, whole: true });
+    // the page of the small AI
+    if (!yours && t > KID + 0.3 && t < ALL) {
+      const m = brought({ w: kid.size, h: kid.size, seed: 7, far: this.low[1] - kid.y + kid.size / 2 }).at(t - KID - 0.3);
+      sheet(n + 1, { ...m, x: kid.x + m.x, y: kid.y + m.y, size: kid.size });
+      if (t > SEND) {
+        const [lo, hi] = this.bounds(first, t);
+        page({ ...kid, i: first, spin: m.spin, m: hi, least: lo, four: [0, 1, 2, 3].map((k) => goes(t, SEND + 0.14 * k, 0.7)), rest: goes(t, NUMBER + 0.6, 0.78) });
+      }
+    } else this.lies(n + 1, null);
+    // all 160: laid out empty; when a sheet lies there it develops
+    for (let i = 0; i < n; i++) {
+      const e = this.laid[i];
+      if (t < ALL + e.start || (yours && since > THERE)) {
+        cards.set(i, { alpha: 0 });
         continue;
       }
-      const [lo, hi] = this.bounds(i, t);
-      o.m = this.shown(i, t, clock);
-      if (t > STRICT && hi - lo > 1e-6) {
-        live = true;
-        if (this.calm) o.m = hi;
-        o.least = lo;
-      }
-      const more = this.second(i, t);
-      if (!one || t > WIDE) o.z += 9 * Math.sin(Math.PI * more) ** 2;
-      cards.set(i, { x: o.x, y: o.y, z: o.z, w: o.w, h: o.w, alpha: o.alpha, shade: o.alpha, front: -1, back: -1 });
-      pages.push(Sentences.inside(o));
+      const o = e.at(t - ALL),
+        dry = t - ALL - e.start - e.T,
+        spin = o.spin + 0.024 * (chance(i, 7) - 0.5);
+      cards.set(i, { ...o, spin, w: S, h: S, alpha: 1, shade: 1, front: -1, back: -1 });
+      const come = 0.02 + 0.1 * chance(i, 2);
+      if (dry > come) page({ i, x: o.x, y: o.y, spin, size: S, T: 1, m: this.gaps[i].rest(1), four: [0, 1, 2, 3].map((k) => goes(dry, come + 0.03 * k, 0.45)), rest: goes(dry, come + 0.06, 0.48) });
     }
-    // what is lifted is printed last
-    pages.sort((p, q) => p.z - q.z || p.i - q.i);
-    if (t > SEND && t < SEND + 2.1) for (let k = 0; k < 4; k++) this.over(t, k, SEND + 0.25 * k, lift);
-    if (t > SEND && t < SEND + 2.1) this.over(t, 4, SEND + 1.15, lift);
-    if (t > SECOND && t < SECOND + 1) this.over(t, 4, SECOND, lift);
-    const beat = yours && !this.touched && !this.calm ? idle % 5 : 0;
-    this.table(t, beat, 1 - off);
+    this.table(t);
+    const cam = shot(yours ? this.back : this.shots, yours ? since : t);
+    this.dealt?.();
     return {
-      cam: shot(this.shots, t),
-      cards: [cards, this.slips, this.knob],
+      cam,
+      cards: [this.under, cards, this.slips, this.knob],
       pages,
-      words: this.words(t, lift, beat, 1 - off),
-      say: yours ? { text: this.say(), alpha: 1, key: this.touched ? `${hand.i} ${hand.to} ${hand.roll}` : 'yours', loud: this.touched ? this.tell() : undefined } : saying(this.lines, t),
-      live: (!yours && live && !this.calm) || (beat > 1.1 && beat < 2.9),
-      later: yours && !this.touched && !this.calm ? (beat <= 1.1 ? 1.15 - beat : 6.15 - beat) : 0,
+      words: this.words(t),
+      floor: yours ? 1 - goes(since, RISES + 0.6, 1.2) : 1, // its dots are large here: in the end those of the page are seen, as everywhere
+      say: yours ? { text: this.say(), alpha: this.ready, key: this.touched ? `${hand.i} ${hand.to} ${hand.roll}` : 'yours', loud: this.touched ? this.tell() : undefined } : saying(this.lines, t),
+      live: yours && since < THERE + 0.3,
     };
   }
-  /** What is sent: word k from page to page, or how much is red (4). */
-  over(t, k, at, out) {
-    const { big, kid, first, gaps } = this,
-      T = this.asked(t),
-      u = part(t, at, at + 0.9),
-      e = glide(u, 0, 1);
-    if (u <= 0 || u >= 1) return;
-    const from = { ...big, i: first, T, whole: true },
-      m = gaps[first].rest(T),
-      high = (p) => p.y + (0.5 - m / 2) * p.size,
-      [a, z] = k < 4 ? [this.spot(from, k), this.spot({ ...from, ...kid }, k)] : [big, kid].map((p) => [p.x, high(p), 0.16 * p.size]),
-      size = mix(a[2], z[2], e) * 1.05;
-    out.push({ s: k < 4 ? gaps[first].w[k] : percent(m), x: mix(a[0], z[0], e), y: mix(a[1], z[1], e) + 0.3 * size, z: 0.1 * big.size * Math.sin(Math.PI * e) + 0.03 * big.size, size, align: 0.5, top: true, colour: k < 4 ? 'ink' : 'red', alpha: k < 4 ? 1 : clamp(8 * u) * clamp(8 - 8 * u) });
+  /** A page that lies on the table, or is not there. */
+  lies(id, o) {
+    this.cards.set(id, o ? { z: 0, axis: 0, turn: 0, bend: 0, curl: 0, x: o.x, y: o.y, spin: o.spin, w: o.size, h: o.size, alpha: 1, shade: 1, front: -1, back: -1 } : { alpha: 0 });
+  }
+  /** The slips and the dial. */
+  table(t) {
+    const { first, slips, slot, hand, big } = this,
+      [w, h] = this.desk.slip,
+      yours = t >= END,
+      flat = { z: 0, axis: 0, turn: 0, bend: 0, curl: 0, w, h, ink: 1, shade: 1, back: -1 },
+      aspect = w / h / FACE,
+      fit = aspect > 1 ? { pw: 1 / aspect, ph: 1 } : { pw: 1, ph: aspect }, // a picture keeps its proportions
+      put = (all, id, o, k, i) => all.set(id, o ? { ...flat, ...fit, ...o, front: this.face(this.named(k, i)), alpha: 1 } : { alpha: 0 });
+    // one is drawn out from under the page; taken away, towards the visitor, before the next
+    DRAW.forEach((at, k) => {
+      const off = k ? DESK + 1.52 : AGAIN,
+        x = stone({ x: slot.from, to: slot.x, stop: 700, force: 2600 }).at(t - at),
+        go = t > off ? drawn([12 - 30 * k, this.low[k] + h - slot.y], AWAY, 0.12 - 0.2 * k).at(t - off) : { x: 0, y: 0, spin: 0 };
+      put(this.under, k, t >= at && t < off + AWAY ? { x: x + go.x, y: slot.y + 1.4 * k + go.y, spin: (k ? -0.03 : 0.022) * goes(x, slot.from, slot.x - slot.from) + go.spin } : null, this.luckyOnes[k], first);
+    });
+    for (let j = 0; j < DRAWS; j++) {
+      let now = null,
+        k = 0,
+        i = first,
+        old = null;
+      if (yours) {
+        const e = hand.slips[j],
+          u = hand.time - e.at;
+        i = hand.i;
+        k = e.k;
+        if (e.how === 'lay') now = u < e.move.start ? null : e.move.at(Math.min(u, e.move.start + e.move.T));
+        else now = { x: this.places[j][0], y: this.places[j][1] };
+        if (now) now.spin = (now.spin ?? 0) + this.crook(j);
+        if (e.how === 'turn' && u >= 0 && u < e.move.T) {
+          const m = e.move.at(u);
+          Object.assign(now, m, { x: now.x + m.x, y: now.y + m.y });
+          slips.set(j, { ...flat, ...now, alpha: 1, ...fit, front: this.face(this.named(e.was, i)), back: this.face(this.named(k, i)) });
+          this.other_(j, null);
+          continue;
+        }
+        if (e.how === 'turn' && u < 0) k = e.was;
+        if (e.how === 'lay' && e.gone) old = this.swept(j, hand.time - e.gone.at, this.low[2]) && [this.swept(j, hand.time - e.gone.at, this.low[2]), e.gone.k, e.gone.i];
+      } else {
+        const up = +(t >= LAY2),
+          m = this.deal(up)[j],
+          u = t - LAY[up],
+          off = [UP, KID][up];
+        k = this.stages[up][j];
+        if (u >= m.start && t < off + 0.5) {
+          now = m.at(u);
+          now.spin += this.crook(j);
+          if (t > off) now = this.swept(j, t - off, this.low[1], now);
+        }
+      }
+      put(slips, j, now, k, i);
+      this.other_(j, old, put);
+    }
+    // the numbers that the small AI gets, on slips, drawn out from under the big page and, in a bow, around the name of the small one
+    [[NUMBER, STRICT, DARING, 0], [SECOND, Infinity, 1, 1]].forEach(([at, off, T, k]) => {
+      if (t < at || t > off + AWAY || t > ALL) return this.under.set(2 + k, { alpha: 0 });
+      const [x0, y0] = [big.x + big.size / 2 - 62 * U, big.y + big.size / 2 - 40 * U],
+        [x1, y1] = this.known,
+        u = stone({ to: 1, stop: 700 / (x1 - x0), force: 2600 / (x1 - x0) }).at(t - at),
+        go = t > off ? drawn([14, this.low[1] + 20 - y1], AWAY, 0.1).at(t - off) : { x: 0, y: 0, spin: 0 };
+      this.under.set(2 + k, { ...flat, w: PLATE[0], h: PLATE[1], pw: 1, ph: 1, x: mix(x0, x1, u * (2 - u)) + go.x, y: mix(y0, y1, u) + 600 * U * u * (1 - u) + go.y, spin: (k ? 0.02 : -0.016) * u + go.spin, front: this.face(percent(this.gaps[first].rest(T))), alpha: 1 });
+    });
+    const s = 88 * U;
+    this.knob.set(0, { x: this.dialAt(t), y: this.desk.dial[2], z: 5 * U, w: s, h: s, alpha: +(t >= RAIL), shade: 1, front: -1, back: -1, frame: 1, vx: 0.03, vy: 0.03, vw: 0.94, vh: 0.94 });
+  }
+  other_(j, old, put) {
+    if (old) put(this.slips, DRAWS + j, ...old);
+    else this.slips.set(DRAWS + j, { alpha: 0 });
+  }
+  /** Slip j on its way off the table, u seconds after a hand has begun to sweep them away; each row a little later. */
+  swept(j, u, low, from) {
+    const [x, y] = from ? [from.x, from.y] : this.places[j],
+      late = 0.035 * (3 - Math.floor(j / this.desk.slip[3])) + 0.05 * chance(j, 6);
+    if (u >= late + AWAY) return null;
+    const go = u > late ? drawn([26 * (chance(j, 2) - 0.5), low + 20 - y + 14 * chance(j, 4)], AWAY, 0.5 * (chance(j, 8) - 0.5)).at(u - late) : { x: 0, y: 0, spin: 0 };
+    return { x: x + go.x, y: y + go.y, spin: this.crook(j) + go.spin };
+  }
+  /** How far the dial with its line still is from its place. */
+  get railed() {
+    return (t) => (t < RAIL + this.rail.T ? this.rail.at(t - RAIL) : 0);
+  }
+  /** Where the dial stands on the floor. */
+  dialAt(t = END) {
+    const [a, z] = this.desk.dial;
+    return mix(a, z, (this.asked(t) - CAREFUL) / (DARING - CAREFUL)) + this.railed(t);
+  }
+  /** Where the number of the small AI lies: in the line under its page. */
+  get known() {
+    const { kid, desk } = this,
+      type = 46 * U;
+    return [kid.x - kid.size / 2 + this.wide('small AI: ') * type + PLATE[0] / 2, desk.names - 0.32 * type];
   }
 
   /* ---------- your turn ---------- */
   rest() {
-    this.hand = { i: this.first, T: 1, to: 1, roll: 5, u: 1, was: Array(DRAWS).fill(undefined), f: Array(DRAWS).fill(1), held: false };
+    const was = this.hand;
+    this.hand = { i: this.first, T: 1, to: 1, at: 1, roll: 5, time: 0, until: -1, held: null, v: 0, fly: null, page: { at: -1, T: 0 } };
     this.luck();
     this.hand.now = this.hand.chance.map((u) => this.pick(this.first, 1, u));
+    this.hand.slips = this.hand.now.map((k) => ({ how: 'lies', at: 0, k }));
     this.touched = false;
+    return was;
   }
   /** Twenty new numbers by chance. The dial does not change them: only what they mean. */
   luck() {
     const roll = dice(this.hand.roll);
     this.hand.chance = Array.from({ length: DRAWS }, roll);
   }
-  /** Each slip turns over if another word is drawn on it now, one after the other. */
-  deal(all) {
+  /** How far the words are there: all has come to rest. */
+  get ready() {
     const h = this.hand;
+    return h.held || h.at !== h.to ? 0 : Math.min(word(this.since, THERE), word(h.time, h.until));
+  }
+  /** The dial has come to rest at another place: a hand turns over each slip on which another word is drawn now. */
+  turned() {
+    const h = this.hand;
+    let at = h.time;
     h.chance.forEach((u, j) => {
-      const k = this.pick(h.i, h.to, u);
-      if (!all && k === h.now[j]) return;
-      if (h.f[j] >= 0.5) h.was[j] = h.now[j]; // a slip that is just turning up goes on
+      const k = this.pick(h.i, h.to, u),
+        was = h.now[j];
+      if (k === was) return;
+      at += 0.04 + 0.05 * chance(j, h.roll);
+      const [w, height] = this.desk.slip,
+        spin = this.crook(j),
+        move = once(`${j}.${w.toFixed(1)}.${height.toFixed(1)}`, () => turnOver({ seed: 60 + j, w, h: height, to: j % 3 ? -1 : 1, seconds: 0.34 + 0.05 * chance(j), from: spin, rest: spin }));
       h.now[j] = k;
-      h.f[j] = all ? -0.09 * j : h.f[j] < 0.5 ? h.f[j] : -0.02 * j;
+      h.slips[j] = { how: 'turn', at, was, k, move };
+      h.until = Math.max(h.until, at + move.T);
     });
+    if (!this.told) return;
+    this.told();
   }
-  /** What is on slip j at time t: { v: how far it has come, k: the word, was: the one before, u: how far it has turned over }. */
-  slipAt(j, t) {
-    const { hand } = this;
-    if (t >= END - 0.95) return { v: glide(t, END - 0.95 + 0.02 * j, END - 0.4 + 0.02 * j), k: t < END || hand.f[j] >= 0.5 ? hand.now[j] : hand.was[j], u: t < END ? 1 : clamp(hand.f[j]) };
-    const at = DESK + 0.35 + 0.035 * j,
-      v = glide(t, at, at + 0.6) * (1 - glide(t, KID + 0.01 * j, KID + 0.4 + 0.01 * j)),
-      up = t >= UP,
-      [was, k] = this.stages.slice(+up, up + 2),
-      turn = (up ? UP : DOWN) + 0.35 + 0.045 * j,
-      u = was[j] === k[j] ? 1 : part(t, turn, turn + 0.75);
-    return { v, u: u || 1, k: u < 0.5 ? was[j] : k[j] };
-  }
-  /** The dial, and the slips, which fall where they lie. */
-  table(t, beat, on) {
-    const { hand } = this,
-      [w, h, gap, cols, left, top] = this.desk.slip,
-      a = glide(t, DESK + 0.2, DESK + 1.0) * on;
-    for (let j = 0; j < DRAWS; j++) {
-      const { v, u } = this.slipAt(j, t),
-        pose = flip(u, w, 2, 0.1);
-      this.slips.set(j, { x: left + w / 2 + (j % cols) * (w + gap), y: top + h / 2 + Math.floor(j / cols) * (h + gap), w: w * v, h: h * v, alpha: +(v > 0.02), shade: v, front: -1, back: -1, ...pose, z: pose.z + (t < KID ? 0.5 * this.big.size * (1 - v) : 0) });
-    }
-    const s = 88 * U * a;
-    this.knob.set(0, { x: this.dialAt(t, beat), y: this.desk.dial[2], z: (hand.held ? 16 : 5) * U, w: s, h: s, alpha: +(a > 0.02), shade: 1, front: -1, back: -1, frame: 1, vx: 0.03, vy: 0.03, vw: 0.94, vh: 0.94 });
-  }
-  /** Where the dial stands on the floor; before it is touched it stirs a little. */
-  dialAt(t = END, beat = 0) {
-    const [a, z] = this.desk.dial;
-    return mix(a, z, (this.asked(t) - CAREFUL) / (DARING - CAREFUL)) + 0.07 * (z - a) * Math.sin(2 * Math.PI * part(beat, 1.2, 2.8)) * Math.sin(Math.PI * part(beat, 1.2, 2.8));
+  /** Twenty others are laid out, as soon as those that lie there are taken away. */
+  lay() {
+    const h = this.hand,
+      moves = this.deal(2 + (h.roll % 7), this.low[2]),
+      at = h.time + AWAY - 0.02,
+      i = h.page.old && h.page.at === h.time ? h.page.old.i : h.i,
+      was = h.slips.map((e) => e.k);
+    h.now = h.chance.map((u) => this.pick(h.i, h.to, u));
+    h.slips = h.now.map((k, j) => ({ how: 'lay', at, k, move: moves[j], gone: { at: h.time, k: was[j], i } }));
+    h.until = at + Math.max(...moves.map((m) => m.start + m.T));
   }
   /** What is on the slips: how many different words, how many that are not among the 48, and the most frequent one. */
   tally() {
@@ -351,54 +457,63 @@ export class Sentences {
       if (this.touched) this.rest();
       return false;
     }
-    let live = false;
-    if (h.T !== h.to) {
-      const d = h.to - h.T;
-      h.T = Math.abs(d) < 0.003 ? h.to : h.T + d * (1 - Math.exp(-dt * 14));
+    let live = h.time < h.until + 0.25;
+    h.time += dt;
+    if (h.held) return live;
+    if (h.fly) {
+      // let go, the dial keeps its speed and is stopped by friction
+      h.fly.t += dt;
+      h.T = h.fly.at(h.fly.t);
+      if (h.fly.t >= h.fly.T) h.fly = null;
+      live = true;
+    } else if (h.T !== h.to) {
+      [h.T, h.v] = spring([h.T, h.v], h.to, dt, 5, 0.85);
       live = true;
     }
-    if (h.u < 1) {
-      h.u = Math.min(1, h.u + dt / 0.6);
+    if (!h.fly && h.T === h.to && h.at !== h.to) {
+      h.at = h.to;
+      this.turned();
       live = true;
     }
-    for (let j = 0; j < DRAWS; j++)
-      if (h.f[j] < 1) {
-        h.f[j] = Math.min(1, h.f[j] + dt / 0.75);
-        live = true;
-      }
     return live;
   }
+  /** The dial is sent to T. */
   set(T) {
     const h = this.hand,
-      to = Math.round(clamp(T, CAREFUL, DARING) * 50) / 50;
+      to = near(T);
     this.touched = true;
-    if (to === h.to) return;
     h.to = to;
-    this.deal();
-    if (!h.held) this.told?.();
+    h.v = 0;
+    const move = stone({ ...HEAVY, x: h.T, to });
+    h.fly = move.T ? { t: 0, T: move.T, at: move.at } : null;
+    h.until = h.time + move.T + 0.05;
   }
   /** Another twenty. */
   again() {
     this.hand.roll++;
     this.luck();
     this.touched = true;
-    this.deal(true);
+    this.lay();
     this.told?.();
   }
-  /** Another sentence: the next one, in no order. */
+  /** Another sentence: the next one, in no order. Its page is pushed in from the left when the old one is gone. */
   other() {
-    const h = this.hand;
+    const h = this.hand,
+      far = -this.desk.W * 0.6,
+      move = stone({ x: far, to: 0, stop: 1100, force: 4000 });
+    h.page = { at: h.time, old: { i: h.i, T: h.T }, T: AWAY + move.T, move: (u) => (u < AWAY - 0.05 ? far * 2 : move.at(u - AWAY + 0.05)) };
     h.i = this.order[(this.order.indexOf(h.i) + 1) % this.n];
-    h.u = 0;
     this.again();
+    h.until = Math.max(h.until, h.time + h.page.T);
   }
   on(e, lens) {
     const [x, y] = lens.touch(e.clientX, e.clientY),
-      { dial, slip, say, size, left, top, head, W, H } = this.desk;
+      { dial, slip, say, left, top, head, W, H } = this.desk;
     if (x > dial[0] - 60 * U && x < dial[1] + 60 * U && Math.abs(y - dial[2]) < 60 * U) return 'dial';
     const [w, h, gap, cols, sx, sy] = slip;
-    if (Math.abs(y - say[0][1] + 16 * U) < 38 * U && x > say[0][0] - 10 * U && x < say[0][0] + 420 * U) return 'other';
-    if (Math.abs(y - say[1][1] + 16 * U) < 38 * U && x > say[1][0] - 10 * U && x < say[1][0] + 340 * U) return 'again';
+    const text = ([a, b], wide) => Math.abs(y - b + 0.35 * this.type) < 0.9 * this.type && x > a - 10 * U && x < a + wide * this.type;
+    if (text(say[0], 8.4)) return 'other';
+    if (text(say[1], 5.8)) return 'again';
     if (x > sx && x < sx + cols * (w + gap) && y > sy && y < sy + (DRAWS / cols) * (h + gap)) return 'again';
     if (x > left && x < left + (this.tall ? W : this.big.size) && y > top - 40 * U && y < top + head) return 'other'; // the sentence itself
     return '';
@@ -410,17 +525,39 @@ export class Sentences {
   }
   down(e, lens, t) {
     if (t < END || this.on(e, lens) !== 'dial') return false;
-    this.hand.held = true;
+    const h = this.hand,
+      x = this.dialOf(e, lens);
+    // taken beside the handle, the dial comes to the finger; else it stays where it is held
+    const off = Math.abs(x - h.T) < 0.07 ? h.T - x : 0;
+    Object.assign(h, { held: { off, way: [] }, fly: null, v: 0 });
+    this.touched = true;
     this.move(e, lens);
     return true;
   }
-  move(e, lens) {
+  dialOf(e, lens) {
     const [a, z] = this.desk.dial;
-    this.set(mix(CAREFUL, DARING, (lens.touch(e.clientX, e.clientY)[0] - a) / (z - a)));
+    return mix(CAREFUL, DARING, (lens.touch(e.clientX, e.clientY)[0] - a) / (z - a));
   }
-  up() {
-    this.hand.held = false;
-    this.told?.();
+  move(e, lens) {
+    const h = this.hand;
+    h.T = clamp(this.dialOf(e, lens) + h.held.off, CAREFUL, DARING);
+    h.to = near(h.T);
+    h.held.way.push([e.timeStamp, h.T]);
+  }
+  up(e) {
+    const h = this.hand,
+      { way } = h.held,
+      end = e?.timeStamp ?? way.at(-1)[0],
+      old = way.find(([t]) => end - t < 100),
+      s = old ? (end - old[0]) / 1000 : 0,
+      v = s > 0.012 ? (h.T - old[1]) / s : 0;
+    h.held = null;
+    if (Math.abs(v) > 0.05) {
+      const go = coast({ x: h.T, v, stop: HEAVY.stop, a: CAREFUL, b: DARING, near });
+      h.to = go.to;
+      if (!go.back) h.fly = { t: 0, T: go.T, at: go.at };
+    }
+    h.until = h.time + (h.fly?.T ?? 0.1);
   }
   tap(e, lens, t) {
     if (t < END) return false;
@@ -452,84 +589,49 @@ export class Sentences {
     }
     return out;
   }
-  words(t, out, beat, on) {
-    const { tall, big, first, gaps, hand, desk } = this,
-      { x, y, size } = big,
-      ask = 1 - glide(t, DESK - 0.1, DESK + 0.6),
-      dashes = (x0, x1, y, s, alpha) => {
-        const n = Math.round((x1 - x0) / (0.7 * s));
-        for (let k = 0; k <= n; k++) out.push({ s: '—', x: mix(x0, x1 - s, k / n), y, size: s, alpha });
-      };
-    if (ask > 0) {
-      const l = tall ? ['Who ate the last', 'piece of'] : ['Who ate', 'the last', 'piece of'],
-        s = (tall ? 0.134 : 0.24) * size,
-        up = tall ? 0 : 0.3 * size * glide(t, DRAW[0] - 0.5, DRAW[0] + 0.3),
-        base = tall ? y - 0.62 * size : y + 0.5 * size,
-        end = x - (tall ? 0.5 : 0.62) * size;
-      l.forEach((w, k) => out.push({ s: w, x: end, y: base - up - (l.length - 1 - k) * s * 1.22, size: s, align: tall ? 0 : 1, alpha: ask }));
-      // the empty line, first where the page comes, then where a word is missing
-      const wait = 1 - glide(t, RISE - 0.3, RISE + 0.3),
-        gap = tall ? [x + 0.06 * size, x + 0.5 * size] : [end - 0.86 * size, end];
-      if (wait > 0) dashes(x - 0.5 * size, x + 0.5 * size, y + 0.525 * size, 0.06 * size, wait);
-      const line = ask * glide(t, DRAW[0] - 0.4, DRAW[0] + 0.1);
-      if (line > 0) dashes(gap[0], gap[1], base + 0.06 * size, 0.035 * size, line);
-      // a word is drawn, out of its place on the page into the gap; the one before goes back
-      DRAW.forEach((at, k) => {
-        const next = DRAW[k + 1] ?? DESK - 0.45,
-          way = (a, z) => glide(t, at + a, at + z) * (1 - glide(t, next + 0.45 - z, next + 0.45 - a)), // first down, then across: not over the sentence
-          [e, down] = [way(0.35, 0.95), way(0.1, 0.6)];
-        if (down <= 0) return;
-        const from = this.spot({ ...big, i: first, T: 1, whole: true }, this.luckyOnes[k]),
-          z = mix(from[2] * 1.05, s, e);
-        out.push({ s: gaps[first].w[this.luckyOnes[k]], x: mix(from[0], (gap[0] + gap[1]) / 2, e), y: mix(from[1] + 0.3 * from[2], base, tall ? e : down), z: 0.1 * size * Math.sin(Math.PI * down) + 0.03 * size * (1 - e), size: z, align: 0.5, top: true, colour: 'blue', alpha: ask * clamp(6 * down) });
-      });
+  words(t) {
+    const out = [],
+      { big, kid, first, gaps, hand, desk } = this,
+      { size } = big,
+      yours = t >= END,
+      put = (o) => o.alpha > 0.004 && out.push({ align: 0, ...o }),
+      type = yours ? this.type : 46 * U,
+      above = yours ? Math.min(desk.size * U, (4 / 3) * this.type) : desk.size * U, // the sentence is as large as that under the picture
+      fresh = yours && hand.page.old ? word(hand.time, hand.page.at + hand.page.T) : 1;
+    // the sentence stands over its page
+    this.above(gaps[yours ? hand.i : first]).forEach((s, k, l) => put({ s, x: desk.left, y: desk.top + desk.head - 30 * U - (l.length - 1 - k) * 1.12 * above, size: above, alpha: fresh }));
+    if (t >= RAIL) {
+      const off = this.railed(t),
+        [from, to, high] = desk.dial.map((v, k) => (k < 2 ? v + off : v)),
+        knob = this.dialAt(t),
+        line = (x0, x1) => {
+          const n = Math.round((x1 - x0) / (0.7 * 26 * U));
+          for (let k = 0; k <= n; k++) put({ s: '—', x: mix(x0, x1 - 26 * U, n ? k / n : 0), y: high + 8 * U, size: 26 * U, alpha: 1 });
+        };
+      if (knob - 54 * U > from) line(from - 10 * U, knob - 54 * U);
+      if (knob + 54 * U < to) line(knob + 54 * U, to + 10 * U);
+      put({ s: 'careful', x: from - 44 * U, y: high + 45 * U + 0.8 * type, size: type, colour: 'ink2', alpha: 1 });
+      put({ s: 'daring', x: to + 44 * U, y: high + 45 * U + 0.8 * type, size: type, align: 1, colour: 'ink2', alpha: 1 });
     }
-    const dial = glide(t, DESK + 0.5, DESK + 1.2) * on;
-    if (dial > 0) {
-      const yours = glide(t, END - 0.7, END - 0.15),
-        pair = glide(t, SEND + 0.2, SEND + 0.8),
-        g = gaps[t >= END ? hand.i : first],
-        l = this.above(g),
-        put = (o) => o.alpha > 0.004 && out.push({ align: 0, ...o });
-      l.forEach((s, k) => put({ s, x: desk.left, y: desk.top + desk.head - (30 + (l.length - 1 - k) * desk.size * 1.12) * U, size: desk.size * U, alpha: dial * (t >= END ? hand.u : 1) }));
-      const [from, to, high] = desk.dial,
-        knob = this.dialAt(t, beat);
-      if (knob - 54 * U > from) dashes(from - 10 * U, knob - 54 * U, high + 8 * U, 26 * U, dial);
-      if (knob + 54 * U < to) dashes(knob + 54 * U, to + 10 * U, high + 8 * U, 26 * U, dial);
-      put({ s: 'careful', x: from - 10 * U, y: high + 82 * U, size: 46 * U, colour: 'ink2', alpha: dial });
-      put({ s: 'daring', x: to + 10 * U, y: high + 82 * U, size: 46 * U, align: 1, colour: 'ink2', alpha: dial });
-      ['another sentence', 'draw again'].forEach((s, k) => put({ s, x: desk.say[k][0], y: desk.say[k][1], size: 46 * U, colour: 'blue', alpha: yours }));
-      if (t < TAKE) {
-        // whose page it is, and how much of it is red
-        const T = this.asked(t),
-          real = percent(g.rest(T)),
-          known = t < STRICT ? 1 - glide(t, STRICT - 0.3, STRICT) : glide(this.second(first, t), 0.5, 1),
-          name = (s, x, alpha) => put({ s, x: x - size / 2, y: desk.names, size: 46 * U, alpha: alpha * dial * (1 - glide(t, WIDE - 0.1, WIDE + 0.3)) });
-        name(`big AI: ${real} red`, x, pair);
-        name('small AI', this.kid.x, glide(t, KID + 0.8, KID + 1.4) * (1 - glide(t, SEND + 1.8, SEND + 1.95)));
-        name(`small AI: ${real} red`, this.kid.x, glide(t, SEND + 1.95, SEND + 2.1) * known);
-        name('small AI: ? red', this.kid.x, t < STRICT ? 0 : glide(t, STRICT, STRICT + 0.3) * (1 - glide(this.second(first, t), 0, 0.5)));
-      }
-      const [w, h, gap, cols, left, top] = desk.slip;
-      for (let j = 0; j < DRAWS; j++) {
-        const { v, u, k } = this.slipAt(j, t),
-          alpha = glide(v, 0.6, 1) * glide(Math.abs(2 * u - 1), 0.45, 0.8),
-          X = left + w / 2 + (j % cols) * (w + gap),
-          Y = top + h / 2 + Math.floor(j / cols) * (h + gap),
-          z = 4 * U + (t < KID ? 0.5 * big.size * (1 - v) : 0);
-        if (k === undefined || !(alpha > 0)) continue;
-        if (k < 0) ['something', 'else'].forEach((s, r) => put({ s, x: X, y: Y + (r ? 34 : -4) * U, z, size: 38 * U, align: 0.5, top: true, colour: 'red', alpha }));
-        else {
-          const s = g.w[k],
-            fit = Math.min(62 * U, (0.84 * w) / this.wide(s));
-          put({ s, x: X, y: Y + 0.3 * fit, z, size: fit, align: 0.5, top: true, alpha });
-        }
-      }
+    if (yours) ['Another sentence', 'Draw again'].forEach((s, k) => put({ s, x: desk.say[k][0], y: desk.say[k][1], size: this.type, colour: 'blue', alpha: word(this.since, THERE) }));
+    if (t > KID && t < WIDE + 0.3) {
+      // whose page it is, and how much of it is red
+      const g = gaps[first],
+        say = (s, x, alpha) => put({ s, x, y: desk.names, size: type, alpha }),
+        [a, z] = [big, kid].map((p) => p.x - size / 2),
+        after_ = this.known[0] + PLATE[0] / 2 + 0.24 * type;
+      say(`big AI: ${percent(g.rest(DARING))} red`, a, word(t, LEARNS, STRICT + 0.2));
+      say(`big AI: ${percent(g.rest(1))} red`, a, word(t, UNSURE - 0.2));
+      say('small AI', z, word(t, LEARNS));
+      say(':', z + this.wide('small AI') * type, word(t, NUMBER + 0.6));
+      say('red', after_, word(t, NUMBER + 0.6));
+      say('?', this.known[0] - 0.22 * type, word(t, UNSURE - 0.2, SECOND + 0.6));
     }
     return out;
   }
-  /** The card of the home sheet lands here, and goes: the page is still empty. */
+  /** The card of the home sheet lands here: the page is still empty. */
   get door() {
     return { x: this.big.x, y: this.big.y, w: this.big.size };
   }
 }
+const near = (T) => Math.round(clamp(T, CAREFUL, DARING) * 50) / 50;
