@@ -23,10 +23,10 @@ test('the numbers in the sentences are the measured ones', () => {
   const f = film(),
     said = (t) => plain(f.at(t).say.text);
   assert.equal(said(T.DOWN), 'Soon it is sure about 155 of 158 photos.');
-  assert.equal(said(T.OVERTO), 'Unsure about 117 of 158. It had learned the photo, not the bird.');
+  assert.equal(said(T.OVERTO), 'Now it is unsure about 117 of 158. It had learned the photos, not the birds.');
   const under = f.at(T.END - 0.1).words.filter((w) => /about/.test(w.s)).map((w) => w.s);
-  assert.deepEqual(under, ['The same move: unsure about 117', 'about 15']);
-  assert.ok(/117 of the first, about 15 of/.test(f.lines.at(-1)[3]));
+  assert.deepEqual(under, ['After the move: unsure about 117', 'Unsure about 15']);
+  assert.ok(/the first AI is unsure about 117 birds, the second about 15\./.test(f.lines.at(-1)[3]));
   for (const l of f.lines) assert.ok(l[1] - l[0] > (l[2] ? 1.99 : 1.3) && l[2].split('<br>').every((s) => plain(s).split(' ').length <= 9), l[2]);
 });
 
@@ -242,7 +242,7 @@ test('the sentence for the hand says what the measured numbers say', () => {
   const f = film(),
     knows = (k) => grid[(k * n + f.hand.pick) * VIEWS + viewAt(f.hand.now.s, f.hand.now.row, f.hand.now.col)] / 255 >= 0.5,
     seen = new Set();
-  assert.equal(f.means(), `${PUT}, then move the frame: which AI still knows it?`);
+  assert.equal(f.means(), `${PUT}, then move the frame. Which AI still knows the bird?`);
   assert.match(f.tell(), /^Put in your own photo, then move the frame/);
   for (let i = 0; i < n; i += 9) {
     f.choose(i);
@@ -252,8 +252,8 @@ test('the sentence for the hand says what the measured numbers say', () => {
         const s = f.means();
         seen.add(s);
         assert.ok(s.split(' ').length <= 9, s);
-        assert.equal(/both know/.test(s), knows(0) && knows(1), s);
-        assert.equal(/^Only the one with new views/.test(s), !knows(0) && knows(1), s);
+        assert.equal(/^Both AIs (still )?know/.test(s), knows(0) && knows(1), s);
+        assert.equal(/^Only the AI with new views/.test(s), !knows(0) && knows(1), s);
         assert.equal(/neither/.test(s), !knows(0) && !knows(1), s);
         assert.ok(f.tell().startsWith(s));
       }

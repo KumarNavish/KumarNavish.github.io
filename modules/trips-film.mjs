@@ -100,14 +100,14 @@ export class Trips extends Round {
     const { N } = this;
     N.start = start;
     this.lines = [
-      [2.42, 3.85, `In Basel it is ${b(time(start))}. You leave.`],
-      [6.04, 7.95, 'New York: the note says six hours back.'],
-      [14.1, 15.55, `Home again. Your watch says ${b(time(start + this.errors[0][this.hero]))}.`],
-      [16.15, 17.6, `It is still ${b(time(start))}. A note must be old.`],
-      [23.4, 24.85, `${b(this.n)} round trips. After ${b(this.errors[0].filter(Boolean).length)} your watch is wrong.`],
-      [26.88, 28.3, 'Turn the clocks until the notes fit best.'],
-      [28.3, 29.7, 'Now correct the two old notes.'],
-      [35.2, 36.58, 'It is 0 only when everything fits.'],
+      [2.42, 3.85, `You leave Basel at ${b(time(start))}.`],
+      [6.04, 7.95, 'In New York, a note says: six hours earlier.'],
+      [14.1, 15.55, `Back home, your watch says ${b(time(start + this.errors[0][this.hero]))}.`],
+      [16.15, 17.6, `Flying takes no time, so it is still ${b(time(start))}.<br>One note must be out of date.`],
+      [23.4, 24.85, `There are ${b(this.n)} round trips.<br>After ${b(this.errors[0].filter(Boolean).length)} of them your watch is wrong.`],
+      [26.88, 28.3, 'We set the clocks to fit all notes best.'],
+      [28.3, 29.7, 'Now we correct the two old notes.'],
+      [35.2, 36.58, 'One number shows how badly the notes disagree.<br>It is 0 only when everything fits.'],
     ];
   }
   /** Where the globe and the sheet lie, for a window of this size, and the shots. */
@@ -440,10 +440,10 @@ export class Trips extends Round {
   tell() {
     const { h, last } = this.hand,
       n = this.wrong(h);
-    if (!n) return h.every((v, k) => v === this.N.right[k]) ? 'Found. All 160 watches agree.' : 'All 160 watches agree.';
-    if (last === undefined) return `Two notes are old. Pull the red lines until all ${b(160)} watches are right.`;
+    if (!n) return h.every((v, k) => v === this.N.right[k]) ? 'You found them. All 160 round trips work now.' : 'All 160 round trips work now.';
+    if (last === undefined) return `Two notes are out of date. Pull the red lines until all ${b(160)} round trips work.`;
     const how = n < last ? 'Better' : n > last ? 'Worse' : 'No better';
-    return `${how}: ${b(n)} watches are wrong.${n === last ? '' : ` Before: ${b(last)}.`}`;
+    return `${how}: ${b(n)} trips end at the wrong time.${n === last ? '' : ` Before, it was ${b(last)}.`}`;
   }
   /** What is read aloud: with the keys also which line it is, and what its note says. */
   aloud() {

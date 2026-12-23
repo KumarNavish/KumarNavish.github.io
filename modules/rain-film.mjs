@@ -39,7 +39,7 @@ const SAID = 2.4, // One forecast says 62%. Until then it rains on the one windo
   DOWN = after(KNOW), // the camera goes down to a few of them
   MORNING = DOWN + 1.5, // it clears
   DRY = MORNING + 2.75, // Next morning, it stays dry.
-  WRONG = after(DRY, -0.05), // Was the forecast wrong? One day cannot tell.
+  WRONG = after(DRY, -0.05), // Was the forecast wrong? You cannot tell from one day.
   OVER = after(WRONG, 0.35), // the camera goes over to the empty table
   COUNT = OVER + 1.6, // the 45 days are laid out
   THEM = COUNT + 2.1, // On 45 days it said 60 to 70%.
@@ -183,14 +183,14 @@ export class Rain {
       { name: 'Your turn', at: END },
     ];
     this.lines = [
-      [SAID, MORE + 0.4, `One forecast says ${b('62%')}.`],
-      [GUESS, LAY + 0.4, `Here are ${b(N)} forecasters, all beginners.<br>At first they guess: each says something else.`],
-      [SAME, LEARN + 0.6, `Each learns from the same ${b(DAYS)} days.`],
-      [KNOW, DOWN + 0.5, `Now they are much closer: about ${b(pc(middle) + '%')}.`],
-      [DRY, WRONG, this.rained(ONE) ? 'Next morning, it rains.' : 'Next morning, it stays dry.'],
-      [WRONG, OVER + 0.5, 'Was the forecast wrong?<br>One day cannot tell.'],
+      [SAID, MORE + 0.4, `A forecast says ${b('62%')} chance of rain.`],
+      [GUESS, LAY + 0.4, `Here are ${b(N)} forecasters, all beginners.<br>At first they only guess.`],
+      [SAME, LEARN + 0.6, `They all learn from the same ${b(DAYS)} days.`],
+      [KNOW, DOWN + 0.5, `Now they agree much better, around ${b(pc(middle) + '%')}.`],
+      [DRY, WRONG, this.rained(ONE) ? 'The next morning it rains.' : 'The next morning it stays dry.'],
+      [WRONG, OVER + 0.5, 'Was the forecast wrong?<br>You cannot tell from one day.'],
       [THEM, SPLIT + 0.5, `On ${b(M)} days it said 60 to 70%.`],
-      [WET, END, `On ${b(this.wet.length)} of them, it rained.<br>That is ${b(Math.round((100 * this.wet.length) / M))} in 100.`],
+      [WET, END, `It rained on ${b(this.wet.length)} of them.<br>That is ${b(Math.round((100 * this.wet.length) / M))} in 100.`],
     ];
     this.frame(1440, 900);
   }
@@ -498,7 +498,7 @@ export class Rain {
       { s: 'rain tomorrow', x, y, size: two, alpha },
       { s: this.why(), x, y: y + 1.6 * two, size: less, colour: 'ink2', alpha: alpha * hand.word },
     );
-    if (!this.touched) out.push({ s: 'Your days stay with you.', x, y: y + 1.6 * two + 1.5 * less, size: less, colour: 'ink2', alpha });
+    if (!this.touched) out.push({ s: 'This stays on your device.', x, y: y + 1.6 * two + 1.5 * less, size: less, colour: 'ink2', alpha });
   }
 
   /* ---------- your turn: the reader's own days ---------- */
@@ -516,13 +516,13 @@ export class Rain {
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() + k, 12);
   }
   told() {
-    if (this.hand.told === this.example) return 'Tap your rainy mornings: what do they mean for tomorrow?';
+    if (this.hand.told === this.example) return 'Tap the mornings when it rained. See what it means for tomorrow.';
     const n = pc(this.hand.told.middle);
-    return `Tomorrow: ${b(n + '%')}. That means: of 100 such days, ${b(n)} ${n === 1 ? 'is' : 'are'} wet.`;
+    return `Tomorrow: ${b(n + '%')} chance of rain. On 100 days like this, it rains on about ${b(n)}.`;
   }
   /** What the last day did: the forecast had it been the other way round. */
   why() {
-    return `Had ${this.hand.told.today ? 'today been dry' : 'it rained today'}: ${pc(this.hand.told.instead)}%.`;
+    return `If ${this.hand.told.today ? 'today had been dry' : 'it had rained today'}: ${pc(this.hand.told.instead)}%.`;
   }
   /** Rain or none on morning k: there the weather changes at once. Everybody learns anew, and their windows follow, each in its time. */
   set(k) {

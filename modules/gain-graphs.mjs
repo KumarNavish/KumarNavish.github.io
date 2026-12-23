@@ -9,9 +9,9 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'gain-graphs',
   key: 'g',
   stills: [
-    'You fly round the world. In every city a note says how far to turn your watch. Home again it is two hours wrong. A note must be old.',
-    'All 160 round trips: after 80 your watch is wrong.',
-    'Turn the clocks until the notes fit best. What does not fit: 0.022. It is 0 only when everything fits.',
+    'You fly around the world. In every city a note says how far to turn your watch. Back home, your watch is two hours wrong. One note must be out of date.',
+    'There are 160 round trips. After 80 of them your watch is wrong.',
+    'Set the clocks to fit all notes best. One number shows how badly the notes disagree: 0.022. It is 0 only when everything fits.',
   ],
   async load(stage) {
     const film = new Trips();

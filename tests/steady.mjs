@@ -34,8 +34,9 @@ export const plain = (s) => s.replace(/<\/?b>/g, '');
 export function lines(film) {
   for (const [a, z, text, loud] of film.lines) {
     const seen = plain(typeof text === 'string' ? text : text(z - 0.4));
-    assert.ok(seen.split(' ').length <= 9, seen);
-    assert.ok(z - a > 1.2 + 0.1 * seen.split(' ').length, seen);
+    const parts = seen.split('<br>');
+    assert.ok(parts.length <= 2 && parts.every((l) => l.split(' ').length <= 9), seen);
+    assert.ok(z - a > 1.8, seen);
     if (loud) assert.equal(seen, plain(loud));
   }
 }

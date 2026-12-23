@@ -23,7 +23,7 @@ test('clocks: the sentences of the chapters, with the numbers that were counted'
   assert.deepEqual([f.n, f.bad(24), f.trips.filter((c) => f.N.wrong(c)).length], [160, 80, 80]);
   assert.match(f.at(17).say.text, /still <b>10:10<\/b>/);
   assert.match(f.at(15).say.text, /<b>12:10<\/b>/);
-  assert.equal(plain(f.at(24.5).say.text), '160 round trips. After 80 your watch is wrong.');
+  assert.equal(plain(f.at(24.5).say.text), 'There are 160 round trips.<br>After 80 of them your watch is wrong.');
   // the number over the sheet; it follows when the last watch is set anew
   assert.deepEqual([28, 32.4, 34, 35.3].map((t) => fits(f.at(t))), ['0.022', '0.005', '0.005', '0']);
   let zeros = 0;
@@ -93,7 +93,7 @@ test('party: the sentences, with the numbers that were counted', () => {
   // time to read
   for (const [a, z, s] of f.lines) assert.ok(z - a > 1.75, s);
   // one round: 2 and 1 hours after, but 6 before
-  assert.deepEqual([P.LEGS[1], P.LEGS[2], P.BAD, P.ALL].map(said), ['Anna: “Ben came two hours after me.”', 'Ben: “Carla came one hour after me.”', 'Carla: “Anna came six hours before me.”', 'But 2 and 1 are not 6.']);
+  assert.deepEqual([P.LEGS[1], P.LEGS[2], P.BAD, P.ALL].map(said), ['Anna: “Ben came two hours after me.”', 'Ben: “Carla came one hour after me.”', 'Carla: “Anna came six hours before me.”', 'But 2 plus 1 is not 6.']);
   assert.deepEqual([who(f.trip), N.step(0, 2), N.step(2, 4), N.step(4, 0), N.wrong(f.trip)], [['Anna', 'Ben', 'Carla'], 2, 1, -6, -3]);
   // the slips on the three threads say the same: pictures 0, 1 and 2 are written from these numbers
   assert.deepEqual(f.sum, [2, 1, 6]);
@@ -102,15 +102,15 @@ test('party: the sentences, with the numbers that were counted', () => {
   assert.equal(new Set(N.city.map((c) => c.h)).size, 7);
   // all rounds of three
   assert.deepEqual([f.rounds.length, new Set(f.rounds.map((c) => [...c].sort().join())).size, f.rounds.filter((c) => N.wrong(c)).length], [35, 35, 28]);
-  assert.equal(said(P.SWEEP), 'Of 35 such rounds, 28 do not add up.');
+  assert.equal(said(P.SWEEP), 'Seven guests make 35 groups of three.<br>In 28 of them, the times do not fit.');
   // the number, and what it says
   const { must, least: left, best } = fewest(N);
   assert.ok(Math.abs(left - f.number) < 1e-9);
   assert.deepEqual([f.number.toFixed(2), f.must, must, best.length, best[0].out], ['2.06', 3, 3, 1, 3]);
-  assert.equal(said(P.ONE), 'One number measures the trouble: 2.06.<br>0 would mean: everybody agrees.');
+  assert.equal(said(P.ONE), 'One number says how much they disagree: 2.06.<br>If all agreed, it would be 0.');
   assert.equal(big(f.at(P.NUMBER)), '2.06');
-  assert.equal(said(P.TWO), 'Without one guest it falls by 1 at most.');
-  assert.equal(said(P.FREE), 'Two are not enough: 0.06 would be left.<br>So at least 3 guests are wrong.');
+  assert.equal(said(P.TWO), 'One guest leaving lowers it by 1 at most.');
+  assert.equal(said(P.FREE), 'After two, at least 0.06 would be left.<br>So at least 3 guests are wrong.');
   // the three strips are each as long as 1 and lie on the scale from the number down; two do not reach 0
   const strips = [10, 11, 12].map((k) => f.at(P.FREE).cards.read(k));
   strips.forEach((o, k) => assert.ok(Math.abs(o.w - f.unit) < 1e-3 && Math.abs(o.x + o.w / 2 - f.on(f.number - k)[0]) < 0.01));
@@ -121,7 +121,7 @@ test('party: the sentences, with the numbers that were counted', () => {
   assert.ok(wrong.length === 8 && wrong.every((l) => f.who.includes(l.s) || f.who.includes(l.t)));
   // each of them is wrong about some and right about others: another hour of arrival would not mend it
   for (const v of f.who) assert.ok(new Set(N.links.flatMap((l, k) => (l.s === v ? [N.old[k] - N.right[k]] : l.t === v ? [N.right[k] - N.old[k]] : []))).size > 1);
-  assert.equal(said(P.END - 0.1), 'Luis, Mei and Carla leave.<br>Now it is 0: the other four agree.');
+  assert.equal(said(P.END - 0.1), 'Luis, Mei and Carla leave, and it is 0.<br>The other four agree.');
   assert.equal(big(f.at(P.END - 0.1)), '0');
 });
 
@@ -180,16 +180,16 @@ test('clocks, your turn: two notes are old; every pull changes the watches, the 
   f.at(T);
   settle();
   assert.ok(f.wrong(f.hand.q) === 80 && fits(f.at(T)) === '0.022');
-  assert.match(said(), /^Two notes are old\. Pull the red lines until all 160 watches are right\.$/);
+  assert.match(said(), /^Two notes are out of date\. Pull the red lines until all 160 round trips work\.$/);
   turn(1, 2, 'ArrowUp');
   const worse = f.trips.filter((c) => f.N.wrong(c, f.hand.h)).length;
-  assert.equal(said(), `${worse > 80 ? 'Worse' : worse < 80 ? 'Better' : 'No better'}: ${worse} watches are wrong.${worse === 80 ? '' : ' Before: 80.'}`);
+  assert.equal(said(), `${worse > 80 ? 'Worse' : worse < 80 ? 'Better' : 'No better'}: ${worse} trips end at the wrong time.${worse === 80 ? '' : ' Before, it was 80.'}`);
   assert.match(f.at(T).say.loud, /^Los Angeles: 2 hours behind New York\./);
   turn(1, 2, 'ArrowDown');
   turn(0, 7, 'ArrowUp');
   turn(0, 7, 'ArrowUp');
   turn(0, 3, 'ArrowUp');
-  assert.equal(said(), 'Found. All 160 watches agree.');
+  assert.equal(said(), 'You found them. All 160 round trips work now.');
   assert.ok(f.wrong(f.hand.q) === 0 && fits(f.at(T)) === '0');
   for (let k = 0; k < f.N.links.length; k++) {
     f.next();
@@ -201,7 +201,7 @@ test('clocks, your turn: two notes are old; every pull changes the watches, the 
       { s, t } = f.N.links[pick],
       uses = f.trips.filter((c) => c.some((v, i) => (v === s && c[(i + 1) % c.length] === t) || (v === t && c[(i + 1) % c.length] === s))).length;
     assert.equal(bad, uses);
-    assert.equal(said(), `Worse: ${bad} watches are wrong. Before: 0.`);
+    assert.equal(said(), `Worse: ${bad} trips end at the wrong time. Before, it was 0.`);
     assert.equal(f.wrong(f.hand.q), bad);
     assert.ok(f.least(f.hand.q) > 0 && fits(f.at(T)) === number(f.least(f.hand.q)));
     f.key({ key: 'ArrowDown' }, T);
@@ -324,7 +324,7 @@ test('party, your turn: other guests, each time with exactly one smallest group,
     }
     settle();
     assert.deepEqual(f.hand.now.N.old, N.old);
-    assert.equal(said(), `At least ${must} are wrong. Who? Send guests out until it is 0.`);
+    assert.equal(said(), `At least ${must} guests are wrong. Send guests out until the number is 0.`);
     assert.equal(big(f.at(T)), n(least_(0)));
     const inside = [0, 1, 2, 3, 4, 5, 6].filter((v) => (best[0].gone >> v) & 1),
       outside = [0, 1, 2, 3, 4, 5, 6].filter((v) => !inside.includes(v));
@@ -335,26 +335,26 @@ test('party, your turn: other guests, each time with exactly one smallest group,
       f.switch(v);
       settle();
       assert.equal(big(f.at(T)), n(left));
-      assert.equal(said(), left < least_(0) - 0.005 ? `Without ${name} it falls to ${n(left)}: at least ${Math.ceil(left)} more must go.` : `Without ${name} it does not fall. Perhaps ${name} was right.`);
+      assert.equal(said(), left < least_(0) - 0.005 ? `Without ${name} it falls to ${n(left)}. At least ${Math.ceil(left)} more must go.` : `Without ${name} it does not fall, so ${name} may be right.`);
       // whoever is needed can be told: without them it falls
       if (inside.includes(v)) assert.ok(left < least_(0) - 0.005);
       f.switch(v);
       settle();
-      assert.equal(said(), `${name} is back: ${n(least_(0))}. So at least ${must} are wrong.`);
+      assert.equal(said(), `${name} is back, and the number is ${n(least_(0))}. At least ${must} are wrong.`);
     }
     inside.forEach((v) => f.switch(v));
     settle();
     assert.equal(big(f.at(T)), '0');
-    assert.match(said(), /^Found: .* The other (five|four) agree\.$/);
+    assert.match(said(), /^You found them: .* The other (five|four) agree\.$/);
     for (const v of inside) assert.ok(said().includes(N.city[v].n));
     f.switch(outside[0]);
     settle();
-    assert.equal(said(), `All agree, without ${must + 1}. But fewer would do.`);
+    assert.equal(said(), `The others agree now, but you sent out more than you had to.`);
     // a round needs three guests
     let i = 1;
     while (f.hand.now.out < 4) f.switch(outside[i++]);
     f.switch(outside[i]);
-    assert.equal(said(), 'Three must stay: a round needs three.');
+    assert.equal(said(), 'At least three guests must stay.');
     assert.equal(f.hand.now.out, 4);
     settle();
     f.switch(outside[0]);

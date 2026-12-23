@@ -10,10 +10,10 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'natural-gradient',
   key: 'n',
   stills: [
-    'One forecast says 62% rain.',
-    '160 forecasters, all beginners, learn from the same 60 days. Then they are much closer: about 62%.',
-    'Next morning, it stays dry. Was the forecast wrong? One day cannot tell.',
-    'On 45 days the forecast said 60 to 70%. On 28 of them it rained: 62 in 100.',
+    'A forecast says 62% chance of rain.',
+    '160 forecasters, all beginners, learn from the same 60 days. Then they agree much better, around 62%.',
+    'The next morning it stays dry. Was the forecast wrong? You cannot tell from one day.',
+    'On 45 days the forecast said 60 to 70%. It rained on 28 of them. That is 62 in 100.',
   ],
   async load(stage) {
     const [weather, learned] = await Promise.all([loadJSON('weather.json'), loadJSON('forecast.json'), prepare()]),

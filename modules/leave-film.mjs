@@ -129,8 +129,8 @@ export class Leave {
       left = first.least - 2;
     this.sum = [x, y, z];
     this.chapters = [
-      { name: 'One round', at: 0, still: ALL - 0.05 },
-      { name: '35 rounds', at: ALL, still: SWEEP - 0.05 },
+      { name: 'Three guests', at: 0, still: ALL - 0.05 },
+      { name: 'All seven', at: ALL, still: SWEEP - 0.05 },
       { name: 'One number', at: SWEEP, still: FREE - 0.05 },
       { name: 'Three leave', at: FREE, still: END - 0.3 },
       { name: 'Your turn', at: END },
@@ -139,12 +139,12 @@ export class Leave {
       [SAID[0], LEGS[1] + 0.6, `${city[p].n}: “${city[q].n} came ${hours(x)} after me.”`],
       [SAID[1], LEGS[2] + 0.6, `${city[q].n}: “${city[r].n} came ${hours(y)} after me.”`],
       [SAID[2], BAD + 0.6, `${city[r].n}: “${city[p].n} came ${hours(z)} before me.”`],
-      [SUM, ALL + 0.6, `But ${b(x)} and ${b(y)} are not ${b(z)}.`],
-      [COUNT, SWEEP + 0.6, `Of ${b(this.n)} such rounds, ${b(first.bad)} do not add up.`],
-      [NUMBER, ONE + 0.4, `One number measures the trouble: ${b(first.least.toFixed(2))}.<br>${b(0)} would mean: everybody agrees.`],
-      [FALLS, TWO + 0.6, `Without one guest it falls by ${b(1)} at most.`],
-      [NEED, FREE + 0.4, `Two are not enough: ${b(left.toFixed(2))} would be left.<br>So at least ${b(this.must)} guests are wrong.`],
-      [ZERO, END, `${names(this.who.map((v) => city[v].n))} leave.<br>Now it is ${b(0)}: the other four agree.`],
+      [SUM, ALL + 0.6, `But ${b(x)} plus ${b(y)} is not ${b(z)}.`],
+      [COUNT, SWEEP + 0.6, `Seven guests make ${b(this.n)} groups of three.<br>In ${b(first.bad)} of them, the times do not fit.`],
+      [NUMBER, ONE + 0.4, `One number says how much they disagree: ${b(first.least.toFixed(2))}.<br>If all agreed, it would be ${b(0)}.`],
+      [FALLS, TWO + 0.6, `One guest leaving lowers it by ${b(1)} at most.`],
+      [NEED, FREE + 0.4, `After two, at least ${b(left.toFixed(2))} would be left.<br>So at least ${b(this.must)} guests are wrong.`],
+      [ZERO, END, `${names(this.who.map((v) => city[v].n))} leave, and it is ${b(0)}.<br>The other four agree.`],
     ];
     this.frame(1440, 900);
   }
@@ -473,13 +473,13 @@ export class Leave {
       { N, bad, least, must, out, gone } = now,
       first = this.state(N, 0).must,
       n = (v) => b(v.toFixed(2)),
-      still = out ? `at least ${b(must)} more must go` : `at least ${b(must)} are wrong`;
-    if (told === 'full') return 'Three must stay: a round needs three.';
-    if (!bad) return out > first ? `All agree, without ${b(out)}. But fewer would do.` : `Found: ${names(N.city.filter((_, v) => (gone >> v) & 1).map((c) => c.n))}. The other ${WORDS[7 - out]} agree.`;
-    if (!told) return `At least ${b(must)} are wrong. Who? Send guests out until it is ${b(0)}.`;
+      still = out ? `At least ${b(must)} more must go` : `At least ${b(must)} are wrong`;
+    if (told === 'full') return 'At least three guests must stay.';
+    if (!bad) return out > first ? `The others agree now, but you sent out more than you had to.` : `You found them: ${names(N.city.filter((_, v) => (gone >> v) & 1).map((c) => c.n))}. The other ${WORDS[7 - out]} agree.`;
+    if (!told) return `At least ${b(must)} guests are wrong. Send guests out until the number is ${b(0)}.`;
     const { n: who } = N.city[told.v];
-    if (!((gone >> told.v) & 1)) return `${who} is back: ${n(least)}. So ${still}.`;
-    return least < told.before - 0.005 ? `Without ${who} it falls to ${n(least)}: ${still}.` : `Without ${who} it does not fall. Perhaps ${who} was right.`;
+    if (!((gone >> told.v) & 1)) return `${who} is back, and the number is ${n(least)}. ${still}.`;
+    return least < told.before - 0.005 ? `Without ${who} it falls to ${n(least)}. ${still}.` : `Without ${who} it does not fall, so ${who} may be right.`;
   }
   /** What is read aloud: with the keys also who is chosen. */
   aloud() {

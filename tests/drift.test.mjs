@@ -84,9 +84,9 @@ test('one thing at a time: a sentence comes when all is still, and nothing moves
 test('the sentences: the counted numbers, nine words at most', () => {
   const f = new Pizza(D),
     said = (t) => plain(f.at(t).say.text);
-  assert.equal(said(T.COUNT + 1), 'Search for pizza: the 60 closest. 22 of them are pizza.');
-  assert.equal(said(T.COUNT2 + 1), 'Now only 16 of the 60 are pizza. Show it 20 old photos.');
-  assert.equal(said(T.COUNT3 + 1), 'The pin finds its place: 28 of 60. The AI sees better now, too.');
+  assert.equal(said(T.COUNT + 1), 'Search for pizza and you get the closest 60. 22 of them are pizza.');
+  assert.equal(said(T.COUNT2 + 1), 'Now only 16 of the 60 are pizza. We show it 20 old pizza photos again.');
+  assert.equal(said(T.COUNT3 + 1), 'The pin moves to where the pizzas are. Now 28 of the 60 are pizza.');
   // not by the choice of the 20: with all 30 old photos shown again it is more than with the same 30 at first
   assert.equal(D.hand.fresh, 27);
   assert.ok(drift.measured.join(' ').includes('it would be 27'));
@@ -157,14 +157,14 @@ test('your turn: each tap changes the sentence, the pin and the picture; it can 
     // it begins where the film left the pin, and goes back to the old place
     assert.equal(Math.hypot(f.at(END).pin.x, f.at(END).pin.y), 192);
     assert.equal(Math.hypot(rest().pin.x, rest().pin.y), 0);
-    assert.equal(plain(f.told()), 'It has forgotten. Show it old pizzas: how few are enough?');
+    assert.equal(plain(f.told()), 'The AI now finds fewer pizzas. How many old photos does it need?');
     const said = [f.told()];
     for (let n = 1; n <= 10; n++) {
       f.another();
       const s = rest(),
         c = circle(f, END);
       same(c, f.closest(f.shown));
-      assert.equal(plain(s.say.text), `${n} old photo${n > 1 ? 's' : ''}: ${pizzas(c)} of the 60 are pizza. ${pizzas(c) < 22 ? 'Not enough' : 'Enough'}: at first it was 22.`);
+      assert.equal(plain(s.say.text), `With ${n} old photo${n > 1 ? 's' : ''}, ${pizzas(c)} of the 60 are pizza. ${pizzas(c) < 22 ? 'That is not enough yet' : 'That is enough'}: at first it was 22.`);
       assert.ok(!said.includes(s.say.text));
       said.push(s.say.text);
     }
@@ -181,7 +181,7 @@ test('your turn: each tap changes the sentence, the pin and the picture; it can 
     assert.ok(before.every((v, i) => Math.abs(v - then[i]) < 0.02), 'a jump');
     rest();
     f.show(0);
-    assert.match(plain(f.told()), /^9 old/);
+    assert.match(plain(f.told()), /^With 9 old/);
     f.show(0);
     f.another();
     assert.equal(f.told(), said[0]);
