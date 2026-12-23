@@ -233,3 +233,144 @@ export function frustration(n, links) {
   }
   return best;
 }
+/* ---------- the sheets ---------- */
+/** n fixed draws of three independent standard normals (Box-Muller over a small generator). */
+export function normals(n, seed = 20) {
+  const u = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646,
+    z = () => Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
+  return Array.from({ length: n }, () => [z(), z(), z()]);
+}
+/** The chance of the second kind that a classifier (a, b, offset) gives a flower. */
+export const chance = ([a, b, c], [x, y]) => sig(a * x + b * y + c);
+/** Every simple cycle once, the shortest first; each starts at its smallest vertex. */
+export function cyclesOf(n, links) {
+  const near = Array.from({ length: n }, () => []),
+    out = [];
+  for (const [s, t] of links) {
+    near[s].push(t);
+    near[t].push(s);
+  }
+  for (let r = 0; r < n; r++) {
+    const path = [r];
+    const go = (v, on) => {
+      for (const u of near[v]) {
+        if (u === r && path.length > 2 && path[1] < v) out.push([...path]);
+        if (u > r && !((on >> u) & 1)) {
+          path.push(u);
+          go(u, on | (1 << u));
+          path.pop();
+        }
+      }
+    };
+    go(r, 1 << r);
+  }
+  return out.sort((a, b) => a.length - b.length);
+}
+/** The sum of the angles around a cycle; against the direction of a link its angle counts as minus. */
+export const turnOf = (cycle, links) =>
+  cycle.reduce((sum, v, k) => {
+    const w = cycle[(k + 1) % cycle.length];
+    for (const [s, t, a] of links) {
+      if (s === v && t === w) return sum + a;
+      if (s === w && t === v) return sum - a;
+    }
+  }, 0);
+/** How many degrees a sum is away from full turns: 0 to 180. */
+export const off = (sum) => {
+  const r = Math.abs((((sum % 360) + 540) % 360) - 180);
+  return r < 1e-4 ? 0 : r;
+};
+/** New angles for which every cycle fits, with as few links changed as the search finds: give each vertex a value along a tree, and each link the difference. */
+export function fitting(n, links) {
+  let best = null,
+    seed = 3;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let r = 0; r < 300; r++) {
+    const at = Array(n).fill(null),
+      order = links.map((l) => [rnd(), l]).sort((a, b) => a[0] - b[0]);
+    at[0] = 0;
+    for (let v = 1; v < n; v++)
+      for (const [, [s, t, a]] of order)
+        if ((at[s] === null) !== (at[t] === null)) {
+          at[s] === null ? (at[s] = at[t] + a) : (at[t] = at[s] - a);
+          break;
+        }
+    const goal = links.map(([s, t]) => (((at[s] - at[t]) % 360) + 360) % 360),
+      moved = links.filter((l, k) => off(l[2] - goal[k])).length;
+    if (!best || moved < best.moved) best = { moved, goal };
+  }
+  return best.goal;
+}
+/**
+ * All ways to take vertices out, the fewest first. least: the smallest eigenvalue of the whole. must: the number of vertices
+ * that must go at least, because the smallest eigenvalue is never larger than the frustration number.
+ * Each way: gone (bits), out (how many), fits, and least: the smallest eigenvalue of what remains, of its worst connected part.
+ */
+export function thinned(n, links) {
+  const least = Math.max(0, spectrum(n, links)[0]),
+    ways = [];
+  for (let gone = 0; gone < 1 << n; gone++) {
+    let out = 0;
+    for (let b = gone; b; b &= b - 1) out++;
+    const fits = balanced(n, links, gone);
+    ways.push({ gone, out, fits, least: fits ? 0 : worst(n, links, gone) });
+  }
+  ways.sort((a, b) => a.out - b.out || a.gone - b.gone);
+  return { least, must: Math.ceil(least - 1e-9), ways };
+}
+function worst(n, links, gone) {
+  let left = (1 << n) - 1 - gone,
+    most = 0;
+  while (left) {
+    let part = left & -left;
+    for (let was = 0; was !== part; ) {
+      was = part;
+      for (const [s, t] of links) if ((left >> s) & 1 && (left >> t) & 1 && ((part >> s) | (part >> t)) & 1) part |= (1 << s) | (1 << t);
+    }
+    left &= ~part;
+    const name = [];
+    for (let v = 0; v < n; v++) if ((part >> v) & 1) name[v] = Object.keys(name).length;
+    const own = links.filter(([s]) => (part >> s) & 1).filter(([, t]) => (part >> t) & 1);
+    if (own.length)
+      most = Math.max(
+        most,
+        spectrum(
+          Object.keys(name).length,
+          own.map(([s, t, a]) => [name[s], name[t], a]),
+        )[0],
+      );
+  }
+  return most;
+}
+
+/** k of the numbers below n, drawn without return with a fixed seed. */
+export function drawn(n, k, seed) {
+  const l = [...Array(n).keys()];
+  for (let i = 0; i < k; i++) {
+    seed = (seed * 16807) % 2147483647;
+    const j = i + (seed % (n - i));
+    [l[i], l[j]] = [l[j], l[i]];
+  }
+  return l.slice(0, k);
+}
+/**
+ * The streets of all pieces, out of data/streets.bin. A piece is a list of lines closed by a 0; a line is its kind (1 lane, 2 residential,
+ * 3 tertiary, 4 secondary, 5 main road), the number of its points, and two bytes for each: 0 to 255 is 450 metres, from the west and from the north.
+ */
+export function streets(buffer) {
+  const b = new Uint8Array(buffer),
+    all = [];
+  let one = [];
+  for (let i = 0; i < b.length; ) {
+    const kind = b[i++];
+    if (!kind) {
+      all.push(one);
+      one = [];
+      continue;
+    }
+    const n = b[i++];
+    one.push({ kind, at: b.subarray(i, i + 2 * n) });
+    i += 2 * n;
+  }
+  return all;
+}

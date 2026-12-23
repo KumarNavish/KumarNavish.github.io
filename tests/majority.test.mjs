@@ -60,3 +60,25 @@ test('30 settings: the round keeps its promise and changes as many votes as the 
   // asking for more never costs less
   for (const p of D.plans) for (const o of D.plans) if (o.c >= p.c && o.a <= p.a) assert.ok(o.D >= p.D - 1e-6);
 });
+
+test('the numbers in the headlines', () => {
+  const round = [0, 0],
+    now = [0, 0],
+    best = [0, 0];
+  for (let q = 0; q < N; q++) {
+    const rows = (s) => [0, 1, 2].map((j) => row(s, q, j));
+    const add = (to, [a, b]) => ((to[0] += a), (to[1] += b));
+    add(
+      round,
+      count(
+        rows(D.draws).map((r) => r[0]),
+        gold[q],
+      ),
+    );
+    add(now, count(rows(D.draws), gold[q]));
+    add(best, count(rows(D.best), gold[q]));
+  }
+  assert.deepEqual(round, [341 - 132, 132]);
+  assert.deepEqual([now, best].flat().map((x) => Math.round(x / R)), [201, 126, 227, 84]);
+  assert.equal(Math.floor(D.plans.find((p) => p.c === 70 && p.a === 5).D * N + 1e-6), 153);
+});

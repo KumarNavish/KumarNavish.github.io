@@ -6,10 +6,11 @@ const OLD = [
   [/majority/, 'majority'],
   [/memory/, 'memory'],
   [/cache|distillation/, 'distillation'],
+  [/drift/, 'drift'],
   [/gradient|microregions|graphs|bounds|dynamics|^papers$/, 'published'],
   [/safepin|cl-plo|casepath|sciescape|spatial-world|einstein|^applied$/, 'built'],
   [/^(about|path)/, 'background'],
-  [/^(research|timeline|now|past|frontier)$|drift|^(work|read|project|chapter)\//, 'current'],
+  [/^(research|timeline|now|past|frontier)$|^(work|read|project|chapter)\//, 'current'],
 ];
 /** Returns {project, step} (step from 0), {section} to scroll to, or {} for the home page as it is. `open`: the projects that can be opened. */
 export function place(hash, open) {

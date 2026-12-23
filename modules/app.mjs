@@ -2,10 +2,6 @@
 import { $, hash, moved, set, still, setHash, cameFromHome, toProject, arrived } from './frame.mjs';
 import { place } from './address.mjs';
 
-const LOAD = {
-  distillation: () => import('./distillation.mjs'),
-  majority: () => import('./majority.mjs'),
-};
 const items = [...document.querySelectorAll('#work [data-project]')];
 const open = items.map((li) => li.dataset.project);
 const started = {}; // the modules that are ready, by project
@@ -15,7 +11,7 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** The module of a project with what its picture on the home page needs. */
 const wanted = (id) =>
-  (coming[id] ??= LOAD[id]()
+  (coming[id] ??= import(`./${id}.mjs`)
     .then(async (m) => {
       await m.start(() => route());
       return (started[id] = m);
@@ -25,7 +21,7 @@ const wanted = (id) =>
       throw e;
     }));
 /** The same with everything its own page needs. */
-const complete = (id) => wanted(id).then(async (m) => (await m.complete?.(), m));
+const complete = (id) => wanted(id);
 const quietly = (promise) => promise.catch((e) => console.warn('Not loaded:', e.message));
 
 const SORRY = 'The picture could not be loaded. Please reload the page.';
@@ -89,6 +85,7 @@ async function route(animate = true) {
       choose(choice);
     }
     delete document.documentElement.dataset.open;
+    if (paper(hash().slice(1))) return;
     if (to.section && !to.native) $('#' + (to.section === 'top' ? 'home' : to.section)).scrollIntoView();
     return;
   }
@@ -152,15 +149,28 @@ for (const li of items) {
     });
 }
 
+let papers = null;
+const paperPictures = () => (papers ??= import('./published.mjs').then(async (m) => (await m.start(), m)));
+/** The address of a paper chooses it. */
+function paper(id) {
+  const all = [...document.querySelectorAll('#papers>li')],
+    n = all.findIndex((l) => l.id === id);
+  if (n < 0) return false;
+  const there = () => (innerWidth < 700 ? all[n] : $('#published')).scrollIntoView();
+  there();
+  quietly(paperPictures().then((m) => (m.choose(n), there())));
+  return true;
+}
 const published = new IntersectionObserver(
   ([e]) => {
     if (!e.isIntersecting) return;
     published.disconnect();
-    quietly(import('./published.mjs').then((m) => m.start()));
+    quietly(paperPictures());
   },
   { rootMargin: '500px' },
 );
-published.observe($('#published'));
+// the first screen comes alone; the papers follow as soon as the page is scrolled
+addEventListener('scroll', () => published.observe($('#published')), { once: true, passive: true });
 
 const again = () => {
   moved();

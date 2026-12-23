@@ -8,13 +8,13 @@
 >
 > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-**Sentences with a blank** (`modules/content.mjs`). “The most beautiful thing about mathematics is its” was written for this site. The other four are the beginnings of sentences from articles of the English [Wikipedia](https://en.wikipedia.org/), by its contributors, under [CC BY-SA](https://creativecommons.org/licenses/by-sa/3.0/).
-
-**Whole words** (`data/distillation/whole.bin`, one bit for each entry). Decided with the word list `an-array-of-english-words`, MIT licence, Copyright (c) 2014 Zeke Sikelianos, and the en_US Hunspell dictionary made from [SCOWL](http://wordlist.sourceforge.net), Copyright 2000-2018 by Kevin Atkinson. The lists themselves are not included.
+**Sentences with a gap** (`data/distillation.json`). 160 beginnings of sentences from articles of the English [Wikipedia](https://en.wikipedia.org/), by its contributors, under [CC BY-SA](https://creativecommons.org/licenses/by-sa/3.0/).
 
 **Iris flowers** (`data/published.json`). Measured by Edgar Anderson, published by R. A. Fisher, “The use of multiple measurements in taxonomic problems”, 1936. Two species, two measurements.
 
 **Boston** (`data/published.json`). Values read off Figure 1 of Schrader et al., [arXiv:2301.12887](https://arxiv.org/abs/2301.12887), of which Navish Kumar is an author.
+
+**Streets of Boston** (`data/streets.bin`). © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org/), release 2026-12-16.0, theme transportation. This extract is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/) (ODbL) 1.0. Changes: only the streets around 795 cells, without tunnels, driveways, parking aisles and paths; cut to squares of 450 metres, simplified to about 2 metres.
 
 **Words of two sides** (`data/published.json`). Values read off Figure 6 of the 2018 preprint of the group of Mathew et al.
 

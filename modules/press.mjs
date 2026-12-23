@@ -1,16 +1,12 @@
 // The press: sets words into cells. Large words are drawn by the browser's own type engine, small ones from a glyph sheet on
-// the GPU; both live, every frame, so any zoom is crisp.
+// the GPU; both live, every frame, so any size is crisp.
+import { WIDE, TALL } from './tree.mjs';
 const EM = 100,
   AT = 88,
   ST = 40,
   PAD = 14,
   AW = 4096,
   AH = 2048;
-/* Print too small to read letter by letter is set as one strip of real type, by the length of the word. */
-const LINES =
-  'a of the word every letter another language beautiful importance information relationship understanding responsibility'.split(' ');
-export const WIDE = 1.2,
-  TALL = 1 / 0.85;
 const latin = /^[\x21-\x7e\u00a1-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d\u2026]+$/;
 export class Press {
   constructor(host, font) {
@@ -101,8 +97,6 @@ precision mediump float;in vec2 u;in vec4 k;uniform sampler2D m;out vec4 o;void 
     for (let i = 161; i < 256; i++) if (i !== 173) chars += String.fromCharCode(i);
     chars += '–—‘’“”…';
     for (const g of chars) this.glyphs.set(g, this.stamp(g));
-    this.lines = [];
-    for (let n = 1; n <= LINES.length; n++) this.lines[n] = this.line(LINES[n - 1]);
     this.sx = 0;
     this.sy += this.row;
     this.row = 0;
@@ -165,32 +159,6 @@ precision mediump float;in vec2 u;in vec4 k;uniform sampler2D m;out vec4 o;void 
     const d = this.dirty;
     this.dirty = [Math.min(d ? d[0] : AH, this.sy), Math.min(AH, Math.max(d ? d[1] : 0, this.sy + h))];
     return g;
-  }
-  line(s) {
-    const o = this.shape(s),
-      g = this.stamp(s),
-      k = AT / EM,
-      x = Math.round(g.u0 * AW - g.x * k - o.l * k),
-      y = Math.round(g.v0 * AH - g.y * k - o.up * k),
-      w = Math.round(o.w * k),
-      h = Math.round(o.h * k),
-      d = this.sc.getImageData(x, y, w, h).data;
-    let a = 0;
-    for (let i = 0; i < d.length; i += 4) a += d[i];
-    return { w: o.w, h: o.h, ink: a / 255 / w / h, u0: x / AW, v0: y / AH, u1: (x + w) / AW, v1: (y + h) / AH };
-  }
-  /** One word of n letters in fine print, inside the cell. Its ink and its cell are counted, so that the tint that follows has the same darkness. */
-  fine(n, x, y, w, h, col, t) {
-    const o = this.lines[n > 14 ? 14 : n < 1 ? 1 : n];
-    let sx = w / o.w,
-      sy = h / o.h;
-    if (sx > sy * WIDE) sx = sy * WIDE;
-    else if (sy > sx * TALL) sy = sx * TALL;
-    const W = o.w * sx,
-      H = o.h * sy;
-    this.ink += o.ink * W * H;
-    this.area += this.cell;
-    this.quad(x + (w - W) / 2, y + (h - H * t) / 2, W, H * t, o.u0, o.v0, o.u1, o.v1, col);
   }
   sprite(s) {
     let g = this.sprites.get(s);
@@ -296,8 +264,6 @@ precision mediump float;in vec2 u;in vec4 k;uniform sampler2D m;out vec4 o;void 
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, this.W, this.H);
     c.textRendering = 'geometricPrecision';
-    this.words = 0;
-    this.ink = this.area = 0;
   }
   quad(x, y, w, h, u0, v0, u1, v1, col) {
     if (this.count * 9 + 9 > this.data.length) {
@@ -328,8 +294,8 @@ precision mediump float;in vec2 u;in vec4 k;uniform sampler2D m;out vec4 o;void 
       c.fillRect(x, y, w, h);
     }
   }
-  /** Set word o so that its ink fills the box (device px). tall: 0..1 closes the line. */
-  word(o, x, y, w, h, col, tall = 1) {
+  /** Set word o so that its ink fills the box (device px). */
+  word(o, x, y, w, h, col) {
     let sx = w / o.w,
       sy = h / o.h;
     if (sx > sy * WIDE) sx = sy * WIDE;
@@ -338,10 +304,7 @@ precision mediump float;in vec2 u;in vec4 k;uniform sampler2D m;out vec4 o;void 
       H = o.h * sy;
     x += (w - W) / 2;
     y += (h - H) / 2;
-    y += (H * (1 - tall)) / 2;
-    sy *= tall;
-    if (sy <= 0) return;
-    this.words++;
+    if (sx <= 0 || sy <= 0) return;
     const ox = x + o.l * sx,
       oy = y + o.up * sy,
       em = Math.max(sx, sy) * EM;
@@ -356,7 +319,7 @@ precision mediump float;in vec2 u;in vec4 k;uniform sampler2D m;out vec4 o;void 
       }
       const g = this.sprite(o.s);
       if (g) this.quad(ox + g.x * sx, oy + g.y * sy, g.w * sx, g.h * sy, g.u0, g.v0, g.u1, g.v1, col);
-      else this.fine(o.s.length * 2, x, y, W, H * tall, col, 1);
+      else this.tint(x, y, W, H, fade(col, 0.24));
       return;
     }
     const c = this.c;
@@ -411,134 +374,3 @@ const css = (c) => {
   if (!s) names.set(c, (s = `rgba(${c & 255},${(c >> 8) & 255},${(c >> 16) & 255},${(c >>> 24) / 255})`));
   return s;
 };
-/** Unevenness of print too fine to set, 1 on average. It belongs to the cell and so moves with it. */
-const grain = (k) => {
-  k = Math.imul(k ^ (k >>> 16), 0x45d9f3b);
-  k = Math.imul(k ^ (k >>> 16), 0x45d9f3b);
-  const e = ((k ^ (k >>> 16)) >>> 0) / 4294967296;
-  return 0.15 + 2.55 * e * e;
-};
-/** Lay a wall into rect (device px) and set every word; where words are finer than the screen, their own average tone.
- * Q: the sums in the order of the tree. from: another tree whose cells the first words are still leaving. */
-export function setWall(P, wall, tree, Q0, rect, view, o) {
-  let Q = Q0,
-    L,
-    R,
-    down,
-    ord;
-  const [X, Y, W, H] = rect,
-    { k, cx, cy } = view,
-    { ink, rest, fold = 0, alpha = 1, headCells, K = 4, cells, skip = 0, under } = o,
-    dpr = P.dpr;
-  const rx = X + W / 2 - cx * k * W,
-    ry = Y + H / 2 - cy * k * H,
-    rw = W * k,
-    rh = H * k,
-    x1 = X + W,
-    y1 = Y + H;
-  const cInk = fade(ink, alpha),
-    cRest = fade(rest, alpha),
-    g = o.grain ?? 1,
-    fineH = 4.8 * g ** 0.35;
-  // Down to this area a cell is drawn as type; a wall with very many tiny cells stops a little earlier.
-  const small = 2.6 * dpr * g;
-  let tone = P.tone ?? 0.24;
-  const closing = (x, y) => {
-    if (!fold) return 1;
-    const d = o.down ? (x - X) / W : ((x - X) / W) * 0.7 + ((y - Y) / H) * 0.3;
-    const t = Math.min(1, Math.max(0, fold * 1.6 - 0.6 * Math.min(1, Math.max(0, d))));
-    return 1 - t * t * (3 - 2 * t);
-  };
-  P.clip(X, Y, W, H);
-  const gl = !!P.gl;
-  const leaf = (i, x, y, w, h, col) => {
-    const t = closing(x + w / 2, y + h / 2);
-    if (t <= 0.01) return;
-    const q = w < h ? w : h,
-      p = q * 0.1,
-      r = q * 0.07;
-    if (gl && h < fineH) {
-      // the finer the print, the more of it is its own tone: letters, then lines, then an even tint, all equally dark
-      const u = Math.min(1, Math.max(0, (4.2 * dpr * g - (w * h) / 3) / (3.3 * dpr * g))),
-        v = u * u * (3 - 2 * u);
-      if (v > 0.01) P.tint(x, y + (h * (1 - t)) / 2, w, h * t, fade(col, Math.min(1, tone * v * grain(i * 977 + i + 1))));
-      if (v > 0.97) return;
-      P.cell = w * h;
-      P.fine(wall.len(i), x + p * 0.8, y + r, w - 1.6 * p, h - 2 * r, v > 0.01 ? fade(col, 1 - v) : col, t);
-    } else P.word(wall.shape(i), x + p * 0.8, y + r, w - 1.6 * p, h - 2 * r, col, t);
-  };
-  const go = (k, i, j, x, y, w, h, col, cTone) => {
-    if (x > x1 || y > y1 || x + w < X || y + h < Y) return;
-    if (j - i === 1) {
-      const r = ord[i];
-      if (r < skip) return;
-      if (w * h >= small) return leaf(r, x, y, w, h, col);
-    }
-    // too fine to set: the same tone on average, uneven like print, so that no flat block shows. The unevenness belongs to the cell, not the screen.
-    if (w * h < small) {
-      const t = closing(x + w / 2, y + h / 2),
-        e = grain(i * 977 + j);
-      if (t > 0.01) P.tint(x, y + (h * (1 - t)) / 2, w, h * t, fade(col, Math.min(1, tone * e)));
-      return;
-    }
-    if (fold >= 1) return;
-    const f = (Q[i] - Q[k]) / (Q[i] - Q[j]);
-    if (down[k]) {
-      go(L[k], i, k, x, y, w, h * f, col, cTone);
-      go(R[k], k, j, x, y + h * f, w, h * (1 - f), col, cTone);
-    } else {
-      go(L[k], i, k, x, y, w * f, h, col, cTone);
-      go(R[k], k, j, x + w * f, y, w * (1 - f), h, col, cTone);
-    }
-  };
-  // white paper under the print; where the rest is folded away the page itself shows through
-  const m = Q[K],
-    white = (x, y, w, h, a) => {
-      x = Math.max(x, X);
-      y = Math.max(y, Y);
-      w = Math.min(w, x1) - x;
-      h = Math.min(h, y1) - y;
-      if (w > 0 && h > 0 && a > 0.01) P.tint(x, y, w, h, fade(0xffffffff, a));
-    };
-  if (cells) white(rx, ry, rx + rw, ry + rh, alpha * (o.paper ?? 1));
-  else if (o.down) {
-    white(rx, ry, rx + rw, ry + rh * (1 - m), alpha);
-    white(rx, ry + rh * (1 - m), rx + rw, ry + rh, alpha * (1 - fold));
-  } else {
-    white(rx, ry, rx + rw * (1 - m), ry + rh, alpha);
-    white(rx + rw * (1 - m), ry, rx + rw, ry + rh, alpha * (1 - fold));
-  }
-  under?.();
-  const body = (t, q0, a) => {
-    if (a <= 0.004) return;
-    ({ L, R, down, ord } = t);
-    Q = q0;
-    const c = fade(rest, alpha * a),
-      q = fade(rest, alpha * a * tone);
-    t.rootDown ? go(t.R[K], K, t.n, rx, ry + rh * (1 - m), rw, rh * m, c, q) : go(t.R[K], K, t.n, rx + rw * (1 - m), ry, rw * m, rh, c, q);
-  };
-  if (o.from) body(o.from.tree, o.from.Q, o.from.a);
-  body(tree, Q0, o.body ?? 1);
-  if (cells)
-    for (let r = K; r < skip; r++) {
-      const x = rx + cells[r * 4] * rw,
-        y = ry + cells[r * 4 + 1] * rh;
-      leaf(r, x, y, cells[r * 4 + 2] * rw, cells[r * 4 + 3] * rh, cRest);
-    }
-  for (let i = 0; i < K; i++) {
-    const [a, b, c, d] = headCells[i],
-      x = rx + a * rw,
-      y = ry + b * rh,
-      w = c * rw,
-      h = d * rh,
-      p = Math.min(w, h) * 0.09,
-      q = Math.min(w, h) * 0.05;
-    P.word(wall.shape(i), x + p, y + q, w - 2 * p, h - 2 * q, cInk);
-  }
-  P.unclip();
-  if (P.area > 400) {
-    const t = (0.92 * P.ink) / P.area;
-    if (Math.abs(t - (P.tone ?? 0)) > 0.004) P.more = true;
-    P.tone = t;
-  }
-}
