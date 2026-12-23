@@ -604,7 +604,7 @@ export class Leave {
     const lift = end - 0.5;
     s.levels.push({ at: lift, from: was.level, to: now.least });
     s.tops.push({ at: lift, from: was.number, to: now.least });
-    return Object.assign(s, { now, clock: calm.matches ? 1e6 : 0, open: end, until: lift + 1.1, told: null });
+    return Object.assign(s, { now, clock: calm.matches ? 1e6 : 0, down: Math.max(...s.guests.map((l) => l[0].ends)), open: end, until: lift + 1.1, told: null });
   }
   /** How far the words are there: the new party has come to rest. */
   get ready() {
@@ -692,7 +692,7 @@ export class Leave {
     return !this.trying_ && s.clock > s.open && Math.abs(e.clientX - x) < 74 && Math.abs(e.clientY - y + 6) < 22 ? 7 : -1;
   }
   hover(e, l, t) {
-    if (t < END ? !this.trying_ : this.hand.clock < this.hand.open) return ''; // or they are still coming
+    if (t < END ? !this.trying_ : this.hand.clock < this.hand.down) return ''; // or they are still coming
     const v = this.find(e, l);
     return v < 0 ? '' : v < 7 ? 'grab' : 'pointer';
   }
@@ -706,7 +706,8 @@ export class Leave {
       this.next();
       return true;
     }
-    if (s.clock < s.open) return false;
+    if (s.clock < (s.down ?? 0)) return false;
+    s.clock = Math.max(s.clock, s.open);
     const o = this.pose(s, v, s.clock),
       z = this.now(s, s.clock).place[v].z,
       [x, y] = l.touch(e.clientX, e.clientY, z);
