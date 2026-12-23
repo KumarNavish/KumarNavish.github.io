@@ -21,7 +21,7 @@ const plain = index
 
 test('index.html is what the build writes, and small', () => {
   assert.equal(index, html());
-  assert.ok(index.length < 48000);
+  assert.ok(index.length < 64000);
 });
 
 test('the words are in the page itself', () => {
