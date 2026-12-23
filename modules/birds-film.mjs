@@ -20,7 +20,8 @@ const CW = 96, // a cell of a sheet, in units of the floor
   BORDER = 3.2;
 export const N = 120, // photos on each sheet
   LINE = 1.18, // a gap wider than this: new views help
-  TESTS = [266, 226]; // so many tests, and in so many the gap was right
+  TESTS = [266, 226], // so many other trainings, and in so many the gap was right
+  COUNTED = 72; // in 100: how often it is right to go by the number of times it practised
 const MEET = 2 * N, // where the new birds lie in the list of cards, then the tests, then the desk
   FIELD = MEET + 4,
   DESK = FIELD + TESTS[0],
@@ -56,44 +57,46 @@ export function classmates(lab, seed, but = -1) {
 
 /* ---------- the times ---------- */
 /* One thing at a time: the camera, or things, or words. A sentence comes when all is at rest, and nothing moves for READ seconds from then on. */
-const READ = 1.44,
+const READ = 1.4,
   after = (t, more = 0) => +(t + READ + more).toFixed(2);
 const PALE = 1.35, // the photo bleaches: the AI does not know it yet
-  LEARN = 1.95, // and develops, look after look
-  FIRST = LEARN + 1.6, // This AI learns birds from photos.
-  BACK = after(FIRST, 0.3), // the camera goes back over the empty table
+  SOME = 1.65, // after a first look it is a pale print
+  FIRST = 2.4, // A pale print means it is not sure.
+  LEARN = after(FIRST), // it develops, look after look
+  BACK = LEARN + 1.45, // the camera goes back over the empty table
   LAY = BACK + 1.75, // both sheets are laid out
-  KNOWN = LAY + 2.62, // 66 of 120.
-  RUN = after(KNOWN, 0.3), // 180 more kinds of birds are learned
-  FEWER = RUN + 2.52, // Only 33.
-  RAIL = after(FEWER, 0.2),
-  TRY = RAIL + 0.4, // Let it practise more.
-  PULL = 1.5, // so long the hand of the film pulls
-  HEARTED = TRY + PULL + 0.25, // It knows the old photos by heart.
-  DOWN = after(HEARTED, 0.3), // the camera goes down to one of them
-  PUTS = DOWN + 1.45, // four new birds are put beside it
-  RED = PUTS + 0.95, // and turn red
-  TEACH = RED + 0.98, // It learns only from its mistakes.
-  NOTHING = after(TEACH, 0.22), // Old photos teach nothing.
-  ASK = after(NOTHING, 0.22), // Now we move the camera a little.
-  SHIFT = after(ASK),
-  FADE = SHIFT + 0.82,
-  LOST = FADE + 0.66, // The old photo can teach again.
+  KNOWN = LAY + 2.42, // 66 of 120.
+  RUN = after(KNOWN), // 180 more kinds of birds are learned
+  FEWER = RUN + 2.02, // Only 33.
+  RAIL = after(FEWER, 0.1),
+  TRY = RAIL + 0.2, // Let it practise more.
+  PULL = 1.25, // so long the hand of the film pulls
+  HEARTED = TRY + PULL + 0.12, // It knows the practised photos by heart.
+  DOWN = after(HEARTED), // the camera goes down to one of them
+  PUTS = DOWN + 1.42, // four new birds are put beside it
+  RED = PUTS + 0.85, // and turn red
+  TEACH = RED + 0.9, // The less sure it is, the more a photo can teach.
+  NOTHING = after(TEACH, 0.2), // New birds teach much, old photos almost nothing.
+  ASK = after(NOTHING, 0.1), // a frame on the old photo,
+  SHIFT = ASK + 0.2, // and the view moves a little
+  FADE = SHIFT + 0.75,
+  LOST = FADE + 0.62, // It is less sure of this view.
   CLEAR = after(LOST), // the new birds are taken away
-  UP = CLEAR + 0.5,
-  ALL = UP + 1.4, // the same for all
-  AGAIN = ALL + 1.02, // new views, time after time
-  BETTER = AGAIN + 1.95, // 35, not 20.
+  UP = CLEAR + 0.3,
+  ALL = UP + 1.35, // the same for all
+  AGAIN = ALL + 0.55, // new views, time after time
+  BETTER = AGAIN + 1.74, // 35, not 20.
   LESS = after(BETTER), // the hand pulls back
-  HURT = LESS + 1.35, // After little practice they hurt.
-  RULE = after(HURT, 0.3), // the blue line is laid into the gap
-  WIDE = RULE + 0.6, // and the hand pulls again
-  WHEN = WIDE + 1.4, // The gap. Wider: change the view.
-  FAR = after(WHEN, 0.4),
-  JUDGE = FAR + 1.5, // 266 tests
-  RIGHT = JUDGE + 0.85,
+  HURT = LESS + 1.15, // After little practice they hurt.
+  RULE = after(HURT), // a line is laid from sheet to sheet
+  GAP = RULE + 0.45, // The gap: how much worse it does.
+  WIDE = after(GAP), // and the hand pulls again
+  WHEN = WIDE + 1.15, // Past the blue line: change the view.
+  FAR = after(WHEN, 0.1),
+  JUDGE = FAR + 1.45, // 266 other trainings
+  RIGHT = JUDGE + 0.7,
   END = +after(RIGHT, 0.1).toFixed(1);
-export const T = { PALE, LEARN, FIRST, BACK, LAY, KNOWN, RUN, FEWER, RAIL, TRY, HEARTED, DOWN, PUTS, RED, TEACH, NOTHING, ASK, SHIFT, FADE, LOST, CLEAR, UP, ALL, AGAIN, BETTER, LESS, HURT, RULE, WIDE, WHEN, FAR, JUDGE, RIGHT, END };
+export const T = { PALE, LEARN, FIRST, BACK, LAY, KNOWN, RUN, FEWER, RAIL, TRY, HEARTED, DOWN, PUTS, RED, TEACH, NOTHING, ASK, SHIFT, FADE, LOST, CLEAR, UP, ALL, AGAIN, BETTER, LESS, HURT, RULE, GAP, WIDE, WHEN, FAR, JUDGE, RIGHT, END };
 const WHOLE = [0, 0, 1, 1],
   LAST = TOLD.length - 1,
   WATCH = 3.4, // a photo is learned in at least so many seconds, so that it can be followed
@@ -129,7 +132,7 @@ export class Birds {
       { name: 'Why', at: DOWN, still: ASK - 0.35 },
       { name: 'A new view', at: ASK, still: LESS - 0.05 },
       { name: 'The gap', at: LESS, still: FAR - 0.05 },
-      { name: '266 tests', at: FAR, still: END - 0.3 },
+      { name: '266 trainings', at: FAR, still: END - 0.3 },
       { name: 'Your turn', at: END },
     ];
     this.tries = [{ at: TRY, done: () => this.u > 0.985 && this.stood > 1.8 }];
@@ -138,18 +141,18 @@ export class Birds {
       n = [once[0], once.at(-1), often, oftenViews, onceViews].map(count);
     this.n = n;
     this.lines = [
-      [FIRST, BACK + 0.3, 'This AI learns birds.<br>A strong print means it is sure.'],
-      [KNOWN, RUN + 0.3, `It knows 20 kinds of birds,<br>and names ${n[0]} new photos right.`],
-      [FEWER, RAIL + 0.3, `After 200 kinds only ${n[1]} are right,<br>although it practises old photos.`],
-      [HEARTED, DOWN + 0.3, `It knows the old photos by heart.<br>Only ${n[2]} new ones are right.`],
-      [TEACH, NOTHING - 0.05, 'An AI learns only from mistakes.<br>Red shows what a photo can teach.'],
-      [NOTHING, ASK - 0.05, 'New birds teach a lot, old photos nothing.<br>So it forgets.'],
-      [ASK, SHIFT + 0.4, 'Now the camera moves a little.'],
-      [LOST, CLEAR + 0.3, 'It does not know this view.<br>The photo teaches again.'],
-      [BETTER, LESS + 0.3, `With new views,<br>${n[3]} new photos are right, not ${n[2]}.`],
-      [HURT, RULE + 0.3, `With little practice, old photos still teach.<br>New views hurt: ${n[4]}, not ${n[1]}.`],
-      [WHEN, FAR + 0.3, 'The gap grows with practice.<br>Wider than the blue line: change the view.'],
-      [RIGHT, END, `The gap was right in ${TESTS[1]} of ${TESTS[0]} tests.<br>In red, it was wrong.`],
+      [FIRST, LEARN + 0.25, 'A pale print means<br>the AI is not sure of this bird.'],
+      [KNOWN, RUN + 0.3, `After 20 kinds of birds,<br>${n[0]} of ${N} other photos are right.`],
+      [FEWER, RAIL + 0.3, `After 200 kinds, only ${n[1]} photos<br>of these oldest birds are right.`],
+      [HEARTED, DOWN + 0.3, `It knows the practised photos by heart.<br>Of the others, only ${n[2]} are right.`],
+      [TEACH, NOTHING - 0.05, 'The less sure the AI is, the more<br>a photo can teach. Red shows how much.'],
+      [NOTHING, ASK + 0.25, 'New birds teach much, old photos almost nothing.<br>So the old birds fade.'],
+      [LOST, CLEAR + 0.3, 'It is less sure of this view.<br>So the photo teaches again.'],
+      [BETTER, LESS + 0.3, `With new views every time,<br>${n[3]} others are right, not ${n[2]}.`],
+      [HURT, RULE + 0.3, `After little practice, new views hurt:<br>only ${n[4]} are right, not ${n[1]}.`],
+      [GAP, WIDE + 0.3, 'The gap: how much worse it does<br>on photos it never practised.'],
+      [WHEN, FAR + 0.3, 'Much worse, past the blue line?<br>Then change the view.'],
+      [RIGHT, END, `We tried this rule in ${TESTS[0]} other trainings.<br>It was right in ${TESTS[1]}.`],
     ];
   }
 
@@ -158,7 +161,7 @@ export class Birds {
   frame(w, h) {
     const tall = w < 0.8 * h,
       free = freePart(w, h);
-    Object.assign(this, { tall, W: w, H: h, free, turn: turnPart(w, h), unit: tall ? 76 : 90 });
+    Object.assign(this, { tall, W: w, H: h, free, turn: turnPart(w, h), unit: tall ? 76 : 130 });
     const open = this.D.gap[1] * this.unit,
       over = tall ? 80 : h < 500 ? 24 : 36, // pixels for the words over and under the sheets
       under = tall ? 88 : h < 500 ? 62 : 84;
@@ -179,7 +182,9 @@ export class Birds {
     const cols = tall ? 14 : 19,
       rows = TESTS[0] / cols;
     this.field = { cols, y: h / this.z + (rows * CH) / 2 + 500, w: cols * CW, h: rows * CH };
-    this.tests = { x: 0, y: this.field.y + (tall ? 0 : 10), zoom: fill([0, 0, free[2], free[3] - (tall ? 20 : 44)], this.field.w, this.field.h), blur: 0 };
+    const room = tall ? 56 : 44, // pixels over them for two lines or one
+      zoom = fill([0, 0, free[2], free[3] - room - 34], this.field.w, this.field.h);
+    this.tests = { x: 0, y: this.field.y - (room - 30) / 2 / zoom, zoom, blur: 0 };
     this.film();
     this.lay();
     return free;
@@ -199,7 +204,7 @@ export class Birds {
       // on a tall picture the number stands under the card, not beside it
       one = { x: x + (tall ? 0 : 27), y: y + (tall ? 7 : -7), zoom: fill(free, tall ? 136 : 204, 122), pitch: 44, yaw: 14, blur: tall ? 33 : 55, focus: [x, y + (tall ? 22 : 0), 0] },
       two = tall ? { x: X - 44, y: Y + 52, zoom: fill(free, 226, 300), pitch: 26, yaw: -4, blur: 14, focus: [X, Y + 40, 0] } : { x: X + 92, y: Y - 40, zoom: fill(free, 440, 214), pitch: 34, yaw: -7, blur: 26, focus: [X + 60, Y, 0] };
-    this.shots = [[0, one], [BACK, one], [BACK + 1.75, both], [DOWN, both], [DOWN + 1.4, two], [UP, two], [UP + 1.4, both], [FAR, both], [FAR + 1.5, tests]];
+    this.shots = [[0, one], [BACK, one], [BACK + 1.75, both], [DOWN, both], [DOWN + 1.4, two], [UP, two], [UP + 1.4, both], [FAR, both], [FAR + 1.45, tests]];
     const zoom = this.desk().zoom,
       place = [0, this.field.y + this.field.h / 2 + this.H / tests.zoom + this.H / zoom];
     this.place_ = place;
@@ -212,7 +217,7 @@ export class Birds {
       g = this.D.gap[0],
       ids = Array.from({ length: 2 * N }, (_, i) => i).filter((i) => i !== N - 1).sort((a, b) => chance(a * 7, 1) - chance(b * 7, 1)),
       wide = Math.min(0.28 * this.W, 460) / both.zoom,
-      moves = layOut(ids.map((i) => this.spot(+(i >= N), i % N, g)), { hands: [[wide, edge + 130], [-wide, edge + 130]], every: tall ? 0.11 : 0.115, size: 16, seed: 8, start: -0.02 });
+      moves = layOut(ids.map((i) => this.spot(+(i >= N), i % N, g)), { hands: [[wide, edge + 130], [-wide, edge + 130]], every: tall ? 0.095 : 0.11, size: 16, seed: 8, start: -0.02 });
     this.laid = [];
     ids.forEach((i, k) => (this.laid[i] = moves[k]));
   }
@@ -223,7 +228,7 @@ export class Birds {
     if (trying === 0) return this.u;
     if (t < TRY) return 0;
     if (t < LESS) return mix(this.u0, 1, glide(t, TRY, TRY + PULL));
-    return t < WIDE ? 1 - glide(t, LESS, LESS + 1.2) : glide(t, WIDE, WIDE + 1.2);
+    return t < WIDE ? 1 - glide(t, LESS, LESS + 1.08) : glide(t, WIDE, WIDE + 1.08);
   }
   /** Photo k of a sheet as it is known after all the birds, when the handle is at u; views: the AI has seen a new view each time. */
   known(sheet, k, u, views) {
@@ -248,10 +253,10 @@ export class Birds {
       if (hero) {
         // first the photo as it is, then as the AI knows it, look after look
         o.ink = mix(1, D.first[0], go(t - PALE, 0.6));
-        for (let j = 1; j < 4; j++) o.ink += (D.first[j] - D.first[j - 1]) * go(t - LEARN - 0.4 * (j - 1), 0.75);
+        for (let j = 1; j < 4; j++) o.ink += (D.first[j] - D.first[j - 1]) * go(t - (j > 1 ? LEARN + 0.4 * (j - 2) : SOME), 0.75);
         o.ink += (D.once[0].old[k] - D.first[3]) * go(t - LAY - 0.8, 0.9);
       }
-      for (let j = 1; j < D.once.length; j++) o.ink += (D.once[j][key][k] - D.once[j - 1][key][k]) * go(t - RUN - 0.38 * (j - 1) - 0.36 * chance(k + sheet * 7, 2), 0.55);
+      for (let j = 1; j < D.once.length; j++) o.ink += (D.once[j][key][k] - D.once[j - 1][key][k]) * go(t - RUN - 0.27 * (j - 1) - 0.36 * chance(k + sheet * 7, 2), 0.55);
       return o;
     }
     o.ink = this.known(sheet, k, u, false);
@@ -267,7 +272,7 @@ export class Birds {
         o.ink = mix(o.ink, D.moved[k], tell);
         // then other views, time after time, and at last the whole photo
         [...this.crops, null].forEach((c, j) => {
-          const a = AGAIN + 0.42 * j + 0.14 * chance(k, 4 + j),
+          const a = AGAIN + 0.36 * j + 0.14 * chance(k, 4 + j),
             e = reach(t - a, 0.32, 0.03);
           if (t > a) o.view = o.view.map((v, q) => mix(v, (c?.[k] ?? WHOLE)[q], e));
         });
@@ -362,7 +367,7 @@ export class Birds {
       }
       const id = (i * 101) % TESTS[0], // any of our photos
         own = id < 158,
-        d = WRONG.has(i) ? develop(t - JUDGE - 0.35 * chance(i, 3), 1, 0, 0.5) : { ink: 1, rough: 0 },
+        d = WRONG.has(i) ? develop(t - JUDGE - 0.25 * chance(i, 3), 1, 0, 0.42) : { ink: 1, rough: 0 },
         [pw, ph] = own ? this.fit[id] : this.fitNew[id - 158];
       cards.set(FIELD + i, { x: ((i % F.cols) + 0.5 - F.cols / 2) * CW + 6 * (chance(i, 3) - 0.5), y: F.y - F.h / 2 + (Math.floor(i / F.cols) + 0.5) * CH + 5 * (chance(i, 5) - 0.5), z: 0, turn: 0, bend: 0, curl: 0, spin: 0.08 * (chance(i, 7) - 0.5), w: W, h: H, pw, ph, front: own ? picture(0, id) : picture(1, id - 158), back: -1, ...d, red: 1, film: 1, own: i, alpha: 1, shade: 1 });
     }
@@ -385,15 +390,21 @@ export class Birds {
       const a = this.trying_ ? 1 : word(t, RAIL, DOWN + 0.2) + word(t, UP + 1.4, FAR + 0.2),
         r = this.rail;
       if (a > 0) this.track(out, { ...r, d: (this.tall ? 30 : 28) / this.z, thin: 2.4 / this.z }, u, a);
-      if (t > RULE && t < FAR + 1.5) {
-        // laid into the gap, always equally long
-        const half = (LINE * this.unit) / 2,
-          y = this.tall ? 0 : 0,
-          wid = 4.5 / this.z,
-          post = 26 / this.z,
-          s = [{ x: -half, y, len: 2 * half, wid }, { x: -half - wid / 2, y, len: wid, wid: post }, { x: half - wid / 2, y, len: wid, wid: post }].map((o) => (this.tall ? { ...o, x: 0, y: o.x, spin: Math.PI / 2 } : o)),
-          fall = reach(t - RULE, 0.45, 0.02);
-        out.push({ s: s.map((o) => ({ ...o, [this.tall ? 'x' : 'y']: (1 - fall) * 900 + (this.tall ? 0 : y), colour: 'blue', thick: 1.2, shade: 0.6, alpha: 1 })) });
+      if (t > RULE && t < FAR + 1.45) {
+        // from sheet to sheet, as long as the gap; and a blue line down the table where the answer changes: its foot is seen under the sheets
+        const from = (-this.now.gap * this.unit) / 2,
+          long = this.now.gap * this.unit,
+          mark = LINE * this.unit,
+          wid = 3.4 / this.z,
+          rim = 5 / this.z,
+          post = 24 / this.z,
+          tall = this.tall,
+          line = (a, len, wid, colour) => (tall ? { x: 0, y: from + a, len, wid, colour, spin: Math.PI / 2 } : { x: from + a, y: 0, len, wid, colour }),
+          fall = reach(t - RULE, 0.42, 0.02);
+        const s = [line(rim, Math.min(long, mark) - rim * (long > mark ? 1 : 2), wid, 'ink'), line(rim, wid, post, 'ink')];
+        if (long > mark + rim) s.push(line(mark, long - mark - rim, wid, 'blue'));
+        s.push(line(long - rim - wid, wid, post, long > mark + rim ? 'blue' : 'ink'), { ...line(mark - 0.6 * wid, 1.2 * wid, 0, 'blue'), ...(tall ? { wid: this.sw } : { y: 11 / this.z, wid: this.sh + 22 / this.z }) });
+        out.push({ s: s.map((o) => ({ ...o, [tall ? 'x' : 'y']: (1 - fall) * 1300 + (tall ? o.x : o.y), thick: 1.2, shade: 0.6, alpha: 1 })) });
       }
     }
     return out;
@@ -412,17 +423,28 @@ export class Birds {
       { D, tall, sw, sh, z, n } = this,
       q = (px) => px / z,
       [x, y] = this.spot(0, N - 1, D.gap[0]),
-      one = word(t, FIRST, BACK + 0.2);
+      late = t > LEARN + 0.6,
+      one = late ? word(t, LEARN + 0.95, BACK + 0.2) : word(t, FIRST, LEARN + 0.2);
     if (one > 0) {
       const [a, b, align] = tall ? [x, y + H / 2 + 23, 0.5] : [x + W / 2 + 11, y + 3, 0];
-      out.push({ s: percent(D.first[3]), x: a, y: b, size: 17, alpha: one, align }, { s: 'sure', x: a, y: b + 13, size: 10, alpha: one, align });
+      out.push({ s: percent(D.first[late ? 3 : 1]), x: a, y: b, size: 17, alpha: one, align }, { s: 'sure', x: a, y: b + 13, size: 10, alpha: one, align });
+    }
+    // the other trainings: how often the rule was right, and how often counting is
+    const seen = word(t, RIGHT);
+    if (seen > 0) {
+      const F = this.field,
+        p = (px) => px / this.tests.zoom,
+        top = F.y - F.h / 2,
+        o = { size: p(tall ? 16 : this.H <= 760 ? 18 : 21), alpha: seen };
+      out.push({ s: `The gap: right in ${Math.round((100 * TESTS[1]) / TESTS[0])} of 100`, x: -F.w / 2 + 4, y: top - p(tall ? 34 : 12), ...o }, { s: `Counting the practice: ${COUNTED} of 100`, x: tall ? -F.w / 2 + 4 : F.w / 2 - 4, y: top - p(12), align: tall ? 0 : 1, ...o }, { ...o, s: 'red: wrong', x: tall ? F.w / 2 - 4 : F.w / 2 + p(16), y: top + p(tall ? -34 : 20), align: +tall, colour: 'red' });
+      return out;
     }
     const on = trying === 0 ? 1 : word(t, KNOWN, DOWN + 0.2) + word(t, UP + 1.4, FAR + 0.2);
     if (on <= 0) return out;
     const g = this.now.gap * this.unit,
       size = q(tall ? 15 : this.W < 1200 || this.H <= 760 ? 18 : 21),
       large = q(tall ? 19 : this.W < 1200 || this.H <= 760 ? 25 : 30),
-      names = ['Photos it practises', 'Other photos of the same birds'],
+      names = ['Photos it keeps and practises', 'Other photos of the same birds'],
       // how many it names right: the old number goes, the new one comes; nothing is counted up
       told = trying === 0 ? (u < 0.02 ? n[1] : u > 0.985 ? n[2] : null) : null,
       counts = trying === 0 ? [[told, 1]] : [[n[0], word(t, KNOWN, RUN + 0.2)], [n[1], word(t, FEWER, TRY + 0.2)], [n[2], word(t, HEARTED, AGAIN + 0.2)], [n[3], word(t, BETTER, LESS + 0.2)], [n[4], word(t, HURT, WIDE + 0.2)], [n[3], word(t, WHEN)]];
@@ -431,7 +453,17 @@ export class Birds {
     if (tall) {
       out.push({ s: names[0], x: -sw / 2, y: this.rail.y - q(28), size, alpha: on }, { s: names[1], x: -sw / 2, y: under + q(20), size, alpha: on });
     } else names.forEach((s, k) => out.push({ s, x: k ? right : -g / 2 - sw, y: -sh / 2 - q(13), size, alpha: on }));
-    for (const [c, a] of counts) if (c !== null && a > 0) out.push({ s: `${c} of ${N} right`, x: tall ? -sw / 2 : right + sw / 2, y: under + q(tall ? 44 : this.H < 500 ? 42 : 52), size: large, align: tall ? 0 : 0.5, alpha: a * on });
+    for (const [c, a] of counts) if (c !== null && a > 0) out.push({ s: `${c} of ${N} right`, x: tall ? -sw / 2 : right + sw / 2, y: under + q(tall ? 44 : this.H < 500 ? 42 : 45), size: large, align: tall ? 0 : 0.5, alpha: a * on });
+    // more birds are also more names to take for one another
+    if (this.H >= 500) for (const [c, a] of [[D.birds[0], trying === 0 ? 0 : word(t, KNOWN, RUN + 0.2)], [D.birds.at(-1), trying === 0 ? 1 : word(t, FEWER)]]) if (a > 0) out.push({ s: `${c} names to choose from`, x: tall ? sw / 2 : right + sw / 2, y: under + q(tall ? 44 : 65), size: q(tall ? 13 : 15), align: tall ? 1 : 0.5, alpha: a * on });
+    // what the mark in the gap says
+    const told_ = word(t, WHEN, FAR + 0.2);
+    if (told_ > 0) {
+      const mark = LINE * this.unit,
+        o = { size: tall ? q(13) : Math.min(q(15), mark / 4.9), alpha: told_, align: tall ? 0 : 0.5 };
+      for (const [k, at, colour] of [['keep', mark / 2, 'ink'], ['change', (mark + g) / 2, 'blue']])
+        [k, 'the view'].forEach((s, i) => out.push(tall ? { s: `${k} the view`, x: q(20), y: at - g / 2 + q(5), colour, ...o, alpha: i ? 0 : told_ } : { s, x: at - g / 2, y: q(i ? -11 : -28), colour, ...o }));
+    }
     const r = this.rail,
       a = trying === 0 ? 1 : word(t, RAIL, DOWN + 0.2) + word(t, UP + 1.4, FAR + 0.2),
       less = q(tall ? 13 : 16);
@@ -440,8 +472,8 @@ export class Birds {
   }
   trial() {
     const { u, n } = this;
-    if (u > 0.985) return `It knows the old photos by heart.<br>Only ${n[2]} new ones are right.`;
-    return this.pulled_ ? 'The old photos get stronger.<br>Do the new ones?' : 'Let it practise more.<br>Pull the blue handle to the right.';
+    if (u > 0.985) return `It knows the practised photos by heart.<br>Of the others, only ${n[2]} are right.`;
+    return this.pulled_ ? 'The practised photos get stronger.<br>Do the others?' : 'Let it practise more.<br>Pull the blue handle to the right.';
   }
 
   /* ---------- the desk of your turn ---------- */
@@ -818,12 +850,12 @@ export class Birds {
   means() {
     if (this.sorry) return this.sorry;
     if (this.learning) return 'A small AI now learns this photo.<br>Watch how the red goes.';
-    if (!this.touched) return 'Move the frame.<br>Which views still teach the AI?';
+    if (!this.touched) return 'Move the frame. The redder a view,<br>the more it can teach.';
     const [whole, view] = [this.goal(0), this.goal(1)];
     if (!this.looks) return 'It has never seen this photo.<br>Every view teaches it.';
     if (whole < HEART) return 'The photo itself still teaches.<br>No new view is needed yet.';
-    if (view >= HEART) return 'This view is known by heart.<br>It teaches nothing.';
-    return view >= 0.5 ? 'The AI half knows this view.<br>It still teaches a little.' : 'The AI does not know this view.<br>It teaches again.';
+    if (view >= HEART) return 'This view is known by heart.<br>It teaches almost nothing.';
+    return view >= 0.5 ? 'The AI half knows this view.<br>It still teaches a little.' : 'The AI is not sure of this view.<br>So it teaches again.';
   }
   /** What lies there, in words. */
   tell() {

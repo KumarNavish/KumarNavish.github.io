@@ -28,18 +28,22 @@ test('the numbers in the sentences are counted from the data', () => {
   assert.deepEqual([first, last, often, views, hurt], [66, 33, 20, 35, 26]);
   assert.deepEqual([D.birds[0], D.birds.at(-1)], [20, 200]);
   for (const [t, n, words] of [
-    [T.RUN, first, `It knows 20 kinds of birds, and names ${first} new photos right.`],
-    [T.RAIL, last, `After 200 kinds only ${last} are right, although it practises old photos.`],
-    [T.DOWN, often, `It knows the old photos by heart. Only ${often} new ones are right.`],
-    [T.LESS, views, `With new views, ${views} new photos are right, not ${often}.`],
-    [T.RULE, hurt, `With little practice, old photos still teach. New views hurt: ${hurt}, not ${last}.`],
+    [T.RUN, first, `After 20 kinds of birds, ${first} of ${N} other photos are right.`],
+    [T.RAIL, last, `After 200 kinds, only ${last} photos of these oldest birds are right.`],
+    [T.DOWN, often, `It knows the practised photos by heart. Of the others, only ${often} are right.`],
+    [T.LESS, views, `With new views every time, ${views} others are right, not ${often}.`],
+    [T.RULE, hurt, `After little practice, new views hurt: only ${hurt} are right, not ${last}.`],
   ]) {
     assert.equal(said(f, t - 0.01), words);
     assert.deepEqual(count(f, t - 0.01), [`${n} of ${N} right`]);
   }
-  assert.equal(said(f, T.END - 0.01), `The gap was right in ${TESTS[1]} of ${TESTS[0]} tests. In red, it was wrong.`);
+  assert.equal(said(f, T.END - 0.01), `We tried this rule in ${TESTS[0]} other trainings. It was right in ${TESTS[1]}.`);
   assert.equal(f.at(T.BACK).words[0].s, percent(D.first[3]));
-  // "by heart", "does not know this view", "wider than the blue line"
+  assert.deepEqual(f.at(T.END - 0.01).words.map((w) => w.s), ['The gap: right in 85 of 100', 'Counting the practice: 72 of 100', 'red: wrong']);
+  // a pale print is there when it is explained, and how many names it has to choose from is said
+  assert.equal(f.at(T.LEARN - 0.01).words[0].s, percent(D.first[1]));
+  for (const [t, k] of [[T.RUN, 20], [T.RAIL, 200], [T.LESS, 200]]) assert.ok(f.at(t - 0.01).words.some((w) => w.s === `${k} names to choose from` && w.alpha > 0.9));
+  // "by heart", "less sure of this view", "past the blue line"
   assert.ok(D.often.old.filter((p) => p >= HEART).length > 0.85 * N && D.moved[N - 1] < 0.5);
   assert.ok(D.gap[0] < LINE && D.gap[1] > LINE);
   sentences(f);
@@ -72,7 +76,7 @@ test('print strength at rest is exactly the measured sureness, and red exactly w
   ['vx', 'vy', 'vw', 'vh'].forEach((k, j) => assert.ok(close(cards.get(N - 1, k), [0.06, 0.06, 0.94, 0.94][j])));
 });
 
-test('the sheets lie as far apart as the gap, and the blue line is as long as the rule', () => {
+test('the sheets lie as far apart as the gap, a line joins them, and the blue line stands where the answer changes', () => {
   for (const size of [[1440, 900], [390, 844]]) {
     const f = film();
     f.frame(...size);
@@ -85,8 +89,15 @@ test('the sheets lie as far apart as the gap, and the blue line is as long as th
       small = far(T.RULE - 0.01),
       own = f.spot(1, 0, 0)[+f.tall] - f.spot(0, 0, 0)[+f.tall] - (f.tall ? f.sh : f.sw); // no card lies exactly in its row
     assert.ok(close((wide - own) / (small - own), D.gap[1] / D.gap[0], 1e-3));
-    const line = f.strips(T.FAR - 0.01, 1, false).at(-1).s[0];
-    assert.ok(close(line.len / (wide - own), LINE / D.gap[1], 1e-3));
+    const k = f.tall ? 'y' : 'x';
+    for (const [t, gap] of [[T.WIDE, D.gap[0]], [T.FAR, D.gap[1]]]) {
+      f.at(t - 0.01);
+      const s = f.strips(t - 0.01, 1, false).at(-1).s,
+        blue = s.at(-1);
+      // the ends of the line are 5 pixels from the sheets
+      assert.ok(close((s.at(-2)[k] + s.at(-2).len - s[0][k] + 10 / f.z) / f.unit, gap, 1e-6));
+      assert.ok(close((blue[k] + blue.len / 2) / f.unit + gap / 2, LINE, 1e-6));
+    }
   }
 });
 
@@ -154,7 +165,7 @@ test('your turn: every measured view of the frame after every number of looks, a
         heard.add(m);
         assert.equal(/never seen/.test(m), !TOLD[n]);
         assert.equal(/photo itself still teaches/.test(m), TOLD[n] > 0 && p[0] < HEART);
-        assert.equal(/teaches nothing/.test(m), TOLD[n] > 0 && p[0] >= HEART && p[1] >= HEART);
+        assert.equal(/teaches almost nothing/.test(m), TOLD[n] > 0 && p[0] >= HEART && p[1] >= HEART);
         assert.ok(m.split('<br>').every((l) => l.split(' ').length <= 9) && f.tell().startsWith(plain(m)));
       }
     });

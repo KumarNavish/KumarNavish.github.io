@@ -56,7 +56,7 @@ test('how far to trust: one photo a third, two a half, five five sevenths; the p
   close(len(spot(D.ways.others)) / len(spot(D.ways.all)), len(D.ways.others) / len(D.ways.all));
   const f = new Pizza(D);
   f.frame(1440, 900);
-  for (const [t, h] of [[T.LITTLE, 1], [T.AGREE, 5], [T.WON, 5]]) {
+  for (const [t, h] of [[T.MORE - 0.1, 1], [T.AGREE, 5], [T.WON, 5]]) {
     const { pin } = f.at(t),
       m = p.aim(h);
     for (const [k, v] of [[0, pin.x], [1, pin.y]]) close(v, p.others[k] + (h / (h + 2)) * (m[k] - p.others[k]));
@@ -93,7 +93,7 @@ test('the new dishes push pizzas one way and all others another, as measured, an
 test('one thing at a time: a sentence comes when all is still, and nothing moves for a second and more', () => {
   for (const [w, h] of [[1440, 900], [390, 844]]) {
     const m = motion(new Pizza(D), w, h);
-    assert.equal(m.sentences.length, 12);
+    assert.equal(m.sentences.length, 11);
     for (const s of m.sentences) assert.ok(!s.comes.length && s.rest > 1.18, `${w} ${s.at} ${s.comes} ${s.rest}`);
     assert.ok(m.camera.length === 5 && m.together < 0.6, JSON.stringify([m.camera, m.together]));
     assert.ok(m.movements > 1000 && m.alike < m.movements / 3, `${m.alike} of ${m.movements} movements alike`);
@@ -105,7 +105,7 @@ test('the sentences: the counted numbers, nine words to a line', () => {
   const f = new Pizza(D),
     all = f.lines.map(([, , s]) => plain(s)).join(' ');
   sentences(f);
-  for (const s of ['the 60 closest photos. 22 are pizza', 'Now only 16 are pizza', 'only 11 are pizza', 'With five old photos, 26 are pizza', '14 of 100', 'per dish, 35 are right']) assert.ok(all.includes(s), s);
+  for (const s of ['the 60 photos closest to the pin. 22 are pizza', 'Now only 16 are pizza', 'only 11 are pizza', 'With five old photos, 26 are pizza', 'alone, 32 right. Borrowing from the others, 35.', 'Five old photos per dish do almost as well as all.']) assert.ok(all.includes(s), s);
   assert.ok(f.lines[0][0] >= TITLE);
   const door = JSON.stringify(f.door);
   f.at(1.3);
@@ -122,6 +122,19 @@ test('the camera is calm', () => calm(new Pizza(D)));
 /* ---------- the visitor's hand ---------- */
 /** A pointer over a place of the floor. */
 const over = (l, x, y) => (([a, b]) => ({ clientX: a, clientY: b, pointerType: 'mouse' }))(l.see(x, y, 0));
+
+test('100 dishes: the pins stay, then one old photo each on its own and with the others, then five: the counts of the paper', () => {
+  for (const size of SIZES) {
+    const f = new Pizza(D);
+    f.frame(...size);
+    for (const [t, right, blue, ...says] of [[T.PRINT, 14, 0, 'the pins stay: 14 of 100 right'], [T.BLUE, 32, 0, 'each dish on its own: 32 of 100 right'], [T.FULL, 35, 3, 'each dish on its own: 32 of 100 right', 'borrowing from the others: 35 of 100'], [END, 40, 0, '5 old photos per dish: 40 of 100 right', 'all old photos: 41 of 100 right']]) {
+      const s = f.at(t - 0.01);
+      assert.equal(Array.from({ length: 100 }, (_, i) => s.cards.read(255 + i)).filter((c) => c.ink === 1 && !c.wash).length, right, `${t}`);
+      assert.equal((s.ties ?? []).filter((l) => l[5].wide === 2.2).length / 4, blue);
+      for (const w of says) assert.ok(s.words.some((o) => o.s.startsWith(w) && o.alpha > 0.9), w);
+    }
+  }
+});
 
 test('the try: the pin is pulled along the way of all others; at its end 11 pizzas are left, and the film goes on from there', () => {
   for (const [w, h] of SIZES) {
@@ -165,7 +178,7 @@ test('your turn: every stop shows as many printed photos as it says, and the blu
       said = new Set();
     assert.match(plain(f.at(END).say.text), /^How many old photos/);
     // it begins as the film ends
-    assert.deepEqual([f.stop, f.words(END, true, 9)[0].s], [2, '35 of 100 right']);
+    assert.deepEqual([f.stop, f.words(END, true, 9)[0].s], [4, '40 of 100 right']);
     STOPS.forEach((_, k) => {
       const l = lens(f.at(END).cam, w, h, free),
         { x, half, y } = f.thread;
@@ -178,7 +191,7 @@ test('your turn: every stop shows as many printed photos as it says, and the blu
         cards = Array.from({ length: 100 }, (_, i) => s.cards.read(255 + i));
       assert.equal(f.stop, k);
       assert.equal(cards.filter((c) => c.ink === 1 && !c.wash).length, o.borrow);
-      assert.equal(cards.filter((c) => c.frame === 1).length, Math.abs(o.borrow - o.own));
+      assert.equal(s.ties.filter((l) => l[5].wide === 2.2).length / 4, Math.abs(o.borrow - o.own));
       assert.ok(plain(s.say.text).includes(String(o.borrow)));
       assert.ok(plain(s.say.text).split(' ').length <= 18, s.say.text);
       close(s.pin.x, x - half + 2 * half * o.u, 0.5);
@@ -192,7 +205,7 @@ test('your turn: every stop shows as many printed photos as it says, and the blu
     });
     assert.equal(said.size, 8);
     f.tick(0.01, 3); // back in the film
-    assert.equal(f.stop, 2);
+    assert.equal(f.stop, 4);
   }
 });
 
@@ -202,7 +215,7 @@ test('your turn by keyboard: only from its button', () => {
   f.at(END);
   assert.equal(f.key({ key: 'ArrowRight' }, END), false);
   assert.equal(f.key({ key: 'ArrowRight', target: on }, END), true);
-  assert.equal(f.stop, 3);
+  assert.equal(f.stop, 5);
   for (let k = 0; k < 9; k++) f.key({ key: 'ArrowLeft', target: on }, END);
   assert.equal(f.stop, 0);
   f.another();

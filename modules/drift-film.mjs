@@ -48,46 +48,47 @@ const READ = 1.42,
   after = (t, more = 0) => +(t + READ + more).toFixed(2);
 const NEAR = 1.3,
   LAY = NEAR + 1.35, // a hand lays down the others
-  SET = LAY + 1.6, // the pin is pushed in
+  SET = LAY + 1.48, // the pin is pushed in
   STUCK = SET + 0.26,
   IDEA = STUCK + 0.6, // The pin marks their middle.
   AWAY = after(IDEA), // the photos are taken away
   UP = AWAY + 0.72, // one heavy move back
   DISHES = UP + 1.38, // all dishes are laid
-  ROUND = DISHES + 1.9, // a thread at the pin draws the circle
-  PALE = ROUND + 1.02,
-  COUNT = PALE + 0.82, // Search for pizza ... 22
-  LEARN = after(COUNT), // Now it learns new dishes.
-  PUSH = after(LEARN), // five handfuls are pushed in
-  EVERY = 0.5,
-  MOVED = PUSH + 2.85, // Every photo has moved. The pin has not.
+  ROUND = DISHES + 1.72, // a thread at the pin draws the circle
+  PALE = ROUND + 0.86,
+  COUNT = PALE + 0.7, // Search for pizza ... 22
+  PUSH = after(COUNT), // new dishes: five handfuls are pushed in
+  EVERY = 0.43,
+  MOVED = PUSH + 2.53, // It sees every photo differently. The pin stays.
   ROUND2 = after(MOVED),
-  PALE2 = ROUND2 + 1.02,
-  COUNT2 = PALE2 + 0.84, // Now only 16
+  PALE2 = ROUND2 + 0.86,
+  COUNT2 = PALE2 + 0.72, // Now only 16
   LINE = after(COUNT2), // the way of all others is laid down
-  TRY = LINE + 0.75, // the visitor's hand,
+  TRY = LINE + 0.7, // the visitor's hand,
   PULL = TRY + 0.1, // or the film's own
-  PULLS = 1.12,
+  PULLS = 1.02,
   WORSE = PULL + PULLS + 0.35, // Only 11
   CLEAR = after(WORSE), // the circle is pulled off, the photos bleach
   IN = CLEAR + 0.5,
   SAVE = IN + 1.4, // one saved photo is put down
-  ONE = SAVE + 0.88, // It moved another way.
+  ONE = SAVE + 0.85, // It hints where the pizzas went.
   THIRD = after(ONE), // the pin goes a third of the way
-  LITTLE = THIRD + 1.6, // One photo may mislead.
-  MORE = after(LITTLE), // four more
-  MOST = MORE + 1.1,
-  AGREE = MOST + 1.6, // Five agree better
+  MORE = THIRD + 1.6, // four more
+  MOST = MORE + 1.05,
+  AGREE = MOST + 1.45, // Five are a better guide
   OUT = after(AGREE),
-  ROUND3 = OUT + 1.5,
-  PALE3 = ROUND3 + 1.02,
-  WON = PALE3 + 0.84, // 26
+  ROUND3 = OUT + 1.44,
+  PALE3 = ROUND3 + 0.86,
+  WON = PALE3 + 0.72, // 26
   FAR = after(WON),
-  TEST = FAR + 1.55, // 100 dishes: 14
-  PRINT = after(TEST),
-  LAST = PRINT + 0.88, // one photo each: 35
-  END = +after(LAST).toFixed(1);
-export const T = { NEAR, LAY, SET, IDEA, AWAY, UP, DISHES, ROUND, PALE, COUNT, LEARN, PUSH, MOVED, ROUND2, PALE2, COUNT2, LINE, TRY, PULL, WORSE, CLEAR, IN, SAVE, ONE, THIRD, LITTLE, MORE, MOST, AGREE, OUT, ROUND3, WON, FAR, TEST, PRINT, LAST, END };
+  TEST = FAR + 1.52, // 100 dishes: 14
+  PRINT = after(TEST), // one photo each: 32 on their own,
+  BLUE = PRINT + 0.82, // and three more thanks to the others
+  LAST = BLUE + 0.6,
+  FULL = after(LAST), // five photos each
+  ALMOST = FULL + 0.81, // almost as well as all
+  END = +after(ALMOST, 0.1).toFixed(1);
+export const T = { NEAR, LAY, SET, IDEA, AWAY, UP, DISHES, ROUND, PALE, COUNT, PUSH, MOVED, ROUND2, PALE2, COUNT2, LINE, TRY, PULL, WORSE, CLEAR, IN, SAVE, ONE, THIRD, MORE, MOST, AGREE, OUT, ROUND3, WON, FAR, TEST, PRINT, BLUE, LAST, FULL, ALMOST, END };
 const RISE = 0.9, // in the end the sentence to keep goes up first, then the camera goes a little back
   THERE = 2.3;
 
@@ -118,6 +119,8 @@ const shaken = tremble({ swings: 9, T: 0.55 });
 /* ---------- the larger test ---------- */
 /** The stops of the pin in "Your turn": left where it was, then so many old photos for each dish. */
 export const STOPS = ['left alone', 0, 1, 2, 5, 10, 20, 'all'];
+const ONE_ = STOPS.indexOf(1),
+  FIVE_ = STOPS.indexOf(5);
 
 export class Pizza {
   /** D: drift.json */
@@ -147,20 +150,19 @@ export class Pizza {
       { name: 'Your turn', at: END },
     ];
     const c = this.count,
-      [alone, , one] = this.tests;
+      [, , one] = this.tests;
     this.lines = [
       [IDEA, AWAY + 0.3, 'An AI saw 30 pizzas. It remembers<br>only their middle: the pin.'],
-      [COUNT, LEARN - 0.02, `Search for pizza: it shows the 60 closest<br>photos. ${b(c.before)} are pizza.`],
-      [LEARN, PUSH + 0.3, 'Then it learns 20 new dishes.'],
-      [MOVED, ROUND2 + 0.3, 'Every photo has moved. The pin has not.'],
+      [COUNT, PUSH + 0.3, `Search for pizza: the 60 photos closest<br>to the pin. ${b(c.before)} are pizza.`],
+      [MOVED, ROUND2 + 0.3, 'New dishes change how it sees every photo.<br>The pin stays at the old place.'],
       [COUNT2, LINE + 0.3, `Now only ${b(c.stay)} are pizza.<br>And most old photos are deleted.`],
       [WORSE, CLEAR + 0.3, `Worse: only ${b(c.others)} are pizza.<br>Pizza did not move like the rest.`],
-      [ONE, THIRD + 0.3, 'One old pizza photo was saved.<br>It shows another way.'],
-      [LITTLE, MORE + 0.3, 'One photo can mislead, so the pin goes<br>only a third of the way.'],
-      [AGREE, OUT + 0.3, 'Five are a better guide. The pin goes<br>five sevenths of the way.'],
+      [ONE, THIRD + 0.3, 'One old pizza photo was kept.<br>It hints where the pizzas went.'],
+      [AGREE, OUT + 0.3, 'Five are a better guide. So the pin<br>goes much further towards them.'],
       [WON, FAR + 0.3, `With five old photos, ${b(c.five)} are pizza.`],
-      [TEST, PRINT + 0.2, `Now 100 dishes. If the pins stay,<br>${b(alone.borrow)} of 100 answers are right.`],
-      [LAST, END, `With one old photo per dish, ${b(one.borrow)} are right.`],
+      [TEST, PRINT + 0.2, 'Now 100 dishes. The AI sees a photo<br>and must name the dish.'],
+      [LAST, FULL + 0.2, `One old photo per dish: alone, ${b(one.own)} right.<br>Borrowing from the others, ${b(one.borrow)}.`],
+      [ALMOST, END, 'Five old photos per dish do almost<br>as well as all.'],
     ];
     this.tries = [{ at: TRY, done: () => this.pull > 0.985 && this.stood > 1.7 }];
     this.pull = this.pull0 = 0; // how far the visitor has pulled the pin in the film
@@ -242,8 +244,8 @@ export class Pizza {
         return [x, y + more];
       },
       two = (cam, more) => [edge(cam, 0.72, more), edge(cam, 0.28, more)];
-    this.first = layOut(this.taught.slice(1), { hands: two(near, 60), every: 0.29, size: 7, seed: 3 });
-    this.laid = layOut(this.place[0], { hands: two(all, 130), every: 0.105, size: 15, seed: 8 });
+    this.first = layOut(this.taught.slice(1), { hands: two(near, 60), every: 0.26, size: 7, seed: 3 });
+    this.laid = layOut(this.place[0], { hands: two(all, 130), every: 0.092, size: 15, seed: 8 });
     const [x, y] = this.photos[2];
     this.put = this.photos.map((p, k) => layOut([p], { hands: [[x + 40, y + 520]], every: 0.2, size: 1, seed: 11 + k })[0]);
   }
@@ -317,8 +319,8 @@ export class Pizza {
         was = pale;
         continue;
       }
-      const from = at + 0.22 * chance(i, 6);
-      if (t > from) out = develop(t - from, was, to, 0.62);
+      const from = at + 0.16 * chance(i, 6);
+      if (t > from) out = develop(t - from, was, to, 0.54);
       was = to;
     }
     return out;
@@ -332,7 +334,7 @@ export class Pizza {
     let p = mid([0, 0], this.others, pull),
       up = 0,
       shake = shaken.at(t - STUCK);
-    for (const [at, to] of [[THIRD + 0.42, one], [MOST + 0.42, five]]) {
+    for (const [at, to] of [[THIRD + 0.22, one], [MOST + 0.22, five]]) {
       if (t <= at) break;
       const [q, high] = carried(t - at);
       p = mid(p, to, q);
@@ -348,7 +350,7 @@ export class Pizza {
       k = parts.findLastIndex(([a]) => t >= a);
     if (k < 0) return null;
     const [from, off] = parts[k],
-      c = rounds(t - from, 1);
+      c = rounds(t - from, 0.84);
     if (c && t > off) {
       const u = pulled(t - off);
       if (u >= 1) return null;
@@ -440,7 +442,7 @@ export class Pizza {
         far = u * (430 + 40 * chance(n, 2));
       cards.set(AT.dish + n, {
         ...flat, x: px + (tall ? 0 : far), y: py - (tall ? far : 0), z: 0.7 + 0.8 * (n % 4) + (n % 3) * 0.1, spin: 0.22 * (chance(n, 5) - 0.5) - 0.3 * u * (chance(n, 6) - 0.5),
-        alpha: +(t > PUSH && !gone), front: picture(0, AT.dish + n), own: n, ...bare, ...develop(t - PALE2 - 0.2 * chance(n), 1, 0.13, 0.6),
+        alpha: +(t > PUSH && !gone), front: picture(0, AT.dish + n), own: n, ...bare, ...develop(t - PALE2 - 0.14 * chance(n), 1, 0.13, 0.54),
       });
     }
     // the saved photos: each is put down where it says that pizza is now, and taken away again
@@ -467,7 +469,7 @@ export class Pizza {
       head = pin && [pin.x + pin.lean[0] * PIN.high, pin.y + pin.lean[1] * PIN.high];
     cards.set(AT.flag, pin ? { x: head[0] + 35 * beside * larger, y: head[1] - 2 * Math.cos(lean) - 23 * larger * (1 - beside), z: pin.z + PIN.high - 24 * Math.sin(lean) - 3, w: 48 * larger, h: 21 * larger, axis: Math.PI / 2, turn: lean, spin: 0, front: this.flag ?? -1, ink: 1, pw: 1, ph: 1, alpha: 1 - +tall * near, shade: 0.5 } : { alpha: 0 });
     const circle = gone ? null : this.circleAt(t),
-      ties = yours ? this.rail(since) : this.threads(t, pin),
+      ties = [...(yours ? this.rail(since) : this.threads(t, pin)), ...this.edges(t, yours)],
       mine = yours ? this.pinNow(since) : null,
       say = yours
         ? { text: this.told(), alpha: glide(since, THERE, THERE + 0.3), key: this.touched ? this.told() : 'yours', loud: this.told().replace(/<\/?b>/g, '').replace(/<br>/g, ' ') }
@@ -489,8 +491,8 @@ export class Pizza {
   /** Every photo is printed if its dish is named right, and red if it is not. */
   answers(t, yours, flat) {
     const { tests, stop, was, cards } = this,
-      show = (i, k) => +(this.rank[i] < tests[k].borrow),
-      blue = (i, k) => +(this.rank[i] >= Math.min(tests[k].borrow, tests[k].own) && this.rank[i] < Math.max(tests[k].borrow, tests[k].own));
+      show = (i, n) => +(this.rank[i] < n),
+      n = (k) => tests[k].borrow;
     for (let i = 0; i < TESTS; i++) {
       if (t < FAR) {
         cards.set(AT.test + i, { alpha: 0 });
@@ -498,21 +500,37 @@ export class Pizza {
       }
       const [x, y] = this.cell(i),
         late = 0.3 * chance(i, 33),
-        [from, to, u] = yours ? [was, stop, this.clock - late] : [0, 2, t - PRINT - late],
+        // in the film: the pins stay; one photo, each dish on its own; the same, and what the others give; five photos
+        [from, to, u] = yours ? [n(was), n(stop), this.clock - late] : t < BLUE ? [n(0), tests[ONE_].own, t - PRINT - late] : t < FULL ? [tests[ONE_].own, n(ONE_), t - BLUE - 0.2 * late] : [n(ONE_), n(FIVE_), t - FULL - late],
         [a, z] = [show(i, from), show(i, to)],
         d = develop(u, a ? 1 : 0.13, z ? 1 : 0.13, 0.5),
         e = glide(u, 0, 0.45);
       cards.set(AT.test + i, {
         ...flat, x, y, w: 60, h: 60, spin: 0.03 * (chance(i, 34) - 0.5), front: picture(0, this.shown(i)), own: 1.7 * i, ...d, wash: 0.4 * mix(1 - a, 1 - z, e),
-        frame: yours ? glide(this.since, THERE - 0.5, THERE) * mix(blue(i, from), blue(i, to), e) : 0,
       });
     }
+  }
+  /** A blue edge round the answers that only the others make right (or that a dish gets right only on its own). */
+  edges(t, yours) {
+    const { tests, order } = this,
+      k = yours ? this.stop : ONE_,
+      a = yours ? glide(this.since, THERE - 0.5, THERE) * glide(this.clock, 0.2, 0.5) : glide(t, BLUE, BLUE + 0.3) * (1 - glide(t, FULL, FULL + 0.3));
+    if (a <= 0) return [];
+    const [lo, hi] = [tests[k].borrow, tests[k].own].sort((p, q) => p - q),
+      line = { colour: 'blue', wide: 2.2, alpha: a };
+    return order.slice(lo, hi).flatMap((i) => {
+      const [x, y] = this.cell(i),
+        h = 31.5;
+      return [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]].map(([p, q, u, v]) => [x + p * h, y + q * h, x + u * h, y + v * h, 0, line]);
+    });
   }
   /** Which photo stands for answer i. */
   shown(i) {
     return (i * 37 + 11) % ALL;
   }
   words(t, yours, since) {
+    /** Words come and go in a fifth of a second. */
+    const word = (t, a, z = Infinity) => clamp(Math.min((t - a) / 0.2, z === Infinity ? 1 : (z - t) / 0.2));
     const out = [],
       { tall, tests, turn } = this;
     // where the ways part
@@ -527,33 +545,51 @@ export class Pizza {
         put = (text, px, py, o) => out.push({ s: text, x: px, y: py, size, align: 0, top: true, ...o, alpha: off * o.alpha }),
         [px, py] = this.photos[0];
       put('Here it was', -12, 5, { align: 1, alpha: shows });
-      put('like all other photos', tall ? o[0] + 24 : 0.5 * o[0] - 8, tall ? o[1] - 38 : 0.5 * o[1] + 18, { colour: 'blue', alpha: shows, align: 1 });
-      put('like this pizza', px, py - 36, { colour: 'red', align: 0.5, alpha: glide(t, SAVE + 0.6, SAVE + 0.8) * (1 - glide(t, MORE - 0.2, MORE)) });
+      put('like all other photos', tall ? o[0] + 24 : 0.5 * o[0] - 8, tall ? o[1] - 64 : 0.5 * o[1] + 18, { colour: 'blue', alpha: shows, align: 1 });
+      put('like this old pizza', px - (tall ? 24 : 0), py - 36, { colour: 'red', align: 0.5, alpha: glide(t, SAVE + 0.6, SAVE + 0.8) * (1 - glide(t, MORE - 0.2, MORE)) });
       if (t > THIRD && !(t > MORE && t < MOST)) {
-        const a = glide(t, at + 1.15, at + 1.35);
-        put(`${h} / (${h} + 2)`, x + (tall ? (h > 1 ? 24 : 4) : 28), y + (tall ? (h > 1 ? 40 : -34) : 32), { size: 1.25 * size, alpha: a, align: +(tall && h === 1) });
-        if (h > 1 && !tall) put('photos / (photos + 2)', x + 28, y + 32 + 0.95 * size, { size: 0.72 * size, colour: 'ink2', alpha: a });
+        const a = glide(t, at + 0.9, at + 1.1);
+        // how far, in the parts that the line is cut into, and the rule
+        const X = x + (tall ? (h > 1 ? 26 : -20) : 28),
+          Y = y + (tall ? -34 : 32),
+          align = +(tall && h === 1);
+        put(`${h} of ${h + 2} parts`, X, Y, { alpha: a, align });
+        put('photos / (photos + 2)', X, Y + 0.95 * size, { size: 0.72 * size, colour: 'ink2', alpha: a, align });
       }
     }
     if (t >= FAR) {
-      const { W, x, y0 } = this.field,
+      const { W, x } = this.field,
         zoom = yours ? mix(this.shots.at(-1)[1].zoom, this.mine.zoom, glide(since, RISE, THERE)) : this.shots.at(-1)[1].zoom,
         size = (tall ? 19 : 24) / zoom,
-        k = yours ? this.stop : t < PRINT + 0.4 ? 0 : 2,
-        y = -65 / 2 - (tall ? 18 : 15);
-      out.push({ s: `${tests[k].borrow} of 100 right`, x: x - W / 2 + 4, y, size, align: 0 });
-      if (yours) {
+        y = -65 / 2 - (tall ? 18 : 15),
+        // at the left what is there; at the right, or on a tall picture above it, what it is compared with
+        left = (s, alpha = 1) => out.push({ s, x: x - W / 2 + 4, y, size, align: 0, alpha }),
+        right = (s, alpha, colour = 'blue') => out.push({ s, x: tall ? x - W / 2 + 4 : x + W / 2 - 4, y: y - (tall ? 1.35 * size : 0), size, align: +!tall, colour, alpha });
+      if (!yours) {
+        const [stay, , one] = tests,
+          own = word(t, PRINT + 0.4, FULL + 0.2),
+          five = word(t, FULL + 0.5);
+        left(`the pins stay: ${stay.borrow} of 100 right`, word(t, 0, PRINT + 0.2));
+        if (tall) {
+          // the first above, the second under it
+          right(`each dish on its own: ${one.own} of 100 right`, own, 'ink');
+          out.push({ s: `borrowing from the others: ${one.borrow} of 100`, x: x - W / 2 + 4, y, size, align: 0, colour: 'blue', alpha: word(t, BLUE + 0.35, FULL + 0.2) });
+        } else {
+          left(`each dish on its own: ${one.own} of 100 right`, own);
+          right(`borrowing from the others: ${one.borrow} of 100 right`, word(t, BLUE + 0.35, FULL + 0.2));
+        }
+        left(`${FIVE} old photos per dish: ${tests[FIVE_].borrow} of 100 right`, five);
+        right(`all old photos: ${tests.at(-1).borrow} of 100 right`, five, 'ink');
+      } else {
+        left(`${tests[this.stop].borrow} of 100 right`);
         const a = glide(since, THERE - 0.4, THERE),
           { x: X, half, y: Y } = this.thread,
           less = (tall ? 12.5 : 15) / this.mine.zoom,
           two = turn.two / this.mine.zoom,
           at = (u) => X - half + 2 * half * u,
-          m = this.tests[this.stop];
-        if (m.borrow !== m.own) out.push({ s: m.borrow > m.own ? `blue edge: right thanks to the other${tall ? 's' : ' dishes'}` : tall ? 'blue edge: right on its own' : 'blue edge: right if every dish finds its own way', x: x + W / 2 - 4, y, size: tall ? less : 0.8 * two, align: 1, colour: 'blue', alpha: a });
-        tests.forEach((o, i) => i && out.push({ s: String(o.h), x: at(o.u) + (tall && i === 7 ? 10 : 0), y: Y + (tall ? 36 : 29), size: less, align: 0.5, alpha: a, colour: i === this.stop ? 'blue' : 'ink' }));
-        out.push({ s: tall ? 'stays' : 'the pin stays', x: at(tests[0].u), y: Y + (tall ? 36 : 29), size: less, align: 0.5, alpha: a, colour: this.stop ? 'ink' : 'blue' });
-        out.push({ s: tall ? 'like all others' : 'moves like all others', x: at(0), y: Y + (tall ? 36 : 29) + 1.4 * less, size: less, align: tall ? 0.3 : 0.5, alpha: a, colour: 'ink2' });
-        out.push({ s: tall ? 'like its old photos' : 'moves like its old photos', x: at(1), y: Y + (tall ? 36 : 29) + 1.4 * less, size: less, align: tall ? 0.9 : 0.5, alpha: a, colour: 'ink2' });
+          m = tests[this.stop];
+        if (m.borrow !== m.own) out.push({ s: m.borrow > m.own ? `blue edge: right thanks to the other${tall ? 's' : ' dishes'}` : tall ? 'blue edge: right on its own' : 'blue edge: right if each dish is on its own', x: x + W / 2 - 4, y, size: tall ? less : 0.8 * two, align: 1, colour: 'blue', alpha: a });
+        tests.forEach((o, i) => out.push({ s: i ? String(o.h) : tall ? 'stays' : 'the pin stays', x: at(o.u) + (tall && i === 7 ? 10 : 0), y: Y + (tall ? 36 : 29), size: less, align: 0.5, alpha: a, colour: i === this.stop ? 'blue' : 'ink' }));
         const n = m.h === 'all' ? this.about : m.h;
         out.push({ s: this.stop ? `${n || 'no'} old photo${n === 1 ? '' : 's'} per dish` : '', x: tall ? clamp(at(this.u), x - 185, x + 185) : clamp(at(this.u), at(-0.1), at(0.96)), y: Y - 27 / this.mine.zoom, size: two, align: 0.5, alpha: a * +(this.stop > 0), colour: 'blue' });
       }
@@ -563,9 +599,9 @@ export class Pizza {
 
   /* ---------- your turn ---------- */
   rest() {
-    this.stop = this.was = 2; // one photo, as the film leaves it
+    this.stop = this.was = FIVE_; // as the film leaves it
     this.clock = 9; // seconds since the last change
-    this.u = this.tests[2].u; // where the pin stands on its thread, 0 to 1
+    this.u = this.tests[FIVE_].u; // where the pin stands on its thread, 0 to 1
     this.v = 0;
     this.held = null;
     this.touched = false;
@@ -591,13 +627,13 @@ export class Pizza {
   }
   told() {
     const { h, borrow, own } = this.tests[this.stop];
-    if (!this.touched) return 'How many old photos does each dish need?<br>Pull the pin.';
+    if (!this.touched) return 'How many old photos should we keep<br>of each dish? Pull the pin.';
     if (!this.stop) return `The AI has learned, but the pins stay:<br>only ${b(borrow)} of 100 are right.`;
     if (h === 0) return `No old photos: every pin moves like all others.<br>${b(borrow)} are right.`;
     const many = h === 'all' ? `All ${b('59')} old photos per dish` : `${b(h)} old photo${h > 1 ? 's' : ''} per dish`;
-    if (borrow > own) return `${many}: ${b(borrow)} right.<br>If every dish finds its own way: only ${b(own)}.`;
-    if (borrow === own) return `${many}: ${b(borrow)} right.<br>If every dish finds its own way: ${b(own)} as well.`;
-    return `${many}: ${b(borrow)} right.<br>If every dish finds its own way: ${b(own)}.`;
+    if (borrow > own) return `${many}: ${b(borrow)} right.<br>Each dish on its own: only ${b(own)}.`;
+    if (borrow === own) return `${many}: ${b(borrow)} right.<br>Each dish on its own: ${b(own)} as well.`;
+    return `${many}: ${b(borrow)} right.<br>Each dish on its own: ${b(own)}.`;
   }
   /** To stop k. */
   set(k) {
