@@ -19,6 +19,7 @@ const [MIA, TOM, ADA] = [0, 10, 19],
   NAME = GIVEN + 30,
   BLOCK = 372, // on a tall window ten children stand before the other ten
   PITCH = 56,
+  FLAT = 46, // the 160 cups are seen from higher up
   LANE = 20; // so far aside a cup passes the others of its row
 
 /* ---------- the boards: rows[j][c] is what AI j says for child c ---------- */
@@ -76,9 +77,9 @@ const FILL = 1.3, // Mia's three cups are filled
   ADVICE = RAILS + 0.35, // People say: use AIs that make different mistakes.
   TRY = after(ADVICE, 1.5),
   MOVE = 3.1, // so long the hand of the film needs
-  BEST = TRY + MOVE + 0.35, // The best that variety can do.
+  BEST = TRY + MOVE + 0.35, // The best that moving mistakes can do.
   IN = after(BEST, 1.7),
-  HARM = IN + 1.4, // One wrong cup for a child does no harm.
+  HARM = IN + 1.4, // One wrong AI is fine.
   WISH = after(HARM),
   MORE = WISH + 0.95, // We want 18.
   OUT = after(MORE),
@@ -171,7 +172,7 @@ export class Vote {
   /** D: majority.json */
   constructor(D) {
     this.real = this.asked(D);
-    this.cups = new Cups(4 * N + 480 + 4 * N); // the board, the real answers, the visitor's board
+    this.cups = new Cups(4 * N + 160 + 4 * N); // the board, the real answers, the visitor's board
     this.rails = new Rails(12);
     // no cup stands quite in its row
     const roll = dice(77);
@@ -189,19 +190,19 @@ export class Vote {
     ];
     const s = count(START);
     this.lines = [
-      [FEVER, GIVE + 0.2, 'Mia has a fever. Three AIs say<br>how much syrup she needs.'],
+      [FEVER, GIVE + 0.2, 'Three AIs say how much fever syrup<br>Mia needs. Red is a wrong amount.'],
       [AGREE, OVER + 0.3, 'Two agree, so Mia gets that much.<br>It is the right amount.'],
       [TOMS, FILL3 + 0.3, 'Tom’s two agree as well, but they are wrong.'],
       [ADAS, UP + 0.3, 'Ada’s are all different. We ask a doctor.'],
       [ALL, RAILS + 0.3, `20 children: the vote is right ${s.right} times<br>and wrong ${s.wrong} times.`],
       [ADVICE, TRY + 0.5, 'People say: use AIs that make different mistakes.'],
       [BEST, IN + 0.3, 'None are wrong now, but only 15 right.<br>Moving mistakes cannot do more.'],
-      [HARM, WISH + 0.3, 'One wrong cup does a child no harm.'],
+      [HARM, WISH + 0.3, 'One wrong AI is fine.<br>The other two outvote it.'],
       [MORE, OUT + 0.3, 'But we want 18 right, not 15.'],
-      [SIX, FIX + 0.3, 'These six are too many: all other children<br>have a wrong cup already.'],
+      [SIX, FIX + 0.3, 'Every other child already has one wrong cup.<br>These six mistakes have nowhere to go.'],
       [DONE, FAR + 0.3, 'Six corrections are enough. Fewer never are.'],
-      [REAL, EIGHT + 0.3, 'Now three real AIs and 160 questions.'],
-      [LAST, END, `Nine in ten questions answered, 95 in 100 right:<br>this needs at least ${cap(this.real.fixed.length)} corrections.`],
+      [REAL, EIGHT + 0.3, 'Three real AIs, 160 questions.<br>Different mistakes are not enough.'],
+      [LAST, END, `At least ${cap(this.real.fixed.length)} answers must be corrected.<br>Then the vote is as good as we want.`],
     ];
     this.tries = [{ at: TRY, done: () => this.u > 0.985 && this.stood > 1.6 }];
     this.u = 0; // how far the visitor has moved the handle in the film
@@ -225,7 +226,11 @@ export class Vote {
       }),
       kind = (c) => (c.fix.length ? 1 : c.v === RIGHT ? 0 : c.v === NOBODY ? 3 : 2);
     columns.sort((a, b) => kind(a) - kind(b) || b.all - a.all || a.q - b.q);
-    return { columns, fixed: columns.flatMap((c, k) => c.fix.map((j) => [k, j])), D: plan.D };
+    const tally = (votes) => ({ right: votes.filter((v) => v === RIGHT).length, wrong: votes.filter((v) => v >= 0).length });
+    return {
+      columns, fixed: columns.flatMap((c, k) => c.fix.map((j) => [k, j])), D: plan.D,
+      before: tally(columns.map((c) => c.v)), after: tally(columns.map((c) => verdict(...c.say.map((v, j) => (c.fix.includes(j) ? RIGHT : v))))),
+    };
   }
 
   /* ---------- the place ---------- */
@@ -272,7 +277,8 @@ export class Vote {
     this.shown = board.zoom;
     this.fieldAt(free, tall, w);
     const f = this.fieldSize,
-      field = see([[f.x - f.w / 2, f.y0, 20], [f.x + f.w / 2, f.y0, 20], [f.x - f.w / 2, f.y1, 0], [f.x + f.w / 2, f.y1, 0]]);
+      field = see([[f.x - f.w / 2, f.y0, 20], [f.x + f.w / 2, f.y0, 20], [f.x - f.w / 2, f.y1, 0], [f.x + f.w / 2, f.y1, 0]], undefined, FLAT);
+    this.fieldZoom = field.zoom;
     this.shots = tall
       ? [[0, mia], [OVER, mia], [OVER + 1.3, see(group(1, 22))], [FILL3, see(group(1, 22))], [FILL3 + 1.1, see(group(2, 22))]]
       : [[0, mia], [OVER, mia], [OVER + 1.3, three], [FILL3, three]];
@@ -288,20 +294,20 @@ export class Vote {
     return free;
   }
   fieldAt(free, tall, w) {
-    const p = 26,
-      r = 54,
-      b = 3 * r + 44,
-      c = Math.cos((PITCH * Math.PI) / 180);
+    const p = tall ? 32 : 30,
+      b = tall ? 50 : 52,
+      c = Math.cos((FLAT * Math.PI) / 180);
     let best = [0];
-    for (let cols = 12; cols <= 60; cols++) {
-      const rows = Math.ceil(160 / cols),
-        z = Math.min(free[2] / (cols * p), free[3] / (rows * b * c));
+    for (let cols = 8; cols <= 40; cols++) {
+      const rows = Math.ceil(160 / cols);
+      if (160 % cols) continue;
+      const z = Math.min(free[2] / (cols * p), free[3] / ((rows + 1) * b * c));
       if (z > best[0] + 1e-9) best = [z, cols, rows];
     }
     const [, cols, rows] = best,
       x = tall ? 900 : 1300;
-    this.fieldSize = { x, w: cols * p, y0: 0, y1: rows * b - 30 };
-    this.cell = (k, j) => [x + ((k % cols) + 0.5 - cols / 2) * p + 1.6 * (((k * 7 + j * 3) % 5) / 4 - 0.5), Math.floor(k / cols) * b + j * r + 1.8 * (((k * 3 + j * 5) % 7) / 6 - 0.5)];
+    this.fieldSize = { x, w: cols * p, y0: tall ? -100 : -53, y1: rows * b + (tall ? 30 : -4) };
+    this.cell = (k) => [x + ((k % cols) + 0.5 - cols / 2) * p + 1.6 * (((k * 7) % 5) / 4 - 0.5), (Math.floor(k / cols) + 0.5) * b + 1.8 * (((k * 3) % 7) / 6 - 0.5)];
   }
 
   /* ---------- the board of the film ---------- */
@@ -413,23 +419,32 @@ export class Vote {
   }
 
   /* ---------- the real answers ---------- */
+  /** What the vote gives for each question; then the corrected answers turn eight wrong votes right. */
   field(t) {
     const { cups, real } = this,
       from = 4 * N,
       on = t >= FAR && t < END + 9;
-    if (!on) {
-      for (let i = 0; i < 480; i++) cups.set(from + i, { alpha: 0 });
-      return;
-    }
     real.columns.forEach((c, k) => {
-      for (let j = 0; j < 3; j++) {
-        const [x, y] = this.cell(k, j),
-          f = real.fixed.findIndex(([a, b]) => a === k && b === j),
-          at = EIGHT + 0.08 * f,
-          v = f >= 0 && t > at ? changed(t - at, c.say[j], RIGHT) : holding(c.say[j]);
-        cups.set(from + 3 * k + j, { ...v, x, y, z: 0, size: 0.8, alpha: 1, line: 0, ring: f >= 0 ? glide(t, at, at + 0.3) : 0 });
-      }
+      if (!on) return cups.set(from + k, { alpha: 0 });
+      const [x, y] = this.cell(k),
+        f = real.fixed.findIndex(([a]) => a === k),
+        at = EIGHT + 0.08 * f,
+        v = f >= 0 && t > at ? changed(t - at, c.v, RIGHT) : holding(c.v);
+      cups.set(from + k, { ...v, x, y, z: 0, size: 1, alpha: 1, line: 1, ring: f >= 0 ? glide(t, at, at + 0.3) : 0 });
     });
+  }
+  /** Over them: what they are, and how many are right and wrong. */
+  count160(t, put) {
+    const f = this.fieldSize,
+      { tall } = this,
+      size = Math.min((tall ? 14 : 21) / this.fieldZoom, f.w / (tall ? 23 : 48)), // both find room side by side
+      { right, wrong } = this.real[t < LAST - 0.3 ? 'before' : 'after'],
+      row = (tall ? 21 : 0) / this.fieldZoom,
+      alpha = glide(t, REAL - 0.3, REAL - 0.05) * (1 - glide(t, END + 0.3, END + 0.8)),
+      y = f.y0 + 16,
+      allowed = Math.floor(0.05 * (right + wrong)); // at least 95 in 100 of the answers should be right
+    put('Each cup is the vote on one question.', f.x - f.w / 2, y, size, { align: 0, alpha });
+    put(`${wrong} of ${right + wrong} votes are wrong, ${allowed} are allowed`, tall ? f.x - f.w / 2 : f.x + f.w / 2, y + row / Math.cos((FLAT * Math.PI) / 180), size, { align: tall ? 0 : 1, colour: 'red', alpha: alpha * (1 - glide(t, EIGHT, EIGHT + 0.2) * (1 - glide(t, LAST - 0.3, LAST - 0.05))) });
   }
 
   at(t, { idle = Infinity, calm = false, trying = null } = {}) {
@@ -463,8 +478,8 @@ export class Vote {
     return { top: mix(50, 96, u), bottom: mix(142, 218, u), soft: mix(26, 12, u) };
   }
   trial(s, u) {
-    if (!this.tried) return 'Pull the blue handle: each AI is still<br>wrong ten times, but for other children.';
-    return u > 0.985 ? `${s.right} right, none wrong, ${cap(s.doctor)} to the doctor.<br>No other order does better.` : `The vote is right ${s.right} times and wrong ${s.wrong} times.<br>${big(cap(s.doctor))} go to the doctor.`;
+    if (!this.tried) return 'Pull the blue handle. Mistakes move to other<br>children. Each AI stays as good as it is.';
+    return u > 0.985 ? `You moved the mistakes as well as possible.<br>${s.right} are right now, and none are wrong.` : `You only moved mistakes to other children.<br>Now ${s.right} are right and ${s.wrong} are wrong.`;
   }
 
   /* ---------- the lines and handles, and the words on the floor ---------- */
@@ -527,6 +542,7 @@ export class Vote {
         put(s, k * (this.railX + (tall ? 14 : 13)), this.railY + (tall ? 34 : 4), tall ? 14 / px : two, { align: (k > 0) === tall ? 1 : 0, alpha: a });
       put(`${n} should be right`, at[0] + (tall ? 0 : 10), at[1] + (tall ? 25 : 4.5), (tall ? 15 : 15) / px, { align: tall ? 1 : 0, alpha: w, colour: 'blue' });
     }
+    if (t > FAR && (!yours || this.since < 1)) this.count160(yours ? END + this.since : t, put);
     if (yours) {
       const m = this.marks,
         { w, want: k } = this.task,
@@ -538,7 +554,7 @@ export class Vote {
       });
       if (!tall) for (let j = 0; j < 3; j++) put(`AI ${j + 1}`, this.desk - this.half - 8, j * ROW, less, { align: 1, z: 8, colour: 'ink2' });
       put(`Each AI is wrong for ${w} of 20`, clamp(m.kx, m.x0 + 75, m.x1 - 75), m.y - (tall ? 24 : 21), 1.12 * two, { colour: 'blue' });
-      put(tall ? `${k} should be right` : `${k} should get the right amount`, clamp(gx, this.desk - this.half + 62, this.desk + this.half - (tall ? 56 : 62)), gy + right + (tall ? 8 : 12), two, { colour: 'blue' });
+      put(tall ? `${k} should be right` : `${k} should get the right amount`, clamp(gx, this.desk - this.half + 62, this.desk + this.half - (tall ? 66 : 62)), gy + right + (tall ? 8 : 12), two, { colour: 'blue' });
     }
     return out;
   }
@@ -612,7 +628,7 @@ export class Vote {
     return { x: mix(q.x0, q.x, e), y: mix(q.y0, q.y, e) + (this.tall ? 0 : up * LANE * Math.sign(q.x0 - q.x) * Math.min(1, far / P)), z: this.tall ? 34 * up : 0 };
   }
   table(on) {
-    const from = 4 * N + 480;
+    const from = 4 * N + 160;
     this.own.forEach((q, i) => {
       if (!on) return this.cups.set(from + i, { alpha: 0 });
       const p = this.pose(q, this.clock);
@@ -625,11 +641,11 @@ export class Vote {
   say() {
     const { need, most: best } = this.now,
       { want, fixed } = this.task;
-    if (!this.touched) return 'How many children should get the right amount?<br>Move the blue handles and see if variety is enough.';
+    if (!this.touched) return 'How many children should get the right amount?<br>Move the blue handles. Are different mistakes enough?';
     if (fixed && need) return `Now ${want} children get the right amount, and none a wrong one.<br>Fewer than ${cap(need)} ${need === 1 ? 'correction' : 'corrections'} can never do it.`;
-    if (need) return `Variety cannot do this. At least ${cap(need)} ${need === 1 ? 'cup' : 'cups'} must be corrected.<br><button type="button">Correct ${need === 1 ? 'it' : 'them'}</button>`;
-    if (want === best) return best === N ? 'Variety alone can help all 20 children.' : `Variety alone can help ${want} children,<br>but not one more.`;
-    return `Variety alone can help ${want} ${want === 1 ? 'child' : 'children'}.<br>${best === N ? 'Even all 20 are possible.' : `It can reach ${best}, but not one more.`}`;
+    if (need) return `Different mistakes are not enough.<br>At least ${cap(need)} ${need === 1 ? 'cup' : 'cups'} must be corrected. <button type="button">Correct ${need === 1 ? 'it' : 'them'}</button>`;
+    if (want === best) return best === N ? 'Different mistakes are enough<br>to help all 20 children.' : `Different mistakes are enough for ${want} children,<br>but not for one more.`;
+    return `Different mistakes are enough for ${want} ${want === 1 ? 'child' : 'children'}.<br>${best === N ? 'Even all 20 are possible.' : `${best} are possible, but not one more.`}`;
   }
   /* ---------- the hand ---------- */
   /** Which handle is under the pointer. */

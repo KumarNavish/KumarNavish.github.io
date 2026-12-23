@@ -10,12 +10,12 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'majority',
   key: 'm',
   stills: [
-    'Mia has a fever. Three AIs say how much syrup she needs. Two agree, so Mia gets that much.',
+    'Three AIs say how much fever syrup Mia needs. Red is a wrong amount. Two agree, so Mia gets that much.',
     'Tom’s two agree as well, but they are wrong. Ada’s are all different, so we ask a doctor.',
     'With the mistakes moved to other children, none of 20 gets a wrong amount. But only 15 get the right one.',
-    'We want 18 right. These six wrong cups are too many: all other children have a wrong cup already.',
+    'We want 18 right. Every other child already has one wrong cup. These six mistakes have nowhere to go.',
     'Six corrections are enough. Fewer never are.',
-    'Three real AIs and 160 questions. To answer nine in ten, and 95 in 100 of these right, at least eight answers must be corrected.',
+    'Three real AIs and 160 questions. Different mistakes are not enough: at least eight answers must be corrected.',
   ],
   async load(stage) {
     const film = new Vote(await loadJSON('majority.json'));

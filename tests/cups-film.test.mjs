@@ -125,7 +125,7 @@ test('the sentences', () => {
   f.at(1.3);
   assert.deepEqual(f.door, film().door);
   assert.equal(said(f, T.ALL + 1), '20 children: the vote is right 10 times and wrong 8 times.');
-  assert.equal(said(f, T.LAST + 1), 'Nine in ten questions answered, 95 in 100 right: this needs at least eight corrections.');
+  assert.equal(said(f, T.LAST + 1), 'At least eight answers must be corrected. Then the vote is as good as we want.');
 });
 
 test('the real answers: eight corrections make the vote as good as was asked, and no seven of these answers do', () => {
@@ -147,6 +147,15 @@ test('the real answers: eight corrections make the vote as good as was asked, an
   const before = tally(columns.map((c) => c.say)),
     after = tally(columns.map((c, k) => c.say.map((v, j) => (fixed.some(([a, b]) => a === k && b === j) ? RIGHT : v))));
   assert.deepEqual([before, after, fixed.length], [[131, 15], [139, 7], 8]);
+  // the picture: a cup for each question, and what stands over them
+  const shown = (t) => {
+      f.at(t);
+      const red = Array.from({ length: 160 }, (_, k) => [f.cups.get(80 + k, 'red') > 0, f.cups.get(80 + k, 'cross') > 0.9]);
+      return [red.filter(([r, c]) => !r && !c).length, red.filter(([r]) => r).length];
+    },
+    over = (t) => f.at(t).words.filter((w) => w.alpha > 0.9 && /votes/.test(w.s)).map((w) => w.s);
+  assert.deepEqual([shown(T.REAL + 1), shown(T.LAST + 1)], [before, after]);
+  assert.deepEqual([over(T.REAL + 1), over(T.LAST + 1)], [['15 of 146 votes are wrong, 7 are allowed'], ['7 of 146 votes are wrong, 7 are allowed']]);
   assert.ok(!good(before) && good(after));
   // one correction changes one question: a wrong vote becomes right or open, an open one right. No seven of these reach it
   for (let a = 0; a <= 7; a++) for (let b = 0; a + b <= 7; b++) for (let c = 0; a + b + c <= 7; c++) assert.ok(!good([131 + a + c, 15 - a - b]));
@@ -188,10 +197,10 @@ test('the try: one handle moves the mistakes; at its end the film goes on from t
     assert.equal(f.hover(finger(l, 0, 0), l, at), '');
     assert.ok(f.down(finger(l, -f.railX, f.railY), l, at));
     f.move(finger(l, 0, f.railY), l);
-    assert.equal(plain(see().say.text).replace('<br>', ' '), 'The vote is right 12 times and wrong 6 times. Two go to the doctor.');
+    assert.equal(plain(see().say.text).replace('<br>', ' '), 'You only moved mistakes to other children. Now 12 are right and 6 are wrong.');
     f.move(finger(l, f.railX + 9, f.railY), l);
     f.up();
-    assert.equal(plain(see().say.text).replace('<br>', ' '), '15 right, none wrong, five to the doctor. No other order does better.');
+    assert.equal(plain(see().say.text).replace('<br>', ' '), 'You moved the mistakes as well as possible. 15 are right now, and none are wrong.');
     if (w > h) assert.deepEqual(seen(f, at, { trying: 0 }).slice(0, 3), BOARDS.at(-1));
     assert.ok(!done());
     f.tick(2);
@@ -217,7 +226,7 @@ test('your turn: two handles, the exact answer, and the corrections', () => {
     const [gx, gy] = f.grip;
     to(gx + 3 * 27, gy);
     assert.deepEqual(f.task, { w: 10, want: 18, fixed: false });
-    assert.match(say(), /^Variety cannot do this. At least six cups must be corrected. Correct them/);
+    assert.match(say(), /^Different mistakes are not enough. At least six cups must be corrected. Correct them/);
     f.finish();
     see();
     assert.equal(f.own.filter((q) => q.ring < 0).length, 6);
@@ -229,7 +238,7 @@ test('your turn: two handles, the exact answer, and the corrections', () => {
     assert.ok(hold(f.marks.kx, f.marks.y));
     to(f.marks.x0 + 0.3 * (f.marks.x1 - f.marks.x0), f.marks.y);
     assert.deepEqual(f.task, { w: 6, want: 18, fixed: false });
-    assert.match(say(), /^Variety alone can help 18 children. Even all 20/);
+    assert.match(say(), /^Different mistakes are enough for 18 children. Even all 20/);
     // every cup is one of the board that was reckoned, whatever was done before
     for (const [w, want] of [[13, 20], [0, 5], [20, 20], [9, 17], [10, 18]]) {
       f.set({ w, want, fixed: false });

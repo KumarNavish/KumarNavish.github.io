@@ -112,37 +112,44 @@ const OTHERS = ['weekend', 'Saturday', 'Friday', 'evening', 'morning', 'night', 
 /* One thing at a time: the camera, or things, or words. A sentence comes when all is at rest, and nothing moves for READ seconds from then on. */
 const READ = 1.42,
   after = (t, more = 0) => +(t + READ + more).toFixed(2),
-  LAID = 1.35, // the strips are laid,
-  WORD = LAID + 2.1, // A large AI gives every next word a chance.
+  LAID = 1.35, // the strips are laid, and a phone comes
+  PHONE = LAID + 2.1, // A small AI on a phone learns from a large one.
+  COPY = after(PHONE), // the words are written on the phone
+  WORD = COPY + 0.75, // It copies how likely each next word is. ...
   NEAR = after(WORD), // the camera goes to where they are thin as hairs
   MANY = NEAR + 1.75, // There are 150,000 words. ...
   BACK = after(MANY),
-  SWEEP = BACK + 1.5, // all but four are taken away,
-  COVER = SWEEP + 0.55, // one red strip is laid down for them
-  GETS = COVER + 1.3, // A small AI learns from a note: ...
+  SWEEP = BACK + 1.45, // all but four are taken away,
+  COVER = SWEEP + 0.5, // one red strip is laid down for them
+  GETS = COVER + 1.3, // So it gets a note: ...
   TWO = after(GETS), // a second note
-  SAME = TWO + 1.15, // Two different large AIs can leave the same note.
+  SAME = TWO + 1.15, // Two large AIs can leave the same note.
   OPEN = after(SAME), // both red strips are peeled off
-  SHARED = OPEN + 1.75, // For one, ten more words share the red. ...
-  DIAL = after(SHARED),
-  TRY = DIAL + 1, // the visitor's hand,
+  SHARED = OPEN + 1.55, // over them stands how many words share the red strip
+  DIAL = SHARED + 0.75,
+  MODES = DIAL + 1, // An AI can be daring. ...
+  TRY = after(MODES, 0.1), // the visitor's hand,
   PULL = TRY + 0.05, // or the film's own: to careful
   PULLED = PULL + 1.6,
-  WHICH = PULLED + 0.1, // The note was the same. ...
-  HOME = after(WHICH, 0.3), // back to daring
-  TIMES = HOME + 1.15, // Careful means: every chance is multiplied by itself.
-  SQUARE = after(TIMES), // every strip becomes as high as it is long
-  LASTS = SQUARE + 1.95, // A large piece lasts. ...
-  STRIPS = after(LASTS, 0.2), // they are strips again,
-  LID = STRIPS + 1.1, // and under their covers, with a second number
-  SECOND = LID + 1.65, // A second number ... tells how many ...
-  FIELD = after(SECOND, 0.2), // the camera goes to the 160
+  WHICH = PULLED + 0.1, // The small AI cannot know which.
+  HOME = after(WHICH, 0.2), // back to daring
+  SQUARE = HOME + 1.05, // every strip becomes as high as it is long
+  LASTS = SQUARE + 1.95, // Careful helps large pieces. ...
+  STRIPS = after(LASTS, 0.1), // they are strips again,
+  LID = STRIPS + 1.05, // and under their covers, with a second number
+  SECOND = LID + 1.65, // One more number on the note tells the two apart.
+  AI = after(SECOND, 0.1), // the camera goes to the AI itself
+  RANGE = AI + 1.75, // For a real AI, one number allows anything from 0 to 61 in 100.
+  SHUT = after(RANGE), // the second number: the open field closes
+  KNOWN = SHUT + 1.35, // Two numbers allow only one answer: ...
+  FIELD = after(KNOWN), // the camera goes to the 160
   OPENS = FIELD + 1.8, // 160 real sentences. ...
-  ZIP = after(OPENS, 0.1),
-  CLOSED = ZIP + 2.4, // With a second number ...
-  END = +(CLOSED + 2.1).toFixed(1);
-export const T = { LAID, WORD, NEAR, MANY, BACK, SWEEP, COVER, GETS, TWO, SAME, OPEN, SHARED, DIAL, TRY, PULL, PULLED, WHICH, HOME, TIMES, SQUARE, LASTS, STRIPS, LID, SECOND, FIELD, OPENS, ZIP, CLOSED, END };
+  ZIP = after(OPENS, 0.05),
+  CLOSED = ZIP + 2.35, // One more number shortens the guess ...
+  END = +(CLOSED + 1.9).toFixed(1);
+export const T = { LAID, PHONE, COPY, WORD, NEAR, MANY, BACK, SWEEP, COVER, GETS, TWO, SAME, OPEN, SHARED, DIAL, MODES, TRY, PULL, PULLED, WHICH, HOME, SQUARE, LASTS, STRIPS, LID, SECOND, AI, RANGE, SHUT, KNOWN, FIELD, OPENS, ZIP, CLOSED, END };
 const REAL = 1.2, // the setting of the 160
+  BETWEEN = 1.5, // that of your turn, half way between daring and careful
   THERE = 2.1; // your turn: the camera is there
 /** Words come and go in a fifth of a second. */
 const word = (t, a, z = Infinity) => clamp(Math.min((t - a) / 0.2, z === Infinity ? 1 : (z - t) / 0.2));
@@ -223,6 +230,9 @@ export class Notes {
       .sort((a, z) => a.true - z.true);
     const mean = (k) => this.lines160.reduce((s, o) => s + o[k][1] - o[k][0], 0) / gaps.length;
     this.open = [mean('one'), mean('two')];
+    // what one number leaves open for the AI itself, and what is true, at careful
+    this.may = this.note.allows(CAREFUL);
+    this.span = this.may.map((v) => (v < 0.005 ? '0' : hundred(v)));
     this.length = END;
     this.chapters = [
       { name: 'A note', at: 0, still: TWO - 0.05 },
@@ -234,17 +244,19 @@ export class Notes {
     ];
     this.tries = [{ at: TRY, done: () => this.pulled > 0.7 }];
     this.lines = [
-      [WORD, NEAR + 0.6, 'A large AI gives every next word a chance.'],
-      [MANY, BACK + 0.6, 'There are 150,000 words.<br>Nobody can store them all.'],
-      [GETS, TWO + 0.6, 'The AI on your phone learns from a note:<br>four words, one number for all others.'],
+      [PHONE, COPY + 0.5, 'A small AI on a phone<br>learns from a large one.'],
+      [WORD, NEAR + 0.6, `It copies how likely every next word is.<br>“Week” comes ${b(hundred(p[0]))} times in 100.`],
+      [MANY, BACK + 0.6, 'There are 150,000 words.<br>Storing all costs too much.'],
+      [GETS, TWO + 0.6, 'So it gets a note: four words,<br>and one number for all others.'],
       [SAME, OPEN + 0.5, 'Two large AIs can leave the same note.'],
-      [SHARED, DIAL + 0.6, 'In one, ten more words share the red strip.<br>In the other, 150,000.'],
-      [WHICH, HOME + 0.6, 'The note was the same.<br>The small AI cannot know which is right.'],
-      [TIMES, SQUARE + 0.6, 'Careful means: every chance times itself.'],
-      [LASTS, STRIPS + 0.6, 'Ten large pieces stay large.<br>150,000 hairs are almost nothing.'],
-      [SECOND, FIELD + 0.6, 'A second number, taken at careful,<br>tells how many words share the red strip.'],
-      [OPENS, ZIP + 0.6, '160 real sentences. Red shows<br>what one number leaves open.'],
-      [CLOSED, END, `A second number shrinks the doubt<br>from ${b(hundred(this.open[0]))} to ${b(hundred(this.open[1]))} in 100.`],
+      [MODES, TRY + 0.4, 'An AI can be daring. A careful one<br>mostly says the likely words.'],
+      [WHICH, HOME + 0.6, `${b(61)} times in 100, or almost never?<br>The small AI cannot know.`],
+      [LASTS, STRIPS + 0.6, 'Careful helps large pieces.<br>Tiny ones almost vanish.'],
+      [SECOND, AI + 0.6, 'One more number on the note<br>tells the two apart.'],
+      [RANGE, SHUT + 0.4, `For a real AI, one number allows<br>anything from ${this.span.map(b).join(' to ')} in 100.`],
+      [KNOWN, FIELD + 0.6, `Two numbers allow only one answer:<br>${b(hundred(g.rest(CAREFUL)))} times in 100.`],
+      [OPENS, ZIP + 0.6, '160 real sentences: the longer a line,<br>the more must be guessed.'],
+      [CLOSED, END, `One more number shortens the guess<br>from ${b(hundred(this.open[0]))} to ${b(hundred(this.open[1]))} in 100, on average.`],
     ];
     this.shift = 0;
     this.rest();
@@ -280,6 +292,10 @@ export class Notes {
     const ch = tall ? 112 : clamp(fh - wide - 110, 130, 216),
       cw = (ch * 4) / 3;
     this.card = tall ? { x: (two / 2) * k, y: (-long / 2 + ch / 2) * k, w: cw * k, h: ch * k } : { x: (-long / 2 + cw / 2) * k, y: this.rows[0] - (wide / 2 + 44 + ch / 2) * k, w: cw * k, h: ch * k };
+    // the phone, at the other side (on a phone under the sentence)
+    const ph = tall ? 178 : ch,
+      pw = tall ? 110 : 0.66 * ph;
+    this.phone = tall ? { x: (two / 2 - pw / 2) * k, y: (-long / 2 + ch + 40 + ph / 2) * k, w: pw * k, h: ph * k } : { x: (long / 2 - pw) * k, y: this.card.y, w: pw * k, h: ph * k };
     const seen = tall ? { ...pair } : { x: 0, y: (this.card.y - this.card.h / 2 + this.rows[0] + this.H / 2) / 2, zoom: z * 0.93, pitch: 15, yaw: 0, blur: 0 };
     // where the pieces become too thin to be told apart
     const thin = this.point(0, 0.5 * L),
@@ -287,35 +303,36 @@ export class Notes {
     // the 160
     const lines = tall ? 2 : 1,
       n = this.gaps.length / lines,
-      fall = tall ? (fh - 30 - 40) / 2 : fh - 76;
-    this.field = { x: 0, y: pair.y + 1.25 * h * k, lines, n, step: (fw * k) / n, high: fall * k, gap: 40 * k, wide: fw * k };
+      fall = tall ? (fh - 52 - 40) / 2 : fh - 76;
+    this.field = { x: 0, y: pair.y + 2.5 * h * k, lines, n, step: (fw * k) / n, high: fall * k, gap: 40 * k, wide: fw * k };
     const F = this.field;
     F.tops = Array.from({ length: lines }, (_, r) => F.y + (r - lines / 2) * (F.high + F.gap) + F.gap / 2);
-    const field = { x: 0, y: F.y + (spare / 2) * k, zoom: z };
-    this.shots = [[0, seen], [NEAR, seen], [NEAR + 1.7, near], [BACK, near], [BACK + 1.5, pair], [FIELD, pair], [FIELD + 1.75, field]];
+    const field = { x: 0, y: F.y + ((spare - (tall ? 22 : 0)) / 2) * k, zoom: z };
+    // the AI itself, one row alone
+    this.one = { y: pair.y + 1.25 * h * k, H: this.H * (tall ? 1.15 : 1.3) };
+    const alone = { x: 0, y: this.one.y + (tall ? (label - foot + spare) / -2 + spare : -label / 4) * k, zoom: z };
+    this.shots = [[0, seen], [NEAR, seen], [NEAR + 1.7, near], [BACK, near], [BACK + 1.45, pair], [AI, pair], [AI + 1.7, alone], [FIELD, alone], [FIELD + 1.75, field]];
     // your turn
     const turn = (this.turn = turnPart(w, h)),
       [, , bw, bh] = turn.box,
       y0 = F.y + 1.4 * h * k;
     const Y = (this.mine = {});
     if (tall) {
-      Y.long = bh - 28 - 34 - 118;
+      Y.long = bh - 28 - 34 - 64;
       Y.z = Y.long / L;
       const q = 1 / Y.z;
-      Object.assign(Y, { k: q, rows: [-bw / 2 + 48, 62].map((v) => v * q), H: [84 * q, 190 * q], mid: y0, top: -Y.long / 2 - 28, bottom: Y.long / 2 + 34 + 118 });
-      const track = (k) => ({ x: 0, y: y0 + (Y.long / 2 + 34 + 30 + 54 * k) * q, long: 170 * q });
-      Y.dials = [track(0), track(1)];
+      Object.assign(Y, { k: q, rows: [-bw / 2 + 48, 62].map((v) => v * q), H: [84 * q, 190 * q], mid: y0, top: -Y.long / 2 - 28, bottom: Y.long / 2 + 34 + 64 });
+      Y.dial = { x: 0, y: y0 + (Y.long / 2 + 34 + 36) * q, long: 170 * q };
       Y.type = [13 * q, 17 * q];
     } else {
       Y.long = bw;
       Y.z = bw / L;
       const q = 1 / Y.z,
-        big = clamp(bh - 40 - 50 - 62 - 110, 90, 170),
-        all = 40 + 50 + 62 + big + 110,
+        big = clamp(bh - 40 - 56 - 62 - 148, 76, 170),
+        all = 40 + 56 + 62 + big + 148,
         from = -all / 2;
-      Object.assign(Y, { k: q, H: [50 * q, big * q], rows: [y0 + (from + 40 + 25) * q, y0 + (from + 40 + 50 + 62 + big / 2) * q], mid: y0, top: from, bottom: all / 2 });
-      const y = y0 + (from + 40 + 50 + 62 + big + 56) * q;
-      Y.dials = [{ x: -330, y, long: 540 }, { x: 330, y, long: 540 }];
+      Object.assign(Y, { k: q, H: [56 * q, big * q], rows: [y0 + (from + 40 + 28) * q, y0 + (from + 40 + 56 + 62 + big / 2) * q], mid: y0, top: from, bottom: all / 2 });
+      Y.dial = { x: 0, y: y0 + (from + 40 + 56 + 62 + big + 92) * q, long: 720 };
       Y.type = [19 * q, 27 * q];
     }
     Y.two = turn.two * Y.k;
@@ -379,9 +396,10 @@ export class Notes {
       if (since < THERE) this.all160(strips, END);
       this.instrument(strips);
     } else if (t < FIELD + 1.75) {
-      if (t < NEAR + 1.7) this.sentence(strips);
+      if (t < NEAR + 1.7) this.sentence(strips, t);
       if (t < COVER) this.whole(strips, t);
-      if (t >= COVER) this.pair(strips, t);
+      if (t >= COVER && t < AI + 1.7) this.pair(strips, t);
+      if (t > AI && t < FIELD + 1.7) this.itself(strips, t);
       if (t > FIELD) this.all160(strips, t);
     } else this.all160(strips, t);
     return {
@@ -393,11 +411,30 @@ export class Notes {
     };
   }
   /** The sentence without its last word, on a card. */
-  sentence(out) {
+  sentence(out, t) {
     const { x, y, w, h } = this.card,
       size = Math.min(0.19 * h, w / 6.4),
       rows = ['She called', 'her mother', 'every …'];
     out.push({ s: [{ x: x - w / 2, y, len: w, wid: h }], w: rows.map((s, i) => ({ s, x: x - w / 2 + 0.6 * size, y: y + (i - 0.68) * 1.24 * size, size })) });
+    this.mobile(out, t);
+  }
+  /** The phone with the small AI in it, that writes down what the large one says. */
+  mobile(out, t) {
+    if (t < LAID) return;
+    const { x, y, w, h } = this.phone,
+      far = 420 * (this.tall ? this.k : 1),
+      go = once(`phone${(far * this.z).toFixed(1)}`, () => pushed({ to: [-far * this.z, 0] })).at(t - LAID),
+      X = x + far + go.x * this.k,
+      size = 0.088 * h,
+      rim = 0.035 * h,
+      copied = word(t, COPY + 0.1, NEAR + 1.7);
+    out.push({
+      s: [{ x: X, y, len: w, wid: h, colour: 'ink', ends: 0.2, thick: 5 }, { x: X + rim, y, z: 5, len: w - 2 * rim, wid: h - 2 * rim, ends: 0.12, thick: 0, shade: 0 }],
+      w: [
+        { s: 'small AI', x: X + w / 2, y: y - 0.32 * h, size, align: 0.5, colour: 'blue', z: 5 },
+        ...this.gap.w.slice(0, 4).flatMap((s, i) => [0, 1].map((k) => ({ s: k ? hundred(this.all[i]) : s, x: X + (k ? w - 2.6 * rim : 2.6 * rim), y: y + (0.17 * i - 0.12) * h, size, align: k, z: 5, alpha: copied }))),
+      ],
+    });
   }
   /** All that a large AI can say next: 48 strips, each as long as its chance, and all others, thin as hairs. */
   whole(out, t) {
@@ -426,6 +463,7 @@ export class Notes {
       at += len;
     });
     out.push({ s, w });
+    if (t < NEAR + 1.7) this.title(out, 0, 'The large AI', word(t, LAID + 0.4));
     if (t > BACK) this.title(out, 0, 'She called her mother every …', word(t, BACK + 0.9));
   }
   /** What stands over a row: who it is, and at its end in red what the others are worth now. */
@@ -475,8 +513,16 @@ export class Notes {
       }
       out.push({ s, w });
       this.cover(out, r, start, len, t, come(4));
-      const now = `${hundred(o.red)} in 100`;
-      this.title(out, r, t < TWO + 0.25 ? 'She called her mother every …' : r ? (tall ? 'Another AI' : 'Another large AI') : tall ? 'One large AI' : 'One large AI', t < TWO + 0.25 ? word(t, 0, TWO + 0.2) : word(t, TWO + 0.5) * (note.p[0] * L > H + 6 * k ? 1 - clamp(6 * sq) : 1), now, word(t, OPEN + 1.2, SQUARE + 0.2));
+      const now = `${tall ? '' : 'other words: '}${hundred(o.red)} in 100`;
+      const clear = note.p[0] * L > H + 6 * k ? 1 - clamp(6 * sq) : 1, // room beside the first square
+        who = ['One large AI', tall ? 'Another AI' : 'Another large AI'][r],
+        many = r ? '150,000 words' : 'ten more words';
+      if (t < TWO + 0.25) this.title(out, r, 'She called her mother every …', word(t, 0, TWO + 0.2));
+      else {
+        this.title(out, r, who, Math.max(word(t, TWO + 0.5, SHARED + 0.2), word(t, LID + 0.2)) * clear);
+        this.title(out, r, tall ? many : `${who}: ${many} share the red strip`, word(t, SHARED + 0.25, LID + 0.15) * clear);
+      }
+      this.title(out, r, '', 0, now, word(t, OPEN + 1.2, SQUARE + 0.2));
       // the two numbers say among how many words the rest is shared
       if (t > LID) this.title(out, r, '', 0, tall ? ['10 words', '150,000 words'][r] : ['shared by about 10 words', 'shared by about 150,000 words'][r], word(t, LID + 1.4), tall ? 17 : 27);
       this.times(out, r, start, o, t);
@@ -522,8 +568,8 @@ export class Notes {
         else g.w.push({ s: v, x, y: y + 0.31 * size, size, colour: 'white', alpha: shown }, { s: name, x: x + (this.wide(v) + 0.22) * size, y: y + 0.31 * size, size: small, colour: 'white', alpha: shown });
       };
     if (two) {
-      text(hundred(note.m), 'at daring', tall ? len * 0.2 : 26 * k);
-      text(exact(note.at(CAREFUL, this.ends[r]).red), 'at careful', tall ? len * 0.46 : 26 * k + len * 0.34);
+      text(hundred(note.m), 'when daring', tall ? len * 0.2 : 26 * k);
+      text(exact(note.at(CAREFUL, this.ends[r]).red), 'when careful', tall ? len * 0.46 : 26 * k + len * 0.34);
     } else text(hundred(note.m), 'all other words', tall ? len * 0.2 : 26 * k);
     out.push(g);
   }
@@ -532,12 +578,9 @@ export class Notes {
     const { k, H, tall } = this,
       alpha = word(t, SQUARE + 1.7, STRIPS + 0.2);
     if (!alpha) return;
-    const a = [this.note.h.toFixed(3), '0.000004'][r],
-      z = ['0.004', '0.00000000002'][r],
-      piece = o.piece * L,
-      c = H / 2 - (r ? 0 : piece) - 16 * k,
-      [x, y] = this.point(r, s + 4, c);
-    out.push({ s: [], w: tall ? [{ s: `${a} × ${a}`, x, y: y + 26 * k, size: 12.5 * k, colour: 'red', alpha }, { s: `= ${z}`, x, y: y + 46 * k, size: 12.5 * k, colour: 'red', alpha }] : [{ s: `${a} × ${a} = ${z}`, x, y, size: 27 * k, colour: 'red', alpha }] });
+    const piece = o.piece * L,
+      [x, y] = this.point(r, s + 4, H / 2 - piece - (tall ? 10 : 14) * k);
+    if (!r) out.push({ s: [], w: [{ s: 'chance × chance', x, y: y + (tall ? 6 * k : 0), size: tall ? 14 * k : this.less, colour: 'red', alpha }] });
   }
   /** The line with the knob: daring at one end, careful at the other. */
   knob(out, t) {
@@ -556,6 +599,43 @@ export class Notes {
         ? [{ s: a, x: from, y: y + 44 * k, size, colour: 'ink', alpha }, { s: z, x: from + long, y: y + 44 * k, size, align: 1, colour: 'ink', alpha }]
         : [{ s: a, x: from - 28 * k, y: y + 0.3 * size, size, align: 1, alpha }, { s: z, x: from + long + 28 * k, y: y + 0.3 * size, size, alpha }],
     });
+  }
+  /** The AI itself, when careful. Its red strip ends somewhere in the open field; with the second number it is known where. */
+  itself(out, t) {
+    const { one, tall, k, gap } = this,
+      was = [this.rows, this.H],
+      true_ = gap.rest(CAREFUL),
+      e = reach(t - SHUT, 0.85, 0.02),
+      hi = mix(this.may[1], true_, e),
+      lo = mix(this.may[0], true_, e),
+      p = gap.shares(CAREFUL),
+      s = [],
+      w = [];
+    Object.assign(this, { rows: [tall ? 0 : one.y], H: one.H, shift: tall ? one.y : 0 });
+    let at = 0;
+    for (let i = 0; i < K; i++) {
+      const len = ((p[i] * (1 - hi)) / (1 - true_)) * L;
+      s.push(this.strip(0, at + 1, len - 2, one.H));
+      w.push(...this.label(0, at, len, one.H, gap.w[i], { number: t > SHUT + 0.85 ? hundred(p[i]) : undefined, least: 0.3 }));
+      at += len;
+    }
+    if (hi - lo > 0.002) s.push(this.strip(0, at, (hi - lo) * L, one.H, { colour: 'open', thick: 0, shade: 0 }));
+    // what the open field means
+    const says = tall ? ['Red may', 'fill all this,', 'or none.'] : ['Red may fill all of this, or none.'],
+      [X, Y] = this.point(0, L * (1 - this.span[1] / 200), 0),
+      size = (tall ? 17 : 27) * k;
+    w.push(...says.map((s, i) => ({ s, x: X, y: Y + ((i - (says.length - 1) / 2) * 1.3 + 0.31) * size, size, align: 0.5, colour: 'red', alpha: word(t, 0, SHUT + 0.25) })));
+    // the red strip is pushed in from the side
+    const from = SHUT + 0.35,
+      far = (tall ? 300 : 700) * (tall ? k : 1);
+    if (t > from) {
+      const off = far - once(`push${(far * this.z).toFixed(1)}`, () => pushed({ to: [0, far * this.z] })).at(t - from).y * k;
+      s.push(this.strip(0, (1 - true_) * L + 1, true_ * L - 1, one.H, { off, colour: 'red' }));
+    }
+    out.push({ s, w });
+    this.title(out, 0, tall ? 'A real AI, when careful' : 'A real AI, for this sentence, when careful', 1, `other words: ${t < SHUT + 0.85 ? `${this.span.join(' to ')}` : hundred(true_)} in 100`, t < SHUT + 0.85 ? word(t, 0, SHUT + 0.2) : word(t, SHUT + 1), tall ? 19 : 27);
+    [this.rows, this.H] = was;
+    this.shift = 0;
   }
   /** The 160 sentences: each red line is what the note leaves open, from the least to the most, the dark mark is what is true. */
   all160(out, t) {
@@ -577,16 +657,18 @@ export class Notes {
     });
     out.push({ s }, { s: marks });
     const size = this.less;
+    const y = F.tops[0] - 14 * k;
     out.push({ s: [], w: [
-      { s: 'Each line is one sentence. Dark is what is true.', x: -F.wide / 2, y: F.tops[0] - 14 * k, size, alpha: 1 },
+      { s: 'Higher means: other words come more often.', x: -F.wide / 2, y: y - (tall ? 1.35 * size : 0), size },
+      { s: 'Dark is what the large AI really says.', x: tall ? -F.wide / 2 : F.wide / 2, y, size, align: tall ? 0 : 1 },
     ] });
   }
 
   /* ---------- the try ---------- */
   asks() {
-    if (!this.moved) return 'Now make both AIs more careful.<br>Pull the blue knob to the right.';
+    if (!this.moved) return 'Pull the blue knob: make both AIs careful.<br>How often do other words come then?';
     const [a, z] = this.ends.map((s) => hundred(this.note.at(Notes.setting(this.hand.try.x), s).red));
-    return `Other words: ${b(a)} in 100 in one AI,<br>and ${b(z)} in the other.`;
+    return `Other words now: ${b(a)} in 100 ${this.tall ? 'on the left' : 'above'},<br>and ${b(z)} in 100 ${this.tall ? 'on the right' : 'below'}.`;
   }
   drop() {
     const { try: q } = this.hand;
@@ -596,13 +678,13 @@ export class Notes {
 
   /* ---------- your turn ---------- */
   rest() {
-    this.hand = { try: new Knob(0), many: new Knob(this.real), set: new Knob(0.5), two: false, second: 0, on: null };
+    this.hand = { try: new Knob(0), many: new Knob(this.real), two: false, second: 0, on: null };
     this.touched = this.moved = false;
     this.pulled = 0;
   }
   get now() {
-    const { many, set, two, second } = this.hand,
-      T = Notes.setting(set.x),
+    const { many, two, second } = this.hand,
+      T = BETWEEN,
       size = this.note.size(many.x),
       o = two && many.give ? this.note.mixed(T, second, Math.min(1, Math.abs(many.give) / (0.9 * GIVE))) : this.note.at(T, size);
     return { T, ...o, allows: this.note.allows(T, two ? second : undefined) };
@@ -634,13 +716,22 @@ export class Notes {
       s.push(this.strip(0, at + 1, L - at - 1, this.H, { colour: 'red' }));
       const [x, y] = this.point(0, at + (tall ? (L - at) * 0.22 : 20 * k), 0),
         [x2, y2] = this.point(0, at + (L - at) * (tall ? 0.62 : 0.5), 0),
-        second = exact(hand.second),
         put = (v, name, x, y) =>
           tall
             ? w.push({ s: v, x, y, size: 26 * k, align: 0.5, colour: 'white' }, { s: name, x, y: y + 18 * k, size: 13 * k, align: 0.5, colour: 'white' })
             : w.push({ s: v, x, y: y + 9 * k, size: 28 * k, colour: 'white' }, { s: name, x: x + (this.wide(v) + 0.3) * 28 * k, y: y + 9 * k, size: 18 * k, colour: 'white' });
-      put(hundred(note.m), tall ? 'at daring' : 'all other words, at daring', x, y);
-      if (hand.two) put(second, 'at careful', x2, y2);
+      put(hundred(note.m), tall ? 'when daring' : 'other words, when daring', x, y);
+      if (hand.two) put(exact(hand.second), 'when careful', x2, y2);
+      // a blue slip on the note: there the second number is written, or taken away
+      const size = tall ? 14 * k : (hand.two ? 17 : 20) * k,
+        rows = hand.two ? (tall ? ['take it', 'away'] : ['take it away']) : tall ? ['Add', 'a second', 'number'] : ['Add a second number'],
+        len = tall ? 74 * k : Math.max(...rows.map((s) => this.wide(s))) * size + 34 * k,
+        wid = (tall ? 18 * rows.length + 18 : 38) * k,
+        X = tall ? x - len / 2 : hand.two ? L / 2 - len - 10 * k : x2 - 14 * k,
+        [, Yy] = this.point(0, at + (L - at) * (tall ? (hand.two ? 0.88 : 0.66) : 0), 0);
+      this.press = { x: X + len / 2, y: Yy, len, wid };
+      s.push({ x: X, y: Yy, z: 2, len, wid, colour: 'blue', ends: 0.24, thick: 1.8 });
+      rows.forEach((v, i) => w.push({ s: v, x: X + len / 2, y: Yy + (i - (rows.length - 1) / 2) * 17 * k + 0.31 * size, z: 4, size, align: 0.5, colour: 'white' }));
     });
     draw(1, now, (s, w, at) => {
       const piece = now.piece * L;
@@ -658,33 +749,26 @@ export class Notes {
       top = (r) => (tall ? mid - (Y.long / 2 + 12) * k : Y.rows[r] - Y.H[r] / 2 - 14 * k),
       left = (r) => (tall ? Y.rows[r] - Y.H[r] / 2 : -L / 2);
     w.push({ s: tall ? 'The note' : 'The note', x: left(0), y: top(0), size: two });
-    w.push({ s: tall ? 'The large AI' : 'The large AI, as set below', x: left(1), y: top(1), size: two });
-    const big = `${hundred(now.red)} in 100`;
-    w.push(tall ? { s: big, x: Y.rows[1], y: mid + (Y.long / 2 + 28) * k, size: 22 * k, align: 0.5, colour: 'red' } : { s: big, x: L / 2, y: top(1), size: 32 * k, align: 1, colour: 'red' });
-    const act = hand.two ? (tall ? 'Take it off' : 'Take the second number away') : tall ? 'Add a number' : 'Add a second number';
-    this.press = tall ? { s: act, x: Y.rows[0], y: mid + (Y.long / 2 + 26) * k, size: Y.less * 1.08, align: 0.5 } : { s: act, x: L / 2, y: top(0), size: two, align: 1 };
-    w.push({ ...this.press, colour: 'blue' });
-    out.push({ s: [], w: w.map((o) => ({ ...o, alpha: 1 })) });
+    w.push({ s: tall ? 'A bit more careful' : 'The large AI, a bit more careful', x: left(1), y: top(1), size: two });
+    const big = `other words: ${hundred(now.red)} in 100`;
+    w.push(tall ? { s: big, x: Y.rows[1], y: mid + (Y.long / 2 + 26) * k, size: 17 * k, align: 0.5, colour: 'red' } : { s: big, x: L / 2, y: top(1), size: 30 * k, align: 1, colour: 'red' });
+    out.push({ s: [], w });
     // how far the end of the red strip could lie, and the note would be the same
     const [lo, hi] = now.allows,
       edge = (tall ? (v) => ({ x: Y.rows[1] - Y.H[1] / 2 - 9 * k, y: mid + (0.5 - v) * L, spin: Math.PI / 2 }) : (v) => ({ x: (0.5 - v) * L, y: Y.rows[1] + Y.H[1] / 2 + 11 * k }))(hi);
-    if (this.touched) out.push({ s: [{ ...edge, len: Math.max((hi - lo) * L, 3 * k), wid: 4 * k, colour: 'blue', thick: 0, shade: 0, ends: 0 }] });
-    this.track(out, Y.dials[0], hand.many.x, tall ? ['few', 'many'] : ['10 words share the red strip', '150,000 words'], tall ? Y.two * 0.94 : Y.less * 1.2, k, 1, hand.many.give, !tall);
-    this.track(out, Y.dials[1], hand.set.x, ['daring', 'careful'], tall ? Y.two * 0.94 : Y.less * 1.2, k, 1, 0, !tall);
+    const long = Math.max((hi - lo) * L, 3 * k),
+      says = 'The red strip may start anywhere here.',
+      half = (this.wide(says) * Y.less * 1.15) / 2;
+    out.push({ s: [{ ...edge, len: long, wid: 5 * k, colour: 'blue', thick: 0, shade: 0, ends: 0 }], w: tall ? [] : [{ s: says, x: clamp(edge.x + long / 2, half - L / 2, L / 2 - half), y: edge.y + 25 * k, size: Y.less * 1.15, align: 0.5, colour: 'blue' }] });
+    this.track(out, Y.dial, hand.many.x, tall ? ['10 words', '150,000'] : ['10 words share the red strip', '150,000 words share it'], tall ? Y.less : Y.less * 1.2, k, 1, hand.many.give, !tall);
   }
   say() {
     const { hand, touched } = this;
-    if (!touched) return 'Change how many words share the red strip.<br>Does the note change?';
-    const { T, red, allows } = this.now,
-      [lo, hi] = allows.map(hundred).map((v) => v.replace('under 1', '0')),
-      one = (n) => (n === '1' ? 'time' : 'times');
-    if (hand.two) {
-      const [was, is] = [this.note.allows(T), allows].map(([a, z]) => hundred(z - a));
-      if (is === '0' || is === 'under 1') return `Two numbers fit only one red strip here:<br>other words come ${b(hundred(red))} ${one(hundred(red))} in 100.`;
-      return `The second number holds the red strip.<br>${b(is)} in 100 ${is === '1' ? 'stays' : 'stay'} open, before it was ${b(was)}.`;
-    }
-    if (hi === lo) return `Here the note was taken, so it is right:<br>other words come ${b(lo)} times in 100.`;
-    return `The note still fits at ${b(hundred(red))} in 100.<br>It fits all along the blue line, ${b(lo)} to ${b(hi)}.`;
+    if (!touched) return 'Pull the blue knob. The note stays the same,<br>but the red strip does not.';
+    const range = this.now.allows.map(hundred).map((v) => b(v.replace('under 1', '0'))),
+      [lo, hi] = range;
+    if (hand.two) return `Now ${lo === hi ? `exactly ${lo}` : `only ${lo} to ${hi}`} times in 100.<br>The second number holds the red strip.`;
+    return `With this note, other words may come<br>${lo} to ${hi} times in 100.`;
   }
   tell() {
     const { red, words } = this.now;
@@ -712,8 +796,8 @@ export class Notes {
       this.pulled = h.try.x > 0.985 && h.try.rests ? this.pulled + dt : 0;
       return live || this.moved;
     }
-    const live = [h.many.tick(dt), h.set.tick(dt)].some(Boolean);
-    if (live && h.many.rests && h.set.rests) this.told?.();
+    const live = h.many.tick(dt);
+    if (live && h.many.rests) this.told?.();
     return live;
   }
   /** What is under the hand. */
@@ -722,13 +806,8 @@ export class Notes {
       near = ({ x: a, y: c, long }, k) => Math.abs(y - c) < 30 * k && Math.abs(x - a) < long / 2 + 26 * k;
     if (t < END) return near(this.dial, this.k) ? 'try' : '';
     const { mine: Y, press } = this;
-    if (near(Y.dials[0], Y.k)) return 'many';
-    if (near(Y.dials[1], Y.k)) return 'set';
-    if (press) {
-      const wide = this.wide(press.s) * press.size,
-        from = press.x - press.align * wide;
-      if (x > from - 12 * Y.k && x < from + wide + 12 * Y.k && y > press.y - press.size * 1.3 && y < press.y + press.size * 0.7) return 'press';
-    }
+    if (near(Y.dial, Y.k)) return 'many';
+    if (press && Math.abs(x - press.x) < press.len / 2 + 8 * Y.k && Math.abs(y - press.y) < press.wid / 2 + 8 * Y.k) return 'press';
     // the red strip itself can be pulled, too
     const from = this.now.four.reduce((a, v) => a + v, 0) * L - L / 2,
       [along, across] = this.tall ? [y - Y.mid, x] : [x, y];
@@ -748,7 +827,7 @@ export class Notes {
     const [x, y] = lens.touch(e.clientX, e.clientY),
       { on } = this.hand;
     if (on === 'red') return ((this.tall ? y : x) - this.hand.from) / -(this.tall ? 0.9 : 0.6) / L + this.hand.was;
-    const d = on === 'try' ? this.dial : this.mine.dials[on === 'many' ? 0 : 1];
+    const d = on === 'try' ? this.dial : this.mine.dial;
     return (x - d.x) / d.long + 0.5;
   }
   down(e, lens, t) {
@@ -773,8 +852,8 @@ export class Notes {
     return true;
   }
   get knobbed() {
-    const { on, many, set, try: q } = this.hand;
-    return on === 'try' ? q : on === 'set' ? set : many;
+    const { on, many, try: q } = this.hand;
+    return on === 'try' ? q : many;
   }
   move(e, lens) {
     const q = this.knobbed;
@@ -801,12 +880,10 @@ export class Notes {
       h.try.send(h.try.to + d);
       return true;
     }
-    const many = { ArrowUp: 0.1, ArrowDown: -0.1 }[e.key],
-      set = { c: 0.2, d: -0.2 }[e.key];
-    if (!many && !set) return false;
+    const many = { ArrowUp: 0.1, ArrowDown: -0.1 }[e.key];
+    if (!many) return false;
     this.touched = true;
-    if (set) h.set.send(h.set.to + set);
-    else if (h.two) h.many.give = many / 4;
+    if (h.two) h.many.give = many / 4;
     else h.many.send(h.many.to + many);
     return true;
   }

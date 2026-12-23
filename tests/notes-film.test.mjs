@@ -71,11 +71,6 @@ test('careful is every chance times itself, and then one whole row again', () =>
     sum = note.p.reduce((s, v) => s + v * v, 0) + 10 * note.h ** 2 + (note.m - 10 * note.h) ** 2;
   four.forEach((v, i) => near(v, note.p[i] ** 2 / sum));
   near(piece, note.h ** 2 / sum);
-  // the numbers on the floor
-  assert.equal(note.h.toFixed(3), '0.066');
-  assert.equal((note.h ** 2).toFixed(3), '0.004');
-  assert.equal(note.least.toFixed(6), '0.000004');
-  assert.equal((note.least ** 2).toFixed(11), '0.00000000002');
 });
 
 test('a second number holds the red strip: what is left open is exactly what the bounds say, and nothing at both settings of the note', () => {
@@ -109,7 +104,7 @@ test('the 160: the truth lies inside every line, and the second number shrinks 6
   for (const o of f.lines160) for (const [lo, hi] of [o.one, o.two]) assert.ok(lo <= o.true + 1e-5 && o.true <= hi + 1e-5);
   near(f.open[0], 0.6923, 1e-3);
   near(f.open[1], 0.1453, 1e-3);
-  assert.match(said(f, T.CLOSED + 1), /from 69 to 15 in 100\.$/);
+  assert.match(said(f, T.CLOSED + 1), /from 69 to 15 in 100, on average\.$/);
   const F = f.field,
     open = (t) => f.at(t).strips.flatMap((g) => g.s).filter((o) => o.colour === 'red').map((o) => o.len / F.high);
   open(T.ZIP).forEach((v, i) => near(v, f.lines160[i].one[1] - f.lines160[i].one[0]));
@@ -119,17 +114,28 @@ test('the 160: the truth lies inside every line, and the second number shrinks 6
 test('what is seen is what is said', () => {
   const f = film(),
     [few, many] = f.ends.map((s) => f.note.at(CAREFUL, s).red);
-  let s = f.at(T.SHARED + 0.5);
-  assert.deepEqual(words(s).filter((w) => /in 100/.test(w)), ['67 in 100', '67 in 100']);
+  let s = f.at(T.SHARED + 0.6);
+  assert.deepEqual(words(s).filter((w) => /in 100/.test(w)), Array(2).fill('other words: 67 in 100'));
   reds(s).forEach((v) => near(v, f.note.m, 2e-3));
   s = f.at(T.WHICH + 0.5);
-  assert.deepEqual(words(s).filter((w) => /in 100/.test(w)), ['61 in 100', 'under 1 in 100']);
+  assert.deepEqual(words(s).filter((w) => /in 100/.test(w)), ['other words: 61 in 100', 'other words: under 1 in 100']);
   reds(s).forEach((v, i) => near(v, [few, many][i], 2e-3));
   // squares
   s = f.at(T.LASTS + 0.5);
   for (const o of s.strips.flatMap((g) => g.s).filter((o) => o.colour !== 'red' && o.len > 40)) near(o.wid, o.len + 2, 1e-6);
   for (const o of s.strips.flatMap((g) => g.s).filter((o) => o.cut > 40)) near(o.wid, o.cut, 1e-6);
   assert.deepEqual(words(f.at(T.SECOND + 0.5)).filter((w) => /^[\d.]+$/.test(w) && +w !== 12 && +w !== 8 && +w !== 7), ['67', '61', '67', '0.01']);
+  // the AI itself: what one number leaves open, and what is true
+  const field = (t) => f.at(t).strips.flatMap((g) => g.s).filter((o) => o.colour === 'open').map((o) => o.len / L),
+    [lo, hi] = f.note.allows(CAREFUL),
+    real = f.gap.rest(CAREFUL);
+  near(field(T.RANGE + 0.5)[0], hi - lo);
+  assert.ok(real > lo && real < hi);
+  assert.match(said(f, T.RANGE + 0.5), /one number allows anything from 0 to 61 in 100\.$/);
+  assert.deepEqual(field(T.KNOWN + 0.5), []);
+  near(reds(f.at(T.KNOWN + 0.5))[0], real, 2e-3);
+  assert.match(said(f, T.KNOWN + 0.5), /only one answer: 17 times in 100\.$/);
+  assert.match(said(f, T.WORD + 0.5), /“Week” comes 12 times in 100\.$/);
   lines(f);
 });
 
@@ -139,7 +145,7 @@ test('the same forwards and backwards, a steady camera, and the question alone a
   const f = film(),
     door = JSON.stringify(f.door),
     start = JSON.stringify(f.at(0).strips);
-  assert.ok(f.lines[0][0] >= TITLE && f.length <= 42);
+  assert.ok(f.lines[0][0] >= TITLE && f.length <= 48);
   assert.equal(JSON.stringify(f.at(1.3).strips), start);
   assert.equal(JSON.stringify(f.door), door);
   near(f.card.w / f.card.h, 4 / 3);
@@ -149,9 +155,9 @@ test('the same forwards and backwards, a steady camera, and the question alone a
 test('one thing at a time: a sentence comes when all is still, and nothing moves for a second and more', () => {
   for (const [w, h] of [[1440, 900], [1366, 640], [390, 844]]) {
     const m = motion(film(), w, h);
-    assert.equal(m.sentences.length, 11);
+    assert.equal(m.sentences.length, 13);
     for (const s of m.sentences) assert.ok(!s.comes.length && s.rest > 1.18, `${w} ${s.at} ${s.comes} ${s.rest}`);
-    assert.ok(m.camera.length === 3 && m.still > 0.4, JSON.stringify(m.camera));
+    assert.ok(m.camera.length === 4 && m.still > 0.4, JSON.stringify(m.camera));
   }
 });
 
@@ -159,10 +165,10 @@ test('words stay on their strips and in the window', () => {
   const f = film();
   for (const [w, h] of [[1440, 900], [1366, 640], [390, 844]]) {
     const free = f.frame(w, h);
-    for (const t of [T.WORD + 1, T.GETS + 1, T.SHARED + 1, T.WHICH + 1, T.LASTS + 1, T.SECOND + 1, T.OPENS + 1, T.END]) {
+    for (const t of [T.WORD + 1, T.GETS + 1, T.SHARED + 0.6, T.WHICH + 1, T.LASTS + 1, T.SECOND + 1, T.RANGE + 1, T.KNOWN + 1, T.OPENS + 1, T.END]) {
       const s = f.at(t, { idle: 9 }),
         l = lens(s.cam, w, h, free);
-      for (const o of s.strips.flatMap((g) => g.w ?? []).filter((o) => (o.alpha ?? 1) > 0.02)) {
+      for (const o of s.strips.flatMap((g) => g.w ?? []).filter((o) => (o.alpha ?? 1) > 0.02 && !(t < T.MODES && /^(daring|careful)$/.test(o.s)))) { // the dial is still on its way then
         const wide = f.wide(o.s) * o.size,
           a = l.see(o.x - (o.align ?? 0) * wide, o.y),
           z = l.see(o.x + (1 - (o.align ?? 0)) * wide, o.y - o.size);
@@ -185,14 +191,14 @@ test('the try: the visitor turns both AIs to careful, the numbers follow, and th
     { dial } = f,
     x = (u) => dial.x + (u - 0.5) * dial.long;
   assert.ok(!f.down(at(x(0), dial.y), eye, t - 3) && !done());
-  assert.match(said(f, t, { trying: 0, idle: 1 }), /^Now make both AIs more careful\./);
+  assert.match(said(f, t, { trying: 0, idle: 1 }), /^Pull the blue knob: make both AIs careful\./);
   assert.equal(f.hover(at(x(0), dial.y), eye, t), 'ew-resize');
   assert.ok(f.down(at(x(0), dial.y), eye, t));
   for (const u of [0.2, 0.5, 0.8, 1]) {
     f.move(at(x(u), dial.y, 1000 * u), eye);
     f.tick(1 / 60, t);
     const [a, z] = f.ends.map((s) => hundred(f.note.at(Notes.setting(u), s).red));
-    assert.equal(said(f, t, { trying: 0 }), `Other words: ${a} in 100 in one AI, and ${z} in the other.`);
+    assert.equal(said(f, t, { trying: 0 }), `Other words now: ${a} in 100 above, and ${z} in 100 below.`);
     reds(f.at(t, { trying: 0 })).forEach((v, i) => near(v, f.note.at(Notes.setting(u), f.ends[i]).red, 2e-3));
   }
   f.up(at(x(1), dial.y, 2000));
@@ -214,53 +220,50 @@ test('your turn: with one number the note never changes and the red strip goes f
     end = f.length,
     see = () => f.at(end, { idle: 9 }),
     Y = f.mine,
-    [many, set] = Y.dials,
+    many = Y.dial,
     pull = (d, from, to, ms = 0) => {
       const x = (u) => d.x + (u - 0.5) * d.long;
       assert.ok(f.down(at(x(from), d.y, ms), eye, end));
       f.move(at(x(to), d.y, ms + 300), eye);
       see();
     },
-    note = () => words(see()).slice(0, 6);
+    note = () => words(see()).slice(0, 7);
   see();
   near(f.note.at(CAREFUL, f.note.size(f.real)).red, gaps[first].rest(1), 1e-3); // it starts as the AI is
-  assert.match(plain(f.say()), /Does the note change\?$/);
+  assert.match(plain(f.say()), /^Pull the blue knob\./);
   const was = note();
-  pull(set, 0.5, 1);
-  f.up(at(0, 0, 900));
-  for (const [u, red] of [[0, '61'], [1, 'under 1']]) {
+  assert.ok(was.includes('67') && was.includes('Add a second number'));
+  for (const [u, i] of [[0, 1], [1, 0]]) {
     pull(many, f.hand.many.x, u);
     f.up(at(0, 0, 900));
-    assert.equal(hundred(f.now.red), red);
+    near(f.now.red, f.note.allows(1.5)[i]);
     assert.deepEqual(note(), was);
-    assert.equal(plain(f.say()), `The note still fits at ${red} in 100.<br>It fits all along the blue line, 0 to 61.`);
+    assert.equal(plain(f.say()), 'With this note, other words may come<br>7 to 65 times in 100.');
   }
   // two numbers
   f.hand.many.x = f.hand.many.to = f.real;
   see();
+  assert.equal(f.hover(at(f.press.x, f.press.y), eye, end), 'pointer');
   assert.ok(f.tap(at(f.press.x - 5, f.press.y), eye, end) && f.hand.two);
   assert.equal(hundred(f.hand.second), '17');
-  assert.match(plain(f.say()), /^Two numbers fit only one red strip here:<br>other words come 17 times in 100\.$/);
+  assert.equal(plain(f.say()), 'Now only 24 to 49 times in 100.<br>The second number holds the red strip.');
   pull(many, f.real, 1);
   assert.ok(f.hand.many.x === f.real && f.hand.many.give > 0.03);
-  near(f.now.red, f.hand.second, 1e-6); // the pieces change, the red strip does not
   f.up(at(0, 0));
   settle(f, end);
   assert.equal(f.hand.many.give, 0);
-  pull(set, 1, 0.5);
-  f.up(at(0, 0, 900));
   const [lo, hi] = f.now.allows;
-  assert.equal(plain(f.say()), `The second number holds the red strip.<br>${hundred(hi - lo)} in 100 stay open, before it was ${hundred(f.note.allows(1.5)[1] - f.note.allows(1.5)[0])}.`);
+  assert.deepEqual([lo, hi].map(hundred), ['24', '49']);
   pull(many, f.real, 0);
   assert.ok(f.now.red < hi && f.now.red > lo && f.now.red < lo + 0.15 * (hi - lo));
   f.up(at(0, 0));
   settle(f, end);
-  f.other();
-  assert.ok(!f.hand.two);
-  // the arrows and letters do the same, and before the end nothing can be pulled
-  assert.ok(f.key({ key: 'ArrowUp' }, end) && f.key({ key: 'c' }, end) && !f.key({ key: 'ArrowUp' }, 5) && !f.down(at(many.x, many.y), eye, 5));
+  see();
+  assert.ok(f.tap(at(f.press.x, f.press.y), eye, end) && !f.hand.two);
+  // the arrows do the same, and before the end nothing can be pulled
+  assert.ok(f.key({ key: 'ArrowUp' }, end) && !f.key({ key: 'c' }, end) && !f.key({ key: 'ArrowUp' }, 5) && !f.down(at(many.x, many.y), eye, 5));
   settle(f, end);
-  assert.equal(f.hand.set.x, f.hand.set.to);
+  assert.equal(f.hand.many.x, f.hand.many.to);
   f.tick(1 / 60, 3);
   assert.ok(!f.touched);
 });

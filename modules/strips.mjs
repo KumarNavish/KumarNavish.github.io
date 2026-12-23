@@ -4,7 +4,7 @@
  *
  * A strip: { x, y: the middle of its first end; spin; len, wid;
  *   z: how high it lies; touch: so far from its first end it touches the floor, from there on it bends up with the radius `round` to the angle `up`;
- *   colour: 'white' 'red' 'ink' 'blue' 'line'; alpha; shade: strength of its shadow; ends: how round its corners are (1: a disc);
+ *   colour: 'white' 'red' 'ink' 'blue' 'line' 'open' (a place that is not filled yet, with a red edge); alpha; shade: strength of its shadow; ends: how round its corners are (1: a disc);
  *   cut: how long one of its pieces is, along it (0: it is whole) }
  *
  * From a few pieces to thousands of hairs nothing jumps: single cuts are drawn as long as there is room for them on the screen; what is finer becomes
@@ -14,7 +14,7 @@ import { ROOM } from './stage.mjs';
 
 const N = 48, // pieces along a strip, so that it can bend
   F = 20, // numbers to a strip
-  KIND = { white: 0, red: 1, ink: 2, blue: 3, line: 4 };
+  KIND = { white: 0, red: 1, ink: 2, blue: 3, line: 4, open: 5 };
 
 const VERT = `#version 300 es
 precision highp float;${ROOM}
@@ -61,7 +61,7 @@ void main(){
   else a=.25*(bell((p.x+h.x)/b)-bell((p.x-h.x)/b))*(bell((p.y+h.y)/b)-bell((p.y-h.y)/b));
   a*=g.z*k.w*mix(.40,.13,clamp(lit/90.,0.,1.));o=vec4(vec3(.17,.25,.60)*a,a);return;}
  vec2 dx=dFdx(q),dy=dFdy(q);float px=max(length(dx),length(dy)),blur=soft(wp),e=(.55+blur)*px;
- vec3 c=k.z<.5?vec3(1):k.z<1.5?vec3(.835,.213,.092):k.z<2.5?vec3(.078,.094,.169):k.z<3.5?vec3(.247,.357,.753):vec3(.70,.77,.94);
+ vec3 c=k.z<.5?vec3(1):k.z<1.5?vec3(.835,.213,.092):k.z<2.5?vec3(.078,.094,.169):k.z<3.5?vec3(.247,.357,.753):k.z<4.5?vec3(.70,.77,.94):vec3(1.,.915,.89);
  float a=1.,cut=g.x;bool pale=k.z<.5;
  if(ang>1.571&&k.z>.5&&k.z<1.5)c=vec3(.93,.52,.42); // the back of the red paper
  if(cut>0.){
@@ -96,6 +96,7 @@ void main(){
    float w=max(1.1*px,.7),line=clamp(1.-abs(d+w*.6)/w,0.,1.);
    if(!pale)c*=1.02-.07*(q.y/k.y);
    c=pale?mix(c,vec3(.74,.795,.925),line*.9):c+vec3(.09,.05,.04)*line*step(p.x+p.y*2.,0.)-vec3(.09,.02,.01)*line*step(0.,p.x+p.y*2.);}
+  if(k.z>4.5)c=mix(c,vec3(.835,.213,.092),clamp(1.-(abs(d+1.4*px)-.7*px)/px,0.,1.));
   c*=mix(vec3(1),vec3(lit,lit*1.01,min(1.,lit*1.05)),1.);}
  a*=k.w;o=vec4(c*a,a);
 }`;
