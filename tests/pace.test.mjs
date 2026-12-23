@@ -58,3 +58,18 @@ test('if fewer pixels do not help, the pictures stay fine', () => {
   const p = new Pace();
   assert.equal(run(p, 20, () => 1 / 30).at(-1), 1);
 });
+
+test('without a graphics card a picture takes a second: coarsest within five seconds; one long wait does nothing', () => {
+  const p = new Pace();
+  let past = 0;
+  while (p.now[0] > 0.45 && past < 60) {
+    const d = 1.2 * p.now[0] ** 2;
+    p.step(d);
+    past += d;
+  }
+  assert.ok(past < 5, `${past} s`);
+  const q = new Pace();
+  run(q, 5, () => 0.009);
+  q.step(20); // the window was hidden
+  assert.ok(run(q, 5, () => 0.009).every((v) => v === 1));
+});

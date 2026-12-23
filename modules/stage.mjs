@@ -406,7 +406,7 @@ const FINE = [[1, 1], [0.75, 0.75], [0.55, 0.5], [0.45, 0.25]]; // how many pixe
  * If two steps have not helped, the pictures are not what is slow, and it stays fine. When nothing moves the picture is as fine as it can be. */
 export class Pace {
   constructor() {
-    Object.assign(this, { level: 0, rest: false, mean: 0.016, slow: 0, good: 0, wait: 6, first: 0, off: false });
+    Object.assign(this, { level: 0, rest: false, mean: 0.016, slow: 0, good: 0, wait: 6, first: 0, long: false, off: false });
   }
   /** What is in force now: [pixels, blur]. */
   get now() {
@@ -416,8 +416,10 @@ export class Pace {
   step(s) {
     const was = this.now;
     this.rest = false;
-    if (s > 0 && s < 1 && !this.off) {
-      s = Math.min(s, 0.1); // one long wait is not a slow computer
+    if (s > 0 && !this.off) {
+      const long = s > 0.1;
+      s = long && !this.long ? 0.1 : Math.min(s, 1); // one long wait is not a slow computer, two in a row are
+      this.long = long;
       this.mean += (s - this.mean) * Math.min(1, s * 5);
       this.slow = this.mean > 0.022 ? this.slow + s : 0;
       this.good = this.mean < 0.018 ? this.good + s : 0;
