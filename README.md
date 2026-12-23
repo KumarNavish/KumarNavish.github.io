@@ -1,25 +1,20 @@
-# Navish Kumar · Continual learning
+# Navish Kumar
 
-[Current research](https://kumarnavish.github.io/) · [Publications](https://kumarnavish.github.io/#papers) · [Interactive archive](https://kumarnavish.github.io/#timeline)
+The source of [kumarnavish.github.io](https://kumarnavish.github.io/): current work, published papers, background.
 
-I study how to update a model without losing skills it already has. The opening example shows why a model that still gets every stored example right can fail on new examples of the same skill.
-
-The [example](modules/fieldnotes.mjs) compares two rules for naming shapes. One reads shape, the other reads colour. Both rules agree on the stored images. Swapping colours separates them. The illustration is deterministic and uses no model calls or experimental results.
-
-[Five research questions](https://kumarnavish.github.io/#research) cover experience replay, post-training forgetting, example influence, distillation with low-rank adapters and continual pretraining. Each has a short comparison with a shareable URL. The [TMLR paper](https://arxiv.org/abs/2507.07853) and earlier publications are listed separately.
-
-## Development
+- `modules/content.mjs` holds the words. `npm run build` writes them into `index.html`, which is committed, so everything on the home page can be read without JavaScript.
+- `modules/app.mjs` follows the address (`#memory/1` and further chapters, the same for every work; older addresses are led on by `modules/address.mjs`) and fetches a project's module and data when they are first wanted.
+- One module for each work (`modules/<id>.mjs`): it fetches the data and pictures and starts the work's film. `modules/*-film.mjs` say what is seen at every moment, `film.mjs` plays them, `film-page.mjs` puts them on their page and `stage.mjs` draws them (`README-stage.md`). `home.mjs` is the sheet of cards on the home page, `data/home/` its pictures.
+- `maths.mjs`, `gap.mjs`, `tree.mjs` and `published-maths.mjs`: the mathematics, without anything of the page. `print.mjs` sets the words of the 160 pages, each as large as its share.
+- `data/` holds what the films show, with the credits of all photos. The birds' `grid.bin` has every measured view of every photo; `memory.mjs` says how it is packed. `tests/data/` holds the full scores of one sentence, packed with gzip, to check it against.
+- `assets/works/` holds one tile of the picture of each work, for the sheet of years under Background.
 
 ```bash
-npm run build
-npm test
-npm run serve
+npm test        # the mathematics, the data, the page
+npm run build   # writes index.html
+npm run serve   # http://127.0.0.1:8765
 ```
 
-Open http://127.0.0.1:8765. The site is static. Rebuild and commit `index.html` after changing the page generator or the research notes. No API keys or third-party services are required.
+Every film ends in "Your turn". What is measured, read off or only an example in a picture stands in the card "About this work" on its page (`measured` in `content.mjs`). On a slow computer the pictures get coarser by themselves (`Pace` in `stage.mjs`); without WebGL each chapter is a picture and a sentence.
 
-## Research examples
-
-- [Projects and publications](modules/fieldnotes.mjs) and [the comparison controls](modules/reading.mjs) power the main page. Project links use `#project/<id>`.
-- [Author roles and sources](modules/content.mjs) describe the work behind the longer interactive explanations. These retain their `#work/<id>` links. [Calculations](modules/worlds/math.mjs) are separate from the [narrative](modules/narrative/). A reader without WebGL can follow the same examples through SVG diagrams.
-- [Tests](tests) check the examples, scientific invariants, links and generated content. The browser checks in [scripts](scripts) cover the published explanations, navigation and accessibility settings.
+There are no dependencies. Sources and licences of data and fonts: [CREDITS.md](CREDITS.md).
