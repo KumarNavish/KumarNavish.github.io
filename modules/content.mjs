@@ -7,7 +7,7 @@ export const role = 'PhD student in machine learning, University of Basel';
 export const group = 'Optimization of Machine Learning Systems group, with Aurelien Lucchi. Before that, IIT Kharagpur.';
 export const question = 'I study how AI learns, why it forgets, and when we can trust its answers.';
 /** For somebody who knows nothing. The number is that of the films below. */
-export const before = 'Nine short films explain my work. Each takes less than a minute, and you need no prior knowledge.';
+export const before = 'Nine short films explain my work. Each takes about a minute, and you need no prior knowledge.';
 export const email = 'navish.kumar@unibas.ch';
 export const profiles = [
   ['Google Scholar', 'https://scholar.google.com/citations?user=BFCHfngAAAAJ'],
