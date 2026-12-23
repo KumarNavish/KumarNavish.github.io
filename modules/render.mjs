@@ -68,9 +68,9 @@ const colophon = (p) => {
   const lines = (list) => list.flat().filter(Boolean).map((s) => `<p>${s}</p>`).join('');
   return `<dialog id="${p.key}-about" aria-label="About this work">${
     p.paper
-      ? `<h2>${whole(p.title)}</h2><p class="by">${p.authors.join(', ')}</p><p class="in">${p.venue}</p><p class="says">In the paper: ${p.paper}</p>${links(p.links)}`
-      : `<h2>${whole(p.research)}</h2><p class="in">Current work, paper in preparation</p>${links([['Ask me for the paper', mail(p.question)]])}`
-  }<div class="made"><h3>How the picture was made</h3>${lines([p.measured, p.line])}</div><form method="dialog"><button>Close</button></form></dialog>`;
+      ? `<p class="plain">${p.about}</p><h2>${whole(p.title)}</h2><p class="by">${p.authors.join(', ')}</p><p class="in">${p.venue}</p><p class="says">In technical terms: ${p.paper}</p>${links(p.links)}`
+      : `<h2>${whole(p.research)}</h2><p class="plain">${p.about}</p><p class="in">I am working on this paper now.</p>${links([['Ask me for the paper', mail(p.question)]])}`
+  }<details class="made"><summary>How this page was made</summary>${lines([p.measured, p.line])}</details><form method="dialog"><button>Close</button></form></dialog>`;
 };
 /** The page of a film: the name, the sentence to keep, the paper; one line of words; about this work, and the next question; the line of time. */
 const filmed = (p) => `

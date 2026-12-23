@@ -19,10 +19,10 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'drift',
   key: 'r',
   stills: [
-    'An AI has seen 30 pizzas. It puts a pin: its idea of pizza.',
-    'Search for pizza: of the 60 closest photos, 22 are pizza.',
-    'It learns new dishes. Everything moves, only the pin stays behind. Now only 16 of the 60 are pizza.',
-    'Show it 20 old photos again: the pin finds its place. 28 of the 60 are pizza, more than the first 22: the AI sees better now.',
+    'An AI has seen 30 photos of pizza. The pin marks what it thinks pizza looks like.',
+    'Search for pizza and you get the closest 60 photos. 22 of them are pizza.',
+    'Then it learns 20 new dishes. All the photos move, but the pin stays where it was. Now only 16 of the 60 are pizza.',
+    'Show it 20 old pizza photos again, and the pin moves to where the pizzas are. Now 28 of the 60 are pizza.',
   ],
   async load(stage) {
     const image = async (f) => createImageBitmap(new Blob([await load(`drift/${f}.webp`)], { type: 'image/webp' })),

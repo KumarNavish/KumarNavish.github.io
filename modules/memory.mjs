@@ -85,10 +85,10 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'memory',
   key: 'f',
   stills: [
-    'An AI learns birds from flashcards. Each look makes it surer. The stronger the colour, the surer it is.',
-    'Soon it is sure about 155 of 158.',
-    'Move the camera a little, and it is unsure about 117 of 158. It had learned the photo, not the bird.',
-    'If it gets a new view each time, it is unsure about 15 after the same move.',
+    'An AI learns birds from flashcards. It gets surer each time it looks. A stronger colour means that it is surer.',
+    'Soon it is sure about 155 of 158 photos.',
+    'Move the camera a little, and it is unsure about 117 of 158. It had learned the photos, not the birds.',
+    'Another AI saw a new view of each bird every time. After the same move it is unsure about only 15.',
   ],
   async load(stage) {
     const [D, u, grid, large] = await Promise.all([

@@ -28,15 +28,15 @@ test('Boston: the sentences, with the numbers of the pieces', () => {
   // 59 red counters lie there when the sentence is read
   const dots = f.at(T.COVER).marks.filter((m) => m[6] === 0);
   assert.deepEqual([dots.length, dots.filter((m) => m[4][0] > 0.8).length], [100, 59]);
-  assert.equal(said(T.COVER), 'Longer than 2½ minutes: 59 of 100 stops here.');
-  assert.equal(said(T.HOURS + 1), '100 stops, residential: 2h 38. City: 4h 05.');
+  assert.equal(said(T.COVER), 'In this area, 59 of 100 stops take longer.');
+  assert.equal(said(T.HOURS + 1), '100 typical residential stops take 2h 38. On big city streets they take 4h 05.');
   assert.deepEqual([(2 * 60 + 38) * 60, (4 * 60 + 5) * 60].map((s, i) => Math.abs(s - 100 * [95, 147][i]) <= 30), [true, true]);
   // the sentence to keep: half as long again
   assert.ok(Math.abs(147 / 95 - 1.5) < 0.06);
   assert.ok(f.length + KEEP <= 40);
-  assert.equal(said(T.SORT), 'Boston, in 795 pieces. The redder, the more stops are long.');
+  assert.equal(said(T.SORT), 'This is Boston in 795 small areas. Red areas have more long stops.');
   // the medians are those of the paper's page
-  assert.equal(said(T.RACE), 'Residential streets: 95 seconds a stop. City: 147.');
+  assert.equal(said(T.RACE), 'A typical residential stop takes 95 seconds. On big city streets it takes 147.');
 });
 
 test('Boston: what is said of the two ends of the order is true', () => {
@@ -163,21 +163,21 @@ test('Boston, your turn: the sentence is about the piece under the hand', () => 
   f.at(END);
   // a number stands there before anything is touched
   f.tick(0.01, 1);
-  assert.equal(f.at(END).say.text, 'Tap the map: where would your round be quick? Here, <b>59</b> of 100 stops are long.');
+  assert.equal(f.at(END).say.text, 'Tap the map to find a quick area. Here, <b>59</b> of 100 stops take long.');
   for (const r of [0, 100, 400, 700, 794]) {
     // tapped: the one that lay there goes back, this one is lifted out and put down, and then it is said what it is
     f.choose(r);
     f.tick(1 / 60, END);
-    assert.ok(!f.at(END).say.text.includes(boston.k[f.order[r]] ? 'Residential' : 'City') || f.hand.said !== r);
+    assert.ok(!f.at(END).say.text.includes(boston.k[f.order[r]] ? 'A residential area' : 'A city area') || f.hand.said !== r);
     for (let k = 0; k < 200 && f.tick(1 / 60, END); k++);
     const s = f.at(END);
     assert.ok(s.say.text.includes(`<b>${Math.round(100 * boston.p[f.order[r]])}</b> of 100`));
-    assert.ok(s.say.text.includes(boston.k[f.order[r]] ? 'Residential' : 'City'));
+    assert.ok(s.say.text.includes(boston.k[f.order[r]] ? 'A residential area' : 'A city area'));
     const p = boston.p[f.order[r]],
       more = boston.p.filter((v) => v > p).length,
       fewer = boston.p.filter((v) => v < p).length;
-    assert.equal(/Quick: most of Boston has more/.test(s.say.text), more > 397.5);
-    assert.equal(/Slow: most of Boston has fewer/.test(s.say.text), fewer > 397.5);
+    assert.equal(/fewer than in most of Boston/.test(s.say.text), more > 397.5);
+    assert.equal(/more than in most of Boston/.test(s.say.text), fewer > 397.5);
     assert.deepEqual(s.prints.map((p) => p.i), [r]);
     assert.equal(s.prints[0].z, 0);
   }

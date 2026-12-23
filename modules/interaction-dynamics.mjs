@@ -9,9 +9,9 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'interaction-dynamics',
   key: 'w',
   stills: [
-    'Swearing: people who post hate write more about it, 1.6 times as often.',
-    'Government: people who answer them write more about it, 1.6 times as often. About law, 1.5 times.',
-    'Both write about everything, but not equally much. Of 11 topics, 5 are more frequent where hate is posted: swearing, envy, hate, negative emotion and ridicule.',
+    'People who post hate write about swearing words 1.6 times as often.',
+    'People who answer them write 1.6 times as often about government, and 1.5 times as often about law.',
+    'Both groups write about all 11 topics, but not equally often. People who post hate write more about 5 of them: swearing, envy, hate, negative emotion and ridicule.',
   ],
   async load(stage) {
     const { words } = await loadJSON('published.json'),

@@ -39,7 +39,7 @@ test('sides, distances and numbers are those of the figure, wherever the visitor
       assert.ok(Math.abs(cards.get(i, 'x')) + f.wide[i] / 2 <= f.half + 1e-3);
       assert.ok(said.some((s) => s.s === `${(Math.max(a, b) / Math.min(a, b)).toFixed(1)}×` && s.alpha > 0.9));
     });
-    assert.equal(plain(say.text), 'Those who post hate: 5 topics, all insults or bad feelings.');
+    assert.equal(plain(say.text), 'People who post hate write more about 5 topics, all insults or bad feelings.');
     assert.deepEqual(f.theirs.sort(), ['Envy', 'Hate', 'Negative emotion', 'Ridicule', 'Swearing']);
   }
   // in the film a slip draws each ribbon behind it, first the shorter one, and stands exactly at its end; there it turns back or stays
@@ -63,7 +63,7 @@ test('sides, distances and numbers are those of the figure, wherever the visitor
   });
   const at = (t) => f.at(t).words.filter((w) => / times/.test(w.s) && w.alpha > 0.5).map((w) => w.s);
   assert.deepEqual([at(T.SAID1 + 1), at(T.SAID2 + 1), at(T.SAID3 + 1)], [['1.6 times as often'], ['1.6 times as often'], ['1.5 times as often']]);
-  for (const [a, z, s] of f.lines) assert.ok(plain(s).split(' ').length <= 9 && z - a > 1.7, s);
+  for (const [a, z, s] of f.lines) assert.ok(s.split('<br>').every((l) => plain(l).split(' ').length <= 9) && z - a > 1.7, s);
   // the sentence to keep: swearing on the one side, law and government on the other
   const more = (s) => f.side[f.words.findIndex(([w]) => w === s)] > 0;
   assert.deepEqual(['Swearing', 'Law', 'Government'].map(more), [true, false, false]);
@@ -83,11 +83,11 @@ test('your turn: eight words lie in the middle; one that is pushed slides to its
   for (let k = 0; k < 120; k++) f.tick(0.03, END);
   s = f.at(END);
   assert.ok(s.cards[1].get(i, 'x') < 0);
-  assert.equal(plain(s.say.text), 'Religion: those who answer, 1.2 times as often as the others.');
+  assert.equal(plain(s.say.text), 'Religion: people who answer hate write about it 1.2 times as often.');
   // back in the film nothing of it is left
   f.tick(0.01, 3);
   assert.equal(f.put.size, 0);
-  assert.equal(f.told(), 'Push each word to a side: who writes more about it?');
+  assert.equal(f.told(), 'Who writes more about each topic? Push the word to that side.');
 });
 
 test('your turn: thrown to the wrong side it glides there, stands, and is drawn over; let go in the middle it goes back; held, it goes no further than its ribbon', () => {

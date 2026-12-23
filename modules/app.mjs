@@ -1,5 +1,5 @@
 // The home page and the address. The module of a work and its data are fetched when it is first wanted.
-import { $, hash, moved, set, still, setHash, cameFromHome, toProject, arrived } from './frame.mjs';
+import { $, hash, moved, set, still, setHash, cameFromHome, toProject, toHome, arrived } from './frame.mjs';
 import { place } from './address.mjs';
 import * as sheet from './home.mjs';
 import { title } from './film.mjs';
@@ -80,6 +80,18 @@ const choose = (a, id) => {
   chosen = null;
 };
 
+/** A film that was chosen and is still on its way: { id, from }. */
+let going = null;
+/** It is not wanted any more: the home page is there again, as if it had never been chosen. */
+function stay() {
+  const { id } = going;
+  going = null;
+  title.show(0);
+  toHome(pageOf(id));
+  pageOf(id).classList.remove('off');
+  sheet.back(id);
+}
+
 let turn = 0,
   now; // the work whose address was last followed
 async function route(animate = true) {
@@ -89,6 +101,7 @@ async function route(animate = true) {
   const here = Object.keys(started).find((k) => k !== id && started[k].isOpen()),
     words = here && !id && knowing.carried(pageOf(here)),
     before = here && (id ? started[here].pass() : started[here].leave());
+  if (going && going.id !== id) stay();
   const other = id !== now; // the browser tells of one step twice
   now = id;
   if (!id) {
@@ -110,21 +123,30 @@ async function route(animate = true) {
   let m = started[id];
   if (m?.isOpen()) return m.enter(to.step);
   // The sheet itself answers at once; the film takes over as soon as it is there.
-  const from = before ?? (animate && !still.matches && !$('#home').hidden ? sheet.begin(id) : null);
-  if (from) {
+  const again = going, // the same address once more
+    from = again?.from ?? before ?? (animate && !still.matches && !$('#home').hidden ? sheet.begin(id) : null);
+  if (from && !again) {
+    going = { id, from };
     if (!to.step) title.fly(pageOf(id).querySelector('h1').textContent, chosen);
     from.titled = true;
-    toProject(pageOf(id), !before, () => true);
-  } else if (!m) showBare(id);
+    toProject(pageOf(id), !before, () => going?.id === id || started[id]?.isOpen());
+  } else if (!from && !m) showBare(id);
   try {
     m ??= await wanted(id);
   } catch (e) {
     console.warn('Not loaded:', e.message);
+    if (mine !== turn) return;
     title.show(0);
-    if (mine === turn) set(pageOf(id).querySelector('.text'), SORRY);
+    set(pageOf(id).querySelector('.text'), SORRY);
+    if (going) {
+      sheet.rest();
+      $('#room').classList.add('away');
+      arrived(pageOf(id), true);
+    }
     return;
   }
   if (mine !== turn) return;
+  going = null;
   if (bare) leaveBare();
   m.enter(to.step, from);
   delete document.documentElement.dataset.open;

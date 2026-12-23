@@ -39,14 +39,14 @@ test('the numbers of the sentences and of the windows', () => {
   // 16 January: the one window, and what 144 of the 160 say before and after the 60 days
   assert.deepEqual([f.date(15), f.rained(15), Math.round(100 * f.rain(15)[f.hero]), Math.round(100 * middle(15))], ['16 January', 0, 62, 62]);
   assert.deepEqual([most(sorted(15, L.grow[0])), most(sorted(15))], [[6, 95], [47, 79]]);
-  assert.equal(said(T.GUESS + 1), 'Here are 160 forecasters, all beginners.<br>At first they guess: each says something else.');
+  assert.equal(said(T.GUESS + 1), 'Here are 160 forecasters, all beginners.<br>At first they only guess.');
   // when they guess and when they have learned every window has the weather of its own forecast
   for (const [t, l] of [[T.GUESS + 1, L.grow[0]], [T.KNOW + 1, undefined]]) {
     const p = f.rain(15, l);
     windows(f.at(t)).forEach((w, i) => assert.ok(Math.abs(w[3] - p[i]) < 1e-6));
   }
-  assert.equal(said(T.KNOW + 1), 'Now they are much closer: about 62%.');
-  assert.equal(said(T.DRY + 1), 'Next morning, it stays dry.');
+  assert.equal(said(T.KNOW + 1), 'Now they agree much better, around 62%.');
+  assert.equal(said(T.DRY + 1), 'The next morning it stays dry.');
   assert.equal(raining(windows(f.at(T.DRY))), 0);
   assert.equal(f.at(T.DRY).windows.drops.n, 0);
   // all days of 2015 on which the middle of the 160 was 60 to 70%: 45, and 28 of them wet
@@ -54,7 +54,7 @@ test('the numbers of the sentences and of the windows', () => {
   assert.deepEqual([like.length, like.filter((d) => f.rained(d)).length, Math.round(2800 / 45)], [45, 28, 62]);
   assert.ok(like.includes(15));
   assert.equal(said(T.THEM + 1), 'On 45 days it said 60 to 70%.');
-  assert.equal(said(T.WET + 1), 'On 28 of them, it rained.<br>That is 62 in 100.');
+  assert.equal(said(T.WET + 1), 'It rained on 28 of them.<br>That is 62 in 100.');
   // the two groups, as the hand has made them: the prints left and right of the gap
   const cards = f.at(T.WET + 1).cards,
     prints = f.like.map((d, j) => [cards.read(f.all + j), f.rained(d)]),
@@ -101,9 +101,9 @@ test('your turn: a tap changes one morning, the windows, the number and the sent
     // first the reader's own days come; until then nothing is taken hold of
     assert.ok(!f.down({ clientX: w / 2, clientY: h / 2 }, lens(f.at(f.length).cam, w, h, free), f.length));
     settle();
-    assert.match(plain(f.at(f.length).say.text), /^Tap your rainy mornings: what do they mean for tomorrow\?$/);
+    assert.match(plain(f.at(f.length).say.text), /^Tap the mornings when it rained\. See what it means for tomorrow\.$/);
     assert.ok(words().includes('today') && words().includes('Thu 10') && words().includes('rain tomorrow') && words().includes('29%'));
-    assert.ok(words().includes('Your days stay with you.'));
+    assert.ok(words().includes('This stays on your device.'));
     const see = lens(f.at(f.length).cam, w, h, free);
     f.mornings.forEach((at, k) => {
       const [x, y] = see.see(...at);
@@ -115,11 +115,11 @@ test('your turn: a tap changes one morning, the windows, the number and the sent
       const { middle, p } = tomorrow(f.hand.wet),
         said = plain(f.at(f.length).say.text),
         n = (v) => Math.round(100 * v);
-      assert.equal(said, `Tomorrow: ${n(middle)}%. That means: of 100 such days, ${n(middle)} ${n(middle) === 1 ? 'is' : 'are'} wet.`);
-      assert.ok(words().includes(`${n(middle)}%`) && !words().includes('Your days stay with you.'));
+      assert.equal(said, `Tomorrow: ${n(middle)}% chance of rain. On 100 days like this, it rains on about ${n(middle)}.`);
+      assert.ok(words().includes(`${n(middle)}%`) && !words().includes('This stays on your device.'));
       // and why: the same row with the other weather today
       const other = [...f.hand.wet.slice(0, -1), 1 - f.hand.wet[13]];
-      assert.ok(words().includes(`Had ${other[13] ? 'it rained today' : 'today been dry'}: ${n(tomorrow(other).middle)}%.`));
+      assert.ok(words().includes(`If ${other[13] ? 'it had rained today' : 'today had been dry'}: ${n(tomorrow(other).middle)}%.`));
       const small = windows(f.at(f.length)).filter((v) => v[7] < 0.9);
       assert.deepEqual([small.length, raining(small)], [160, p.filter((v) => v > 0.5).length]);
       // there are drops on the windows in which it rains, and on no other
@@ -136,7 +136,7 @@ test('your turn with the keys: up and down choose a morning, the button changes 
     loud = () => f.at(f.length).say.loud;
   f.at(f.length);
   f.key({ key: 'ArrowUp' }, f.length);
-  assert.match(loud(), /^Tuesday, 22 December: rain\. Tap your rainy mornings/);
+  assert.match(loud(), /^Tuesday, 22 December: rain\. Tap the mornings when it rained/);
   f.go();
   for (let i = 0; i < 480; i++) f.tick(1 / 60, f.length);
   assert.match(loud(), /^Tuesday, 22 December: dry\. Tomorrow: \d+%/);

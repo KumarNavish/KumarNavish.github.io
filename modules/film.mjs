@@ -28,6 +28,16 @@ export function saying(lines, t) {
   const l = lines.find(([a, b]) => t >= a && t < b);
   return l ? { text: typeof l[2] === 'function' ? l[2](t) : l[2], alpha: during(t, l[0], l[1], 0.2), key: l[0], loud: l[3] } : null;
 }
+/** How long a sentence of so many words has to stand to be read without haste, in seconds. */
+export const reading = (text) => 0.5 + 0.27 * text.replace(/<br>/g, ' ').replace(/<\/?b>/g, '').split(' ').length;
+/** How fast the film's time runs at t. A sentence comes when all is still, and nothing moves for a good second from then on: in that second
+ * the time runs slower, so much that the sentence can be read. */
+export function pace(lines, t) {
+  const l = lines.find(([a]) => t >= a + 0.2 && t < a + 1.2);
+  if (!l) return 1;
+  const text = typeof l[2] === 'function' ? l[2](t) : l[2];
+  return 1 / (1 + Math.max(0, reading(text) - (l[1] - l[0])));
+}
 /** The chapter that is running at time t. */
 export const chapterAt = (chapters, t) => Math.max(0, chapters.findLastIndex((c) => t >= c.at - 1e-6));
 
@@ -277,7 +287,7 @@ export class Player {
       live = true;
     } else if (this.playing) {
       if (this.wait > 0) this.wait -= dt * 1000;
-      else this.t = Math.min(this.end, this.t + dt);
+      else this.t = Math.min(this.end, this.t + dt * (this.t < this.film.length ? pace(this.film.lines ?? [], this.t) : 1));
       if (this.t >= this.end) {
         this.playing = false;
         this.idle = 0;

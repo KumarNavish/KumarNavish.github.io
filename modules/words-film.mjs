@@ -63,12 +63,12 @@ export class Topics {
       { name: 'Your turn', at: END },
     ];
     this.lines = [
-      [FIRST, BACK + 0.6, 'Who writes more about this?'],
-      [SAID1, PUT2 + 0.6, 'People who post hate.'],
-      [ASK2, GO2 + 0.6, 'And about this?'],
-      [SAID2, PUT3 + 0.6, 'People who answer them.'],
-      [SAID3, OUT + 0.6, 'And about law, too.'],
-      [LAST, END, 'Both write about everything, but not equally much.'],
+      [FIRST, BACK + 0.6, 'Who writes more about this topic?'],
+      [SAID1, PUT2 + 0.6, 'People who post hate do.'],
+      [ASK2, GO2 + 0.6, 'And about this one?'],
+      [SAID2, PUT3 + 0.6, 'Here it is the people who answer them.'],
+      [SAID3, OUT + 0.6, 'They also write more about law.'],
+      [LAST, END, 'Both groups write about all 11 topics,<br>but not equally often.'],
     ];
     this.frame(1440, 900);
   }
@@ -245,10 +245,10 @@ export class Topics {
     const { pick } = this.hand,
       open = this.n - EXAMPLES.length - this.put.size,
       all = open === 0 && !this.again && ![...this.put.keys()].some((i) => this.going(i));
-    if (all) return `Those who post hate: <b>${this.theirs.length}</b> topics, all insults or bad feelings.`;
+    if (all) return `People who post hate write more about <b>${this.theirs.length}</b> topics, all insults or bad feelings.`;
     if (pick >= 0 && (!this.has(pick) || this.going(pick))) return `${this.words[pick][0]}: who writes more about it?`;
-    if (pick >= 0) return `${this.words[pick][0]}: those who ${this.side[pick] < 0 ? 'answer' : 'post hate'}, <b>${this.times(pick)}</b> times as often as the others.`;
-    return 'Push each word to a side: who writes more about it?';
+    if (pick >= 0) return `${this.words[pick][0]}: people who ${this.side[pick] < 0 ? 'answer hate' : 'post hate'} write about it <b>${this.times(pick)}</b> times as often.`;
+    return 'Who writes more about each topic? Push the word to that side.';
   }
   /** Slip i is let go at x, y with the speed v towards a side; it glides there, and if it belongs to the other one it is drawn over. */
   push(i, x = 0, y = this.at0[i], v = 0) {

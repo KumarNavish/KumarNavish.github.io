@@ -21,7 +21,7 @@ const plain = index
 
 test('index.html is what the build writes, and small', () => {
   assert.equal(index, html());
-  assert.ok(index.length < 32000);
+  assert.ok(index.length < 36000);
 });
 
 test('the words are in the page itself', () => {
@@ -77,7 +77,7 @@ test('every paper has its page: question, authors, venue, links and what the pap
     assert.ok(index.includes(`id="${p.id}-page"`), p.id);
     const page = all.split(`<div id="${p.id}-page`)[1].split('</main>')[0];
     assert.ok(page.startsWith('" class="project film-page"'));
-    for (const s of [p.ask, p.authors.join(', '), p.venue, 'In the paper: ' + p.paper, ...p.links.map(([, u]) => u)]) assert.ok(page.includes(s), s);
+    for (const s of [p.ask, p.authors.join(', '), p.venue, p.about, 'In technical terms: ' + p.paper, ...p.links.map(([, u]) => u)]) assert.ok(page.includes(s), s);
     assert.ok(!page.includes('mailto:'));
     assert.deepEqual(place(`#${p.id}/5`, [p.id], [p.id]), { project: p.id, step: 4 });
   }

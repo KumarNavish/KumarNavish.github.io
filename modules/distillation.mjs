@@ -23,10 +23,10 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'distillation',
   key: 'd',
   stills: [
-    'Who ate the last piece of … ? A big AI gives every word a chance. The larger the word, the likelier. Then it draws one.',
-    'Careful, it draws almost always pizza, cake or pie. Daring, almost any word can come.',
-    'A small AI on your phone learns this page from the big one: four words, and one number for all others.',
-    'From that it cannot know how much is red when the dial is turned back. One more number, and both pages are the same, for all 160 sentences.',
+    'Who ate the last piece of … ? A big AI gives every next word a chance. A larger word is more likely. Then it draws one by chance.',
+    'When careful, it mostly says pizza, cake or pie. When daring, it can say almost anything.',
+    'A small AI learns from the big one. It gets four words with their chances, and one number for all other words.',
+    'At another setting, it cannot know how likely the other words are. With one more number, both pages look the same.',
   ],
   async load(stage) {
     const gaps = (await loadJSON('distillation.json')).map((d) => new Gap(d)),

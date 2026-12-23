@@ -55,10 +55,10 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'spectral-bounds',
   key: 'l',
   stills: [
-    'Anna: “Ben came two hours after me.” Ben: “Carla came one hour after me.” Carla: “Anna came six hours before me.” But 2 and 1 are not 6.',
-    'Seven guests: of 35 such rounds, 28 do not add up.',
-    'One number measures the trouble: 2.06. 0 would mean: everybody agrees. Without one guest it falls by 1 at most. So at least 3 guests are wrong.',
-    'Luis, Mei and Carla leave. Now it is 0: the other four agree.',
+    'Anna: “Ben came two hours after me.” Ben: “Carla came one hour after me.” Carla: “Anna came six hours before me.” But 2 plus 1 is not 6.',
+    'Seven guests make 35 groups of three. In 28 of them, the times do not fit.',
+    'One number says how much they disagree: 2.06. If all agreed, it would be 0. One guest leaving lowers it by 1 at most, so at least 3 guests are wrong.',
+    'Luis, Mei and Carla leave, and it is 0. The other four agree.',
   ],
   async load(stage) {
     const film = new Leave();

@@ -37,27 +37,27 @@ const READ = 1.42,
   DRAW = [after(EVERY)], // a slip is drawn out from under the page
   AGAIN = DRAW[0] + 1.05; // it is taken away, and another one drawn
 DRAW[1] = AGAIN + 0.3;
-const DRAWN = DRAW[1] + 0.62, // Then it draws one. Draw again: another word.
+const DRAWN = DRAW[1] + 0.62, // Then it draws one word by chance.
   DESK = after(DRAWN), // the camera makes room
   RAIL = DESK + 1.7, // the dial is pushed in
   DOWN = RAIL + 0.95, // to careful
   LAY = [DOWN + 0.6], // twenty draws
-  CARE = LAY[0] + 1.25, // Careful: ...
+  CARE = LAY[0] + 1.25, // When careful, ...
   UP = after(CARE), // they are taken away, the dial goes to daring
   LAY2 = UP + 1.2,
-  DARE = LAY2 + 1.12, // Daring: ...
+  DARE = LAY2 + 1.12, // When daring, ...
   KID = after(DARE), // the draws go, the empty page of the small AI is put down
-  LEARNS = KID + 0.96, // A small AI on your phone learns this page.
+  LEARNS = KID + 0.96, // Now a small AI learns from the big one.
   SEND = after(LEARNS), // four words develop on it,
   NUMBER = SEND + 0.88, // a slip with a number goes over, and so much soaks in
-  GETS = NUMBER + 1.45, // It gets four words, one number for all others.
+  GETS = NUMBER + 1.45, // It gets four words, one number for the rest.
   STRICT = after(GETS), // the slip goes, the dial goes back to the middle
-  UNSURE = STRICT + 1.05, // How much is red? It cannot know.
+  UNSURE = STRICT + 1.05, // It cannot know the rest.
   SECOND = after(UNSURE), // the second number
-  SAME = SECOND + 1.28, // One more number, and both pages are the same.
+  SAME = SECOND + 1.28, // With one more number, both pages look the same.
   WIDE = after(SAME), // all pages
   ALL = WIDE + 1.51, // are laid out, and develop
-  LAST = ALL + 3.37, // So it is with all 160 sentences.
+  LAST = ALL + 3.37, // The same works for all 160 sentences.
   END = +(LAST + 2).toFixed(1);
 LAY[1] = LAY2;
 export const T = { EVERY, DRAW, DRAWN, DESK, RAIL, DOWN, LAY, CARE, UP, DARE, KID, LEARNS, SEND, NUMBER, GETS, STRICT, UNSURE, SECOND, SAME, WIDE, ALL, LAST, END };
@@ -101,14 +101,14 @@ export class Sentences {
     const [one, two, three] = gaps[first].w;
     this.lines = [
       [EVERY, DRAW[0] + 0.62, 'A big AI gives every word a chance.'],
-      [DRAWN, DESK + 0.6, 'Then it draws one. Draw again: another word.'],
-      [CARE, UP + 0.6, `Careful: almost always ${one}, ${two} or ${three}.`],
-      [DARE, KID + 0.6, 'Daring: almost any word can come.'],
-      [LEARNS, SEND + 0.7, 'A small AI on your phone learns this page.'],
-      [GETS, STRICT + 0.7, 'It gets four words, one number for all others.'],
-      [UNSURE, SECOND + 0.7, 'Dial back: how much is red? It cannot know.'],
-      [SAME, WIDE + 0.7, 'One more number, and both pages are the same.'],
-      [LAST, END, `So it is with all ${b(this.n)} sentences.`],
+      [DRAWN, DESK + 0.6, 'Then it draws one word by chance.<br>Next time it may draw another.'],
+      [CARE, UP + 0.6, `When careful, it mostly says ${one}, ${two} or ${three}.`],
+      [DARE, KID + 0.6, 'When daring, it can say almost anything.'],
+      [LEARNS, SEND + 0.7, 'Now a small AI learns from the big one.'],
+      [GETS, STRICT + 0.7, 'It gets four words with their chances,<br>and one number for all other words.'],
+      [UNSURE, SECOND + 0.7, 'At another setting, it cannot know<br>how likely the other words are.'],
+      [SAME, WIDE + 0.7, 'With one more number, both pages look the same.'],
+      [LAST, END, `The same works for all ${b(this.n)} sentences.`],
     ];
     this.frame(1440, 900);
   }
@@ -437,15 +437,15 @@ export class Sentences {
     return { words: n.size, rare, top, most };
   }
   say() {
-    if (!this.touched) return `Pull the dial. Can you make the AI say the same word ${DRAWS} times?`;
+    if (!this.touched) return `Move the slider. Can you get the same word all ${DRAWS} times?`;
     const { words, rare, top, most } = this.tally(),
       { to } = this.hand,
       many = `${b(words)} different word${words === 1 ? '' : 's'}`;
-    if (most === DRAWS) return `All ${b(DRAWS)} say “${top}”. Careful is good if the answer should stay the same.`;
-    if (to < 0.85) return `${2 * most < DRAWS * 1.2 ? 'Even careful it is not sure' : 'Careful'}: ${b(most)} of ${DRAWS} say “${top}”. Is it surer of another sentence?`;
-    if (most >= 0.8 * DRAWS) return `${to > 1.2 ? 'Even daring' : 'In between'}: ${b(most)} of ${DRAWS} say “${top}”. Of this word it is very sure.`;
-    if (to > 1.2) return `Daring: ${many}${rare ? `, ${b(rare)} time${rare === 1 ? '' : 's'} something else` : ''}. Good for ideas, not for facts.`;
-    return `In between: ${many} in ${DRAWS} draws. So ask again, and the answer may change.`;
+    if (most === DRAWS) return `It says “${top}” all ${b(DRAWS)} times. Use careful when the answer should stay the same.`;
+    if (to < 0.85) return `${2 * most < DRAWS * 1.2 ? 'Even when careful, it is not sure. It' : 'When careful, it'} says “${top}” ${b(most)} of ${DRAWS} times. Try another sentence.`;
+    if (most >= 0.8 * DRAWS) return `${to > 1.2 ? 'Even when daring, it' : 'It'} says “${top}” ${b(most)} of ${DRAWS} times. It is very sure of this word.`;
+    if (to > 1.2) return `When daring, it says ${many}${rare ? ` and ${b(rare)} time${rare === 1 ? '' : 's'} something rare` : ''}. Good for ideas, risky for facts.`;
+    return `${DRAWS} draws give ${many}. Ask an AI again, and its answer may change.`;
   }
   tell() {
     const g = this.gaps[this.hand.i];

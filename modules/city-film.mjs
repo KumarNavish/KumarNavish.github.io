@@ -192,20 +192,20 @@ export class Deliveries {
     this.length = END;
     this.chapters = [
       { name: 'One van', at: 0, still: COVER - 0.05 },
-      { name: '795 pieces', at: COVER, still: SORT - 0.05 },
-      { name: 'In order', at: SORT, still: WATCH - 0.05 },
+      { name: '795 areas', at: COVER, still: SORT - 0.05 },
+      { name: 'Quick to slow', at: SORT, still: WATCH - 0.05 },
       { name: 'Two rounds', at: WATCH, still: END - 0.25 },
       { name: 'Your turn', at: END },
     ];
     this.lines = [
-      [VANS, GO + 0.5, 'A van brings parcels in Boston.'],
+      [VANS, GO + 0.5, 'A van delivers parcels in Boston.'],
       [SHORT, ON + 0.5, 'This stop is quick.'],
       [SLOW, RISE + 0.5, 'This one takes longer than 2½ minutes.'],
-      [MANY, COVER + 0.4, `Longer than 2½ minutes: ${b(this.long)} of 100 stops here.`],
-      [BOSTON, SORT + 0.5, `Boston, in ${b(this.n)} pieces.<br>The redder, the more stops are long.`],
-      [ENDS, WATCH + 0.4, 'Few long stops: mostly residential streets.<br>Many long stops: mostly big city streets.'],
-      [SECONDS, RACE + 0.4, `Residential streets: ${b(MEDIAN[0])} seconds a stop. City: ${b(MEDIAN[1])}.`],
-      [HOURS, END, `100 stops, residential: ${b(round(lane[0]))}. City: ${b(round(lane[1]))}.`],
+      [MANY, COVER + 0.4, `In this area, ${b(this.long)} of 100 stops take longer.`],
+      [BOSTON, SORT + 0.5, `This is Boston in ${b(this.n)} small areas.<br>Red areas have more long stops.`],
+      [ENDS, WATCH + 0.4, 'Quick areas are mostly residential streets.<br>Slow areas are mostly big city streets.'],
+      [SECONDS, RACE + 0.4, `A typical residential stop takes ${b(MEDIAN[0])} seconds.<br>On big city streets it takes ${b(MEDIAN[1])}.`],
+      [HOURS, END, `100 typical residential stops take ${b(round(lane[0]))}.<br>On big city streets they take ${b(round(lane[1]))}.`],
     ];
     this.frame(1440, 900);
   }
@@ -457,11 +457,11 @@ export class Deliveries {
   tell() {
     const r = this.hand.said,
       n = b(Math.round(100 * this.p[r]));
-    if (!this.answered) return `Tap the map: where would your round be quick? Here, ${n} of 100 stops are long.`;
+    if (!this.answered) return `Tap the map to find a quick area. Here, ${n} of 100 stops take long.`;
     // against the other pieces: more than half of them have more long stops, or fewer
     const than = (more) => this.p.filter((p) => (more ? p > this.p[r] : p < this.p[r])).length > this.n / 2,
-      means = than(true) ? 'Quick: most of Boston has more.' : than(false) ? 'Slow: most of Boston has fewer.' : 'In the middle for Boston.';
-    return `${this.B.k[this.order[r]] ? 'Residential' : 'City'}: ${n} of 100 stops are long. ${means}`;
+      means = than(true) ? 'fewer than in most of Boston' : than(false) ? 'more than in most of Boston' : 'about the middle for Boston';
+    return `${this.B.k[this.order[r]] ? 'A residential' : 'A city'} area. ${n} of 100 stops take long, ${means}.`;
   }
   /** pick: the piece that was tapped; big: those that are on their way or lie large: u: how far, to: 1 there, 0 back, down: seconds since it was let go;
    * said: the one of which the sentence speaks, told: how strong it stands there; over: the one under the mouse, lift: how far each is lifted a little. */

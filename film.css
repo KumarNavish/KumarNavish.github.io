@@ -200,8 +200,21 @@ dialog h2 {
   letter-spacing: -0.016em;
   text-wrap: balance;
 }
-dialog .by {
+/* what the work is about, in plain words: first and largest */
+dialog .plain {
+  font-size: 19px;
+  text-wrap: pretty;
+}
+dialog h2 + .plain {
   margin-top: 16px;
+}
+dialog .plain + h2 {
+  margin-top: 26px;
+  font-size: 23px;
+  line-height: 1.25;
+}
+dialog .by {
+  margin-top: 12px;
   text-wrap: pretty;
 }
 dialog h2 span {
@@ -210,7 +223,7 @@ dialog h2 span {
 dialog .in {
   margin-top: 4px;
 }
-dialog h2 + .in {
+dialog .plain + .in {
   margin-top: 16px;
 }
 dialog .says {
@@ -220,22 +233,24 @@ dialog .says {
 dialog .links {
   margin-top: 14px;
 }
+/* the exact notes wait behind one line, so that the card stays short */
 dialog .made {
-  margin-top: 30px;
-  padding-top: 28px;
+  margin-top: 26px;
+  padding-top: 20px;
   border-top: 1px solid #dfe5f7;
 }
-dialog h3 {
-  font-size: 21px;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
+dialog summary {
+  width: fit-content;
+  padding: 5px 0;
+  color: var(--blue);
+  cursor: pointer;
 }
 dialog .made p {
   margin-top: 10px;
   text-wrap: pretty;
 }
 dialog form {
-  margin-top: 26px;
+  margin-top: 12px;
 }
 dialog button {
   padding: 5px 0;

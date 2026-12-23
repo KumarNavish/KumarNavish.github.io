@@ -5,9 +5,9 @@ export const site = 'https://kumarnavish.github.io/';
 export const name = 'Navish Kumar';
 export const role = 'PhD student in machine learning, University of Basel';
 export const group = 'Optimization of Machine Learning Systems group, with Aurelien Lucchi. Before that, IIT Kharagpur.';
-export const question = 'I study what AI forgets, what it only learns by heart, and when you can trust it.';
+export const question = 'I study how AI learns, why it forgets, and when we can trust its answers.';
 /** For somebody who knows nothing. The number is that of the films below. */
-export const before = 'Nine short films, each under a minute. You need to know nothing before.';
+export const before = 'Nine short films explain my work. Each takes less than a minute, and you need no prior knowledge.';
 export const email = 'navish.kumar@unibas.ch';
 export const profiles = [
   ['Google Scholar', 'https://scholar.google.com/citations?user=BFCHfngAAAAJ'],
@@ -21,27 +21,28 @@ export const profiles = [
  */
 export const projects = [
   { id: 'memory', question: 'Does the AI know the bird, or only the photo?',
-    keep: 'Test with something new, not with what was practised.', ...memory },
+    keep: 'To see if an AI has learned, show it something new.', ...memory },
   { id: 'drift', question: 'Why does an AI forget what pizza looks like?',
-    keep: 'A few old examples bring back what was forgotten.', ...drift },
+    keep: 'Some old photos help the AI find pizza again.', ...drift },
   {
     id: 'majority',
     data: 'majority.json',
     key: 'm',
     tile: 'assets/works/majority.webp',
     question: 'Two of three AIs agree. Are they right?',
-    keep: 'Ask three AIs once, not one AI three times.',
-    caption: 'What two of three AIs say to 160 questions',
-    small: 'Dark: right. Red: wrong. White: all three differ.',
+    keep: 'When three AIs agree, they are usually right, but not always.',
+    caption: 'We asked three AIs 160 questions. Here is what most of them said.',
+    small: 'Dark is right, red is wrong. White means that all three gave different answers.',
     turn: '<button type="button" id="m-turn" class="turn">Another answer; up and down: three AIs or one</button>',
+    about: 'People often ask several AIs and take the answer that most of them give. I study how far such a vote can be trusted, and how many answers would have to change before it is right often enough. This helps to decide whether a group of AIs is good enough for a task.',
     measured: [
-      'Three open AIs, each asked 160 questions 32 times. You see one round; “in 100” counts all of them. Other questions and other AIs give other numbers.',
-      'The one that is asked three times is the one of the three that repeats itself most. The two others, when they say the same three times, are right 92 in 100 times.',
-      'Eight is the fewest corrections that will do, on average over the rounds. 95 in 100: of the questions where at least two AIs agree, 146 of 160; before the corrections it was 90.',
-      'Your turn: you ask the AIs yourself. This page asks nobody and sends nothing.',
+      'We asked three open AI models 160 questions, 32 times each. You see one round. The “in 100” numbers count all rounds. Other questions or other AIs would give other numbers.',
+      'The AI that is asked three times is the one that repeats itself most. When one of the other two gives the same answer three times, it is right 92 in 100 times.',
+      'Eight is the smallest number of fixes that reaches 95 in 100, on average over all rounds. The 95 in 100 counts only questions where at least two AIs agree, which are 146 of the 160. Before the fixes it was 90 in 100.',
+      'In “Your turn” you ask the AIs yourself. This page does not contact any AI and sends nothing.',
     ],
     research:
-      'How many answers must change before a two-of-three majority reaches a given coverage and error rate?',
+      'When can you trust what most AIs say?',
   },
   {
     id: 'distillation',
@@ -49,18 +50,19 @@ export const projects = [
     key: 'd',
     tile: 'assets/works/distillation.webp',
     question: 'Why does an AI answer differently each time?',
-    keep: 'An AI picks every word by chance, likely ones more often.',
-    caption: '160 sentences. The last word is missing.',
-    small: 'The surer the AI, the larger the word. Red: all other words together.',
+    keep: 'An AI picks each word by chance. Likely words come more often.',
+    caption: '160 sentences without their last word. An AI guesses what comes next.',
+    small: 'A larger word is more likely. Red stands for all other words together.',
     turn: '<button type="button" id="d-turn" class="turn">Another sentence; up and down: daring or careful</button>',
+    about: 'Large AIs are expensive to run, so people train small ones to answer like them. Saving everything the large AI says about each word takes a lot of space, so usually only the likeliest words are kept. I study what gets lost that way, and how much really needs to be kept.',
     measured: [
-      'The chances are those of one open AI. A word is as large as its chance; red: all but the four likeliest.',
-      'Chat programs call the dial “temperature”: 1 is the AI as it comes, careful is 0.6, daring 1.5.',
-      'Pale red: from its four words and one number, taken at daring, the small AI cannot know how much is red elsewhere. Red is the least that is possible, pale red reaches up to the most. The second number is taken in the middle of the dial, so the pages agree there and at daring; between and beyond, the small AI is surer than before, but not sure.',
-      'The draws are by chance, from the 48 likeliest words. Red: any other word.',
+      'The chances come from one open AI model. The size of a word shows its chance. Red stands for all words except the four likeliest.',
+      'Chat programs call this setting “temperature”. The normal setting is 1. Here, careful is 0.6 and daring is 1.5.',
+      'With one number, taken at daring, the small AI knows only that the red share at other settings lies between two limits. Bright red shows the lower limit, pale red the upper one. The second number is taken in the middle of the slider, so the two pages match at these two settings. At other settings the small AI is closer than before, but not certain.',
+      'The words are drawn at random from the 48 likeliest. A red slip stands for any word outside these 48.',
     ],
     research:
-      'How much of a teacher’s output must be stored so that a student can learn from it at any temperature?',
+      'How much must a small AI know about a large one to learn from it?',
   },
 ];
 
@@ -70,15 +72,16 @@ export const papers = [
     id: 'natural-gradient',
     key: 'n',
     turn: '<button type="button" id="n-turn" class="turn">Rain or dry that morning. Up and down: another morning</button>',
+    about: 'An AI should be able to say how sure it is. One way is to learn many possible answers instead of a single one, like the 160 forecasters here. A fast method for this worked well in practice, but it was hard to prove that it always finds the best result. We proved it for one form of the method, under clear conditions, and showed that it gets there fast.',
     measured: [
-      'Weather of Seattle, 2015 (NOAA). The 160 are copies of one forecaster. At first most of them, 144, say 6 to 95%, after the 60 days 47 to 79%. “It said”: their middle, on each evening from the 60 days before.',
-      'Your turn: the same way of learning, from two things only: was it wet the day before, and the day before that? 14 days are not much, so the 160 still differ. Real forecasts know far more. The days you tap are sent nowhere and not kept.',
+      'The weather is from Seattle in 2015 (NOAA). The 160 forecasters are copies of one model. Before learning, 144 of them say between 6 and 95%. After 60 days they say between 47 and 79%. The forecast is the middle of the 160, made each evening from the 60 days before.',
+      '“Your turn” learns in the same way from only two things: whether it rained the day before, and the day before that. 14 days are few, so the 160 still disagree. Real forecasts use far more. The days you tap are not sent or saved.',
     ],
     ask: 'What does a 62% chance of rain mean?',
-    keep: '62% means: of 100 such days, 62 are wet.',
-    caption: '160 forecasts for one day, before and after a look at 60 days',
+    keep: 'On 100 days with this forecast, it should rain on about 62.',
+    caption: '160 forecasts for one day, before and after learning from 60 days.',
     paper:
-      'square-root natural-gradient variational inference converges exponentially fast for a strongly convex, smooth loss, bounded spread and small steps.',
+      'Square-root natural-gradient variational inference converges exponentially fast for a strongly convex, smooth loss, bounded spread and small steps.',
     title: 'Optimization Guarantees for Square-Root Natural-Gradient Variational Inference',
     authors: ['Navish Kumar', 'Thomas Möllenhoff', 'Mohammad Emtiyaz Khan', 'Aurelien Lucchi'],
     venue: 'Transactions on Machine Learning Research (TMLR), 2025',
@@ -90,12 +93,15 @@ export const papers = [
   {
     id: 'urban-microregions',
     key: 'u',
-    measured: 'The shares of long stops are read off Figure 1 of the paper, ±3 in 100. 95 and 147 seconds: half of the stops there are shorter, half longer; the drive between them is not counted. The drive and the places of the stops are an example. The streets are those of OpenStreetMap and Overture Maps.',
+    about: 'Cargo bikes could replace many delivery vans in cities. To plan this, you need to know how long a stop takes in different kinds of streets, with parking and the walk to the door. We divided cities into small areas, grouped them by their streets, and compared how long stops take in each group.',
+    measured: [
+      'The shares of long stops are read from Figure 1 of the paper, within about 3 in 100. A typical stop is the middle one: half of the stops there are shorter and half are longer. Driving between stops is not counted. The route and the stops on it are only an example. The streets come from OpenStreetMap and Overture Maps.',
+    ],
     line: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     turn: '<a class="map" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>',
-    ask: 'Where in Boston does a delivery take longest?',
-    keep: 'A round in the city takes half as long again.',
-    caption: '160 pieces of Boston. Red: many long stops. Blue: none or few. © OpenStreetMap',
+    ask: 'Where in Boston do deliveries take longest?',
+    keep: '100 typical stops take about 90 minutes longer on big city streets.',
+    caption: '160 of 795 areas in Boston. Red ones have more long stops. © OpenStreetMap',
     paper:
       'delivery performance across urban micro-regions, clustered by their streets.',
     title: 'Modelling the performance of delivery vehicles across urban micro-regions to accelerate the transition to cargo-bike logistics',
@@ -116,15 +122,16 @@ export const papers = [
     id: 'gain-graphs',
     key: 'g',
     turn: '<button type="button" id="g-turn" class="turn">Another line. Up and down change its note</button>',
+    about: 'Some things can only be known by comparing two at a time, like the time in two cities. Put together, such comparisons can contradict each other. We studied a number that you can compute from all the comparisons. It is 0 exactly when none of them contradict each other.',
     measured: [
-      'Time differences of 23 December; two notes are from July. The trip begins at the time that it is in Basel now. Flying takes no time here.',
-      'The number: every city may set its clock as it likes, and it may count a little more or less than another. The number is the least that still does not fit, all notes together.',
+      'The time differences are those of 23 December. Two notes still show the difference in July. The trip starts at the time it is in Basel now, and flying takes no time here.',
+      'The number is the smallest mismatch that is left over all notes together. Each city may set its clock freely, and some cities may weigh a little more in the sum than others.',
     ],
     ask: 'Do all these clocks agree?',
-    keep: 'If a round trip does not add up, a step is wrong.',
-    caption: '160 round trips. After 80 your watch is wrong, until two old notes are corrected.',
+    keep: 'If your watch is wrong back home, a note was wrong.',
+    caption: '160 round trips with a watch. After 80 of them, the watch is wrong.',
     paper:
-      'the smallest eigenvalue of the normalized Laplacian of a connected gain graph is 0 exactly when the graph is balanced.',
+      'The smallest eigenvalue of the normalized Laplacian of a connected gain graph is 0 exactly when the graph is balanced.',
     title: 'Normalized Laplacians for gain graphs',
     authors: ['M. Rajesh Kannan', 'Navish Kumar', 'Shivaramakrishna Pragada'],
     venue: 'American Journal of Combinatorics, 2022',
@@ -134,15 +141,16 @@ export const papers = [
     id: 'spectral-bounds',
     key: 'l',
     turn: '<button type="button" id="l-turn" class="turn">Send this guest out, or bring the guest back. Up and down: another guest</button>',
+    about: 'The guests compare their arrival two at a time, and some of them are wrong. Such puzzles come up wherever things are known only by comparing them. We proved limits for a number that is quick to compute. One of them says: if the number is 2.06, at least 3 guests must leave before the others agree. So you know the minimum without trying every combination.',
     measured: [
-      'The parties are made up. In the film 8 of the 21 things that any two say are wrong by three hours. A line is as red as the share of its rounds of three that do not add up.',
-      'The number: everybody may move their own hour as they like, and it may count more or less than another. 2.06 is the least that still does not fit, all 21 together. One guest fewer lowers it by at most 1; it may also rise.',
+      'The parties are made up. In the film, 8 of the 21 statements are wrong by three hours. A line is redder when more of its groups of three do not fit.',
+      'The number is the smallest mismatch that is left over all 21 statements together. Each guest may shift their own time, and some guests may weigh a little more in the sum than others. Removing one guest lowers it by at most 1. It can also rise.',
     ],
     ask: 'How many of these seven guests are wrong?',
-    keep: 'You can know how many are wrong before you know who.',
-    caption: 'Seven guests, 35 rounds of three. Red: what the three say does not add up.',
+    keep: 'You can tell at least how many are wrong, without knowing who.',
+    caption: 'Seven guests say who came when. Red: three that do not fit together.',
     paper:
-      'the smallest eigenvalue of the gain Laplacian is at most the frustration number, the fewest vertices whose removal leaves a balanced graph.',
+      'The smallest eigenvalue of the gain Laplacian is at most the frustration number, the fewest vertices whose removal leaves a balanced graph.',
     title: 'Bounds for the extremal eigenvalues of gain Laplacian matrices',
     authors: ['M. Rajesh Kannan', 'Navish Kumar', 'Shivaramakrishna Pragada'],
     venue: 'Linear Algebra and its Applications, 2021',
@@ -155,10 +163,13 @@ export const papers = [
     id: 'interaction-dynamics',
     key: 'w',
     turn: '<button type="button" id="w-turn" class="turn">The next topic; then left or right</button>',
-    measured: 'Length of a bar: how often they write about it. Read off Figure 6 of the group’s 2018 preprint on the same subject.',
-    ask: 'What do people who post hate write about, and what do those who answer them?',
-    keep: 'Hate swears. The answers talk about law and government.',
-    caption: '11 topics. Blue: those who answer. Red: those who post hate.',
+    about: 'Social networks often block people who post hate. Another way is to answer them. We collected Twitter users who post hate and users who answer them, and compared how the two groups write.',
+    measured: [
+      'The length of a bar shows how often a group writes about the topic. The values are read from Figure 6 of our 2018 preprint on the same subject.',
+    ],
+    ask: 'What do people write about when they post hate, or when they answer it?',
+    keep: 'Those who post hate swear more. Those who answer mention law more.',
+    caption: '11 topics. Blue: people who answer hate. Red: people who post it.',
     paper:
       'topics that differ clearly between the tweets of hate users and counter users.',
     title: 'Interaction dynamics between hate and counter users on Twitter',
@@ -175,11 +186,11 @@ export const places = [
   { from: 2022, name: 'University of Basel', what: 'PhD in machine learning, with Aurelien Lucchi' },
 ];
 export const works = [
-  [2020, 'interaction-dynamics', 'Hate and answers', 'social media'],
+  [2020, 'interaction-dynamics', 'Hate on Twitter', 'social media'],
   [2021, 'spectral-bounds', 'Who is wrong?', 'spectral graph theory'],
   [2022, 'gain-graphs', 'Clocks that agree', 'spectral graph theory'],
   [2022, 'urban-microregions', 'Deliveries', 'city logistics'],
-  [2025, 'natural-gradient', 'Rain or not', 'variational inference'],
+  [2025, 'natural-gradient', 'Chance of rain', 'variational inference'],
   [2026, 'distillation', 'Teaching small AIs', 'distillation'],
   [2026, 'majority', 'AIs that vote', 'majority voting'],
   [2026, 'memory', 'Learning by heart', 'continual learning'],
