@@ -1,6 +1,6 @@
 // A film is a pure function of time: at(t) gives the whole picture, so it runs both ways, can be tested and photographed.
 // This file has the tools for writing one (first half, no browser needed) and the player (second half).
-import { clamp, fill, mix, travel, camera, stage, keepUp, STRIDE, ALPHA, SHADE } from './stage.mjs';
+import { clamp, fill, lens, mix, travel, camera, stage, keepUp, STRIDE, ALPHA, SHADE } from './stage.mjs';
 import { dolly } from './nature.mjs';
 
 /* ---------- time ---------- */
@@ -55,6 +55,23 @@ export const settled = (free, tall, W, H, { x = 0, y = 0, ...o }) => {
     zoom = fill([free[0], free[1], free[2], free[3] - more], W, H);
   return { x, y: y + more / 2 / zoom, zoom, ...o };
 };
+/** The camera that looks this way (pitch, yaw) and has all the points [[x, y, z], ...] in a box of the screen, as large as they fit there.
+ * ground: its middle stays on the floor. */
+export function framed(way, points, [bx, by, bw, bh], w, h, free, ground) {
+  const cam = { x: 0, y: 0, z: 0, zoom: 0.3, blur: 0, ...way };
+  for (let n = 0; n < 14; n++) {
+    const l = lens(cam, w, h, free),
+      all = points.map((p) => l.see(...p)),
+      [x0, x1, y0, y1] = [0, 1].flatMap((k) => [Math.min(...all.map((p) => p[k])), Math.max(...all.map((p) => p[k]))]),
+      dx = ((x0 + x1) / 2 - bx - bw / 2) / cam.zoom,
+      dy = ((y0 + y1) / 2 - by - bh / 2) / cam.zoom;
+    cam.x += l.R[0] * dx + l.N[0] * dy;
+    cam.y += l.R[1] * dx + l.N[1] * dy;
+    if (!ground) cam.z += l.R[2] * dx + l.N[2] * dy;
+    cam.zoom *= Math.min(bw / (x1 - x0), bh / (y1 - y0));
+  }
+  return cam;
+}
 /** That strip: white, and over `soft` pixels above it the scene fades. */
 const FOOT = { bottom: 132, soft: 36 }, // and once more words stand there
   LAST = { bottom: 160, soft: 10 },

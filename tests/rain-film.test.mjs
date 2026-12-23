@@ -37,8 +37,9 @@ test('the numbers of the sentences', () => {
   assert.match(said(f, T.KNOW + 1), /last 14 days\.<br>Now 130 of 160 say rain\.$/);
   // the promise, and the round in which the real run is there
   assert.deepEqual([f.first.rounds, f.first.took], [4817, 220]);
-  assert.match(said(f, T.PROMISE + 1), /at most 4,817 rounds\.$/);
-  assert.match(said(f, T.TOOK + 1), /It took 220 rounds\.$/);
+  assert.match(said(f, T.PROMISE + 1), /the ball stays below this line\.$/);
+  assert.match(said(f, T.TOOK + 1), /careful promise, made before the start\.<br>The ball was faster\.$/);
+  assert.match(said(f, T.LAST + 1), /^160 starts, one answer\./);
   sentences(f);
   titled(f, 48);
   assert.ok(f.lines[0][0] >= TITLE);
@@ -55,7 +56,7 @@ test('both starts lead to the same forecasts, and the ball in the film is never 
   }
 });
 
-test('the 160 other starts: the kept runs are the real ones, and every promise is kept', () => {
+test('the 160 other starts: the kept runs are the real ones, every promise is kept, and all reach the same answer', () => {
   const f = film();
   assert.equal(STARTS.length, 160);
   STARTS.forEach(([rounds, took, ...at], i) => {
@@ -65,6 +66,9 @@ test('the 160 other starts: the kept runs are the real ones, and every promise i
     assert.equal(f.ground.promise(m, c).rounds, rounds);
     assert.ok(took <= rounds && took <= 0.09 * rounds, `${took} ${rounds}`);
     assert.ok(f.height(at.at(-2) / 1000, at.at(-1) / 1000) < THERE * 1.05);
+    // where a run stops, from 129 to 139 of the 160 say rain; at the lowest place it is 135
+    const yes = f.yes([at.at(-2) / 1000, at.at(-1) / 1000]);
+    assert.ok(yes >= 129 && yes <= 139, String(yes));
     if (took > 3000) return;
     const run = f.ground.run(m, c);
     assert.equal(run.took, took, String(i));
@@ -137,12 +141,12 @@ test('your turn: anywhere on the ground, the promise is that of the theorem and 
       const { rounds } = f.ground.promise(...f.hand.at);
       assert.equal(said(f, end), `From here we promise:<br>at most ${number(rounds)} rounds.`);
       f.up();
-      assert.equal(said(f, end), `We promised: at most ${number(rounds)} rounds.`);
+      assert.equal(said(f, end), `Our promise: at most ${number(rounds)} rounds.`);
       settle(f, 5);
       const { run } = f.hand;
       assert.ok(run.took <= rounds);
       run.m.forEach((v, k) => k % 50 || assert.ok(f.height(v, run.c[k]) <= run.gap * run.share ** k + 1e-9));
-      assert.equal(said(f, end), `We promised at most ${number(rounds)} rounds.<br>It took ${number(run.took)}.`);
+      assert.equal(said(f, end), `The ball needed ${number(run.took)} rounds. Our careful promise,<br>made before the start, was at most ${number(rounds)}.`);
     }
     // the blue words square the spread, and take it back
     const { at, align } = f.other,
@@ -150,7 +154,7 @@ test('your turn: anywhere on the ground, the promise is that of the theorem and 
     assert.equal(f.hover(e, see, end), 'pointer');
     f.tap(e, see, end);
     settle(f, 3);
-    assert.match(said(f, end), /^Now the string cuts through the ground/);
+    assert.match(said(f, end), /^Now the ground bulges above the string/);
     assert.ok(f.at(end).lines.some((l) => l[7] === 'red'));
     assert.ok(f.at(end).words.some((v) => v.s === 'Back to the bowl'));
     f.tap(e, see, end);
@@ -172,7 +176,7 @@ test('your turn with the keys: up and down move the start, s squares, the button
   assert.match(f.at(end).say.loud, /^From here we promise: at most [\d,]+ rounds\.$/);
   f.go();
   settle(f, 5);
-  assert.match(f.at(end).say.loud, /It took \d+\.$/);
+  assert.match(f.at(end).say.loud, /^The ball needed \d+ rounds/);
   f.key({ key: 's' }, end);
   settle(f, 3);
   assert.match(f.at(end).say.loud, /proof fails/);

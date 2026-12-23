@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { Deliveries, T, shade } from '../modules/city-film.mjs';
 import { area, outside, pieces } from '../modules/houses.mjs';
 import { streets } from '../modules/published-maths.mjs';
+import { lens } from '../modules/stage.mjs';
 import { drive, road } from '../modules/van.mjs';
 import { motion } from '../scripts/motion.mjs';
 import { read, root } from './files.mjs';
@@ -27,14 +28,15 @@ test('Boston: the sentences', () => {
   const f = film();
   sentences(f);
   titled(f, 48);
-  assert.equal(said(f, T.AREAS + 1), 'These are 795 small areas of Boston. In which are stops slow?');
-  assert.equal(said(f, T.KNOW + 1), 'Three areas tried: red has more long stops. 792 are left. Try them all?');
-  assert.equal(said(f, T.TIMES + 1), 'In blue, a typical stop takes 95 seconds. In red: 147.');
+  assert.equal(said(f, T.AREAS + 1), 'Here are 795 small areas of Boston. Where are stops slow?');
+  assert.equal(said(f, T.KNOW + 1), 'Red areas have more long stops. 792 are left. Try them all?');
+  assert.equal(said(f, T.TIMES + 1), 'A typical stop takes 95 seconds in blue and 147 in red.');
+  assert.equal(said(f, T.LAST + 1), 'Before a van drives, the map shows slow areas: plan fewer stops, or try a cargo bike.');
   // the clocks of the first two stops, and of a typical one in both kinds of areas
-  const clocks = (t) => f.at(t).words.filter((w) => /^\d+:\d\d$/.test(w.s) && w.alpha > 0.9).map((w) => [w.s, w.colour]);
+  const clocks = (t) => f.at(t).words.filter((w) => /^\d+(:\d\d| seconds)$/.test(w.s) && w.alpha > 0.9).map((w) => [w.s, w.colour]);
   assert.deepEqual(clocks(T.SHORT), [['1:03', 'blue']]);
   assert.deepEqual(clocks(T.FULL), [['1:03', 'blue'], ['4:22', 'red']]);
-  assert.deepEqual(clocks(T.TIMES + 1), [['1:35', 'blue'], ['2:27', 'red']]);
+  assert.deepEqual(clocks(T.TIMES + 1), [['95 seconds', 'blue'], ['147 seconds', 'red']]);
 });
 
 test('Boston: what is said about the map and the routes is true', () => {
@@ -57,6 +59,33 @@ test('Boston: what is said about the map and the routes is true', () => {
   }
   // before the van tries, nothing is known
   assert.ok(Array.from({ length: 795 }, (_, i) => known(f.at(T.AREAS + 1), i)).every((v) => v === 0));
+});
+
+test('Boston: the map is the largest thing: it fills the width of the picture, and no word leaves the window or lies on an example', () => {
+  for (const [w, h] of SIZES) {
+    const f = film(),
+      free = f.frame(w, h),
+      see = (t) => ((s) => [s, lens(s.cam, w, h, free)])(f.at(t)),
+      wide = (l, off = [0, 0]) => ((x) => Math.max(...x) - Math.min(...x))(f.X.map((x, i) => l.see(x + off[0], f.Y[i] + off[1])[0]));
+    const tall = w < h,
+      whole = wide(see(T.SORTED + 0.5)[1]);
+    assert.ok(whole > (h < 700 ? 0.5 : 0.85) * free[2], `${w} ${whole}`);
+    // both cities, as large as they can be beside or under each other
+    for (const off of [[0, 0], f.other]) assert.ok(wide(see(T.REAL + 1)[1], off) > (tall ? 0.85 : h < 700 ? 0.38 : 0.43) * free[2]);
+    // the counts stand between the examples
+    const some = f.at(T.SIGNS + 1).words;
+    assert.equal(some.length, 12);
+    for (const o of some) for (const [x, y] of f.tile) assert.ok(outside((o.x - x) / 34, (o.y - y) / 34) > (0.3 * o.s.length * o.size * (+o.s >= 0 ? 1 : 0)) / 34, o.s);
+    for (const t of [T.UP - 0.05, T.TIMES + 1, T.REAL + 1, T.SIGNS + 1]) {
+      const [q, m] = see(t);
+      for (const o of q.words.filter((o) => o.alpha > 0.5)) {
+        const [x, y, unit] = m.see(o.x, o.y, o.z ?? 0),
+          long = 0.52 * o.s.length * o.size * unit,
+          left = x - (o.align ?? 0) * long;
+        assert.ok(left > 0 && left + long < w && y > 60 && y < h - 150, `${w} ${t} ${o.s} ${left} ${long} ${y}`);
+      }
+    }
+  }
 });
 
 test('Boston: the example areas: the counts are those of the things that stand there, none on a street, none in another', () => {
@@ -82,12 +111,12 @@ test('Boston: the example areas: the counts are those of the things that stand t
   assert.deepEqual(area(lists[399], 'homes', 11).count, homes, 'the same every time');
 });
 
-test('Boston: one thing at a time, four moves of the camera, and rest after every sentence', () => {
+test('Boston: one thing at a time, six moves of the camera, and rest after every sentence', () => {
   for (const [w, h] of [[1440, 900], [390, 844]]) {
     const m = motion(film(), w, h);
     assert.equal(m.sentences.length, 11);
     for (const s of m.sentences) assert.ok(!s.comes.length && s.rest > 1.18, `${w} ${s.at} ${s.comes} ${s.rest}`);
-    assert.ok(m.camera.length === 4 && m.together === 0, JSON.stringify(m.camera));
+    assert.ok(m.camera.length === 6 && m.together === 0, JSON.stringify(m.camera));
     assert.ok(m.still > 0.35, String(m.still));
   }
 });
@@ -158,11 +187,11 @@ test('Boston, the try: the visitor puts the van into areas, and learns one at a 
     assert.ok(f.tries[0].done());
     // the film's own hand tries three others; what the visitor found out stays
     f.drop(0);
-    assert.equal(said(f, T.KNOW + 1), 'Six areas tried: red has more long stops. 789 are left. Try them all?');
+    assert.equal(said(f, T.KNOW + 1), 'Red areas have more long stops. 789 are left. Try them all?');
     assert.equal(Array.from({ length: 795 }, (_, i) => known(f.at(T.KNOW + 1), i)).filter(Boolean).length, 6);
     // and before the try nothing was known
     f.at(T.AREAS + 1);
-    assert.equal(said(f, T.KNOW + 1), 'Three areas tried: red has more long stops. 792 are left. Try them all?');
+    assert.equal(said(f, T.KNOW + 1), 'Red areas have more long stops. 792 are left. Try them all?');
   }
 });
 

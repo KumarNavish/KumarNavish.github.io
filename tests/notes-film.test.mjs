@@ -238,7 +238,8 @@ test('your turn: with one number the note never changes and the red strip goes f
     f.up(at(0, 0, 900));
     near(f.now.red, f.note.allows(1.5)[i]);
     assert.deepEqual(note(), was);
-    assert.equal(plain(f.say()), 'With this note, other words may come<br>7 to 65 times in 100.');
+    // the sentence says what the hand has changed, and what not
+    assert.equal(plain(f.say()), i ? 'Fewer words share the red strip, so it grows<br>to 65 in 100. The note is the same.' : 'More words share the red strip, so it shrinks<br>to 7 in 100. The note is the same.');
   }
   // two numbers
   f.hand.many.x = f.hand.many.to = f.real;
@@ -249,6 +250,7 @@ test('your turn: with one number the note never changes and the red strip goes f
   assert.equal(plain(f.say()), 'Now only 24 to 49 times in 100.<br>The second number holds the red strip.');
   pull(many, f.real, 1);
   assert.ok(f.hand.many.x === f.real && f.hand.many.give > 0.03);
+  assert.equal(plain(f.say()), 'You pull, but the red strip hardly moves:<br>the second number holds it.');
   f.up(at(0, 0));
   settle(f, end);
   assert.equal(f.hand.many.give, 0);

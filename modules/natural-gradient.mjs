@@ -11,11 +11,11 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   key: 'n',
   stills: [
     'Will it rain at the wedding tomorrow? One AI says 90%, but 160 copies of it disagree. How sure can we be?',
-    'One ball moves them all. Further back, their answers spread more. They learn from the last 14 days. Now 130 of 160 say rain.',
+    'Where the ball stands decides the 160 answers. Further back, they are spread wider. They learn from the last 14 days. Now 130 of 160 say rain.',
     'From another start they agree again. But nobody can try every start.',
-    'Under the ball lies a ground. The higher, the worse they fit the 14 days. Usually the spread is squared. Then a tight string cuts through the ground.',
-    'We leave the spread as it is: a bowl. Every string stays above it.',
-    'In a bowl, every round leads closer, so we can promise when the ball arrives. 160 other starts all keep their promise.',
+    'Every place of the ball has a height. Low means that it fits the 14 days. Usually the spread is squared. Then the ground bulges above a tight string, and we cannot promise how long it takes.',
+    'We do not square it. Now the ground is a bowl, below every string.',
+    'In a bowl, every round leads closer. 160 starts, one answer, and we know before how long it takes at most.',
   ],
   async load(stage) {
     const [weather, starts] = await Promise.all([loadJSON('weather.json'), loadJSON('natural-gradient/starts.json'), prepare()]),
