@@ -100,6 +100,9 @@ test('your turn: a tap changes one morning, the windows, the number and the sent
         n = (v) => Math.round(100 * v);
       assert.equal(said, `Tomorrow: ${n(middle)}%. That means: of 100 such days, ${n(middle)} ${n(middle) === 1 ? 'is' : 'are'} wet.`);
       assert.ok(words().includes(`${n(middle)}%`));
+      // and why: the same row with the other weather today
+      const other = [...f.hand.wet.slice(0, -1), 1 - f.hand.wet[13]];
+      assert.ok(words().includes(`Had ${other[13] ? 'it rained today' : 'today been dry'}: ${n(tomorrow(other).middle)}%.`));
       const small = windows(f.at(f.length)).filter((v) => v[7] < 0.9);
       assert.deepEqual([small.length, raining(small)], [160, p.filter((v) => v > 0.5).length]);
     });

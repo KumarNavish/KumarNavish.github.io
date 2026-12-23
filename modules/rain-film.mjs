@@ -58,6 +58,8 @@ function summed(all) {
   const p = [...all].sort((x, y) => y - x);
   return { p, middle: p.reduce((s, v) => s + v, 0) / N, from: p[MOST], to: p[LEAST] };
 }
+/** Why it says so: the same row, had only the last day been the other way round. */
+export const instead = (wet) => tomorrow([...wet.slice(0, -1), +!wet.at(-1)]).middle;
 /** The mornings that stand there before the reader has touched them: an example. */
 export const EXAMPLE = [0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 1, 0];
 
@@ -375,12 +377,13 @@ export class Rain {
     });
     const day = WEEK[this.day(1).getDay()],
       big = `${pc(middle)}%`;
+    const why = { s: this.why(), alpha };
     // nothing of this is sent or kept
     const own = { s: 'Your days stay with you.', size: 19, alpha, colour: 'ink2' };
     if (tall)
-      out.push({ s: big, x: left - 3, y: Y.y0 - 34, size: 118, alpha }, { s: 'rain tomorrow,', x: left + 250, y: Y.y0 - 78, size: 34, alpha }, { s: day, x: left + 250, y: Y.y0 - 38, size: 34, alpha }, { ...own, x: left + 2, y: Y.top - 16, size: 23 });
+      out.push({ s: big, x: left - 3, y: Y.y0 - 34, size: 118, alpha }, { s: 'rain tomorrow,', x: left + 250, y: Y.y0 - 78, size: 34, alpha }, { s: day, x: left + 250, y: Y.y0 - 38, size: 34, alpha }, { ...why, x: left + 2, y: Y.top - 16, size: 25 }, { ...own, x: left + Y.wide, y: Y.top - 16, align: 1, size: 20 });
     else
-      out.push({ s: big, x: left, y: Y.y0 + 0.5 * Y.sh + 10, size: 150, alpha }, { s: `rain tomorrow, ${day}`, x: left + 5, y: Y.y0 + 0.5 * Y.sh + 56, size: 28, alpha }, { ...own, x: left + 5, y: Y.y0 + 0.5 * Y.sh + 84 });
+      out.push({ s: big, x: left, y: Y.y0 + 0.5 * Y.sh + 10, size: 150, alpha }, { s: `rain tomorrow, ${day}`, x: left + 5, y: Y.y0 + 0.5 * Y.sh + 56, size: 28, alpha }, { ...why, x: left + 5, y: Y.y0 + 0.5 * Y.sh + 92, size: 23 }, { ...own, x: left + 5, y: Y.y0 + 0.5 * Y.sh + 122 });
   }
 
   /* ---------- your turn: the reader's own days ---------- */
@@ -392,7 +395,7 @@ export class Rain {
       const list = EXAMPLE[k] ? this.wet : this.dry;
       return this.like.indexOf(list[EXAMPLE.slice(0, k).filter((v) => v === EXAMPLE[k]).length]);
     });
-    const f = (this.example ??= tomorrow(EXAMPLE));
+    const f = (this.example ??= { ...tomorrow(EXAMPLE), instead: instead(EXAMPLE) });
     this.hand = { wet: [...EXAMPLE], look: [...EXAMPLE], up: EXAMPLE.map(() => 0), f, shown: f.p, middle: f.middle, pick: OWN - 1, time: 0 };
     this.touched = this.keys = false;
   }
@@ -405,12 +408,16 @@ export class Rain {
     const n = pc(this.hand.f.middle);
     return `Tomorrow: ${b(n + '%')}. That means: of 100 such days, ${b(n)} ${n === 1 ? 'is' : 'are'} wet.`;
   }
+  /** What the last day did: the forecast had it been the other way round. */
+  why() {
+    return `Had ${this.hand.wet[OWN - 1] ? 'today been dry' : 'it rained today'}: ${pc(this.hand.f.instead)}%.`;
+  }
   /** Rain or none on morning k; everybody learns anew. */
   set(k) {
     const h = this.hand;
     h.wet[k] = +!h.wet[k];
     h.up[k] = 1;
-    h.f = tomorrow(h.wet);
+    h.f = { ...tomorrow(h.wet), instead: instead(h.wet) };
     this.touched = true;
   }
   tick(dt, t) {
@@ -471,7 +478,7 @@ export class Rain {
   }
   /** What is read aloud: with the keys also which morning is chosen. */
   aloud() {
-    return ((this.keys ? this.name(this.hand.pick) + ' ' : '') + this.told()).replace(/<\/?b>/g, '');
+    return ((this.keys ? this.name(this.hand.pick) + ' ' : '') + this.told() + (this.touched ? ' ' + this.why() : '')).replace(/<\/?b>/g, '');
   }
   name(k) {
     const d = this.day(k - OWN + 1);
