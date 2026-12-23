@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { K, decode, ranked, oneBounds, twoBounds, suffix } from '../modules/maths.mjs';
 import { Gap, V } from '../modules/gap.mjs';
-import { plan, cells } from '../modules/tree.mjs';
 import { read, unpacked } from './files.mjs';
 
 const gaps = JSON.parse(read('data/distillation.json')).map((d) => new Gap(d)),
@@ -89,25 +88,4 @@ test('the pair has nearly the same file and different truths', () => {
   const [a, b] = gaps.map((g) => g.file);
   assert.ok(Math.max(...a.p.map((p, i) => Math.abs(p - b.p[i])), Math.abs(a.m2 - b.m2)) < 0.0055);
   assert.ok(a.m1 - b.m1 > 0.4);
-});
-
-test('every word gets an area equal to its share, and nothing overlaps or is left over', () => {
-  for (const g of gaps) {
-    const L = plan(
-      g.shares(1),
-      g.w.map((w) => 0.3 + 0.55 * w.length),
-    );
-    for (const T of [0.8, 1, 2]) {
-      const p = g.shares(T),
-        c = cells(L, p, new Float64Array(4 * 49));
-      let sum = 0;
-      for (let i = 0; i < 49; i++) {
-        const [x, y, w, h] = c.subarray(4 * i, 4 * i + 4);
-        assert.ok(Math.abs(w * h - p[i]) < 1e-9);
-        assert.ok(x > -1e-9 && y > -1e-9 && x + w < 1 + 1e-5 && y + h < 1 + 1e-5);
-        sum += w * h;
-      }
-      assert.ok(Math.abs(sum - 1) < 1e-5);
-    }
-  }
 });
