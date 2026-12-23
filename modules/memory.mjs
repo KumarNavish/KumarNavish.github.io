@@ -1,36 +1,20 @@
-/* The birds. data/memory/:
- *  large/       the kept photos in their own proportions, for the one shown large
- *  photos.bin   the JPEG files of the 158 photos one after the other, 128 px square
- *  memory.json  names[species]; bytes[photo]: file sizes; example: the photo of the film; shape[photo]: its width by its height;
- *               lab[photo]: species; slot[photo]: its place, eight to a species; looks: at which of 24 moments was measured;
- *               same[0 and looks][photo], new[...][photo]: chance of the right species for the two ways of learning, `new` for the
- *               part of the photo it looked at; box[looks][photo]: that part [x, y, width, height, mirrored 0 or 1] of 128
- *  grid.bin     packed with gzip: when all was learned, the same chance in 255 parts for 2 ways x 158 photos x 568 views: the whole
- *               photo, then 9 x 9 places (row, column) for each of seven sizes of the frame, see SIZES in birds-film.mjs. All from one run. */
+/* The birds. data/memory/, all from one AI that learned 200 kinds of birds, ten at a time, while it practised old photos; four times:
+ * `once`: as many old photos as new ones; `often`: 16 times as many; and both again with a new view at every look (`onceViews`, `oftenViews`).
+ *  large/       our photos in their own proportions, for the one shown large
+ *  photos.bin   the JPEG files of 158 practised photos one after the other, 128 px square
+ *  fresh.bin    the same of 120 photos of the same birds that it never practised, 112 px square
+ *  lesson.bin   how sure the very small AI of learn.mjs is of the example: 12 x 568 bytes, see TOLD and VIEWS there
+ *  memory.json  names[species]; for each of the 158: bytes (file size), shape (width by height), lab (species), slot; example: the photo of the film;
+ *               old[120]: which of them lie on the sheet; fresh.bytes, fresh.shape: the 120 beside them, the same bird in the same place;
+ *               birds: how many kinds it had learned; once[those], often, onceViews, oftenViews: { old, new: chance of the right species,
+ *               right: 1 for each new photo that it named right }; moved: `often` after the small move of the camera; crops: three views it practised;
+ *               first: the example after 0, 5, 11 and 22 lots of new photos; meet: four photos and their chance before that bird was met;
+ *               gap: how much larger the loss is on new photos than on practised ones, mean over the 20 lessons, for `once` and `often` */
 import { $, load, loadJSON } from './frame.mjs';
 import { filmPage } from './film-page.mjs';
-import { Birds, classmates, PUT } from './birds-film.mjs';
+import { Birds, classmates } from './birds-film.mjs';
 import { PIX, seedOf, teach } from './learn.mjs';
-
-/** The back of a card: the name of the bird, as large as it fits. */
-const back = (name) => (c, w, h) => {
-  c.fillStyle = '#14182b';
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  let size = h * 0.2;
-  const set = () => (c.font = `400 ${size}px Fraunces`),
-    words = name.split(' ');
-  set();
-  let lines = [name];
-  if (words.length > 1 && c.measureText(name).width > w * 0.84) {
-    // two lines, as equal as they can be
-    const cut = words.slice(1).map((_, k) => [words.slice(0, k + 1).join(' '), words.slice(k + 1).join(' ')]);
-    lines = cut.sort((a, b) => Math.max(...a.map((s) => c.measureText(s).width)) - Math.max(...b.map((s) => c.measureText(s).width)))[0];
-  }
-  size *= Math.min(1, (w * 0.84) / Math.max(...lines.map((s) => c.measureText(s).width)));
-  set();
-  lines.forEach((s, k) => c.fillText(s, w / 2, h / 2 + (k - (lines.length - 1) / 2) * size * 1.12));
-};
+import { Strips } from './strips.mjs';
 
 /* The visitor's photo is read, shrunk and learned here; it is neither sent nor kept. */
 const canvas = (w, h) => new OffscreenCanvas(w, h).getContext('2d', { alpha: false, willReadFrequently: true });
@@ -85,129 +69,108 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'memory',
   key: 'f',
   stills: [
-    'An AI learns birds from flashcards. It gets surer each time it looks. A stronger colour means that it is surer.',
-    'Soon it is sure about 155 of 158 photos.',
-    'Move the camera a little, and it is unsure about 117 of 158. It had learned the photos, not the birds.',
-    'Another AI saw a new view of each bird every time. After the same move it is unsure about only 15.',
+    'An AI has learned 20 kinds of birds. A stronger print means that it is surer. It names 66 of 120 new photos right.',
+    'After 180 more kinds only 33 are right, although it practises the old photos.',
+    'When it practises 16 times as much, it knows the old photos by heart. But only 20 new ones are right.',
+    'Red shows how much a photo can teach. New birds teach it a lot, old photos nothing. So what it knew is overwritten.',
+    'Move the camera a little, and the old photo can teach again. With a new view each time, 35 new photos are right, not 20.',
+    'After little practice new views hurt. When it is much surer of practised photos than of new ones, it is time to change the view.',
+    'In 266 tests, this gap was right 226 times.',
   ],
   async load(stage) {
-    const [D, u, grid, large] = await Promise.all([
-      loadJSON('memory/memory.json'),
-      load('memory/photos.bin').then((x) => new Uint8Array(x)),
-      load('memory/grid.bin').then((x) => new Uint8Array(x)),
-      loadJSON('memory/memory.json').then((d) => load(`memory/large/${d.example}.webp`)),
+    const bytes = (x) => new Uint8Array(x),
+      [D, old, fresh, lesson] = await Promise.all([loadJSON('memory/memory.json'), ...['photos', 'fresh', 'lesson'].map((n) => load(`memory/${n}.bin`).then(bytes))]),
+      film = new Birds(D, lesson),
+      whole = async (i) => createImageBitmap(new Blob([await load(`memory/large/${i}.webp`)], { type: 'image/webp' })),
+      cut = (u, sizes) => {
+        let o = 0;
+        return sizes.map((n) => new Blob([u.subarray(o, (o += n))], { type: 'image/jpeg' }));
+      },
+      files = cut(old, D.bytes),
+      sets = [stage.pictures(0, { width: 128, count: files.length }), stage.pictures(1, { width: 112, count: D.fresh.bytes.length })],
+      large = [film.hero, ...D.meet.map(([i]) => i)],
+      big = stage.pictures(2, { width: 512, count: large.length + 2 }); // the two last ones: the photo of "Your turn", the one that comes and the one that goes
+    await Promise.all([
+      ...[files, cut(fresh, D.fresh.bytes)].map(async (list, k) => (await Promise.all(list.map((f) => createImageBitmap(f)))).forEach((p, i) => sets[k].set(i, p))),
+      ...large.map(async (i, k) => big.set(k, await whole(i))),
     ]);
-    const film = new Birds(D, grid),
-      cards = stage.pictures(0, { width: 128, count: film.n }),
-      names = stage.pictures(1, { width: 192, height: 144, count: film.n }),
-      big = stage.pictures(2, { width: 512, count: 5 }), // the two last ones: the visitor's, the one that comes and the one that goes
-      name = stage.pictures(3, { width: 1024, height: 768, count: 3 });
-    let o = 0;
-    const files = D.bytes.slice(0, film.n).map((n) => new Blob([u.subarray(o, (o += n))], { type: 'image/jpeg' }));
-    (await Promise.all(files.map((f) => createImageBitmap(f)))).forEach((p, i) => cards.set(i, p));
-    D.lab.forEach((l, i) => names.set(i, back(D.names[l])));
-    big.set(0, await createImageBitmap(new Blob([large], { type: 'image/webp' })));
-    name.set(0, back(D.names[D.lab[film.hero]]));
-    for (const s of [cards, names, big, name]) s.ready();
-    film.big = { hero: { front: big.at(0), back: name.at(0) } };
-    // another bird taken: its large photo comes while its card is on the way; the two last ones stay
-    let turn = 0;
-    film.fetch = async (i) => {
-      if (i === film.hero || film.big['pick' + i]) return;
-      try {
-        const pic = await createImageBitmap(new Blob([await load(`memory/large/${i}.webp`)], { type: 'image/webp' })),
-          k = 1 + (turn++ % 2);
-        for (const old of Object.keys(film.big)) if (film.big[old].front === big.at(k)) delete film.big[old];
-        big.set(k, pic);
-        name.set(k, back(D.names[D.lab[i]]));
-        big.ready();
-        name.ready();
-        film.big['pick' + i] = { front: big.at(k), back: name.at(k) };
-        film.player.wake(true);
-      } catch (e) {
-        console.warn('Not loaded:', e.message);
-      }
-    };
+    for (const s of [...sets, big]) s.ready();
+    film.big = Object.fromEntries(large.map((i, k) => [k ? 'pick' + i : 'hero', { front: big.at(k) }]));
+    new Strips(stage);
     // the same by keyboard and for screen readers
     film.entered = (player) => {
       film.player = player;
-      own(film, player, files, big);
-      film.told = () => {
-        document.getElementById('f-live').textContent = film.tell();
-        player.wake(true);
-      };
-      $('#f-turn').onclick = () => !film.learning && film.choose((film.hand.pick + 1) % film.on.n);
+      choice(film, player, files, big, large.length, whole);
     };
     return film;
   },
 });
 
-/** The visitor puts in a photo: chosen, dropped on the page, pasted, or taken with a phone. */
-function own(film, player, files, big) {
+/** Another photo: the visitor's, chosen, dropped on the page, pasted or taken with a phone, or one of ours. It is learned here. */
+function choice(film, player, files, big, places, whole) {
   const page = $('#memory-page'),
-    line = $('#f-own'),
     file = $('#f-file'),
-    birds = $('#f-birds'),
-    choose = $('#f-choose');
+    { D } = film;
   let stop = null,
     turn = 0,
-    place = 3;
-  page.querySelector('.say').after(line);
-  const say = (text) => {
-      film.sorry = text;
-      birds.hidden = !film.own;
-      line.querySelector('span').hidden ||= !!film.own; // it has been read by then
-      film.told();
-    },
-    take = async (f) => {
-      if (!f) return;
+    place = 0;
+  film.told = () => {
+    document.getElementById('f-live').textContent = film.tell();
+    player.wake(true);
+  };
+  page.querySelector('.say').after($('#f-own'));
+  /** id: which of ours, or -1 for the visitor's. */
+  const show = async (id, get) => {
       const now = ++turn;
       if (player.t < player.end) player.seek(player.end);
       try {
-        const { pic, shape } = small(await open(f)),
-          mine = pixels(pic),
+        const { pic, shape, mine } = await get(),
           seed = seedOf(mine),
-          ids = classmates(film.D.lab, seed),
+          ids = classmates(D.lab, seed, D.lab[id]),
           all = [mine, ...(await Promise.all(ids.map((i) => createImageBitmap(files[i])))).map(pixels)],
           rgb = new Uint8Array(all.length * mine.length);
         if (now !== turn) return; // another one has come meanwhile
         all.forEach((p, k) => rgb.set(p, k * mine.length));
         stop?.();
-        place = 7 - place;
-        big.set(place, pic);
+        place = 1 - place;
+        big.set(places + place, pic);
         big.ready();
-        const front = big.at(place);
-        film.bring({ front: [front, ...ids], ids, shape });
-        film.big.mine = { front, back: -1 };
-        const { own } = film;
-        stop = teach(rgb, seed, (k, told) => {
-          if (film.own !== own) return;
-          film.hear(k, told);
+        const front = big.at(places + place),
+          { hero, ...fixed } = film.big;
+        film.sorry = '';
+        film.bring({ id, shape });
+        film.big = { ...fixed, hero, [film.name()]: { front } };
+        const { on } = film;
+        stop = teach(rgb, seed, (told) => {
+          if (film.on !== on) return;
+          film.hear(told);
           player.wake();
         });
-        say('');
+        film.told();
       } catch (e) {
         console.info('Not opened:', e.message);
-        if (now === turn) say('This one does not open here. Try a JPEG.');
+        if (now !== turn) return;
+        film.sorry = 'This one does not open here. Try a JPEG.';
+        film.told();
       }
-    };
-  choose.onclick = () => file.click();
-  // before a photo is in, words of the sentence open it; when the sentence says something else, so does the row
-  page.querySelector('.say').onclick = (e) => e.target.closest('button') && file.click();
-  film.drawn = (state) => {
-    choose.hidden = !film.own && !!state.say?.text.includes(PUT);
-    choose.textContent = film.own ? 'Another photo' : 'Choose a photo';
+    },
+    take = (f) =>
+      f &&
+      show(-1, async () => {
+        const { pic, shape } = small(await open(f));
+        return { pic, shape, mine: pixels(pic) };
+      });
+  let next = film.hero;
+  $('#f-other').onclick = () => {
+    // a step that comes past all photos, each time to another bird
+    next = (next + 35) % files.length;
+    const i = next;
+    show(i, async () => ({ pic: await whole(i), shape: D.shape[i], mine: pixels(await createImageBitmap(files[i])) }));
   };
+  $('#f-choose').onclick = () => file.click();
   file.onchange = () => {
     take(file.files[0]);
     file.value = '';
-  };
-  birds.onclick = () => {
-    turn++;
-    stop?.();
-    film.dismiss();
-    say('');
-    choose.focus();
   };
   page.addEventListener('dragover', (e) => e.preventDefault());
   page.addEventListener('drop', (e) => {

@@ -587,6 +587,17 @@ dialog button {
 .own > [hidden] {
   display: none;
 }
+@media (min-width: 700px) and (max-width: 1199px) and (min-aspect-ratio: 4/5) {
+  /* between what stands to the left and to the right */
+  .foot .own {
+    left: 185px;
+    right: auto;
+  }
+  .foot:has(.own) .next {
+    max-width: calc(100vw - 470px);
+    text-align: right;
+  }
+}
 @media (max-width: 699px), (max-aspect-ratio: 4/5) {
   /* there it stands under the sentence */
   .foot .own {

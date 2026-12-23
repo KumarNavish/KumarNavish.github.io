@@ -69,10 +69,10 @@ export const seen = (all) => {
   return Array.from({ length: all.n }, (_, i) => ((all.get ? all.get(i, 'alpha') : all.read(i).alpha) > 0 ? [...all.data.slice(i * w, (i + 1) * w)] : 0));
 };
 /** The question stands alone at the start, and the first thing lies still at the door while the camera comes in. */
-export function titled(film) {
+export function titled(film, most = 39.6) {
   film.frame(1440, 900);
   assert.ok(film.lines[0][0] >= TITLE, `first words at ${film.lines[0][0]}`);
-  assert.ok(film.length <= 39.6, String(film.length));
+  assert.ok(film.length <= most, String(film.length));
   const door = JSON.stringify(film.door);
   film.at(1.3);
   assert.equal(JSON.stringify(film.door), door);

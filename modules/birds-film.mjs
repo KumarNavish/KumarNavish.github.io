@@ -1,23 +1,30 @@
 /* The film of the birds, as a pure function of time. Print strength = how sure the AI is of the right bird, exactly as measured;
- * between two measured moments a print develops or bleaches, and only the measured ones are counted.
- * Two sheets lie on the table: A, learned from always the same photo, and B, the same photos, a new view at every look. How things move: nature.mjs.
- * In the end one photo lies there with a frame for the hand, and beside it a print of it for each of the two AIs. The visitor may put in a photo of
- * their own: `own` is then a small class of 17 photos, theirs and 16 of ours, which two very small AIs (learn.mjs) learn while they are watched.
- * data/memory is described in memory.mjs. */
+ * between two measured moments a print develops or bleaches, and only the measured ones are counted. Red = what is missing to it, 1 less the sureness:
+ * so much a photo can still teach, for an AI is corrected only as far as it is wrong. Red comes only where a photo is practised.
+ * Two sheets lie on the table: photos that are practised, and other photos of the same birds in the same places. They lie as far apart as the gap:
+ * how much surer the AI is of what it practises. A handle says how much it practises. How things move: nature.mjs.
+ * In "Your turn" one photo lies there with a frame for the hand and a handle for the practice; the very small AI of learn.mjs has learned it, or
+ * learns it while it is watched. data/memory is described in memory.mjs. */
 import { Cards, clamp, fill, mix, picture } from './stage.mjs';
-import { chance, freePart, part, saying, shot } from './film.mjs';
-import { coast, develop, drawn, layOut, letGo, reach, spring, turnOver } from './nature.mjs';
+import { chance, freePart, glide, part, saying, shot } from './film.mjs';
+import { coast, develop, drawn, layOut, letGo, reach, spring } from './nature.mjs';
 import { dice, TOLD, SIDE, SIZES, viewAt, VIEWS } from './learn.mjs';
+import { margins, settle, sink, turnPart } from './turn.mjs';
 export { SIDE, SIZES, viewAt, VIEWS };
 
-export const SURE = 0.9, // from here on the page calls it sure
-  KNOWS = 0.5; // and from here on it says that an AI knows a photo
-const CW = 96, // a cell of the sheet, in units of the floor
+export const HEART = 0.9; // from here on the page says that it knows a view by heart
+const CW = 96, // a cell of a sheet, in units of the floor
   CH = 72,
   W = 88, // a card on it, and its white border
   H = 66,
-  BORDER = 3.2,
-  LAST = 5; // the last of the shown looks: everything learned
+  BORDER = 3.2;
+export const N = 120, // photos on each sheet
+  LINE = 1.18, // a gap wider than this: new views help
+  TESTS = [266, 226]; // so many tests, and in so many the gap was right
+const MEET = 2 * N, // where the new birds lie in the list of cards, then the tests, then the desk
+  FIELD = MEET + 4,
+  DESK = FIELD + TESTS[0],
+  WRONG = new Set([...Array(TESTS[0]).keys()].sort((a, b) => chance(a * 11, 9) - chance(b * 11, 9)).slice(TESTS[1]));
 export const percent = (p) => (p < 0.01 ? 'under 1%' : p > 0.995 ? 'over 99%' : Math.round(100 * p) + '%');
 /** The measured view that lies nearest to a frame of size z at x, y (0 to 1: how much of its way it has gone). */
 export const nearest = ({ z, x, y }) => {
@@ -25,24 +32,21 @@ export const nearest = ({ z, x, y }) => {
   return { s, row: s ? Math.round(clamp(y) * (SIDE - 1)) : 4, col: s ? Math.round(clamp(x) * (SIDE - 1)) : 4 };
 };
 const box = ({ z, x, y }) => [x * (1 - z), y * (1 - z), z, z];
-// the small move of the camera that all 158 photos make in the film: 6 parts in 100 nearer, into the lower right corner
+// the small move of the camera that all photos make in the film: 6 parts in 100 nearer, into the lower right corner
 export const STEP = { s: 2, row: 8, col: 8 },
   MOVED = { z: SIZES[STEP.s], x: 1, y: 1 };
-const b = (n) => `<b>${n}</b>`,
-  plain = (s) => s.replace(/<\/?(?:b|br|button)(?: type="button")?>/g, '');
-// these words are the button that opens the photo
-export const PUT = '<button type="button">Put in your own photo</button>';
+const plain = (s) => s.replace(/<br>/g, ' ').replace(/<[^>]+>/g, '');
 /** The part of a white card that a photo covers: it keeps its proportions. */
 const fits = (r) => {
   const w = W - 2 * BORDER,
     h = H - 2 * BORDER;
   return r > w / h ? [w / W, w / r / H] : [(h * r) / W, h / H];
 };
-/* The visitor's photo is learned beside 16 of ours, no two of one kind. */
+/* A photo is learned beside 16 of ours, no two of one kind, and none of its own. */
 export const CLASS = 17;
-export function classmates(lab, seed) {
+export function classmates(lab, seed, but = -1) {
   const roll = dice(seed),
-    kinds = [...new Set(lab)],
+    kinds = [...new Set(lab)].filter((k) => k !== but),
     from = (list) => list.splice(Math.floor(roll() * list.length), 1)[0];
   return Array.from({ length: CLASS - 1 }, () => {
     const kind = from(kinds);
@@ -52,360 +56,480 @@ export function classmates(lab, seed) {
 
 /* ---------- the times ---------- */
 /* One thing at a time: the camera, or things, or words. A sentence comes when all is at rest, and nothing moves for READ seconds from then on. */
-const LOOKS = [1, 2, 3, 4, LAST], // the measured moments the first sheet goes through
-  VIEWED = [1, 3, 4, LAST], // and the second; at the last one both look at the whole photo
-  READ = 1.4,
-  OVER = 0.46, // so long the hand turns, then the print falls
+const READ = 1.44,
   after = (t, more = 0) => +(t + READ + more).toFixed(2);
-const FIRST = 2.4, // An AI learns birds from flashcards.
-  PALE = after(FIRST), // the photo bleaches: the AI does not know it yet
-  UNKNOWN = PALE + 0.8, // At first it does not know this one.
-  TURN = [after(UNKNOWN), after(UNKNOWN) + 1.1, after(UNKNOWN) + 2.62, after(UNKNOWN) + 3.42], // over, back; over, back
-  SEEN = [TURN[1] + 0.8, TURN[3] + 0.8], // the two numbers
-  SURER = SEEN[1], // Each look makes it surer.
-  BACK = after(SURER), // the camera goes back over the empty table
-  LAY = BACK + 1.5, // the others are laid out
-  LEARN = LAY + 2.84, // they lie still, and the birds appear
-  KNOWN = LEARN + 2.75, // Soon it is sure about ...
-  DOWN = after(KNOWN), // the camera goes down to one print
-  ASK = DOWN + 1.4, // Now move the camera a little.
-  SHIFT = after(ASK), // a hand moves the frame
-  FADE = SHIFT + 0.82, // and the bird bleaches
-  LOST = FADE + 0.61, // It no longer knows the bird.
-  UP = after(LOST),
+const PALE = 1.35, // the photo bleaches: the AI does not know it yet
+  LEARN = 1.95, // and develops, look after look
+  FIRST = LEARN + 1.6, // This AI learns birds from photos.
+  BACK = after(FIRST, 0.3), // the camera goes back over the empty table
+  LAY = BACK + 1.75, // both sheets are laid out
+  KNOWN = LAY + 2.62, // 66 of 120.
+  RUN = after(KNOWN, 0.3), // 180 more kinds of birds are learned
+  FEWER = RUN + 2.52, // Only 33.
+  RAIL = after(FEWER, 0.2),
+  TRY = RAIL + 0.4, // Let it practise more.
+  PULL = 1.5, // so long the hand of the film pulls
+  HEARTED = TRY + PULL + 0.25, // It knows the old photos by heart.
+  DOWN = after(HEARTED, 0.3), // the camera goes down to one of them
+  PUTS = DOWN + 1.45, // four new birds are put beside it
+  RED = PUTS + 0.95, // and turn red
+  TEACH = RED + 0.98, // It learns only from its mistakes.
+  NOTHING = after(TEACH, 0.22), // Old photos teach nothing.
+  ASK = after(NOTHING, 0.22), // Now we move the camera a little.
+  SHIFT = after(ASK),
+  FADE = SHIFT + 0.82,
+  LOST = FADE + 0.66, // The old photo can teach again.
+  CLEAR = after(LOST), // the new birds are taken away
+  UP = CLEAR + 0.5,
   ALL = UP + 1.4, // the same for all
-  COUNT = ALL + 1.02, // Unsure about ... It had learned the photo, not the bird.
-  OVERTO = after(COUNT, 0.3), // over to both sheets
-  AGAIN = OVERTO + 1.4, // Start again, with a new view each time.
-  VIEWS_ = after(AGAIN), // the frames move and the birds appear
-  ALL2 = VIEWS_ + 1.55, // the same move
-  LASTLY = ALL2 + 1.02,
-  END = +after(LASTLY).toFixed(1);
-export const T = { FIRST, PALE, UNKNOWN, TURN, SEEN, SURER, BACK, LAY, LEARN, KNOWN, DOWN, ASK, SHIFT, FADE, LOST, UP, ALL, COUNT, OVERTO, AGAIN, VIEWS: VIEWS_, ALL2, LASTLY, END };
+  AGAIN = ALL + 1.02, // new views, time after time
+  BETTER = AGAIN + 1.95, // 35, not 20.
+  LESS = after(BETTER), // the hand pulls back
+  HURT = LESS + 1.35, // After little practice they hurt.
+  RULE = after(HURT, 0.3), // the blue line is laid into the gap
+  WIDE = RULE + 0.6, // and the hand pulls again
+  WHEN = WIDE + 1.4, // The gap. Wider: change the view.
+  FAR = after(WHEN, 0.4),
+  JUDGE = FAR + 1.5, // 266 tests
+  RIGHT = JUDGE + 0.85,
+  END = +after(RIGHT, 0.1).toFixed(1);
+export const T = { PALE, LEARN, FIRST, BACK, LAY, KNOWN, RUN, FEWER, RAIL, TRY, HEARTED, DOWN, PUTS, RED, TEACH, NOTHING, ASK, SHIFT, FADE, LOST, CLEAR, UP, ALL, AGAIN, BETTER, LESS, HURT, RULE, WIDE, WHEN, FAR, JUDGE, RIGHT, END };
 const WHOLE = [0, 0, 1, 1],
-  LESSON = TOLD.length - 1, // its last report
-  WATCH = 4.2, // the visitor's photo is learned in at least so many seconds, so that it can be followed
+  LAST = TOLD.length - 1,
+  WATCH = 3.4, // a photo is learned in at least so many seconds, so that it can be followed
   RISE = 0.9, // in the end the sentence to keep goes up first, then the camera goes over to the desk
   THERE = 3.2,
   AWAY = 0.36; // so long the hand takes to draw three prints away
 /** Words come and go in a fifth of a second. */
 const word = (t, a, z = Infinity) => clamp(Math.min((t - a) / 0.2, z === Infinity ? 1 : (z - t) / 0.2));
+const count = (s) => s.right.split('1').length - 1;
 
 export class Birds {
-  /** D: memory.json; grid: how sure both AIs are of every view, in 255 parts: [way of learning][photo][view] */
-  constructor(D, grid) {
+  /** D: memory.json; lesson: how sure the very small AI is of every view of the example, after each number of looks in TOLD, in 255 parts */
+  constructor(D, lesson) {
     this.D = D;
-    this.grid = grid;
-    this.n = D.lab.length;
     this.hero = D.example;
-    this.cards = new Cards(2 * this.n + 6); // the two sheets; on the desk the photo and its two prints, and those that are just drawn away
-    // they lie as they came to hand, the one print last
-    const order = [...D.lab.keys()].sort((x, y) => (x === this.hero) - (y === this.hero) || chance(x * 7, 1) - chance(y * 7, 1));
-    this.rank = [];
-    order.forEach((i, k) => (this.rank[i] = k));
-    this.shape = D.shape;
+    this.cards = new Cards(DESK + 6);
     this.fit = D.shape.map(fits);
-    for (let k = 0; k < 6; k++) this.cards.set(2 * this.n + k, { alpha: 0 });
-    // the part of the photo that was looked at, at each of the measured moments
-    this.views = [null, ...D.box.map((all) => all.map(([x, y, w, h]) => [x / 128, y / 128, w / 128, h / 128]))];
+    this.fitNew = D.fresh.shape.map(fits);
+    for (let k = 0; k < 6; k++) this.cards.set(DESK + k, { alpha: 0 });
+    this.crops = D.crops.map((all) => all.map(([x, y, w, h]) => [x / 128, y / 128, w / 128, h / 128]));
     this.moved = box(MOVED);
-    // how the one print is turned over: with every turn it comes to lie a little differently
-    const lies = [0.012, -0.014, 0.009, -0.006, 0.013];
-    this.turns = [11, 4, 23, 8].map((seed, k) => turnOver({ seed, to: k % 2 ? 1 : -1, seconds: OVER - 0.03 * (k > 1), from: lies[k], rest: lies[k + 1], back: k % 2 === 1, w: W, h: H }));
-    this.lies = lies;
-    // what the visitor holds: the frame, z x y; the view that counts; the bird; how strong the two prints are just now
+    this.u = this.u0 = 0; // how far the visitor has pulled the handle in the film
+    this.stood = 0;
+    this.first = { id: this.hero, shape: D.shape[this.hero], fit: this.fit[this.hero], at: LAST, grids: TOLD.map((_, k) => lesson.subarray(k * VIEWS, (k + 1) * VIEWS)) };
     this.hand = {};
+    this.on = this.first;
     this.let();
     this.length = END;
     this.chapters = [
-      { name: 'One flashcard', at: 0, still: BACK - 0.05 },
-      { name: 'By heart', at: BACK, still: DOWN - 0.05 },
-      { name: 'Move the camera', at: DOWN, still: OVERTO - 0.05 },
-      { name: 'A new view each time', at: OVERTO, still: END - 0.05 },
+      { name: '20 birds', at: 0, still: RUN - 0.05 },
+      { name: '200 birds', at: RUN, still: RAIL - 0.05 },
+      { name: 'Practice', at: RAIL, still: DOWN - 0.05 },
+      { name: 'Why', at: DOWN, still: ASK - 0.35 },
+      { name: 'A new view', at: ASK, still: LESS - 0.05 },
+      { name: 'The gap', at: LESS, still: FAR - 0.05 },
+      { name: '266 tests', at: FAR, still: END - 0.3 },
       { name: 'Your turn', at: END },
     ];
+    this.tries = [{ at: TRY, done: () => this.u > 0.985 && this.stood > 1.8 }];
     this.frame(1440, 900);
-    const all = this.n,
-      unsure = all - this.sureOf(0, true);
-    // from, to, the words; and what is read aloud, where that is another
+    const { once, often, onceViews, oftenViews } = D,
+      n = [once[0], once.at(-1), often, oftenViews, onceViews].map(count);
+    this.n = n;
     this.lines = [
-      [FIRST, PALE + 0.6, 'An AI learns birds from flashcards.'],
-      [UNKNOWN, TURN[0] + 0.6, 'At first it does not know this bird.'],
-      [SURER, BACK + 0.6, 'It gets surer each time it looks.'],
-      [KNOWN, DOWN + 0.6, `Soon it is sure about ${b(this.sureOf(0))} of ${all} photos.`],
-      [ASK, SHIFT + 0.6, 'Now we move the camera a little.'],
-      [LOST, UP + 0.6, 'It no longer knows the bird.'],
-      [COUNT, OVERTO + 0.35, `Now it is unsure about ${b(unsure)} of ${all}.<br>It had learned the photos, not the birds.`],
-      [AGAIN, VIEWS_ + 0.6, 'Another AI sees a new view each time.'],
-      // the last sentence stands in two halves under the two sheets; here it is only read aloud
-      [LASTLY, END, '', `After the same move, the first AI is unsure about ${unsure} birds, the second about ${all - this.sureOf(1, true)}.`],
+      [FIRST, BACK + 0.3, 'This AI learns birds.<br>A strong print means it is sure.'],
+      [KNOWN, RUN + 0.3, `It knows 20 kinds of birds,<br>and names ${n[0]} new photos right.`],
+      [FEWER, RAIL + 0.3, `After 200 kinds only ${n[1]} are right,<br>although it practises old photos.`],
+      [HEARTED, DOWN + 0.3, `It knows the old photos by heart.<br>Only ${n[2]} new ones are right.`],
+      [TEACH, NOTHING - 0.05, 'An AI learns only from mistakes.<br>Red shows what a photo can teach.'],
+      [NOTHING, ASK - 0.05, 'New birds teach a lot, old photos nothing.<br>So it forgets.'],
+      [ASK, SHIFT + 0.4, 'Now the camera moves a little.'],
+      [LOST, CLEAR + 0.3, 'It does not know this view.<br>The photo teaches again.'],
+      [BETTER, LESS + 0.3, `With new views,<br>${n[3]} new photos are right, not ${n[2]}.`],
+      [HURT, RULE + 0.3, `With little practice, old photos still teach.<br>New views hurt: ${n[4]}, not ${n[1]}.`],
+      [WHEN, FAR + 0.3, 'The gap grows with practice.<br>Wider than the blue line: change the view.'],
+      [RIGHT, END, `The gap was right in ${TESTS[1]} of ${TESTS[0]} tests.<br>In red, it was wrong.`],
     ];
   }
+
+  /* ---------- the place ---------- */
   /** Where the sheets lie and how the shots are framed in a window of this size. */
   frame(w, h) {
-    const tall = w < 0.8 * h;
-    Object.assign(this, { tall, W: w, H: h, cols: tall ? 10 : 15 });
-    this.rows = Math.ceil(this.n / this.cols);
-    this.w = this.cols * CW - 8;
-    this.h = this.rows * CH - 8;
-    this.x = new Float64Array(this.n);
-    this.y = new Float64Array(this.n);
-    this.spin = new Float64Array(this.n);
-    for (let i = 0; i < this.n; i++) {
-      // beside the one print, the last of them all, the table is free: for itself and for its number
-      const k = this.rank[i] + (i === this.hero);
-      // laid by hand: not one lies exactly in its row
-      this.x[i] = ((k % this.cols) + 0.5 - this.cols / 2) * CW + 6.4 * (chance(i, 3) - 0.5);
-      this.y[i] = (Math.floor(k / this.cols) + 0.5 - this.rows / 2) * CH + 5.6 * (chance(i, 5) - 0.5);
-      this.spin[i] = 0.088 * (chance(i, 7) - 0.5);
+    const tall = w < 0.8 * h,
+      free = freePart(w, h);
+    Object.assign(this, { tall, W: w, H: h, free, turn: turnPart(w, h), unit: tall ? 76 : 90 });
+    const open = this.D.gap[1] * this.unit,
+      over = tall ? 80 : h < 500 ? 24 : 36, // pixels for the words over and under the sheets
+      under = tall ? 88 : h < 500 ? 62 : 84;
+    let best = null;
+    for (const cols of [10, 12, 15]) {
+      const sw = cols * CW - 8,
+        sh = (N / cols) * CH - 6,
+        z = tall ? Math.min(free[2] / sw, (free[3] - over - under) / (2 * sh + open)) : Math.min(free[2] / (2 * sw + open), (free[3] - over - under) / sh);
+      if (!best || z > best.z) best = { cols, sw, sh, z };
     }
-    this.spin[this.hero] = this.lies[4];
-    this.free = freePart(w, h);
-    // the second sheet: beside the first, where it is not seen yet; on a tall picture below it
-    const all = (this.whole = { y: tall ? 0 : 26, zoom: fill(this.free, this.w, this.h + (tall ? 0 : 76)), blur: 0 });
-    this.side = tall ? [0, this.h + 420] : [this.w + clamp(w / all.zoom / 2 - this.w / 2 + 20, 130, 820), 0];
-    this.grow = tall ? 1 : clamp(Math.min(w / 1440, h / 900), 0.75, 1.2); // letters go with the window
+    Object.assign(this, best);
+    this.both = { x: 0, y: (under - over) / 2 / this.z, zoom: this.z, blur: 0 };
+    // by hand: no card lies exactly in its row
+    this.spin = Array.from({ length: N }, (_, i) => 0.088 * (chance(i, 7) - 0.5));
+    this.spinNew = Array.from({ length: N }, (_, i) => 0.088 * (chance(i, 11) - 0.5));
+    this.spin[N - 1] = 0.012;
+    // below lie the tests, and below them the desk
+    const cols = tall ? 14 : 19,
+      rows = TESTS[0] / cols;
+    this.field = { cols, y: h / this.z + (rows * CH) / 2 + 500, w: cols * CW, h: rows * CH };
+    this.tests = { x: 0, y: this.field.y + (tall ? 0 : 10), zoom: fill([0, 0, free[2], free[3] - (tall ? 20 : 44)], this.field.w, this.field.h), blur: 0 };
     this.film();
     this.lay();
-    return this.free;
+    return free;
+  }
+  /** Where photo k of a sheet lies when the gap is g wide. */
+  spot(sheet, k, g) {
+    const { cols, sw, sh, tall } = this,
+      x = ((k % cols) + 0.5) * CW - 4 - sw / 2 + 6.4 * (chance(k + sheet * 131, 3) - 0.5),
+      y = (Math.floor(k / cols) + 0.5) * CH - 3 - sh / 2 + 5.6 * (chance(k + sheet * 131, 5) - 0.5),
+      far = (sheet ? 1 : -1) * ((tall ? sh : sw) + g * this.unit) * 0.5;
+    return tall ? [x, y + far] : [x + far, y];
   }
   film() {
-    const { free, tall, hero, side } = this,
-      x = this.x[hero],
-      y = this.y[hero],
+    const { free, tall, both, tests } = this,
+      [x, y] = this.spot(0, N - 1, this.D.gap[0]),
+      [X, Y] = this.spot(0, N - 1, this.D.gap[1]),
       // on a tall picture the number stands under the card, not beside it
-      near = (w, h, thin, dx, dy, o) => ({ x: x + (tall ? 0 : dx), y: y + dy + (tall ? 14 : 0), zoom: fill(free, tall ? thin : w, h), focus: [x, y + (tall ? 22 : 0), 0], ...o, blur: o.blur * (tall ? 0.6 : 1) }),
-      one = near(204, 122, 136, 27, -7, { pitch: 44, yaw: 14, blur: 55 }),
-      all = this.whole,
-      two = near(222, 134, 150, 33, 1, { pitch: 34, yaw: -9, blur: 60 }),
-      // both sheets with their words
-      both = tall ? { x: 0, y: side[1] / 2 + 40, zoom: fill(free, this.w, 2 * this.h + 420 + 400), blur: 0 } : { x: side[0] / 2, y: 8, zoom: fill(free, side[0] + this.w, this.h + 260), blur: 0 };
-    this.shots = [[0, one], [BACK, one], [BACK + 1.5, all], [DOWN, all], [DOWN + 1.4, two], [UP, two], [UP + 1.4, all], [OVERTO, all], [OVERTO + 1.4, both]];
-    this.zoom = both.zoom;
-    // the desk of "Your turn" lies further down on the table, where it is not seen from the sheets
-    const below = tall ? side[1] + this.h / 2 : this.h / 2,
-      seen = both.y + (this.H - free[1] - free[3] / 2) / both.zoom;
-    this.place_ = [both.x, Math.max(below, seen) + 420];
-    this.look_ = [[0, both], [RISE, both], [THERE, { x: this.place_[0], y: this.place_[1], zoom: this.desk().zoom, blur: 0 }]];
+      one = { x: x + (tall ? 0 : 27), y: y + (tall ? 7 : -7), zoom: fill(free, tall ? 136 : 204, 122), pitch: 44, yaw: 14, blur: tall ? 33 : 55, focus: [x, y + (tall ? 22 : 0), 0] },
+      two = tall ? { x: X - 44, y: Y + 52, zoom: fill(free, 226, 300), pitch: 26, yaw: -4, blur: 14, focus: [X, Y + 40, 0] } : { x: X + 92, y: Y - 40, zoom: fill(free, 440, 214), pitch: 34, yaw: -7, blur: 26, focus: [X + 60, Y, 0] };
+    this.shots = [[0, one], [BACK, one], [BACK + 1.75, both], [DOWN, both], [DOWN + 1.4, two], [UP, two], [UP + 1.4, both], [FAR, both], [FAR + 1.5, tests]];
+    const zoom = this.desk().zoom,
+      place = [0, this.field.y + this.field.h / 2 + this.H / tests.zoom + this.H / zoom];
+    this.place_ = place;
+    this.look_ = [[0, tests], [RISE, tests], [THERE, settle(this.turn, free, this.turn.box[2] / zoom, this.turn.box[3] / zoom, { x: place[0], y: place[1], blur: 0 })]];
   }
-  /** The other 157 are laid out from the edge of the table where the visitor sits, by two hands. */
+  /** All but the one print are laid out from the edge of the table where the visitor sits, by two hands. */
   lay() {
-    const { free } = this,
-      all = this.shots[2][1],
-      edge = (this.H - 110 - free[1] - free[3] / 2) / all.zoom, // here the picture ends
-      ids = [...this.x.keys()].filter((i) => i !== this.hero),
-      wide = Math.min(this.w * 0.3, (0.4 * this.W) / all.zoom),
-      moves = layOut(ids.map((i) => [this.x[i], this.y[i]]), { hands: [[wide, edge + 130], [-wide, edge + 130]], every: 0.165, size: 12, seed: 8, start: -0.02 });
+    const { free, both, tall } = this,
+      edge = both.y + (this.H - 110 - free[1] - free[3] / 2) / both.zoom, // here the picture ends
+      g = this.D.gap[0],
+      ids = Array.from({ length: 2 * N }, (_, i) => i).filter((i) => i !== N - 1).sort((a, b) => chance(a * 7, 1) - chance(b * 7, 1)),
+      wide = Math.min(0.28 * this.W, 460) / both.zoom,
+      moves = layOut(ids.map((i) => this.spot(+(i >= N), i % N, g)), { hands: [[wide, edge + 130], [-wide, edge + 130]], every: tall ? 0.11 : 0.115, size: 16, seed: 8, start: -0.02 });
     this.laid = [];
     ids.forEach((i, k) => (this.laid[i] = moves[k]));
   }
-  far(i) {
-    return Math.hypot(this.x[i] - this.x[this.hero], this.y[i] - this.y[this.hero]);
+
+  /* ---------- how strong the prints are ---------- */
+  /** How far the handle is pulled: 0 a little practice, 1 sixteen times as much. */
+  pulled(t, trying) {
+    if (trying === 0) return this.u;
+    if (t < TRY) return 0;
+    if (t < LESS) return mix(this.u0, 1, glide(t, TRY, TRY + PULL));
+    return t < WIDE ? 1 - glide(t, LESS, LESS + 1.2) : glide(t, WIDE, WIDE + 1.2);
   }
-  /** How the one print lies while it is turned over; k: which turn it is, u: seconds into it. */
-  turned(t) {
-    const k = TURN.findLastIndex((a) => t >= a);
-    if (k < 0) return { spin: this.lies[0], z: 0, turn: 0, bend: 0, curl: 0, axis: 0, x: 0, y: 0 };
-    return this.turns[k].at(t - TURN[k]);
+  /** Photo k of a sheet as it is known after all the birds, when the handle is at u; views: the AI has seen a new view each time. */
+  known(sheet, k, u, views) {
+    const { D } = this,
+      key = sheet ? 'new' : 'old',
+      e = glide(u, 0.1 + 0.4 * chance(k + sheet, 2), 0.5 + 0.4 * chance(k + sheet, 2));
+    return views ? mix(D.onceViews[key][k], D.oftenViews[key][k], e) : mix(D.once.at(-1)[key][k], D.often[key][k], e);
   }
-  /** How strong card i of the first sheet is at time t, before the camera moves: { ink, rough }. The measured moments, one after the other, each card
-   * in its own time; between two of them it develops. */
-  learned(i, t) {
-    const from = LEARN + 0.55 * chance(i, 2),
-      late = i === this.hero ? 2 : 0; // it was looked at before
-    let ink = this.knew(0, i, late),
-      rough = 0;
-    for (let k = late; k < LOOKS.length; k++) {
-      const u = develop(t - from - 0.33 * k, 0, 1, 0.85);
-      ink += (this.knew(0, i, LOOKS[k]) - this.knew(0, i, k ? LOOKS[k - 1] : 0)) * u.ink;
-      rough = Math.max(rough, u.rough);
+  /** { ink, rough, red, view, cut } of photo k at time t. */
+  print(sheet, k, t, u) {
+    const { D } = this,
+      key = sheet ? 'new' : 'old',
+      hero = !sheet && k === N - 1,
+      o = { ink: 0, rough: 0, red: 0, view: WHOLE, cut: 0 },
+      go = (d, T_) => {
+        const a = develop(d, 0, 1, T_);
+        o.rough = Math.max(o.rough, a.rough);
+        return a.ink;
+      };
+    if (t < TRY) {
+      o.ink = D.once[0][key][k];
+      if (hero) {
+        // first the photo as it is, then as the AI knows it, look after look
+        o.ink = mix(1, D.first[0], go(t - PALE, 0.6));
+        for (let j = 1; j < 4; j++) o.ink += (D.first[j] - D.first[j - 1]) * go(t - LEARN - 0.4 * (j - 1), 0.75);
+        o.ink += (D.once[0].old[k] - D.first[3]) * go(t - LAY - 0.8, 0.9);
+      }
+      for (let j = 1; j < D.once.length; j++) o.ink += (D.once[j][key][k] - D.once[j - 1][key][k]) * go(t - RUN - 0.38 * (j - 1) - 0.36 * chance(k + sheet * 7, 2), 0.55);
+      return o;
     }
-    return { ink, rough };
-  }
-  /** Card i of the second sheet: at every look the frame goes to a new part of the photo, and the print answers. { ink, rough, view }. */
-  viewed(i, t) {
-    let ink = this.knew(1, i, 0),
-      rough = 0,
-      view = WHOLE;
-    VIEWED.forEach((m, k) => {
-      const at = VIEWS_ + 0.28 * k + 0.16 * chance(i, 4) + 0.03 * chance(i, k),
-        go = reach(t - at, 0.3, 0.03),
-        u = develop(t - at - 0.1, 0, 1, 0.42),
-        next = m === LAST ? WHOLE : this.views[m][i];
-      if (t > at) view = view.map((v, q) => mix(v, next[q], go));
-      ink += (this.knew(1, i, m) - this.knew(1, i, k ? VIEWED[k - 1] : 0)) * u.ink;
-      rough = Math.max(rough, u.rough);
-    });
-    return { ink, rough, view };
-  }
-  /** The small move of the camera over card i, 0 to 1 and a little back; and how far the answer to it, with how uneven it is. */
-  shift(sheet, i, t) {
-    if (!sheet && i === this.hero) return [t < SHIFT ? 0 : reach(t - SHIFT, 0.78, 0.09), develop(t - FADE, 0, 1, 0.6)];
-    const at = (sheet ? ALL2 : ALL) + 0.36 * chance(i, 6);
-    return [t < at ? 0 : reach(t - at, 0.36, 0.06), develop(t - at - 0.2, 0, 1, 0.44)];
-  }
-  /** How sure the AI of a sheet is of photo i, once it has learned everything: of the whole one, or of the view v. */
-  of(sheet, i, v = 0) {
-    return this.grid[(sheet * this.n + i) * VIEWS + v] / 255;
-  }
-  /** What the hand has before it: the visitor's own class, or our birds. */
-  get on() {
-    return this.own ?? this;
-  }
-  /** How sure it is there: the same as of() for whichever it is; while the visitor's photo is being learned, what was told last. */
-  says(k, i, { s, row, col } = this.hand.now) {
-    const { own } = this;
-    if (!own) return this.of(k, i, viewAt(s, row, col));
-    if (own.grid[k] && own.at >= LESSON) return own.grid[k][i * VIEWS + viewAt(s, row, col)] / 255;
-    const now = own.told[k][Math.floor(own.at)];
-    return !now ? 0 : i ? now.sure[i] : own.settled ? now.map[row * SIDE + col] : now.sure[0];
-  }
-  /** The same at the look m. While it learns, the second AI looks at a new part of the photo every time; at the end both see the whole one. */
-  knew(sheet, i, m) {
-    return m === LAST ? this.of(sheet, i) : (sheet ? this.D.new : this.D.same)[m][i];
-  }
-  /** The same after the small move. */
-  after(sheet, i) {
-    return this.of(sheet, i, viewAt(STEP.s, STEP.row, STEP.col));
-  }
-  /** Of how many photos the AI of a sheet is sure, before and after the move. */
-  sureOf(sheet, moved = false) {
-    let n = 0;
-    for (let i = 0; i < this.n; i++) n += (moved ? this.after(sheet, i) : this.of(sheet, i)) >= SURE;
-    return n;
-  }
-  at(t, { idle = Infinity, calm = false } = {}) {
-    const { cards, hero, n } = this,
-      yours = t >= END,
-      since = (this.since = yours ? (calm ? Infinity : idle) : -1);
-    for (let i = 0; i < n; i++) {
-      const [pw, ph] = this.fit[i],
-        one = i === hero,
-        lies = one ? this.turned(t) : t < LAY + this.laid[i].start ? null : this.laid[i].at(t - LAY);
-      for (let sheet = 0; sheet < 2; sheet++) {
-        const id = sheet * n + i,
-          [dx, dy] = sheet ? this.side : [0, 0];
-        // the second sheet is laid out with the first, where the camera does not look
-        if (!lies || (sheet && one && t < LAY)) {
-          cards.set(id, { alpha: 0 });
-          continue;
-        }
-        const turned = one && !sheet,
-          o = { ...lies, len: lies.len ?? 0.5, w: W, h: H, pw, ph, front: picture(0, i), back: picture(1, i), shade: 1, alpha: 1, own: 1.7 * i, cut: 0, frame: 0, film: 1 };
-        if (turned) {
-          o.x += this.x[i];
-          o.y += this.y[i];
-        } else {
-          o.x = dx + (one ? this.x[i] : lies.x);
-          o.y = dy + (one ? this.y[i] : lies.y);
-          o.spin = this.spin[i] + (one ? 0 : lies.spin);
-          if (one) Object.assign(o, { z: 0, turn: 0, bend: 0, curl: 0, axis: 0 });
-        }
-        let view = WHOLE,
-          now;
-        if (sheet) {
-          now = this.viewed(i, t);
-          view = now.view;
-        } else if (one && t < LEARN) {
-          // first the photo as it is, then as the AI knows it: it has changed when it is turned back
-          now = t < PALE + 0.8 ? develop(t - PALE, 1, this.knew(0, i, 0), 0.8) : { ink: this.knew(0, i, t < TURN[1] ? 0 : t < TURN[3] ? 1 : 2), rough: 0 };
-        } else {
-          now = this.learned(i, t);
-          if (one) o.frame = clamp((t - DOWN) / 0.4) * (1 - clamp((t - UP) / 0.4));
-        }
-        const [go, tell] = this.shift(sheet, i, t);
-        if (go) {
-          view = this.moved.map((v, k) => mix(WHOLE[k], v, go));
-          o.cut = Math.max(0.72 * clamp(go), tell.ink);
-          now = { ink: mix(now.ink, this.after(sheet, i), tell.ink), rough: tell.rough };
-        } else if (sheet) o.cut = clamp((t - VIEWS_) / 0.1);
-        [o.vx, o.vy, o.vw, o.vh] = view;
-        o.ink = now.ink;
-        o.rough = now.rough;
-        if (turned && this.big?.hero) Object.assign(o, this.big.hero);
-        cards.set(id, o);
+    o.ink = this.known(sheet, k, u, false);
+    if (!sheet) {
+      o.red = develop(t - RED - 0.25 * chance(k, 9), 0, 1, 0.6).ink;
+      // the small move of the camera
+      const at = hero ? SHIFT : ALL + 0.36 * chance(k, 6),
+        way = t < at ? 0 : hero ? reach(t - at, 0.78, 0.09) : reach(t - at, 0.36, 0.06),
+        tell = go(hero ? t - FADE : t - at - 0.2, hero ? 0.6 : 0.5);
+      if (way && t < AGAIN + 2) {
+        o.view = this.moved.map((v, q) => mix(WHOLE[q], v, way));
+        o.cut = Math.max(0.72 * clamp(way), tell);
+        o.ink = mix(o.ink, D.moved[k], tell);
+        // then other views, time after time, and at last the whole photo
+        [...this.crops, null].forEach((c, j) => {
+          const a = AGAIN + 0.42 * j + 0.14 * chance(k, 4 + j),
+            e = reach(t - a, 0.32, 0.03);
+          if (t > a) o.view = o.view.map((v, q) => mix(v, (c?.[k] ?? WHOLE)[q], e));
+        });
       }
     }
+    if (t > AGAIN) {
+      const e = go(t - AGAIN - 0.35 - 0.5 * chance(k + sheet, 8), 1.1);
+      o.ink = mix(o.ink, this.known(sheet, k, u, true), e);
+      if (e >= 1) o.rough = 0;
+      if (!sheet) o.cut *= 1 - e;
+    }
+    return o;
+  }
+
+  at(t, { idle = Infinity, calm = false, trying = null } = {}) {
+    const { cards, D } = this,
+      yours = t >= END,
+      since = (this.since = yours ? (calm ? Infinity : idle) : -1);
+    this.trying_ = trying === 0;
+    if (t < TRY - 0.01 && trying === null) this.u0 = 0;
+    const u = this.pulled(t, trying),
+      gap = mix(D.gap[0], D.gap[1], u),
+      near = t < FAR + 1.5; // later no one looks at the sheets
+    this.now = { t, u, gap };
+    for (let i = 0; i < 2 * N; i++) {
+      const sheet = +(i >= N),
+        k = i % N,
+        hero = i === N - 1,
+        lies = hero ? { z: 0, axis: 0, turn: 0, bend: 0, curl: 0, spin: 0 } : t < LAY + this.laid[i].start ? null : this.laid[i].at(t - LAY);
+      if (!lies || !near) {
+        cards.set(i, { alpha: 0 });
+        continue;
+      }
+      const [x, y] = this.spot(sheet, k, gap),
+        [x0, y0] = this.spot(sheet, k, D.gap[0]),
+        [pw, ph] = sheet ? this.fitNew[k] : this.fit[D.old[k]],
+        { view, ...p } = this.print(sheet, k, t, u);
+      const o = { ...lies, len: lies.len ?? 0.5, x: hero ? x : lies.x + x - x0, y: hero ? y : lies.y + y - y0, spin: lies.spin + (sheet ? this.spinNew : this.spin)[k], w: W, h: H, pw, ph, front: sheet ? picture(1, k) : picture(0, D.old[k]), back: -1, shade: 1, alpha: 1, own: 1.7 * i, frame: 0, film: 1, ...p };
+      [o.vx, o.vy, o.vw, o.vh] = view;
+      if (hero) {
+        o.frame = clamp((t - ASK) / 0.3) * (1 - clamp((t - UP) / 0.4));
+        if (this.big?.hero) Object.assign(o, this.big.hero);
+      }
+      cards.set(i, o);
+    }
+    this.meet(t);
+    this.judge(t);
     this.desktop(yours);
     const a = this.ready;
     return {
-      cam: shot(yours ? this.look_ : this.shots, yours ? since : t), cards, words: this.words(t), floor: 1, live: yours && (since < THERE + 0.3 || this.hand.time < this.stay),
-      say: yours ? { text: this.means(), loud: plain(this.means()), alpha: a, key: 'yours' } : saying(this.lines, t),
+      cam: shot(yours ? this.look_ : this.shots, yours ? since : t), cards, floor: 1,
+      words: yours ? this.labels() : this.words(t, u, trying),
+      strips: this.strips(t, u, yours),
+      live: yours && (since < THERE + 0.3 || this.hand.time < this.stay),
+      say: yours ? { text: this.means(), loud: plain(this.means()), alpha: a, key: this.touched ? this.means() : 'yours' } : trying === 0 ? { text: this.trial(), alpha: 1, key: this.trial() } : saying(this.lines, t),
+      // close up, the prints come near the name of the page
+      ...(t > DOWN && t < UP + 1.4 && { white: { top: 62 * glide(t, DOWN + 0.1, DOWN + 0.7) * (1 - glide(t, UP, UP + 0.8)) + 0.01, bottom: this.tall ? 142 : 132, soft: 36 } }),
+      ...(yours && this.tall && { white: this.white(part(Math.min(since, 9), 0, 0.5)) }),
     };
+  }
+  white(u) {
+    return sink({ ...margins(this.turn, this.H), top: 0, bottom: 142, soft: 34 }, margins(this.turn, this.H).bottom, u);
+  }
+  /** Four birds that it has not met: put down beside the old photo, red, and taken away again. */
+  meet(t) {
+    const { cards, D, tall } = this,
+      [X, Y] = this.spot(0, N - 1, D.gap[1]);
+    puts ??= [0, 1, 2, 3].map((k) => letGo({ w: W, h: H, z: 26 + 2 * k, lean: [[0.08, -0.06, 0.11, -0.1][k], 0.06], v: [[-50, 60, 30, -70][k], -430 + 30 * k, -100], whirl: [0.4 - 0.2 * k, 0.3, 0.2 * k - 0.3], slows: 5200 }));
+    D.meet.forEach(([id, p], k) => {
+      const i = MEET + k,
+        move = puts[k],
+        start = PUTS + 0.17 * k;
+      if (t < start - 0.12 || t > CLEAR + 0.6) return cards.set(i, { alpha: 0 });
+      const o = move.at(t - start),
+        away = t > CLEAR + 0.03 * k ? drawn([[-30, 40, 10, -20][k], 640], 0.44, [0.05, -0.06, 0.08, -0.03][k]).at(t - CLEAR - 0.03 * k) : { x: 0, y: 0, spin: 0 },
+        c = k % 2,
+        r = k >> 1,
+        [x, y] = tall ? [X - 100 + 101 * c, Y + 96 + 76 * r] : [X + 122 + 101 * c, Y - 75 + 75 * r],
+        d = develop(t - RED - 0.09 * k, 1, p, 0.7),
+        [pw, ph] = this.fit[id];
+      cards.set(i, { ...o, x: x + o.x + away.x, y: y + o.y + away.y, spin: o.spin + away.spin + [0.02, -0.025, -0.012, 0.03][k], w: W, h: H, pw, ph, front: picture(0, id), back: -1, ...this.big?.['pick' + id], ink: d.ink, rough: d.rough, red: 1, film: 1, own: 3 * k, alpha: 1, shade: 1, cut: 0, frame: 0 });
+    });
+  }
+  /** The tests: a print for each; red where the gap was wrong. */
+  judge(t) {
+    const { cards, field: F, D } = this,
+      on = t > FAR - 0.01 && t < END + 9;
+    for (let i = 0; i < TESTS[0]; i++) {
+      if (!on) {
+        cards.set(FIELD + i, { alpha: 0 });
+        continue;
+      }
+      const id = (i * 101) % TESTS[0], // any of our photos
+        own = id < 158,
+        d = WRONG.has(i) ? develop(t - JUDGE - 0.35 * chance(i, 3), 1, 0, 0.5) : { ink: 1, rough: 0 },
+        [pw, ph] = own ? this.fit[id] : this.fitNew[id - 158];
+      cards.set(FIELD + i, { x: ((i % F.cols) + 0.5 - F.cols / 2) * CW + 6 * (chance(i, 3) - 0.5), y: F.y - F.h / 2 + (Math.floor(i / F.cols) + 0.5) * CH + 5 * (chance(i, 5) - 0.5), z: 0, turn: 0, bend: 0, curl: 0, spin: 0.08 * (chance(i, 7) - 0.5), w: W, h: H, pw, ph, front: own ? picture(0, id) : picture(1, id - 158), back: -1, ...d, red: 1, film: 1, own: i, alpha: 1, shade: 1 });
+    }
+  }
+
+  /* ---------- words, the handle, the blue line ---------- */
+  /** The handle of the film: the line and how far it is pulled. */
+  get rail() {
+    const { tall, sw, sh, z, now } = this,
+      q = (n) => n / z,
+      g = (now?.gap ?? this.D.gap[0]) * this.unit;
+    return tall
+      ? { a: -sw / 2 + q(74), b: sw / 2 - q(150), y: -sh - this.D.gap[1] * this.unit * 0.5 - q(24), q }
+      : { a: Math.min(-g / 2 - sw + q(78), -g / 2 - q(250)), b: -g / 2 - q(160), y: sh / 2 + q(this.H < 500 ? 36 : 46), q };
+  }
+  strips(t, u, yours) {
+    const out = [];
+    if (yours) this.track(out, this.desk().rail, this.hand.at / LAST, 1);
+    else {
+      const a = this.trying_ ? 1 : word(t, RAIL, DOWN + 0.2) + word(t, UP + 1.4, FAR + 0.2),
+        r = this.rail;
+      if (a > 0) this.track(out, { ...r, d: (this.tall ? 30 : 28) / this.z, thin: 2.4 / this.z }, u, a);
+      if (t > RULE && t < FAR + 1.5) {
+        // laid into the gap, always equally long
+        const half = (LINE * this.unit) / 2,
+          y = this.tall ? 0 : 0,
+          wid = 4.5 / this.z,
+          post = 26 / this.z,
+          s = [{ x: -half, y, len: 2 * half, wid }, { x: -half - wid / 2, y, len: wid, wid: post }, { x: half - wid / 2, y, len: wid, wid: post }].map((o) => (this.tall ? { ...o, x: 0, y: o.x, spin: Math.PI / 2 } : o)),
+          fall = reach(t - RULE, 0.45, 0.02);
+        out.push({ s: s.map((o) => ({ ...o, [this.tall ? 'x' : 'y']: (1 - fall) * 900 + (this.tall ? 0 : y), colour: 'blue', thick: 1.2, shade: 0.6, alpha: 1 })) });
+      }
+    }
+    return out;
+  }
+  track(out, { a, b, y, d, thin }, u, alpha) {
+    out.push({
+      s: [
+        { x: a, y, len: b - a, wid: thin, colour: 'line', thick: 0, shade: 0, alpha },
+        { x: a, y, len: Math.max(0.01, u * (b - a)), wid: thin, colour: 'blue', thick: 0, shade: 0, alpha },
+        { x: mix(a, b, u) - d / 2, y, len: d, wid: d, colour: 'blue', ends: 1, thick: d * 0.14, alpha },
+      ],
+    });
+  }
+  words(t, u, trying) {
+    const out = [],
+      { D, tall, sw, sh, z, n } = this,
+      q = (px) => px / z,
+      [x, y] = this.spot(0, N - 1, D.gap[0]),
+      one = word(t, FIRST, BACK + 0.2);
+    if (one > 0) {
+      const [a, b, align] = tall ? [x, y + H / 2 + 23, 0.5] : [x + W / 2 + 11, y + 3, 0];
+      out.push({ s: percent(D.first[3]), x: a, y: b, size: 17, alpha: one, align }, { s: 'sure', x: a, y: b + 13, size: 10, alpha: one, align });
+    }
+    const on = trying === 0 ? 1 : word(t, KNOWN, DOWN + 0.2) + word(t, UP + 1.4, FAR + 0.2);
+    if (on <= 0) return out;
+    const g = this.now.gap * this.unit,
+      size = q(tall ? 15 : this.W < 1200 || this.H <= 760 ? 18 : 21),
+      large = q(tall ? 19 : this.W < 1200 || this.H <= 760 ? 25 : 30),
+      names = ['Photos it practises', 'Other photos of the same birds'],
+      // how many it names right: the old number goes, the new one comes; nothing is counted up
+      told = trying === 0 ? (u < 0.02 ? n[1] : u > 0.985 ? n[2] : null) : null,
+      counts = trying === 0 ? [[told, 1]] : [[n[0], word(t, KNOWN, RUN + 0.2)], [n[1], word(t, FEWER, TRY + 0.2)], [n[2], word(t, HEARTED, AGAIN + 0.2)], [n[3], word(t, BETTER, LESS + 0.2)], [n[4], word(t, HURT, WIDE + 0.2)], [n[3], word(t, WHEN)]];
+    const under = tall ? sh + g / 2 : sh / 2,
+      right = tall ? 0 : g / 2;
+    if (tall) {
+      out.push({ s: names[0], x: -sw / 2, y: this.rail.y - q(28), size, alpha: on }, { s: names[1], x: -sw / 2, y: under + q(20), size, alpha: on });
+    } else names.forEach((s, k) => out.push({ s, x: k ? right : -g / 2 - sw, y: -sh / 2 - q(13), size, alpha: on }));
+    for (const [c, a] of counts) if (c !== null && a > 0) out.push({ s: `${c} of ${N} right`, x: tall ? -sw / 2 : right + sw / 2, y: under + q(tall ? 44 : this.H < 500 ? 42 : 52), size: large, align: tall ? 0 : 0.5, alpha: a * on });
+    const r = this.rail,
+      a = trying === 0 ? 1 : word(t, RAIL, DOWN + 0.2) + word(t, UP + 1.4, FAR + 0.2),
+      less = q(tall ? 13 : 16);
+    if (a > 0) out.push({ s: 'a little', x: r.a - q(24), y: r.y + 0.3 * less, size: less, align: 1, alpha: a }, { s: '16 times as much', x: r.b + q(26), y: r.y + 0.3 * less, size: less, alpha: a });
+    return out;
+  }
+  trial() {
+    const { u, n } = this;
+    if (u > 0.985) return `It knows the old photos by heart.<br>Only ${n[2]} new ones are right.`;
+    return this.pulled_ ? 'The old photos get stronger.<br>Do the new ones?' : 'Let it practise more.<br>Pull the blue handle to the right.';
   }
 
   /* ---------- the desk of your turn ---------- */
-  /** Where the photo i and its two prints lie, in the middle of a free part of this window: { zoom, photo, prints: [[x, y]], size, label }. */
-  desk(i = this.hand.pick, from = this.on) {
-    const { tall, grow, free } = this,
-      px = [free[2], free[3] - (tall ? 84 : 14)], // on a tall picture more lines stand under it
-      ratio = from.shape[i],
-      small = tall ? Math.min(0.44 * px[0], 0.27 * px[1] * (W / H)) : Math.min(0.2 * px[0], ((px[1] - 34) / 2) * (W / H), 290),
+  /** Where the photo, its two prints and the handle lie: { zoom, photo, prints: [[x, y]], rail, size, big }. */
+  desk(on = this.on) {
+    const { tall, turn } = this,
+      [, , w, h] = turn.box,
+      ratio = on.shape,
+      P = this.place_ ?? [0, 0];
+    if (!tall && h < 240) {
+      // a phone held sideways: all four beside each other
+      const low = h - 52,
+        small = (low * W) / H,
+        zoom = small / W,
+        each = Math.max(132, small + 18),
+        wide = Math.min((h - 6) * ratio, w - 2 * each - 150),
+        pw = wide + 6,
+        rail = Math.min(200, w - pw - 2 * each - 44),
+        left = -(pw + 2 * each + 44 + rail) / 2,
+        at = (x, y) => [P[0] + x / zoom, P[1] + y / zoom],
+        [x, y] = at(left + pw / 2, 0),
+        [a, ry] = at(left + pw + 2 * each + 44, low / 2 - h / 2);
+      return { zoom, under: true, photo: { x, y, w: pw / zoom, h: (wide / ratio + 6) / zoom, pw: wide / pw, ph: wide / ratio / (wide / ratio + 6) }, prints: [0, 1].map((k) => at(left + pw + 24 + k * each + small / 2, (low - h) / 2)), size: 16 / zoom, big: 19 / zoom, less: 13 / zoom, rail: { a, b: a + rail / zoom, y: ry, d: 28 / zoom, thin: 2.4 / zoom } };
+    }
+    const foot = tall ? 62 : 78, // the handle and its words
+      high = h - foot,
+      small = tall ? Math.min(0.4 * w, 0.25 * high * (W / H)) : Math.min(0.21 * w, ((high - 34) / 2) * (W / H), 290),
       zoom = small / W,
-      gap = tall ? 24 : 46 * grow,
-      text = tall ? 0 : 222 * grow,
-      room = tall ? [px[0], px[1] - (small * H) / W - 96 - gap] : [px[0] - small - text - gap - 18, px[1]],
-      rim = 0.045 * Math.min(...room),
+      low = (small * H) / W,
+      gap = tall ? 20 : 52,
+      text = tall ? 0 : 190,
+      room = tall ? [w, high - low - 58 - gap] : [w - small - text - gap - 18, high],
+      rim = 0.04 * Math.min(...room),
       wide = Math.min(room[0] - rim, (room[1] - rim) * ratio),
-      w = wide + rim,
-      h = wide / ratio + rim,
-      all = w + gap + small + 18 + text,
+      pw = wide + rim,
+      ph = wide / ratio + rim,
+      all = tall ? w : pw + gap + small + 18 + text,
       left = -all / 2,
-      row = Math.min((px[1] - (small * H) / W) / 2, 0.6 * small),
-      up = -px[1] / 2 + (tall ? -42 : -5),
-      photo = { x: (tall ? 0 : left + w / 2) / zoom, y: (tall ? up + h / 2 + (room[1] - h) / 2 : -5) / zoom, w: w / zoom, h: h / zoom, pw: wide / w, ph: wide / ratio / h },
-      prints = [-1, 1].map((k) => (tall ? [(k * (px[0] - small)) / 2 / zoom, (up + room[1] + gap + (small * H) / W / 2) / zoom] : [(left + w + gap + small / 2) / zoom, (k * row - 5) / zoom]));
-    for (const p of prints) p.forEach((v, k) => (p[k] = v + (this.place_?.[k] ?? 0)));
-    photo.x += this.place_?.[0] ?? 0;
-    photo.y += this.place_?.[1] ?? 0;
-    return { zoom, photo, prints, size: (tall ? 16 : 19 * grow) / zoom, big: (tall ? 24 : 34 * grow) / zoom };
-  }
-  /** The large photo. */
-  large(i = this.hand.pick) {
-    return this.desk(i).photo;
-  }
-  /** Under which name the large photo of a bird is kept. */
-  name(i, from = this.on) {
-    const id = from === this ? i : from.ids[i];
-    return id < 0 ? 'mine' : id === this.hero ? 'hero' : 'pick' + id;
+      top = -h / 2,
+      row = Math.min((high - low) / 2, 0.62 * low + 12),
+      at = (x, y) => [P[0] + x / zoom, P[1] + y / zoom],
+      px = tall ? 0 : left + pw / 2,
+      [x, y] = at(px, top + (tall ? room[1] / 2 : high / 2)),
+      half = tall ? 0.42 * w : Math.max(pw, 420) / 2,
+      [a, ry] = at(tall ? -half : left, top + high + (tall ? 22 : 34)),
+      prints = [-1, 1].map((k) => (tall ? at((k * (w - small)) / 2, top + room[1] + gap + low / 2) : at(left + pw + gap + small / 2, top + high / 2 + k * row)));
+    return { zoom, under: tall, photo: { x, y, w: pw / zoom, h: ph / zoom, pw: wide / pw, ph: wide / ratio / ph }, prints, size: turn.two / zoom, big: (tall ? 21 : 27) / zoom, less: turn.less / zoom, rail: { a, b: a + (2 * half) / zoom, y: ry, d: (tall ? 30 : 28) / zoom, thin: 2.4 / zoom } };
   }
   /** The three as they lie: what each card needs, without how it moves. */
   three() {
     const { hand, on } = this,
-      i = hand.pick,
       { photo, prints } = this.desk(),
-      [pw, ph] = on.fit[i],
+      [pw, ph] = on.fit,
       [vx, vy, vw, vh] = box(hand),
-      pic = { front: on === this ? picture(0, i) : on.front[i], back: -1, ...this.big?.[this.name(i)] },
-      flat = { z: 0, axis: 0, turn: 0, bend: 0, curl: 0, wash: 0, alpha: 1, shade: 1, edge: 1 },
-      held = this.own ? this.own.settled : 1;
+      pic = { front: on.id < 0 ? -1 : picture(0, on.id), back: -1, ...this.big?.[this.name()] },
+      flat = { z: 0, axis: 0, turn: 0, bend: 0, curl: 0, wash: 0, alpha: 1, shade: 1, edge: 1, red: 0 };
     return [
-      { ...flat, ...pic, ...photo, spin: 0.004, ink: 1, rough: 0, film: 0, vx, vy, vw, vh, cut: 0.6 * held, frame: held },
+      { ...flat, ...pic, ...photo, spin: 0.004, ink: 1, rough: 0, film: 0, vx, vy, vw, vh, cut: 0.6, frame: 1 },
       ...prints.map(([x, y], k) => {
         const p = hand.shown[k],
           off = Math.abs(p - this.goal(k));
-        return { ...flat, ...pic, x, y, w: W, h: H, pw, ph, spin: k ? -0.013 : 0.011, vx: 0, vy: 0, vw: 1, vh: 1, cut: 0, frame: 0, ink: p, rough: Math.min(1, 3 * off), own: 3 + 2 * k + i, film: 1 };
+        return { ...flat, ...pic, x, y, w: W, h: H, pw, ph, spin: k ? -0.013 : 0.011, ...(k ? { vx, vy, vw, vh, cut: 1 } : { vx: 0, vy: 0, vw: 1, vh: 1, cut: 0 }), frame: k, ink: p, red: 1, rough: Math.min(1, 3 * off), own: 3 + 2 * k, film: 1 };
       }),
     ];
   }
-  /** What a print is on its way to: how sure its AI is; while it learns, from one report to the next. */
+  /** Under which name the large photo is kept. */
+  name({ id } = this.on) {
+    return id < 0 ? 'mine' : id === this.hero ? 'hero' : 'pick' + id;
+  }
+  /** How sure the AI is of the whole photo (0) and of the part in the frame (1), after as many looks as the handle says. */
   goal(k) {
-    const { own, hand } = this,
-      { at } = own ?? {};
-    if (!own || at >= LESSON || hand.pick) return this.says(k, hand.pick);
-    const { told } = own,
-      [a, z] = [0, 1].map((d) => told[k][Math.min(told[k].length - 1, Math.floor(at) + d)]);
-    return a ? mix(a.sure[0], z.sure[0], at % 1) : 0;
+    const { on, hand } = this,
+      { s, row, col } = hand.now,
+      g = on.grids[Math.min(Math.round(hand.at), on.grids.length - 1)];
+    return g ? g[k ? viewAt(s, row, col) : 0] / 255 : 0;
+  }
+  get looks() {
+    return TOLD[Math.round(this.hand.at)];
   }
   desktop(there) {
-    const { cards, n, hand } = this;
+    const { cards, hand } = this;
     if (!there && !this.busy) return;
     this.busy = there;
     const three = there ? this.three() : [];
     for (let k = 0; k < 3; k++) {
       if (!there) {
-        cards.set(2 * n + k, { alpha: 0 });
-        cards.set(2 * n + 3 + k, { alpha: 0 });
+        cards.set(DESK + k, { alpha: 0 });
+        cards.set(DESK + 3 + k, { alpha: 0 });
         continue;
       }
       // the new ones are put down one after the other, when the hand has drawn the old ones away
@@ -416,10 +540,10 @@ export class Birds {
         Object.assign(o, m, { x: o.x + m.x, y: o.y + m.y, spin: o.spin + m.spin });
         if (hand.time < put.start - put.move.ahead(put.far)) o.alpha = 0;
       }
-      cards.set(2 * n + k, o);
+      cards.set(DESK + k, o);
       const old = hand.old?.[k],
         go = old && drawn([[-30, 0, 24][k], hand.way], AWAY - 0.03 * k, [0.05, -0.04, 0.07][k]).at(hand.time - 0.03 * k);
-      cards.set(2 * n + 3 + k, go && hand.time < AWAY ? { ...old, x: old.x + go.x, y: old.y + go.y, spin: old.spin + go.spin } : { alpha: 0 });
+      cards.set(DESK + 3 + k, go && hand.time < AWAY ? { ...old, x: old.x + go.x, y: old.y + go.y, spin: old.spin + go.spin } : { alpha: 0 });
     }
   }
   /** How far the words are there: all has come to rest. */
@@ -444,38 +568,27 @@ export class Birds {
     ];
     let start = AWAY - 0.08;
     const put = takes.map((move, k) => ({ move, far, start: (start = Math.max(start + 0.16, AWAY - 0.06 + move.ahead(far) + 0.17 * k)) }));
-    Object.assign(hand, { old, put, way: far, time: 0, shown: this.own ? [0, 0] : [this.goal(0), this.goal(1)] });
+    Object.assign(hand, { old, put, way: far, time: 0, shown: [this.goal(0), this.goal(1)] });
   }
-  /** The visitor's photo is there. front: pictures of the 17 (theirs first); ids: which of our birds the others are; shape: width by height. */
-  bring({ front, ids, shape }) {
+  /** A photo is there and will be learned. id: which of ours it is, or -1; front: its picture; shape: width by height. */
+  bring({ id, shape }) {
     this.exchange(() => {
-      const own = { n: CLASS, front, ids: [-1, ...ids], shape: [shape, ...ids.map((i) => this.D.shape[i])], at: 0, told: [[], []], grid: [], settled: 0 };
-      own.fit = own.shape.map(fits);
-      this.own = own;
+      this.on = { id, shape, fit: fits(shape), at: -1, grids: [] };
       this.let();
     });
   }
-  /** What learn.mjs tells of one of the two. */
-  hear(k, now) {
-    if (now.grid) this.own.grid[k] = now.grid;
-    else this.own.told[k].push(now);
-  }
-  /** Back to our birds. */
-  dismiss() {
-    if (this.own)
-      this.exchange(() => {
-        this.own = null;
-        this.let();
-      });
+  /** What learn.mjs tells. */
+  hear(now) {
+    this.on.grids.push(now.grid);
   }
   get learning() {
-    return !!this.own && this.own.settled === 0;
+    return this.on.at < LAST;
   }
   let() {
-    // the visitor's own photo begins with the frame in the middle
-    const mine = !!this.own;
-    Object.assign(this.hand, { ...MOVED, ...(mine ? { x: 0.5, y: 0.5 } : 0), held: null, fly: null, v: { x: 0, y: 0, z: 0 }, now: mine ? { s: STEP.s, row: 4, col: 4 } : STEP, pick: mine ? 0 : this.hero, moved: false, old: null, put: null, time: 0 });
-    this.hand.shown = [0, 1].map((k) => (mine ? 0 : this.says(k, this.hand.pick)));
+    const done = !this.learning;
+    Object.assign(this.hand, { z: SIZES[done ? 3 : 4], x: 0.5, y: 0.5, now: { s: done ? 3 : 4, row: 4, col: 4 }, held: null, fly: null, v: { x: 0, y: 0, z: 0 }, at: done ? LAST : 0, old: null, put: null, time: 0 });
+    this.touched = false;
+    this.hand.shown = [this.goal(0), this.goal(1)];
   }
   /** The frame is at z, x, y. */
   place(o) {
@@ -483,27 +596,37 @@ export class Birds {
     const h = this.hand,
       now = nearest(Object.assign(h, o));
     if (now.s === h.now.s && now.row === h.now.row && now.col === h.now.col) return;
-    Object.assign(h, { now, moved: true });
+    Object.assign(h, { now });
+    this.touched = true;
   }
-  /** The class learns at a pace that can be watched (never ahead of what was really told), and answers. */
+  /** It learns at a pace that can be watched (never ahead of what was really told), and the handle goes along. */
   lesson(dt) {
-    const { own } = this;
-    if (!own || own.settled === 1) return false;
-    const heard = Math.min(...own.told.map((l) => l.length)) - 1;
-    if (heard > own.at) {
-      own.at = Math.min(heard, own.at + (dt * LESSON) / WATCH);
-      return true;
-    }
-    if (own.at < LESSON || !own.grid[0] || !own.grid[1]) return false; // whoever teaches wakes the page
-    own.settled = Math.min(1, own.settled + dt / 0.25);
-    if (own.settled === 1) this.told?.();
+    const { on, hand } = this;
+    if (!this.learning) return false;
+    const heard = on.grids.length - 1;
+    if (heard <= on.at) return false; // whoever teaches wakes the page
+    on.at = Math.min(heard, Math.max(0, on.at) + (dt * LAST) / WATCH);
+    hand.at = on.at;
+    if (on.at === LAST) this.told?.();
     return true;
   }
   /** Moves on what was set going; true while something moves. */
   tick(dt, t) {
     const h = this.hand;
+    this.stood += dt;
+    if (this.slide_ && !this.pull) {
+      // let go halfway, the handle goes to the nearer end: only there was it measured
+      const to = +(this.u > 0.45);
+      this.u = Math.abs(to - this.u) < 0.004 ? to : mix(this.u, to, 1 - Math.exp(-dt * 7));
+      this.slide_ = this.u !== to;
+      this.stood = 0;
+      return true;
+    }
     if (t < END) {
-      if (h.moved || h.put || h.pick !== this.hero) this.let();
+      if (this.touched || h.put || this.on !== this.first) {
+        this.on = this.first;
+        this.let();
+      }
       return false;
     }
     let live = false;
@@ -511,11 +634,16 @@ export class Birds {
       h.time += dt;
       live = true;
     } else live = this.lesson(dt);
-    // the prints follow what their AIs say
+    // the prints follow what the AI says
     for (const k of [0, 1]) {
       const to = this.goal(k);
       if (h.shown[k] === to) continue;
-      h.shown[k] = Math.abs(to - h.shown[k]) < 0.002 ? to : mix(h.shown[k], to, 1 - Math.exp(-dt * 8));
+      h.shown[k] = Math.abs(to - h.shown[k]) < 0.002 ? to : mix(h.shown[k], to, 1 - Math.exp(-dt * 9));
+      live = true;
+    }
+    if (!this.learning && h.held?.grip !== 'rail' && h.at !== Math.round(h.at)) {
+      const to = Math.round(h.at);
+      h.at = Math.abs(to - h.at) < 0.01 ? to : mix(h.at, to, 1 - Math.exp(-dt * 14));
       live = true;
     }
     if (h.held) return live;
@@ -536,19 +664,19 @@ export class Birds {
     return live;
   }
   /** Where a point of the screen lies on the large photo: 0 to 1 across it. */
-  spot(e, lens) {
+  spot_(e, lens) {
     const [x, y] = lens.touch(e.clientX, e.clientY),
-      p = this.large(),
+      p = this.desk().photo,
       u = (x - p.x) / (p.w * p.pw) + 0.5,
       v = (y - p.y) / (p.h * p.ph) + 0.5;
     return Math.abs(u - 0.5) < 0.56 && Math.abs(v - 0.5) < 0.56 ? [u, v] : null;
   }
   /** Which part of the frame is under the pointer: [1 or -1, 1 or -1] for a corner, 'all' for its inside, or null. */
   grip(e, lens) {
-    const at = this.spot(e, lens);
+    const at = this.spot_(e, lens);
     if (!at) return null;
     const [x, y, w] = box(this.hand),
-      p = this.large(),
+      p = this.desk().photo,
       one = lens.see(p.x, p.y)[2],
       size = p.w * p.pw * one, // of the photo on the screen
       high = p.h * p.ph * one,
@@ -557,27 +685,58 @@ export class Birds {
       for (const b_ of [-1, 1]) if (Math.hypot((at[0] - x - (a > 0 ? w : 0)) * size, (at[1] - y - (b_ > 0 ? w : 0)) * high) < near) return [a, b_];
     return 'all';
   }
-  /** The hand can take the frame: all lies still. */
+  /** The hand can take hold: all lies still. */
   free_(t) {
     return t >= END && !this.learning && this.ready > 0;
   }
+  /** Is the pointer on the handle of this rail, which is pulled so far? */
+  knob(e, lens, { a, b, y }, u) {
+    const [x, v] = lens.see(mix(a, b, u), y);
+    return Math.hypot(x - e.clientX, v - e.clientY) < (e.pointerType === 'touch' ? 30 : 24);
+  }
   hover(e, lens, t) {
+    if (this.trying_) return this.knob(e, lens, this.rail, this.u) ? 'ew-resize' : '';
     if (!this.free_(t)) return '';
+    if (this.knob(e, lens, this.desk().rail, this.hand.at / LAST)) return 'ew-resize';
     const g = this.grip(e, lens);
     return g === 'all' ? 'grab' : g ? (g[0] === g[1] ? 'nwse-resize' : 'nesw-resize') : '';
   }
   down(e, lens, t) {
+    if (this.trying_) {
+      if (!this.knob(e, lens, this.rail, this.u)) return false;
+      // the sheets move under the hand: what counts is how far the hand has gone
+      this.pull = { x: e.clientX, u: this.u, long: (this.rail.b - this.rail.a) * this.z };
+      this.pulled_ = this.slide_ = true;
+      return true;
+    }
     if (!this.free_(t)) return false;
-    const g = this.grip(e, lens),
-      h = this.hand;
+    const h = this.hand;
+    if (this.knob(e, lens, this.desk().rail, h.at / LAST)) {
+      h.held = { grip: 'rail' };
+      return true;
+    }
+    const g = this.grip(e, lens);
     if (!g) return false;
-    Object.assign(h, { held: { grip: g, at: this.spot(e, lens), box: box(h), way: [[e.timeStamp, h.x, h.y]] }, fly: null, v: { x: 0, y: 0, z: 0 } });
+    Object.assign(h, { held: { grip: g, at: this.spot_(e, lens), box: box(h), way: [[e.timeStamp, h.x, h.y]] }, fly: null, v: { x: 0, y: 0, z: 0 } });
     return true;
   }
   move(e, lens) {
+    if (this.pull) {
+      this.u = clamp(this.pull.u + (e.clientX - this.pull.x) / this.pull.long);
+      this.stood = 0;
+      return;
+    }
+    const { hand } = this;
+    if (!hand.held) return;
+    if (hand.held.grip === 'rail') {
+      const { a, b } = this.desk().rail,
+        was = Math.round(hand.at);
+      hand.at = LAST * clamp((lens.touch(e.clientX, e.clientY)[0] - a) / (b - a));
+      if (Math.round(hand.at) !== was) this.touched = true;
+      return;
+    }
     // the frame goes with the finger, and never leaves the photo
-    const { hand } = this,
-      p = this.large(),
+    const p = this.desk().photo,
       { grip, at, box: [x, y, w], way } = hand.held,
       [px, py] = lens.touch(e.clientX, e.clientY),
       dx = (px - p.x) / (p.w * p.pw) + 0.5 - at[0],
@@ -597,8 +756,10 @@ export class Birds {
     this.place({ z, x: room > 0.001 ? clamp((a > 0 ? X : X - z) / room) : 0.5, y: room > 0.001 ? clamp((b_ > 0 ? Y : Y - z) / room) : 0.5 });
   }
   up(e) {
-    const h = this.hand,
-      { grip, way } = h.held;
+    if (this.pull) return (this.pull = null);
+    const h = this.hand;
+    if (!h.held) return;
+    const { grip, way } = h.held;
     h.held = null;
     // how fast it was in the last tenth of a second
     if (grip === 'all' && e?.timeStamp && h.now.s) {
@@ -616,120 +777,80 @@ export class Birds {
     }
     this.told?.();
   }
+  /** After the try: the hand of the film goes on from where the visitor left the handle. */
+  drop() {
+    this.u0 = this.u;
+    this.u = this.stood = 0;
+    this.pull = null;
+    this.pulled_ = this.slide_ = false;
+  }
   tap(e, lens, t) {
     return t >= END;
   }
-  choose(i) {
-    const h = this.hand;
-    if (i === h.pick) return;
-    this.sorry = '';
-    this.exchange(() => (h.pick = i));
-    if (!this.own) this.fetch?.(i);
-    else if (i) this.fetch?.(this.own.ids[i]);
-    this.told?.();
-  }
   key(e, t) {
-    if (!this.free_(t)) return false;
-    const { s, row, col } = this.hand.now;
-    // with the frame chosen by keyboard the arrows move it by one measured place, plus and minus change its size
-    if (e.target.id === 'f-turn') {
-      const by = { ArrowLeft: [0, 0, -1], ArrowRight: [0, 0, 1], ArrowUp: [0, -1, 0], ArrowDown: [0, 1, 0], '-': [1, 0, 0], '+': [-1, 0, 0], '=': [-1, 0, 0] }[e.key];
-      if (!by) return false;
-      const k = clamp(s + by[0], 0, SIZES.length - 1);
-      this.hand.fly = null;
-      this.place({ z: SIZES[k], x: clamp((col + by[2]) / (SIDE - 1)), y: clamp((row + by[1]) / (SIDE - 1)) });
-      this.told?.();
+    const by = { ArrowLeft: [0, 0, -1], ArrowRight: [0, 0, 1], ArrowUp: [0, -1, 0], ArrowDown: [0, 1, 0], '-': [1, 0, 0], '+': [-1, 0, 0], '=': [-1, 0, 0] }[e.key];
+    if (this.trying_ && by?.[2]) {
+      this.u = clamp(this.u + 0.5 * by[2]);
+      this.pulled_ = this.slide_ = true;
       return true;
     }
-    const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (d) this.choose((this.hand.pick + d + this.on.n) % this.on.n);
-    return !!d;
+    if (!this.free_(t) || e.target.id !== 'f-turn') return false;
+    const h = this.hand,
+      { s, row, col } = h.now,
+      more = { p: 1, P: 1, o: -1, O: -1 }[e.key];
+    if (more) {
+      h.at = clamp(Math.round(h.at) + more, 0, LAST);
+      this.touched = true;
+    } else if (by) {
+      // the arrows move the frame by one measured place, plus and minus change its size
+      const k = clamp(s + by[0], 0, SIZES.length - 1);
+      h.fly = null;
+      this.place({ z: SIZES[k], x: clamp((col + by[2]) / (SIDE - 1)), y: clamp((row + by[1]) / (SIDE - 1)) });
+    } else return false;
+    this.told?.();
+    return true;
   }
   /** What the large photo is called. */
-  called(i = this.hand.pick) {
-    const { D, own } = this;
-    return !own ? D.names[D.lab[i]] : i ? D.names[D.lab[own.ids[i]]] : 'Your photo';
+  get called() {
+    return this.on.id < 0 ? 'Your photo' : this.D.names[this.D.lab[this.on.id]];
   }
   /** The sentence for the hand: what to do, then what happened. */
   means() {
-    const { hand, own } = this,
-      { s } = hand.now;
     if (this.sorry) return this.sorry;
-    if (this.learning) return 'Two small AIs are learning your photo.';
-    if (!own && !hand.moved && hand.pick === this.hero) return `${PUT}, then move the frame. Which AI still knows the bird?`;
-    const [first, second] = [0, 1].map((k) => this.says(k, hand.pick) >= KNOWS);
-    if (first && second) {
-      if (!s) return 'Both AIs know the whole photo. Pull a corner.';
-      for (const k of [0, 1])
-        for (let row = 0; row < SIDE; row++) for (let col = 0; col < SIDE; col++) if (this.says(k, hand.pick, { s, row, col }) < KNOWS) return 'Both AIs still know it. Now move the frame.';
-      return 'Both AIs know this one from every view.';
-    }
-    if (second) return 'Only the AI with new views still knows it.';
-    return first ? 'Here only the first AI knows it.' : 'Here neither AI knows it.';
+    if (this.learning) return 'A small AI now learns this photo.<br>Watch how the red goes.';
+    if (!this.touched) return 'Move the frame.<br>Which views still teach the AI?';
+    const [whole, view] = [this.goal(0), this.goal(1)];
+    if (!this.looks) return 'It has never seen this photo.<br>Every view teaches it.';
+    if (whole < HEART) return 'The photo itself still teaches.<br>No new view is needed yet.';
+    if (view >= HEART) return 'This view is known by heart.<br>It teaches nothing.';
+    return view >= 0.5 ? 'The AI half knows this view.<br>It still teaches a little.' : 'The AI does not know this view.<br>It teaches again.';
   }
   /** What lies there, in words. */
   tell() {
-    const { now, pick } = this.hand;
-    if (this.sorry || this.learning) return this.means();
-    const p = [0, 1].map((k) => percent(this.says(k, pick)));
-    return `${plain(this.means())} ${this.called()}, ${now.s ? `a frame of ${Math.round(100 * SIZES[now.s])}% of the photo, column ${now.col + 1} and row ${now.row + 1} of 9` : 'the whole photo'}. Always the same photo: ${p[0]} sure. A new view each time: ${p[1]} sure.`;
+    const { now } = this.hand;
+    if (this.sorry || this.learning) return plain(this.means());
+    return `${plain(this.means())} ${this.called}, practised ${this.looks} times. The whole photo: ${percent(this.goal(0))} sure. ${now.s ? `The frame, ${Math.round(100 * SIZES[now.s])}% of the photo, column ${now.col + 1} and row ${now.row + 1} of 9` : 'The frame, the whole photo'}: ${percent(this.goal(1))} sure.`;
   }
-
-  /* ---------- words on the floor ---------- */
-  number(p, alpha) {
-    const x = this.x[this.hero],
-      y = this.y[this.hero],
-      { tall } = this,
-      [u, v, align] = tall ? [x, y + H / 2 + 23, 0.5] : [x + W / 2 + 11, y + 3, 0];
-    return [
-      { s: percent(p), x: u, y: v, size: 17, alpha, align },
-      { s: 'sure', x: u + (tall ? 0 : 0.5), y: v + 13, size: 10, alpha, align, colour: 'ink2' },
-    ];
-  }
-  /** The number beside the one card: the old one goes, the new one comes; nothing is counted up. */
-  words(t) {
-    const out = [],
-      { hero, tall, w, h } = this;
-    if (t >= END) return this.labels();
-    for (const [a, z, p] of [
-      [UNKNOWN, TURN[0] + 0.2, this.knew(0, hero, 0)],
-      [SEEN[0], TURN[2] + 0.1, this.knew(0, hero, 1)],
-      [SEEN[1], BACK + 0.3, this.knew(0, hero, 2)],
-      [ASK, SHIFT + 0.2, this.of(0, hero)],
-      [LOST, UP + 0.3, this.after(0, hero)],
-    ]) {
-      const alpha = word(t, a, z);
-      if (alpha > 0) out.push(...this.number(p, alpha));
-    }
-    // what the two sheets are; under them the sentence of the last chapter
-    const names = word(t, AGAIN),
-      told = word(t, LASTLY),
-      size = (this.grow * (tall ? 19 : 28)) / this.zoom;
-    if (names > 0)
-      ['Always the same photo', 'A new view each time'].forEach((s, k) => {
-        const [x, y] = [k * this.side[0] - (tall ? 0 : w / 2), k * this.side[1]],
-          align = tall ? 0.5 : 0;
-        out.push({ s, x, y: y - h / 2 - 0.62 * size, size, align, alpha: names });
-        if (told > 0) out.push({ s: `${k ? 'Unsure' : 'After the move: unsure'} about ${this.n - this.sureOf(k, true)}`, x, y: y + h / 2 + 1.45 * size, size, align, colour: 'red', alpha: told });
-      });
-    return out;
-  }
-  /** Beside each print: which AI it is, and how sure. */
+  /** Beside each print: what it is, and how sure the AI is of it; under the handle: how often the photo was practised. */
   labels() {
-    const { prints, size, big } = this.desk(),
-      { tall } = this,
-      alpha = this.ready;
-    return prints.flatMap(([x, y], k) => {
-      const p = percent(this.says(k, this.hand.pick)),
-        lines = k ? ['A new view', 'each time'] : ['Always the', 'same photo'],
-        left = x + (tall ? -W / 2 : W / 2 + 18 / this.desk().zoom),
-        top = tall ? y + H / 2 + 1.5 * size : y - 1.05 * size;
-      return [...lines.map((s, j) => ({ s, x: left, y: top + 1.18 * j * size, size, alpha })), { s: `${p} sure`, x: left, y: top + 1.18 * size + (tall ? 1.25 : 1.2) * big, size: big, alpha }];
-    });
+    const { prints, size, big, rail, zoom, under } = this.desk(),
+      alpha = this.ready,
+      n = this.looks,
+      s = `practised ${n} times`,
+      x = clamp(mix(rail.a, rail.b, this.hand.at / LAST), rail.a + 78 / zoom, rail.b - 78 / zoom);
+    return [
+      ...prints.flatMap(([x, y], k) => {
+        const left = x + (under ? -W / 2 : W / 2 + 18 / zoom),
+          top = under ? y + H / 2 + 1.25 * size : y - 0.1 * size;
+        return [{ s: k ? 'Your view' : 'The photo', x: left, y: top, size, alpha }, { s: `${percent(this.goal(k))} sure`, x: left, y: top + 1.15 * big, size: big, alpha }];
+      }),
+      { s, x, y: rail.y + (under ? 34 : 36) / zoom, size, align: 0.5, alpha, colour: 'blue' },
+    ];
   }
   /** The card of the home sheet turns into this one. */
   get door() {
-    return { x: this.x[this.hero], y: this.y[this.hero], w: W };
+    const [x, y] = this.spot(0, N - 1, this.D.gap[0]);
+    return { x, y, w: W };
   }
 }
-let takes; // how the photo and its two prints are put down
+let takes, puts; // how prints are put down

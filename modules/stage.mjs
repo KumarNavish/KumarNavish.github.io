@@ -100,6 +100,7 @@ const CARD = {
   rough: 0, // 0 to 1: how unevenly the picture comes or goes just now; the mean strength stays `ink`. 0 at rest
   own: 0, // any number: every print develops in its own way
   film: 0, // 1: where the picture has not come yet one sees the pale blue film, not white; `ink` is the share between the two
+  red: 0, // the same picture printed in red under the colours: with ink p and red 1 it is seen in its colours by p and in red by 1 - p
 };
 const KEYS = Object.keys(CARD);
 export const STRIDE = 4 * Math.ceil(KEYS.length / 4); // the graphics card takes four at a time
@@ -212,7 +213,7 @@ const CARD_V = `#version 300 es
 precision highp float;${ROOM}
 layout(location=0)in vec2 a;layout(location=1)in vec3 e;
 layout(location=2)in vec4 i0;layout(location=3)in vec4 i1;layout(location=4)in vec4 i2;layout(location=5)in vec4 i3;layout(location=6)in vec4 i4;layout(location=7)in vec4 i5;layout(location=8)in vec4 i6;layout(location=9)in vec4 i7;
-out vec2 p;out vec3 wp;flat out vec4 k0;flat out vec4 k1;flat out vec4 k2;flat out vec4 k3;flat out vec4 k4;flat out float part;out vec3 nrm;flat out vec2 so;flat out vec3 k5;
+out vec2 p;out vec3 wp;flat out vec4 k0;flat out vec4 k1;flat out vec4 k2;flat out vec4 k3;flat out vec4 k4;flat out float part;out vec3 nrm;flat out vec2 so;flat out vec4 k5;
 mat2 rot(float t){float c=cos(t),s=sin(t);return mat2(c,s,-s,c);}
 // across and up, and its angle there: the same as shape() in nature.mjs
 vec3 shape(float q,float h,float bend){
@@ -224,7 +225,7 @@ void main(){
  vec3 at=i0.xyz;vec2 half_=vec2(i0.w,i1.x)*.5;float spin=i1.y,axis=i1.z,turn=i1.w,bend=i2.x;
  float front=i2.y,back=i2.z,ink=i2.w,wash=i3.x,alpha=i3.y,cut=i3.z,frame=i3.w;vec4 view=i4;vec2 pic=i5.xy;float shade=i5.z,edge=i5.w;
  part=e.z;float t=.009*min(i0.w,100.),r=.028*min(i0.w,100.);
- k0=vec4(half_,r,ink);k1=view;k2=vec4(pic,cut,frame);k3=vec4(front,back,wash,alpha);k4=vec4(0);so=vec2(0);k5=vec3(i6.zw,i7.x);
+ k0=vec4(half_,r,ink);k1=view;k2=vec4(pic,cut,frame);k3=vec4(front,back,wash,alpha);k4=vec4(0);so=vec2(0);k5=vec4(i6.zw,i7.xy);
  mat2 A=rot(axis),S=rot(spin);float c=cos(turn),s=sin(turn),hu=dot(abs(A[0]),half_),hv=dot(abs(A[1]),half_);
  if(part<.5){
   // the shadow: the middles of its four edges as the light sees them. Where an edge touches the floor it closes; the higher, the softer
@@ -253,7 +254,7 @@ void main(){
 }`;
 const CARD_F = `#version 300 es
 precision highp float;precision highp sampler2DArray;${ROOM}
-in vec2 p;in vec3 wp;flat in vec4 k0;flat in vec4 k1;flat in vec4 k2;flat in vec4 k3;flat in vec4 k4;flat in float part;in vec3 nrm;flat in vec2 so;flat in vec3 k5;
+in vec2 p;in vec3 wp;flat in vec4 k0;flat in vec4 k1;flat in vec4 k2;flat in vec4 k3;flat in vec4 k4;flat in float part;in vec3 nrm;flat in vec2 so;flat in vec4 k5;
 uniform sampler2DArray ${Array.from({ length: SETS }, (_, k) => 't' + k).join()};out vec4 o;
 float bell(float x){float s=sign(x),a=abs(x);x=1.+(.278393+(.230389+.078108*(a*a))*a)*a;x*=x;return s-s/(x*x);}
 // how a print develops: the same as inkAt() in nature.mjs, where it says why the mean stays exact
@@ -295,7 +296,8 @@ void main(){
    vec2 d2=max(V-q,q-V-W);float inside=clamp(.5-max(d2.x,d2.y)/(2.*e),0.,1.);
    vec3 tx=pic(set,vec3(clamp(uv,0.,1.),layer),lod/(2.*max(ph.x,.01))).rgb;
    float at_=ink;if(wet)at_+=room*(${SHADOWS}*(mean-dot(tx,LUM))/max(mean,1.-mean)+${(1 - SHADOWS).toFixed(4)}*spots(uv,k5.y));
-   if(!isBack)c=mix(c,vec3(.93,.95,.985),on*k5.z);
+   if(!isBack){c=mix(c,vec3(.93,.95,.985),on*k5.z);
+    c=mix(c,mix(vec3(.78,.16,.06),vec3(1,.80,.73),dot(tx,LUM)*dot(tx,LUM)),on*k5.w*(1.-k2.z*(1.-inside)));}
    c=mix(c,tx,on*at_*(1.-(isBack?0.:k2.z)*(1.-inside)));
   }
   if(!isBack&&k2.w>0.){

@@ -20,8 +20,8 @@ export const profiles = [
  * Current work. caption, small: the words beside the sheet of cards on the home page. data: a file or folder in data/; key: the letter of the elements of its page; turn: the button that does by keyboard what the hand does; measured: what is exact in the film.
  */
 export const projects = [
-  { id: 'memory', question: 'Does the AI know the bird, or only the photo?',
-    keep: 'To see if an AI has learned, show it something new.', ...memory },
+  { id: 'memory', question: 'Why does an AI forget birds it practises every day?',
+    keep: 'A photo known by heart teaches nothing. Then change the view.', ...memory },
   { id: 'drift', question: 'Why does an AI forget what pizza looks like?',
     keep: 'Some old photos help the AI find pizza again.', ...drift },
   {

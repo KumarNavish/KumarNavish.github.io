@@ -107,7 +107,7 @@ const root = new URL('../', import.meta.url),
   unzip = (p) => new Uint8Array(gunzipSync(readFileSync(new URL('data/' + p, root)))),
   use = (name) => import(`../modules/${name}.mjs`);
 export const films = {
-  birds: async () => new (await use('birds-film')).Birds(json('memory/memory.json'), unzip('memory/grid.bin')),
+  birds: async () => new (await use('birds-film')).Birds(json('memory/memory.json'), new Uint8Array(readFileSync(new URL('data/memory/lesson.bin', root)))),
   pizza: async () => new (await use('drift-film')).Pizza(json('drift/drift.json')),
   cups: async () => new (await use('cups-film')).Vote(json('majority.json')),
   note: async () => {

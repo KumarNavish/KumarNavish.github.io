@@ -42,7 +42,7 @@ test('every work is a side: 160 cards, pictures that are there, strengths betwee
 });
 
 test('the birds on the home page are as sure as measured: of the learned photos, after the small move, of the learned ones again', () => {
-  const grid = gunzipSync(readFileSync(new URL('data/memory/grid.bin', root))),
+  const grid = gunzipSync(readFileSync(new URL('tests/data/birds.bin', root))),
     corner = viewAt(STEP.s, STEP.row, STEP.col),
     M = moments(side('memory').moments),
     photo = M[0].look,

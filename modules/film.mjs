@@ -519,6 +519,7 @@ export class Player {
       }
       held = from = null;
       this.holds = false;
+      this.wake(); // a hand that stood still before it let go
     };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
