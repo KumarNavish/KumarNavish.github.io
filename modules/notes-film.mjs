@@ -678,7 +678,7 @@ export class Notes {
 
   /* ---------- your turn ---------- */
   rest() {
-    this.hand = { try: new Knob(0), many: new Knob(this.real), two: false, second: 0, on: null };
+    this.hand = { try: new Knob(0), many: new Knob(this.real), start: this.real, two: false, second: 0, on: null };
     this.touched = this.moved = false;
     this.pulled = 0;
   }
@@ -758,8 +758,10 @@ export class Notes {
       edge = (tall ? (v) => ({ x: Y.rows[1] - Y.H[1] / 2 - 9 * k, y: mid + (0.5 - v) * L, spin: Math.PI / 2 }) : (v) => ({ x: (0.5 - v) * L, y: Y.rows[1] + Y.H[1] / 2 + 11 * k }))(hi);
     const long = Math.max((hi - lo) * L, 3 * k),
       says = 'The red strip may start anywhere here.',
+      here = hand.two ? 'Now only here.' : 'Red may start anywhere here.', // on a phone, along the line
+      room = (this.wide(here) * 13 * k) / 2,
       half = (this.wide(says) * Y.less * 1.15) / 2;
-    out.push({ s: [{ ...edge, len: long, wid: 5 * k, colour: 'blue', thick: 0, shade: 0, ends: 0 }], w: tall ? [] : [{ s: says, x: clamp(edge.x + long / 2, half - L / 2, L / 2 - half), y: edge.y + 25 * k, size: Y.less * 1.15, align: 0.5, colour: 'blue' }] });
+    out.push({ s: [{ ...edge, len: long, wid: 5 * k, colour: 'blue', thick: 0, shade: 0, ends: 0 }], w: tall ? [{ s: here, x: edge.x - 9 * k, y: clamp(edge.y + long / 2, mid - L / 2 + room, mid + L / 2 - room), size: 13 * k, spin: -Math.PI / 2, align: 0.5, colour: 'blue' }] : [{ s: says, x: clamp(edge.x + long / 2, half - L / 2, L / 2 - half), y: edge.y + 25 * k, size: Y.less * 1.15, align: 0.5, colour: 'blue' }] });
     this.track(out, Y.dial, hand.many.x, tall ? ['10 words', '150,000'] : ['10 words share the red strip', '150,000 words share it'], tall ? Y.less : Y.less * 1.2, k, 1, hand.many.give, !tall);
   }
   say() {
@@ -767,7 +769,11 @@ export class Notes {
     if (!touched) return 'Pull the blue knob. The note stays the same,<br>but the red strip does not.';
     const range = this.now.allows.map(hundred).map((v) => b(v.replace('under 1', '0'))),
       [lo, hi] = range;
+    if (hand.two && Math.abs(hand.many.give) > 0.004) return 'You pull, but the red strip hardly moves:<br>the second number holds it.';
     if (hand.two) return `Now ${lo === hi ? `exactly ${lo}` : `only ${lo} to ${hi}`} times in 100.<br>The second number holds the red strip.`;
+    // which way it has gone since the hand took it
+    const gone = hand.many.x - hand.start;
+    if (Math.abs(gone) > 0.004) return `${gone > 0 ? 'More words share the red strip, so it shrinks' : 'Fewer words share the red strip, so it grows'}<br>to ${b(hundred(this.now.red))} in 100. The note is the same.`;
     return `With this note, other words may come<br>${lo} to ${hi} times in 100.`;
   }
   tell() {
@@ -779,7 +785,7 @@ export class Notes {
     const h = this.hand;
     this.touched = true;
     h.two = !h.two;
-    h.many.to = h.many.x;
+    h.start = h.many.to = h.many.x;
     h.many.fly = null;
     if (h.two) h.second = this.note.at(CAREFUL, this.note.size(h.many.x)).red;
     this.told?.();
@@ -836,6 +842,7 @@ export class Notes {
       on = this.on(e, lens, t);
     if (!on || on === 'press') return false;
     h.on = on;
+    h.start = h.many.x;
     if (on === 'red') {
       const [x, y] = lens.touch(e.clientX, e.clientY);
       h.from = this.tall ? y : x;
@@ -883,6 +890,7 @@ export class Notes {
     const many = { ArrowUp: 0.1, ArrowDown: -0.1 }[e.key];
     if (!many) return false;
     this.touched = true;
+    h.start = h.many.x;
     if (h.two) h.many.give = many / 4;
     else h.many.send(h.many.to + many);
     return true;

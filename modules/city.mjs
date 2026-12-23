@@ -26,9 +26,9 @@ vec2 flat_(vec2 l){float c=cos(t1.z),s=sin(t1.z);return vec2(c*l.x-s*l.y,s*l.x+c
 vec3 put(vec2 l,float up){return t0.xyz+vec3(flat_(l),up+(uOn>.5?dot(l,uL.yz)*t0.w:0.));}
 `,
   HEX = `const float R=${R.toFixed(5)};float hex(vec2 p,float g){p=abs(vec2(p.x,p.y/${FLAT}));return max(p.x,p.x*.5+p.y*.8660254)-R*.8660254+g;}
-// what is known of an area: 0 nothing (nearly white), below that blue, above red
-vec3 ground(float a){return a<0.?mix(vec3(.935,.95,.995),vec3(.30,.41,.80),min(1.,-a)):mix(vec3(.935,.95,.995),vec3(.812,.208,.09),a);}
-vec3 edge(float a){return a<0.?mix(vec3(.74,.79,.93),vec3(.22,.32,.68),min(1.,-a)):mix(vec3(.74,.79,.93),vec3(.62,.16,.09),a);}`;
+// what is known of an area: 0 neither (nearly white; k: 1 nothing at all, a clear pale blue), below that blue, above red
+vec3 ground(float a,float k){vec3 o=mix(vec3(.935,.95,.995),vec3(.735,.79,.945),k);return a<0.?mix(o,vec3(.30,.41,.80),min(1.,-a)):mix(o,vec3(.812,.208,.09),a);}
+vec3 edge(float a,float k){vec3 o=mix(vec3(.74,.79,.93),vec3(.56,.64,.88),k);return a<0.?mix(o,vec3(.22,.32,.68),min(1.,-a)):mix(o,vec3(.62,.16,.09),a);}`;
 const HEX_V = `#version 300 es
 precision highp float;${ROOM}${PIECE}
 uniform int uFirst;uniform float uPart;out vec2 l;out vec3 wp;flat out vec4 k;
@@ -38,10 +38,10 @@ void main(){take(uFirst+gl_InstanceID);vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)
  k=vec4(s,t1.xyw);k.z*=k.z*k.z;k.z*=max(smoothstep(.0,.3,t1.w),step(.3,t0.z));if(uPart>.5&&t0.z>.3)k.z=0.;gl_Position=see(wp);if(t1.y<.004)gl_Position=vec4(2,2,2,1);}`;
 const HEX_F = `#version 300 es
 precision highp float;${ROOM}${HEX}
-in vec2 l;in vec3 wp;flat in vec4 k;uniform float uPart;out vec4 o;
+in vec2 l;in vec3 wp;flat in vec4 k;uniform float uPart,uBlank;out vec4 o;
 void main(){float px=length(fwidth(l))*.7,d=hex(l,k.w);
  if(uPart<.5){float a=mix(.30,.10,min(1.,k.x/3.))*(1.-smoothstep(-k.x,k.x*1.7,d))*k.z;o=vec4(vec3(.17,.25,.60)*a,a);return;}
- float e=px*(.6+soft(wp)),a=clamp(.5-d/(2.*e),0.,1.)*k.z;o=vec4(edge(k.y)*a,a);}`;
+ float e=px*(.6+soft(wp)),a=clamp(.5-d/(2.*e),0.,1.)*k.z;o=vec4(edge(k.y,uBlank)*a,a);}`;
 const LINE_V = `#version 300 es
 precision highp float;precision highp int;${ROOM}${PIECE}
 layout(location=0)in vec4 a;layout(location=1)in vec2 b;
@@ -55,10 +55,10 @@ void main(){int piece=int(b.y+.5);take(piece);float side=${SIDE.toFixed(5)};vec2
  wp=put(l,up);gl_Position=see(wp);if(t1.y<.004||(b.x>6.5&&uRim<.5))gl_Position=vec4(2,2,2,1);}`;
 const LINE_F = `#version 300 es
 precision highp float;${ROOM}${HEX}
-in vec2 l;in vec3 wp;flat in vec4 seg;flat in vec4 k;flat in vec2 kind;out vec4 o;
+in vec2 l;in vec3 wp;flat in vec4 seg;flat in vec4 k;flat in vec2 kind;uniform float uBlank;out vec4 o;
 void main(){float px=length(fwidth(l))*.7,s=soft(wp)/uS.z,e=px*(.6+s*.9),h=clamp(.5-hex(l,k.z)/(2.*e),0.,1.)*k.y;
- if(kind.x>6.5){o=vec4(edge(k.x)*h,h);return;}
- if(kind.x<.5){o=vec4(ground(k.x)*h,h);return;}
+ if(kind.x>6.5){o=vec4(edge(k.x,uBlank)*h,h);return;}
+ if(kind.x<.5){o=vec4(ground(k.x,uBlank)*h,h);return;}
  vec2 v=seg.zw-seg.xy;float d=length(l-seg.xy-v*clamp(dot(l-seg.xy,v)/max(dot(v,v),1e-9),0.,1.));
  float w=k.w,E=px*(.6+s*1.1),a=clamp(.5+(w-d)/(2.*E),0.,1.);a=a*a*(3.-2.*a)*min(1.,(w+.4*px)/(w+s*px*.6))*sqrt(kind.y)*h;o=vec4(vec3(a),a);}`;
 const BAR_V = `#version 300 es
@@ -195,11 +195,12 @@ export class City {
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 2, lists.length);
     for (const [k, x] of [['MIN_FILTER', 'NEAREST'], ['MAG_FILTER', 'NEAREST'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE']]) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl[x]);
   }
-  /** state: { pieces: a list of Pieces; tiles: areas that lie large, like prints; bodies: rows of houses.mjs, and among them
+  /** state: { pieces: a list of Pieces, blank: 1 while an area at 0 is one of which nothing is known; tiles: areas that lie large, like prints; bodies: rows of houses.mjs, and among them
    * vans, parcels, drivers: [{ x, y, z, way, size, roll, nose }]; prints: [{ i, known, x, y, z, size, spin, tilt: [x, y] }], single pieces over all that;
    * over: bars, on top } */
-  draw(stage, lens, { layer, pieces = [], tiles = [], bodies = [], vans = [], parcels = [], drivers = [], prints = [], over = [], come = 1 }) {
+  draw(stage, lens, { layer, pieces = [], tiles = [], bodies = [], vans = [], parcels = [], drivers = [], prints = [], over = [], blank = 0, come = 1 }) {
     if (layer !== this || come < 0.004) return;
+    this.blank = blank;
     for (const p of pieces) this.lay(stage, lens, p, come);
     const large = (p) => {
       this.hexes(stage, lens, 0, p.i, 1, p);
@@ -256,6 +257,7 @@ export class City {
     gl.bindTexture(gl.TEXTURE_2D, this.tex);
     gl.uniform1i(at.uP, 0);
     gl.uniform1f(at.uOn, over ? 1 : 0);
+    gl.uniform1f(at.uBlank, over ? 0.35 : this.blank);
     gl.uniform1f(at.uAir, this.air ?? 0);
     gl.uniform4f(at.uO, over?.x ?? 0, over?.y ?? 0, over?.z ?? 0, over?.size ?? 1);
     gl.uniform1f(at.uKnown, over?.known ?? 0);
