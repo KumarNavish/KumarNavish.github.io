@@ -521,7 +521,8 @@ export class Birds {
       { hand, w, h } = this,
       over = this.over(t),
       at = shot(this.shots, t).zoom,
-      size = this.grow * mix(tall ? 19 : 28, tall ? 16 : 23, glide(t, TAKE, END)) / (t < TAKE ? this.zooms[0] : t < END ? at : this.zooms[1]);
+      last = tall ? 16 : Math.min(23, (w * this.zooms[1]) / this.grow / 20.5), // in a low window the name and the number share a short line
+      size = this.grow * mix(tall ? 19 : 28, last, glide(t, TAKE, END)) / (t < TAKE ? this.zooms[0] : t < END ? at : this.zooms[1]);
     if (names > 0)
       ['Always the same photo', 'A new view each time'].forEach((s, k) => {
         const x = k * over[0] - w / 2,
