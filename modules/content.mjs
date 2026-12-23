@@ -107,17 +107,23 @@ export const papers = [
   {
     id: 'urban-microregions',
     key: 'u',
-    about: 'Cargo bikes could replace many delivery vans in cities. To plan this, you need to know how long a stop takes in different kinds of streets, with parking and the walk to the door. We divided cities into small areas, grouped them by their streets, and compared how long stops take in each group.',
+    about: 'Delivery drivers spend more than half their day looking for parking and walking to doors. How long this takes differs from street to street, and for most streets nobody has written it down. It matters for the climate too: cargo bikes park more easily, and could replace many vans. But where would it help most? We asked if a map can tell how long a stop takes.',
+    fresh: 'We divided the cities into small six-sided areas, each about 300 metres wide. For every area we counted 674 kinds of things that a free map shows, such as parking places, blocks of flats and types of road. From these counts alone, a computer learned to say how long the stops there take, and how much they differ. In 1,197 areas with 35,442 deliveries, it explained 55 in 100 of the differences between areas.',
+    now: 'We can estimate where vans lose time before any van has been there, also in areas without delivery records. This is a first step to decide where cargo bikes should take over. The comparison with bikes itself was not finished in this paper.',
     measured: [
-      'The shares of long stops are read from Figure 1 of the paper, within about 3 in 100. A typical stop is the middle one: half of the stops there are shorter and half are longer. Driving between stops is not counted. The route and the stops on it are only an example. The streets come from OpenStreetMap and Overture Maps.',
+      'The two large areas are examples. Their streets are real, but we drew the houses, cars and parking places. The two stops, of 1:03 and 4:22 minutes, are examples too. The counts beside the areas are counts of what you see there.',
+      'A long stop takes more than 2½ minutes. Its share in each area of Boston, and the kind of each area, are read from Figure 1 of the paper, the share within about 3 in 100. Areas near 30 in 100 are nearly white.',
+      'The two kinds were found from the map alone, by grouping areas with similar counts. A typical stop is the middle one: half of the stops there are shorter and half are longer. The time is the one that was planned for the stop in the delivery data, for parking, unloading and walking. Driving between stops is not counted.',
+      'The map is right for many areas, not for all: in Boston, 61 in 100 of the areas with many long stops are red on the map, and 73 in 100 of the others are blue.',
+      'The 1,197 areas and 35,442 deliveries were used to test the computer. It was tested on areas that it had not learned from. The streets come from OpenStreetMap and Overture Maps.',
     ],
     line: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     turn: '<a class="map" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>',
-    ask: 'Where in Boston do deliveries take longest?',
-    keep: '100 typical stops take about 90 minutes longer on big city streets.',
+    ask: 'Can a map tell how long a delivery takes?',
+    keep: 'A map can tell where stops take long, before anyone drives.',
     caption: '160 of 795 areas in Boston. Red ones have more long stops. © OpenStreetMap',
     paper:
-      'delivery performance across urban micro-regions, clustered by their streets.',
+      'counts of 674 OpenStreetMap tags per hexagon (H3, resolution 9) predict the mean and spread of the log service time with natural gradient boosting: mean R² 0.55 in 5-fold validation on 1,197 cells. Clustering the cells of Boston by their tags gives a residential and an urban group with median service times of 95 and 147 seconds.',
     title: 'Modelling the performance of delivery vehicles across urban micro-regions to accelerate the transition to cargo-bike logistics',
     authors: [
       'Max Schrader',
