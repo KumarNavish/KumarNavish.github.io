@@ -29,7 +29,7 @@ const box = ({ z, x, y }) => [x * (1 - z), y * (1 - z), z, z];
 export const STEP = { s: 2, row: 8, col: 8 },
   MOVED = { z: SIZES[STEP.s], x: 1, y: 1 };
 const b = (n) => `<b>${n}</b>`,
-  plain = (s) => s.replace(/<[^>]+>/g, '');
+  plain = (s) => s.replace(/<\/?(?:b|br|button)(?: type="button")?>/g, '');
 // these words are the button that opens the photo
 export const PUT = '<button type="button">Put in your own photo</button>';
 /** The part of a white card that a photo covers: it keeps its proportions. */
