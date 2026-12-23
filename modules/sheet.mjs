@@ -38,6 +38,7 @@ export class Page {
   /**
    * id: of the project; key: the letter of its elements; n: things on tiles; steps: how many.
    * layout(n, rect): the places of the tiles, if they shall not be square.
+   * long: on a phone, the height of the sheet by its width, however far the page is then scrolled.
    * tiles, rank(i): only if things change their places: how many places there are, and the place of thing i, or -1 if it is not on the sheet.
    * size(w, h, dpr), draw(now), words(): the picture and what is written about it; step(n, first): what a step changes;
    * pick(i): a tile was chosen; at(on): the home page shows it or not.
@@ -80,6 +81,15 @@ export class Page {
     if (still.matches || !ms) Object.assign(w, { v: b, a: b, b });
     else if (w.b !== b || w.v !== b) Object.assign(w, { a: w.v, b, t: performance.now() + wait, ms });
     this.wake();
+  }
+  /** One thing alone and large, before the sheet of all of them. */
+  alone(on, ms) {
+    this.solo = on;
+    this.hover = this.cursor = -1;
+    this.el.toggleAttribute('data-solo', on);
+    this.to('solo', on ? 1 : 0, ms);
+    this.to('side', on ? 0 : 1, ms / 2, on ? 0 : ms / 2);
+    this.measure(ms);
   }
   /** The part of a motion that belongs to tile i: they start one after the other, from the left. */
   part(name, i, spread = 0.45) {
@@ -154,7 +164,8 @@ export class Page {
       // the sheet takes what the words leave, so that the page is one screen wherever that is possible
       this.box.style.setProperty('--boxh', '0px');
       const used = this.el.querySelector('main').getBoundingClientRect().bottom - this.el.getBoundingClientRect().top;
-      this.box.style.setProperty('--boxh', Math.max(this.phone ? 280 : 322, Math.round(innerHeight - used - (this.phone ? 4 : 22))) + 'px');
+      const left = Math.max(this.phone ? 280 : 300, Math.round(innerHeight - used - (this.phone ? 4 : 22)));
+      this.box.style.setProperty('--boxh', (this.phone && this.long ? Math.round(this.box.clientWidth * this.long) : left) + 'px');
       this.fitted?.();
       const r = this.rect(this.box);
       if (!r) return; // a window without width
@@ -240,7 +251,7 @@ export class Page {
   /* ---------- hands ---------- */
   tile(x, y) {
     const L = this.L;
-    if (!L || !this.rect('sheet')) return -1;
+    if (!L || this.solo || !this.rect('sheet')) return -1;
     const a = Math.floor((x + scrollX - L.x) / L.p),
       b = Math.floor((y + scrollY - L.y) / L.q),
       i = b * L.C + a;
@@ -275,7 +286,7 @@ export class Page {
       if (!this.open || e.altKey || e.metaKey || e.ctrlKey || e.target.matches('input')) return;
       if (document.activeElement === box) {
         const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: this.L.C, ArrowUp: -this.L.C }[e.key];
-        if (d) {
+        if (d && !this.solo) {
           e.preventDefault();
           const i = this.cursor < 0 ? 0 : this.cursor + d;
           if (i >= 0 && i < this.tiles) this.cursor = i;
@@ -284,7 +295,7 @@ export class Page {
           this.wake();
           return;
         }
-        if ((e.key === 'Enter' || e.key === ' ') && this.cursor >= 0) {
+        if (!d && (e.key === 'Enter' || e.key === ' ') && this.cursor >= 0) {
           e.preventDefault();
           this.pick?.(this.cursor);
           return;

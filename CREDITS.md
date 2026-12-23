@@ -1,16 +1,16 @@
 # Credits
 
-**Exam questions** (`data/majority.json`). From [MMLU-Pro](https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro) by Yubo Wang et al. (2024), published under the MIT licence; the dataset names no copyright line. It builds on [MMLU](https://github.com/hendrycks/test), MIT licence, Copyright (c) 2020 Dan Hendrycks. 500 questions are used; leftovers of TeX were replaced by plain characters. The answers of the three models are our own data.
+**Questions and answers** (`data/majority.json`). 160 everyday questions of our own with five possible answers each, and for every right answer the reason. Three open language models chose an answer 32 times each; these answers are our own data.
 
-> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
->
-> The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
->
-> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+**Sentences** (`data/distillation.json`). 160 everyday sentences of our own without their last word. What could come last, and how likely, was computed with one open language model, which works in pieces of words; each piece is shown as the model itself would finish it.
 
-**Sentences with a gap** (`data/distillation.json`). 160 beginnings of sentences from articles of the English [Wikipedia](https://en.wikipedia.org/), by its contributors, under [CC BY-SA](https://creativecommons.org/licenses/by-sa/3.0/).
+**Photos of birds** (`data/memory/`, `assets/og.png`). 278 photos from [iNaturalist](https://www.inaturalist.org/), CC BY 4.0 or CC0 1.0, shrunk; author, link and licence of each: `data/memory/credits.html`.
 
-**Iris flowers** (`data/published.json`). Measured by Edgar Anderson, published by R. A. Fisher, “The use of multiple measurements in taxonomic problems”, 1936. Two species, two measurements.
+**Photos of food** (`data/drift/`). 147 photos from Open Images, CC BY 2.0, cropped and shrunk; author, title and link of each: `data/drift/credits.html`.
+
+**Weather of Seattle** (`data/weather.json`). Daily rain and temperature from 2012 to 2015, measured by [NOAA](https://www.weather.gov/disclaimer), public domain; taken from the file `seattle-weather` of the package [vega_datasets](https://github.com/altair-viz/vega_datasets) 0.9.0. A day counts as rainy if any rain or snow was measured.
+
+**World map** (`data/world.json`). [Natural Earth](https://www.naturalearthdata.com/), public domain, from the package [world-atlas](https://github.com/topojson/world-atlas) 2.0.2 (land, 1:110 million), simplified, without Antarctica and the smallest islands.
 
 **Boston** (`data/published.json`). Values read off Figure 1 of Schrader et al., [arXiv:2301.12887](https://arxiv.org/abs/2301.12887), of which Navish Kumar is an author.
 

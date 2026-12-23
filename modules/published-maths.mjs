@@ -280,27 +280,6 @@ export const off = (sum) => {
   const r = Math.abs((((sum % 360) + 540) % 360) - 180);
   return r < 1e-4 ? 0 : r;
 };
-/** New angles for which every cycle fits, with as few links changed as the search finds: give each vertex a value along a tree, and each link the difference. */
-export function fitting(n, links) {
-  let best = null,
-    seed = 3;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let r = 0; r < 300; r++) {
-    const at = Array(n).fill(null),
-      order = links.map((l) => [rnd(), l]).sort((a, b) => a[0] - b[0]);
-    at[0] = 0;
-    for (let v = 1; v < n; v++)
-      for (const [, [s, t, a]] of order)
-        if ((at[s] === null) !== (at[t] === null)) {
-          at[s] === null ? (at[s] = at[t] + a) : (at[t] = at[s] - a);
-          break;
-        }
-    const goal = links.map(([s, t]) => (((at[s] - at[t]) % 360) + 360) % 360),
-      moved = links.filter((l, k) => off(l[2] - goal[k])).length;
-    if (!best || moved < best.moved) best = { moved, goal };
-  }
-  return best.goal;
-}
 /**
  * All ways to take vertices out, the fewest first. least: the smallest eigenvalue of the whole. must: the number of vertices
  * that must go at least, because the smallest eigenvalue is never larger than the frustration number.

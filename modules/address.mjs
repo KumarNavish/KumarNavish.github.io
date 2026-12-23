@@ -1,6 +1,6 @@
 /** Where an address leads. New ones are #<project>/<step> and the sections of the home page; older ones go to the nearest place. */
 export const STEPS = 4;
-const SECTIONS = ['current', 'published', 'built', 'background', 'contact'];
+const SECTIONS = ['current', 'published', 'background', 'contact'];
 const OLD = [
   [/^(top|opening)$/, 'top'],
   [/majority/, 'majority'],
@@ -8,11 +8,10 @@ const OLD = [
   [/cache|distillation/, 'distillation'],
   [/drift/, 'drift'],
   [/gradient|microregions|graphs|bounds|dynamics|^papers$/, 'published'],
-  [/safepin|cl-plo|casepath|sciescape|spatial-world|einstein|^applied$/, 'built'],
-  [/^(about|path)/, 'background'],
-  [/^(research|timeline|now|past|frontier)$|^(work|read|project|chapter)\//, 'current'],
+  [/^(about|path|built|applied|safe|cl-)|^work\/|casepath|sciescape|spatial-world|einstein/, 'background'],
+  [/^(research|timeline|now|past|frontier)$|^(read|project|chapter)\//, 'current'],
 ];
-/** Returns {project, step} (step from 0), {section} to scroll to, or {} for the home page as it is. `open`: the projects that can be opened. */
+/** Returns {project, step} (step from 0), {section} to scroll to, or {} for the home page as it is. `open`: the projects. */
 export function place(hash, open) {
   const at = hash.replace(/^#/, '');
   if (!at) return {};

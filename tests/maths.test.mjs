@@ -1,4 +1,4 @@
-// The gaps: shares, the saved file, what the file still allows, and the counts on the page.
+// The sentences: shares, the saved file, what the file still allows, and the counts on the page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { K, decode, ranked, oneBounds, twoBounds, suffix } from '../modules/maths.mjs';
@@ -8,20 +8,20 @@ import { read, unpacked } from './files.mjs';
 
 const gaps = JSON.parse(read('data/distillation.json')).map((d) => new Gap(d)),
   temperatures = Array.from({ length: 29 }, (_, i) => 0.6 + i * 0.05),
-  full = ['leaves', 'cup'].map((id) => decode(unpacked(id + '.bin'))),
+  full = ['homework'].map((id) => decode(unpacked(id + '.bin'))),
   shares = (w, T) => suffix(w.z, T, new Float64Array(w.V + 1));
 
-test('160 gaps, each with its sentence, 48 words in falling order and 29 measured shares', () => {
+test('160 sentences, 48 words in falling order and 29 measured shares', () => {
   assert.equal(gaps.length, 160);
   assert.equal(new Set(gaps.map((g) => g.s)).size, 160);
   for (const g of gaps) {
-    assert.ok(g.s.length > 10 && g.w.length === 48 && g.z.length === 48 && g.m.length === 29 && g.z[0] === 0);
+    assert.ok(g.s.length > 3 && g.w.length === 48 && g.z.length === 48 && g.m.length === 29 && g.z[0] === 0);
     assert.ok(g.z.every((v, i) => !i || v <= g.z[i - 1]));
     assert.ok(g.m.every((v, i) => v >= 0 && v < 1 && (!i || v >= g.m[i - 1])));
   }
 });
 
-test('the first two gaps agree with the complete scores of the model', () => {
+test('the second sentence of the pair agrees with the complete scores of the model', () => {
   full.forEach((w, k) => {
     assert.equal(w.V, V);
     assert.ok(w.z.every((v, i) => !i || v <= w.z[i - 1]));
@@ -32,8 +32,8 @@ test('the first two gaps agree with the complete scores of the model', () => {
     assert.deepEqual(ranked(values, values.map((v) => n.get(v))).z, w.z);
     for (const T of temperatures) {
       const S = shares(w, T),
-        p = gaps[k].shares(T);
-      assert.ok(Math.abs(S[K] - gaps[k].rest(T)) < 1e-3, `${k} at ${T}: ${S[K]} ${gaps[k].rest(T)}`);
+        p = gaps[1].shares(T);
+      assert.ok(Math.abs(S[K] - gaps[1].rest(T)) < 1e-3, `${k} at ${T}: ${S[K]} ${gaps[1].rest(T)}`);
       for (let i = 0; i < 48; i++) assert.ok(Math.abs(S[i] - S[i + 1] - p[i]) < 1e-3);
     }
   });
@@ -52,15 +52,15 @@ test('the true share lies inside what every file allows, and a second number nev
   }
 });
 
-test('how many gaps are still known, as the page counts them', () => {
+test('in how many sentences the small AI still knows how sure to be, as the page counts them', () => {
   const known = (T, two) => gaps.filter((g) => g.width(T, two) <= 0.1).length;
   assert.deepEqual(
     [2, 1.4, 1.2, 1].map((T) => [known(T, false), known(T, true)]),
     [
       [160, 160],
-      [2, 25],
-      [9, 57],
-      [20, 160],
+      [2, 26],
+      [1, 28],
+      [3, 160],
     ],
   );
 });
@@ -87,8 +87,8 @@ test('no list of small numbers with the same sums passes the bounds, and the end
 
 test('the pair has nearly the same file and different truths', () => {
   const [a, b] = gaps.map((g) => g.file);
-  assert.ok(Math.max(...a.p.map((p, i) => Math.abs(p - b.p[i])), Math.abs(a.m2 - b.m2)) < 0.002);
-  assert.ok(a.m1 - b.m1 > 0.1);
+  assert.ok(Math.max(...a.p.map((p, i) => Math.abs(p - b.p[i])), Math.abs(a.m2 - b.m2)) < 0.0055);
+  assert.ok(a.m1 - b.m1 > 0.4);
 });
 
 test('every word gets an area equal to its share, and nothing overlaps or is left over', () => {

@@ -5,7 +5,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { html } from '../scripts/build.mjs';
 import { mail } from '../modules/render.mjs';
 import { place } from '../modules/address.mjs';
-import { opened } from '../modules/open.mjs';
 import * as c from '../modules/content.mjs';
 import { read, root } from './files.mjs';
 
@@ -23,24 +22,22 @@ test('index.html is what the build writes, and small', () => {
 
 test('the words are in the page itself', () => {
   const words = [c.name, c.role, c.group, c.question, c.email, ...c.projects.map((p) => p.question)];
-  for (const p of c.papers) words.push(p.ask, p.shows, p.title, p.venue, p.authors.join(', '));
-  for (const b of c.built) words.push(b.title, b.text);
+  for (const p of c.papers) words.push(p.ask, p.shows, p.paper, p.title, p.venue, p.authors.join(', '));
   for (const p of c.places) words.push(p.name, p.what);
-  for (const [year, , name] of c.works) words.push(String(year), name);
+  for (const [year, , name, field] of c.works) words.push(String(year), name, field);
   for (const w of words) assert.ok(plain.includes(w), w);
 });
 
-test('a project without data is a question and nothing else', () => {
+test('every project has a page and data', () => {
   for (const p of c.projects) {
-    assert.equal(index.includes(`href="#${p.id}"`), !!p.data, p.id);
-    assert.equal(index.includes(`id="${p.id}-page"`), !!p.data, p.id);
-    if (p.data) assert.ok(existsSync(new URL('data/' + p.data, root)));
+    assert.ok(index.includes(`href="#${p.id}"`) && index.includes(`id="${p.id}-page"`), p.id);
+    assert.ok(existsSync(new URL('data/' + p.data, root)));
   }
 });
 
 test('links: https, places that exist, and mail that names only the question', () => {
   const ids = new Set([...index.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
-  const open = c.projects.filter((p) => p.data).map((p) => p.id);
+  const open = c.projects.map((p) => p.id);
   for (const [, url] of index.matchAll(/ href="([^"]*)"/g)) {
     if (url.startsWith('#')) assert.ok(url === '#' || ids.has(url.slice(1)) || open.includes(url.slice(1).split('/')[0]), url);
     else if (url.startsWith('mailto:')) assert.ok(url === 'mailto:' + c.email || c.projects.some((p) => url === mail(p.question)), url);
@@ -53,7 +50,7 @@ test('links: https, places that exist, and mail that names only the question', (
 test('every id the modules ask for is in the page', () => {
   for (const f of readdirSync(new URL('modules/', root)))
     for (const [, id] of read('modules/' + f).matchAll(/\$\('#([\w-]+)/g)) assert.ok(index.includes(`id="${id}"`), `${f}: ${id}`);
-  for (const { id: f, key } of c.projects.filter((p) => p.data && !p.main))
+  for (const { id: f, key } of c.projects.filter((p) => !p.main))
     for (const [, id] of (read(`modules/${f}.mjs`) + read('modules/sheet.mjs')).matchAll(/(?:page|this)\.(?:\$|rect)\('([\w-]+)'\)/g))
       assert.ok(index.includes(`id="${key}-${id}"`), `${f}: ${key}-${id}`);
 });
@@ -70,8 +67,9 @@ test('addresses, new and old', () => {
     '#papers': { section: 'published' },
     '#read/natural-gradient': { section: 'published' },
     '#read/majority': { project: 'majority', step: 0 },
-    '#applied': { section: 'built' },
-    '#work/safepin': { section: 'built' },
+    '#built': { section: 'background' },
+    '#applied': { section: 'background' },
+    '#work/anything': { section: 'background' },
     '#signed-drift': { section: 'current' },
     '#path-basel': { section: 'background' },
     '#research': { section: 'current' },
@@ -95,7 +93,7 @@ test('what machines read: title, description, picture, person', () => {
 });
 
 test('the years: every work once, in its year, with a picture that exists', () => {
-  const ids = [...c.projects, ...c.papers, ...c.built].map((p) => p.id);
+  const ids = [...c.projects, ...c.papers].map((p) => p.id);
   assert.deepEqual(c.works.map(([, id]) => id).sort(), ids.sort());
   for (const [year, id] of c.works) {
     const p = c.papers.find((p) => p.id === id);
@@ -105,7 +103,6 @@ test('the years: every work once, in its year, with a picture that exists', () =
 });
 
 test('nothing lies around that the site does not use', () => {
-  const own = Object.keys(opened);
   assert.deepEqual(
     readdirSync(root)
       .filter((f) => f !== '.git' && f !== 'node_modules')
@@ -119,9 +116,10 @@ test('nothing lies around that the site does not use', () => {
       'README.md',
       'assets',
       'data',
-      ...own.map((id) => `${id}.css`),
+      'drift.css',
       'favicon.svg',
       'index.html',
+      'memory.css',
       'modules',
       'package.json',
       'robots.txt',
@@ -139,7 +137,7 @@ test('nothing lies around that the site does not use', () => {
     read('site.css') +
     read('CREDITS.md') +
     read('scripts/build.mjs');
-  for (const f of readdirSync(new URL('modules/', root))) assert.ok(sources.includes(f) || c.projects.some((p) => p.data && f === p.id + '.mjs'), f);
+  for (const f of readdirSync(new URL('modules/', root))) assert.ok(sources.includes(f) || c.projects.some((p) => f === p.id + '.mjs'), f);
   for (const f of readdirSync(new URL('assets/', root))) assert.ok(sources.includes(f), f);
   for (const f of readdirSync(new URL('assets/works/', root))) assert.ok(index.includes(f), f);
   for (const f of readdirSync(new URL('data/', root))) assert.ok(c.projects.some((p) => p.data === f) || sources.includes(f), f);

@@ -1,9 +1,10 @@
-/* The five published papers. Each is a sheet of small prints, printed as strongly as one exact number: opinions about a flower, pieces of Boston with their streets, the cycles of a network, all ways to take points out of one, words. */
+/* The five published papers, each as something everybody knows: windows with rain, pieces of Boston with their streets, clocks after a round trip, cities left out, words. One large example, and below it the same many times. */
 import { $, clamp, mix, still, set, load, loadJSON } from './frame.mjs';
 import { INK, RED, BLUE, CORNER, inkAt, redAt, blueAt } from './ink.mjs';
-import { Belief, normals, chance, spectrum, cyclesOf, turnOf, off, fitting, thinned, drawn, streets } from './published-maths.mjs';
+import { Belief, normals, chance, spectrum, cyclesOf, thinned, drawn, streets } from './published-maths.mjs';
 const INK2 = '#3b4b86',
-  TAU = 2 * Math.PI;
+  TAU = 2 * Math.PI,
+  ease = (u) => u * u * (3 - 2 * u);
 let phone = false,
   choice = 0,
   seen = false,
@@ -134,59 +135,72 @@ class Pic {
     return c;
   }
 }
-/* ---------- a sheet of small prints, and one of them large below it ---------- */
+/* ---------- one large example, and the same many times below it ---------- */
 const EDGE = 3; // room for the frame of the chosen print
 class Sheet extends Pic {
+  /** n: how many tiles; sheet, large: what the two canvases are called. */
   constructor(i, n, sheet, large) {
     super(i);
     this.n = n;
     this.pick = 0;
     this.grip = 'pointer';
-    this.slot.insertAdjacentHTML('beforeend', '<div class="beside" aria-live="polite"></div><button type="button" class="act"></button>');
-    this.canvas(sheet);
-    this.small = { el: this.el, c: this.c };
+    this.columns = [8, 10, 16, 20];
+    this.flat = [1, 1]; // the height of a tile by its width: at least, at most
     this.big = new Large(this, i, large);
-    this.note = this.slot.querySelector('.beside');
-    this.button = this.slot.querySelector('.act');
-    this.button.onclick = () => {
+    this.slot.insertAdjacentHTML('beforeend', '<div class="beside"><div class="tells" aria-live="polite"></div></div>');
+    this.canvas(sheet);
+    this.beside = this.slot.querySelector('.beside');
+    this.note = this.slot.querySelector('.tells');
+  }
+  button(host, f) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'act';
+    b.onclick = () => {
       this.touched = true;
-      this.act();
+      f();
       wake();
     };
+    host.append(b);
+    return b;
   }
-  /** As few columns as leave room for the large print: the prints fill the width, and no row has a gap. */
+  /** As few columns as leave room for the large example: the tiles fill the width, and no row has a gap. */
   size() {
     const w = this.slot.clientWidth,
       h = this.slot.clientHeight;
     if (!w) return;
     this.w = w;
     const g = (this.g = phone ? 2 : 3),
-      room = phone ? 560 : h - 186;
-    let C, p;
-    for (const k of [8, 10, 16, 20]) {
-      if (this.n % k) continue;
-      C = k;
-      p = (w + g) / C;
-      if ((this.n / C) * p <= room) break;
+      gap = phone ? 14 : 18,
+      words = this.words(),
+      [need, most] = this.room();
+    for (const k of this.columns) {
+      if (this.n % k || (phone && k > 10)) continue;
+      this.C = k;
+      this.p = (w + g) / k;
+      this.s = this.p - g;
+      const rows = this.n / k,
+        left = (h - words - gap - need + g) / rows - g;
+      this.t = phone ? this.s * this.flat[1] : clamp(left, this.s * this.flat[0], this.s * this.flat[1]);
+      if (left >= this.t - 0.01) break;
     }
-    this.C = C;
-    this.p = p;
-    this.s = p - g;
-    this.h = (this.n / C) * p - g;
-    const d = (this.d = Math.min(devicePixelRatio || 1, 2));
+    this.q = this.t + g;
+    this.h = (this.n / this.C) * this.q - g;
+    const E = phone ? need : clamp(h - words - gap - this.h, 120, most),
+      d = (this.d = Math.min(devicePixelRatio || 1, 2)),
+      top = E + words + gap;
     fit(this.el, w + 2 * EDGE, this.h + 2 * EDGE, d);
-    this.slot.style.height = phone ? this.h + 300 + 'px' : '';
-    const top = this.h + (phone ? 14 : 24),
-      H = phone ? 200 : Math.min(h - top - 6, 300),
-      W = phone ? w : Math.min(H * this.shape, w * 0.62);
-    this.big.size(W, H, d);
-    this.slot.style.setProperty('--foot', top + 'px');
-    this.slot.style.setProperty('--beside', (phone ? 0 : W + 26) + 'px');
+    this.slot.style.height = phone ? top + this.h + 'px' : '';
+    this.slot.style.setProperty('--top', top + 'px');
+    this.big.size(this.wide(E), E, d);
+    this.slot.style.setProperty('--example', E + 'px');
+    this.slot.style.setProperty('--beside', this.big.w + 'px');
+    this.slot.style.setProperty('--words', words - 8 + 'px');
     this.lay?.();
   }
   near(x, y) {
     const a = Math.floor((x - EDGE) / this.p),
-      b = Math.floor((y - EDGE) / this.p),
+      b = Math.floor((y - EDGE) / this.q),
       k = b * this.C + a;
     return a >= 0 && a < this.C && b >= 0 && k < this.n ? k : -1;
   }
@@ -198,7 +212,6 @@ class Sheet extends Pic {
   }
   move() {}
   choose(k) {
-    this.touched = true;
     this.pick = k;
     wake();
   }
@@ -209,51 +222,40 @@ class Sheet extends Pic {
     if (k >= 0 && k < this.n) this.choose(k);
     return true;
   }
-  /** Prints every tile as strongly as `ink(k)` says; where nearly nothing is left, a corner keeps the place. */
-  sheet(ink, print) {
+  /** Prints every tile; where print(…) says false the place stays empty, and a corner keeps it. */
+  sheet(print) {
     const c = this.clear(),
-      { p, s, C } = this;
+      { p, q, s, t, C } = this;
     c.translate(EDGE, EDGE);
-    if ((this.hot ?? -1) >= 0 && this.hot !== this.was) this.pick = this.hot;
+    if ((this.hot ?? -1) >= 0 && this.hot !== this.was) this.choose(this.hot);
     this.was = this.hot;
     for (let k = 0; k < this.n; k++) {
       const x = (k % C) * p,
-        y = Math.floor(k / C) * p,
-        a = clamp(ink(k), 0, 1);
-      c.fillStyle = '#fff';
-      c.globalAlpha = clamp(a / 0.1, 0, 1);
-      c.fillRect(x, y, s, s);
-      if (a > 0.004) {
-        c.save();
-        c.globalAlpha = clamp(a / 0.1, 0, 1);
-        c.beginPath();
-        c.rect(x, y, s, s);
-        c.clip();
-        c.translate(x, y);
-        print(c, k, s, s, a);
-        c.restore();
-      }
-      const bare = clamp(1 - a / 0.22, 0, 1);
-      if (bare > 0.01) {
-        c.globalAlpha = bare;
-        c.strokeStyle = CORNER;
-        c.lineWidth = 1;
-        const l = Math.max(3, s * 0.15);
-        c.beginPath();
-        c.moveTo(x + 0.5, y + l);
-        c.lineTo(x + 0.5, y + 0.5);
-        c.lineTo(x + l, y + 0.5);
-        c.stroke();
-      }
+        y = Math.floor(k / C) * q;
+      c.save();
+      c.beginPath();
+      c.rect(x, y, s, t);
+      c.clip();
+      c.translate(x, y);
+      const there = print(c, k, s, t);
+      c.restore();
+      if (there !== false) continue;
+      const l = Math.max(3, t * 0.2);
+      c.strokeStyle = CORNER;
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(x + 0.5, y + l);
+      c.lineTo(x + 0.5, y + 0.5);
+      c.lineTo(x + l, y + 0.5);
+      c.stroke();
     }
-    c.globalAlpha = 1;
-    c.strokeStyle = INK;
-    c.lineWidth = 1.5;
     const x = (this.pick % C) * p,
-      y = Math.floor(this.pick / C) * p;
-    c.strokeRect(x - 1.75, y - 1.75, s + 3.5, s + 3.5);
+      y = Math.floor(this.pick / C) * q;
     c.strokeStyle = '#fff';
-    c.strokeRect(x - 0.25, y - 0.25, s + 0.5, s + 0.5);
+    c.lineWidth = 1.5;
+    c.strokeRect(x - 0.25, y - 0.25, s + 0.5, t + 0.5);
+    c.strokeStyle = INK;
+    c.strokeRect(x - 1.75, y - 1.75, s + 3.5, t + 3.5);
   }
 }
 const fit = (e, w, h, d) => {
@@ -264,6 +266,7 @@ const fit = (e, w, h, d) => {
   e.style.width = w + 'px';
   e.style.height = h + 'px';
 };
+
 /** The large print: the hand's part is answered by the sheet it belongs to. */
 class Large extends Pic {
   constructor(sheet, i, label) {
@@ -295,194 +298,209 @@ class Large extends Pic {
     return true;
   }
 }
-/* ---------- 1. a belief is many opinions at once; Algorithm 1 of the paper moves them ---------- */
+
+/* ---------- 1. what was learned is many forecasts at once; Algorithm 1 of the paper moves them ---------- */
 const RHO = 0.002,
   END = 4000,
-  BOX = [2.8, 7.1, 0.85, 2.65];
-class Flowers extends Sheet {
+  DAY = 864e5,
+  MONTHS = 'January February March April May June July August September October November December'.split(' '),
+  date = (t) => `${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`;
+class Rain extends Sheet {
   constructor(i) {
     super(
       i,
       160,
-      '160 classifiers drawn from the current belief, each as strong as the chance it gives the marked flower to be virginica. Arrow keys go from one to the next.',
-      'One of the classifiers, large. Left and right arrow keys mark another flower.',
+      '160 forecasts for the same day, each a window: rain falls where the forecast says rain. Arrow keys go from one to the next.',
+      'One of the forecasts as a large window.',
     );
-    this.shape = 1.55;
-    this.pick = 10;
-    const x = D.iris.x,
-      n = x.length;
-    this.mu = [0, 1].map((j) => x.reduce((s, r) => s + r[j], 0) / n);
-    this.sd = [0, 1].map((j) => Math.sqrt(x.reduce((s, r) => s + (r[j] - this.mu[j]) ** 2, 0) / n));
-    // flowers with the same two measurements share one dot, whose area counts them
-    const m = new Map();
-    x.forEach((r, k) => {
-      const q = [...r, D.iris.y[k]].join();
-      if (!m.has(q)) m.set(q, { x: r[0], y: r[1], kind: D.iris.y[k], n: 0 });
-      m.get(q).n++;
-    });
-    this.dots = [...m.values()].sort((a, b) => a.x - b.x || a.y - b.y);
-    this.flower = this.dots.findIndex((d) => d.x === 5.6 && d.y === 1.4);
+    this.big.el.tabIndex = -1;
     this.z = normals(this.n);
-    this.X = x.map((r) => [...this.norm(r[0], r[1]), 1]);
-    this.opt = new Belief(this.X, D.iris.y, 1, [2.2, 2.37, 0.16], 0.5);
-    for (let k = 0; k < 400; k++) this.opt.step(0.1);
-    this.opt.expect(true);
-    this.button.textContent = 'Start again';
-    this.act();
+    this.zero = Date.parse(D.weather.from);
+    this.first = Math.round((Date.UTC(2015, 0, 1) - this.zero) / DAY);
+    // every window has its own roofs and its own drops
+    let seed = 9;
+    const u = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    this.view = this.z.map(() => ({
+      roofs: Array.from({ length: 5 }, () => [u(), u(), u()]),
+      drops: Array.from({ length: 120 }, () => [u(), u(), 0.7 + 0.6 * u()]),
+      sun: [0.2 + 0.6 * u(), 0.18 + 0.22 * u()],
+    }));
+    this.beside.insertAdjacentHTML(
+      'beforeend',
+      '<label class="day">Another day of 2015<input class="range" type="range" min="0" max="364" step="1"></label><p class="acts two"></p>',
+    );
+    this.range = this.beside.querySelector('input');
+    this.range.oninput = () => {
+      this.touched = true;
+      this.wanted = +this.range.value;
+      wake();
+    };
+    const acts = this.beside.querySelector('.acts');
+    this.next = this.button(acts, () => {
+      if (this.told) this.day = (this.day + 1) % 365;
+      this.told = !this.told;
+      if (!this.told) this.learn(true);
+    });
+    this.again = this.button(acts, () => this.learn(still.matches));
+    this.again.textContent = 'Learn again';
+    this.clock = 0;
+    this.day = 72; // 14 March
+    this.learn(true);
+    this.pick = this.rain.findIndex((v) => v > 0.6 && v < 0.7);
   }
-  norm(x, y) {
-    return [(x - this.mu[0]) / this.sd[0], (y - this.mu[1]) / this.sd[1]];
+  /** Two things of a day that anybody knows: did it rain, and how warm was it. */
+  facts(t) {
+    return [+D.weather.wet[t] ? 1 : -1, (D.weather.warm[t] - 16) / 7, 1];
   }
-  /** Before any flower is seen the belief is the prior: every direction is as likely as any other. */
-  act() {
-    this.b = new Belief(this.X, D.iris.y, 1, [0, 0, 0], 1);
-    this.wait = 700;
-    if (still.matches) while (this.b.t < END) this.b.step(RHO);
+  /** Learns from the 60 days before the evening on which the forecast is made; at once, or so that it can be watched. */
+  learn(atOnce) {
+    const t = (this.today = this.first + this.day - 1),
+      days = Array.from({ length: 60 }, (_, k) => t - 60 + k);
+    this.b = new Belief(
+      days.map((d) => this.facts(d)),
+      days.map((d) => +D.weather.wet[d + 1]),
+      1,
+      [0, 0, 0],
+      1,
+    );
+    this.wait = 900;
+    if (atOnce) while (this.b.t < END) this.b.step(RHO);
+    this.told &&= atOnce;
+    this.range.value = this.day;
+    this.range.setAttribute('aria-valuetext', date(this.when()));
     this.measure();
+  }
+  when(k = 1) {
+    return new Date(this.zero + (this.today + k) * DAY);
   }
   measure() {
-    const { m, C } = this.b.expect(true);
-    this.gap = Math.max(this.b.L - this.opt.L, 0);
-    this.w3 = this.z.map((z) => [m[0] + C[0] * z[0], m[1] + C[1] * z[0] + C[2] * z[1], m[2] + C[3] * z[0] + C[4] * z[1] + C[5] * z[2]]);
+    const { m, C } = this.b,
+      x = this.facts(this.today);
+    this.rain = this.z.map((z) =>
+      chance([m[0] + C[0] * z[0], m[1] + C[1] * z[0] + C[2] * z[1], m[2] + C[3] * z[0] + C[4] * z[1] + C[5] * z[2]], x),
+    );
   }
   tick(dt) {
+    if (this.wanted !== undefined) {
+      this.day = this.wanted;
+      this.wanted = undefined;
+      this.told = false;
+      this.learn(true);
+    }
+    this.clock += dt / 1000;
     const run = this.b.t < END;
     this.note.ariaLive = run ? 'off' : 'polite';
-    if (!run) return false;
-    if ((this.wait -= dt) > 0) return true;
-    for (let k = Math.ceil((clamp(this.b.t / 60, 0.5, 14) * dt) / 16); k--; ) this.b.step(RHO);
-    this.measure();
-    return true;
+    if (run && (this.wait -= dt) <= 0) {
+      for (let k = Math.ceil((clamp(this.b.t / 60, 0.5, 14) * dt) / 16); k-- && this.b.t < END; ) this.b.step(RHO);
+      this.measure();
+    }
+    return run || !still.matches;
   }
-  says(k, d = this.dots[this.flower]) {
-    return chance(this.w3[k], this.norm(d.x, d.y));
+  words() {
+    return phone ? 210 : 0;
   }
-  /** The flowers of a print of this size and strength, drawn once; strengths in steps of a thirtieth. */
-  flowers(w, h, f, a) {
-    a = Math.round(a * 30) / 30;
-    const key = [w, h, this.d, a].join();
-    let e = (this.made ??= new Map()).get(key);
-    if (e) return e;
-    if (this.made.size > 90) this.made.clear();
-    e = document.createElement('canvas');
-    e.width = Math.round(w * this.d);
-    e.height = Math.round(h * this.d);
-    const c = e.getContext('2d'),
-      [x0, x1, y0, y1] = BOX;
-    c.scale(e.width / w, e.height / h);
-    for (const d of this.dots) {
+  room() {
+    return phone ? [200, 200] : [190, 330];
+  }
+  wide(E) {
+    return phone ? this.w : Math.min(E * 1.25, this.w * 0.44);
+  }
+  /** A window: the surer the forecast says rain, the darker the sky and the denser the rain; a clear sky where it says dry. */
+  window(c, k, w, h, large) {
+    const p = this.rain[k],
+      { roofs, drops, sun } = this.view[k],
+      wet = clamp((p - 0.5) * 2, 0, 1);
+    c.fillStyle = blueAt(p > 0.5 ? 0.42 + 0.58 * wet : 0.12 + 0.3 * p);
+    c.fillRect(0, 0, w, h);
+    if (p <= 0.5) {
       c.beginPath();
-      c.arc(((d.x - x0) / (x1 - x0)) * w, ((y1 - d.y) / (y1 - y0)) * h, f * Math.sqrt(d.n), 0, TAU);
-      c.fillStyle = d.kind ? inkAt(a) : redAt(a);
+      c.arc(sun[0] * w, sun[1] * h + h * 0.06, h * 0.11, 0, TAU);
+      c.fillStyle = '#fff';
       c.fill();
     }
-    this.made.set(key, e);
-    return e;
-  }
-  /** One classifier: white where it says versicolor, blue where it says virginica, as strong as its chance; its line at one half. */
-  print(c, k, w, h, a, large) {
-    const [p, b, o] = this.w3[k],
-      [x0, x1, y0, y1] = BOX,
-      X = (v) => ((v - x0) / (x1 - x0)) * w,
-      Y = (v) => ((y1 - v) / (y1 - y0)) * h,
-      // the score as a plane over the pixels: g . pixel + r
-      gx = ((p / this.sd[0]) * (x1 - x0)) / w,
-      gy = ((-b / this.sd[1]) * (y1 - y0)) / h,
-      r = o + (p * (x0 - this.mu[0])) / this.sd[0] + (b * (y1 - this.mu[1])) / this.sd[1],
-      q = gx * gx + gy * gy || 1e-9,
-      T = 5,
-      px = (v) => [((v - r) * gx) / q, ((v - r) * gy) / q],
-      g = c.createLinearGradient(...px(-T), ...px(T));
-    for (let j = 0; j <= 10; j++) {
-      const v = 1 / (1 + Math.exp(T - j * 0.1 * 2 * T));
-      g.addColorStop(
-        j / 10,
-        `rgb(${[
-          [238, 63],
-          [241, 91],
-          [252, 192],
-        ].map(([p, q]) => Math.round(mix(255, mix(p, q, v), a)))})`,
-      );
-    }
-    c.fillStyle = g;
-    c.fillRect(0, 0, w, h);
-    const [lx, ly] = px(0),
-      n = Math.sqrt(q),
-      far = 2 * (w + h);
-    c.strokeStyle = inkAt(a);
-    c.lineWidth = large ? 2 : 1.2;
+    // the houses across the street
+    c.fillStyle = inkAt(p > 0.5 ? 0.66 + 0.2 * wet : 0.3 + 0.2 * p);
     c.beginPath();
-    c.moveTo(lx - (gy / n) * far, ly + (gx / n) * far);
-    c.lineTo(lx + (gy / n) * far, ly - (gx / n) * far);
-    c.stroke();
-    c.drawImage(this.flowers(w, h, large ? 4.2 : w * 0.026, a), 0, 0, w, h);
-    const d = this.dots[this.flower];
-    c.beginPath();
-    c.arc(X(d.x), Y(d.y), large ? 9 : w * 0.085, 0, TAU);
-    c.fillStyle = '#fff';
-    c.fill();
-    c.beginPath();
-    c.arc(X(d.x), Y(d.y), large ? 5.5 : w * 0.048, 0, TAU);
-    c.fillStyle = d.kind ? inkAt(a) : redAt(a);
-    c.fill();
-  }
-  find(x, y) {
-    const [x0, x1, y0, y1] = BOX;
-    let b = -1,
-      m = phone ? 26 : 22;
-    this.dots.forEach((d, k) => {
-      const e = Math.hypot(((d.x - x0) / (x1 - x0)) * this.big.w - x, ((y1 - d.y) / (y1 - y0)) * this.big.h - y);
-      if (e < m) {
-        m = e;
-        b = k;
-      }
+    c.moveTo(0, h);
+    roofs.forEach(([a, b, r], j) => {
+      const l = (j / 5) * w,
+        o = ((j + 1) / 5) * w,
+        y = h * (0.86 - 0.16 * a);
+      c.lineTo(l, y);
+      if (r > 0.25) c.lineTo(mix(l, o, 0.3 + 0.4 * b), y - h * 0.09);
+      c.lineTo(o, y);
     });
-    return b;
+    c.lineTo(w, h);
+    c.fill();
+    if (p > 0.5) {
+      const n = Math.round((large ? 34 : 9) + wet * (large ? 86 : 21)),
+        l = h * (0.11 + 0.1 * wet);
+      c.beginPath();
+      for (let j = 0; j < n; j++) {
+        const [a, b, v] = drops[j],
+          y = ((b + (this.clock * v) / (large ? 1.5 : 1.2)) % 1) * (h + l) - l,
+          x = a * w * 1.1 - y * 0.12;
+        c.moveTo(x, y);
+        c.lineTo(x - l * 0.12, y + l);
+      }
+      c.strokeStyle = '#fff';
+      c.lineWidth = large ? 1.6 : 0.9;
+      c.stroke();
+    }
+    // the frame of the window
+    const f = large ? 7 : Math.max(1.6, w * 0.045);
+    c.fillStyle = '#fff';
+    c.fillRect(w / 2 - f / 2, 0, f, h);
+    c.fillRect(0, h * 0.42 - f / 2, w, f);
+    c.strokeStyle = inkAt(0.66);
+    c.lineWidth = large ? 3 : 1.5;
+    c.strokeRect(0, 0, w, h);
   }
-  take(x, y) {
-    const k = this.find(x, y);
-    if (k >= 0) this.flower = k;
-    return k >= 0;
+  find() {
+    return -1;
   }
-  turn(e) {
-    const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (d) this.flower = (this.flower + d + this.dots.length) % this.dots.length;
-    return d;
+  take() {
+    return false;
   }
+  turn() {}
   draw() {
-    const p = Array.from({ length: this.n }, (_, k) => this.says(k));
-    this.sheet(
-      (k) => p[k],
-      (c, k, w, h, a) => this.print(c, k, w, h, a),
-    );
+    this.sheet((c, k, w, h) => this.window(c, k, w, h));
     const c = this.big.clear(),
       { w, h } = this.big,
-      d = this.dots[this.flower];
-    this.print(c, this.pick, w, h, 1, true);
-    c.globalAlpha = 1;
-    at(c, phone ? 17 : 19, 'Fraunces');
-    for (const [n, x, y, col, a] of [
-      ['versicolor', 3.02, 1.62, RED, 'left'],
-      ['virginica', 7, 1.32, INK, 'right'],
-    ]) {
-      c.textAlign = a;
-      c.fillStyle = this.says(this.pick, { x: a === 'left' ? x + 0.5 : x - 0.4, y }) > 0.5 ? '#fff' : col;
-      c.fillText(n, ((x - BOX[0]) / (BOX[1] - BOX[0])) * w, ((BOX[3] - y) / (BOX[3] - BOX[2])) * h);
-    }
-    const yes = p.filter((v) => v > 0.5).length,
-      q = p[this.pick],
-      g = this.gap;
+      p = this.rain[this.pick],
+      yes = this.rain.filter((v) => v > 0.5).length,
+      all = this.rain.reduce((a, b) => a + b, 0) / this.n,
+      t = this.today,
+      rained = +D.weather.wet[t + 1],
+      snow = D.weather.snow.includes(t + 1),
+      umbrella = yes > this.n / 2,
+      run = this.b.t < END;
+    this.window(c, this.pick, w, h, true);
+    const line = `This one: ${percent(p)} rain`;
+    at(c, phone ? 17 : 18, 'Fraunces');
+    const l = c.measureText(line).width + 22;
+    c.fillStyle = '#fff';
+    c.fillRect(0, h - 32, l, 32);
+    c.fillStyle = INK;
+    c.textAlign = 'left';
+    c.fillText(line, 10, h - 11);
     say(
       0,
-      `<b>160</b> opinions, <b>${yes}</b> say virginica<small>loss ${g >= 10 ? g.toFixed(0) : g >= 0.001 ? g.toPrecision(2) : 'under 0.001'} above the best belief</small>`,
+      `<b>160</b> forecasts for ${date(this.when())}. <b>${yes}</b> say rain.${run ? `<small>still learning, step ${this.b.t.toLocaleString('en')}</small>` : ''}`,
     );
     set(
       this.note,
-      `<b>${q > 0.5 ? 'Virginica' : 'Versicolor'}, ${percent(Math.max(q, 1 - q))} sure</b>says this one. The flower, petal ${d.x.toFixed(1)} by ${d.y.toFixed(1)} cm, is ${d.kind ? 'virginica' : 'versicolor'}. Pick another flower.`,
+      this.told
+        ? `<b>${rained ? (snow ? 'It snowed.' : 'It rained.') : 'It stayed dry.'}</b>${umbrella === !!rained ? `${umbrella ? 'Taking the umbrella' : 'Leaving the umbrella'} was right.` : umbrella ? 'The umbrella was not needed.' : 'The umbrella was missing.'}`
+        : run
+          ? '<b>It starts with wild guesses</b>With every step the forecasts agree more on what 60 days of weather have shown.'
+          : `<b>${umbrella ? 'Take an umbrella' : 'Leave the umbrella at home'}</b>Together the forecasts say ${percent(all)} rain. Today, ${date(this.when(0))}, ${+D.weather.wet[t] ? 'it rained' : 'it was dry'}, at up to ${Math.round(D.weather.warm[t])} °C.<br>After only 60 days of weather many answers are possible. Each window is one.`,
     );
+    set(this.next, this.told ? 'The next day' : 'Next morning');
+    this.next.disabled = run;
   }
 }
-const percent = (v) => (v > 0.995 ? 'over 99%' : Math.round(100 * v) + '%');
+const percent = (v) => (v > 0.995 ? 'over 99%' : v < 0.005 ? 'under 1%' : Math.round(100 * v) + '%');
 /* ---------- 2. pieces of Boston with their streets, as a sheet and on the map of the paper's Figure 1 ---------- */
 const hexagon = (c, x, y, r) => {
   const w = r * 0.8660254,
@@ -541,14 +559,14 @@ class City extends Pic {
     this.u = this.goal = 0;
     this.grip = 'pointer';
     this.canvas(
-      '160 pieces of Boston with their streets, printed as strongly as the chance that a delivery stop takes longer than two and a half minutes. Arrow keys go from one to the next.',
+      '160 pieces of Boston with their streets, coloured as strongly as many stops there take longer than two and a half minutes. Arrow keys go from one to the next.',
     );
-    const side = (n, s, t) => `<figure class="k${n}"><figcaption><b>${s} s</b>median stop,<br>${t} streets</figcaption></figure>`;
+    const side = (n, s, t) => `<figure class="k${n}"><figcaption><b>${s} seconds</b>the typical stop,<br>${t} streets</figcaption></figure>`;
     this.slot.insertAdjacentHTML(
       'beforeend',
-      `<div class="kinds">${side(0, 147, 'urban')}${side(1, 95, 'residential')}</div><div class="beside" aria-live="polite"></div><button type="button" class="act">Put them on the map</button>`,
+      `<div class="beside"><div class="tells" aria-live="polite"></div><div class="kinds">${side(0, 147, 'city')}${side(1, 95, 'residential')}</div><button type="button" class="act">Put them on the map</button></div>`,
     );
-    this.note = this.slot.querySelector('.beside');
+    this.note = this.slot.querySelector('.tells');
     this.button = this.slot.querySelector('.act');
     this.button.onclick = () => {
       this.goal = 1 - this.goal;
@@ -564,7 +582,7 @@ class City extends Pic {
     if (phone) {
       const w = this.slot.clientWidth,
         s = (w + 2) / 10;
-      this.slot.style.height = Math.round(16 * s + 12 + 190 + 48) + 'px';
+      this.slot.style.height = Math.round(16 * s + 12 + 190) + 'px';
     } else this.slot.style.height = '';
     super.size();
   }
@@ -578,21 +596,22 @@ class City extends Pic {
     fit(this.el, this.w + 2 * EDGE, this.h + 2 * EDGE, this.d);
     const g = phone ? 2 : 3,
       // in a low window more columns, so that the large print keeps its room
-      C = phone ? 10 : ((this.w + g) / 16) * 10 <= this.h - 186 ? 16 : 20;
+      C = phone ? 10 : ((this.w + g) / 16) * 10 <= this.h - 200 ? 16 : 20;
     this.C = C;
     this.q = (this.w + g) / C;
     this.s = this.q - g;
-    const foot = (160 / C) * this.q - g + (phone ? 14 : 24),
-      B = (this.B = phone ? 190 : Math.min(this.h - foot - 1, 180));
-    this.big = [0, foot, B];
+    const B = (this.B = phone ? 190 : clamp(this.h - (160 / C) * this.q + g - 20, 120, 230)),
+      foot = B + (phone ? 12 : 20);
+    this.top = foot;
+    this.big = [0, 0, B];
     for (const c of this.tiles) {
       c.ax = ((c.n % C) + 0.5) * this.q - g / 2;
-      c.ay = (Math.floor(c.n / C) + 0.5) * this.q - g / 2;
+      c.ay = foot + (Math.floor(c.n / C) + 0.5) * this.q - g / 2;
     }
     // the map fills the height at the right; the large print keeps its place
-    const top = phone ? 64 : 6,
-      H = (phone ? foot - 14 : this.h - 4) - top,
-      W = phone ? this.w - 2 : Math.min(this.w - 180, H * 0.76),
+    const top = phone ? B + 62 : 6,
+      H = this.h - 4 - top,
+      W = phone ? this.w - 2 : Math.min(this.w - Math.max(180, B + 12), H * 0.76),
       m = Math.min(W / 522, H / 692),
       ox = this.w - (phone ? (this.w - 506 * m) / 2 + 506 * m : 514 * m),
       oy = top + 8.5 * m;
@@ -602,8 +621,8 @@ class City extends Pic {
       c.by = oy + c.my * m;
     }
     this.name = PLACES.map(([n, x, y, a]) => [n, ox + x * m, oy + y * m, a]);
-    this.slot.style.setProperty('--foot', foot + 'px');
-    this.slot.style.setProperty('--beside', B + (phone ? 16 : 26) + 'px');
+    this.slot.style.setProperty('--example', B + 'px');
+    this.slot.style.setProperty('--beside', B + 'px');
     // drawn once: every tile, and the map with and without the pieces of the sheet
     for (const c of this.tiles) c.small = this.sheetOf(this.s, this.s, (x) => this.print(x, c, 0, 0, this.s, c.p));
     [this.rest, this.whole] = [(c) => c.n < 0, () => true].map((want) =>
@@ -684,8 +703,8 @@ class City extends Pic {
     y -= EDGE;
     if (!this.goal) {
       const a = Math.floor(x / this.q),
-        n = Math.floor(y / this.q) * this.C + a;
-      return x >= 0 && a < this.C && y >= 0 && n < 160 ? this.tiles[n].j : -1;
+        n = Math.floor((y - this.top) / this.q) * this.C + a;
+      return x >= 0 && a < this.C && y >= this.top && n < 160 ? this.tiles[n].j : -1;
     }
     let b = -1,
       m = this.R * 1.1;
@@ -787,29 +806,358 @@ class City extends Pic {
     c.fillStyle = 'rgba(255,255,255,.6)';
     c.fill('evenodd');
     const l = this.goal ? this.cells : this.tiles;
-    say(1, `<b>${l.length}</b> pieces of Boston, <b>${l.filter((c) => c.p > 0.5).length}</b> where most stops are long`);
-    set(this.note, `<b>${o.p.toFixed(2)} chance</b>of a long stop here, where the streets are ${o.kind ? 'residential' : 'urban'}.${u > 0.5 ? '' : ' The hexagon is the piece, about 360 metres wide.'}`);
+    say(1, `<b>${l.length}</b> pieces of Boston. In <b>${l.filter((c) => c.p > 0.5).length}</b> most stops take longer than two and a half minutes.`);
+    set(
+      this.note,
+      `<b>About ${Math.round(100 * o.p)} of 100 stops</b>here take longer than two and a half minutes. ${o.kind ? '<span class="blue">Residential streets</span>' : '<span class="red">City streets</span>'}.`,
+    );
   }
 }
-/* ---------- 3 and 4. a network whose links carry angles ---------- */
-const deg = (a) => (((Math.round(a * 1e6) / 1e6) % 360) + 360) % 360,
-  ease = (u) => u * u * (3 - 2 * u);
-class Net extends Sheet {
-  constructor(i, n, g, sheet) {
-    super(i, n, sheet, 'The network of this print, large. Left and right arrow keys choose a link, up and down turn its angle.');
-    this.shape = 1.85;
-    this.at = g.at;
-    this.links = g.links.map(([s, t, a, k]) => ({ s, t, a, k }));
-    this.start = this.links.map((l) => l.a);
-    this.link = -1;
+/* ---------- 3 and 4. cities with clocks, joined by notes; an hour is 30 degrees on the face of a clock ---------- */
+const // name, longitude, latitude, hours ahead of Greenwich on 23 December, where the name stands
+  CITIES = {
+    Basel: [7.6, 47.6, 1, 0, -1],
+    'New York': [-74, 40.7, -5, 0, -1],
+    'Los Angeles': [-118.2, 34, -8, 0, -1],
+    'São Paulo': [-46.6, -23.5, -3, 0, 1],
+    Nairobi: [36.8, -1.3, 3, 0, 1],
+    Kolkata: [88.4, 22.6, 5.5, 0, 1],
+    Tokyo: [139.7, 35.7, 9, 0, -1],
+    Sydney: [151.2, -33.9, 11, 0, 1],
+  },
+  START = 10 + 1 / 6 - 1, // it is ten past ten in Basel
+  face = (h) => ((((h + 6) % 12) + 12) % 12) - 6, // hours as a clock shows them: -6 to 6
+  time = (h) => {
+    const m = ((Math.round(h * 60) % 1440) + 1440) % 1440;
+    return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  },
+  hours = (h) => `${Math.abs(h) % 1 ? Math.floor(Math.abs(h)) + '½' : Math.abs(h)} hour${Math.abs(h) === 1 ? '' : 's'}`;
+/** A clock at the time `real`, and the hands of a watch that shows `watch`; the wedge between them in red. */
+function dial(c, x, y, r, real, watch, dark) {
+  const wrong = face(watch - real),
+    a = (h) => (h / 12) * TAU - TAU / 4,
+    hand = (v, l, w, col) => {
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + Math.cos(v) * l * r, y + Math.sin(v) * l * r);
+      c.lineWidth = w;
+      c.strokeStyle = col;
+      c.stroke();
+    };
+  c.beginPath();
+  c.arc(x, y, r, 0, TAU);
+  c.fillStyle = dark ? INK : '#fff';
+  c.fill();
+  if (Math.abs(wrong) > 1e-6) {
+    c.beginPath();
+    c.moveTo(x, y);
+    c.arc(x, y, r * 0.94, a(real), a(real + wrong), wrong < 0);
+    c.fillStyle = RED;
+    c.fill();
+  }
+  const line = dark ? '#fff' : INK,
+    thick = Math.max(1.1, r * 0.1);
+  c.lineCap = 'round';
+  c.beginPath();
+  for (let k = 0; k < 12; k++) {
+    if (r < 24 && k % 3) continue;
+    const v = (k / 12) * TAU,
+      l = k % 3 ? 0.9 : 0.8;
+    c.moveTo(x + Math.cos(v) * r * l, y + Math.sin(v) * r * l);
+    c.lineTo(x + Math.cos(v) * r * 0.96, y + Math.sin(v) * r * 0.96);
+  }
+  c.lineWidth = Math.max(0.8, r * 0.05);
+  c.strokeStyle = line;
+  c.stroke();
+  hand(a((real % 1) * 12), 0.78, thick * 0.75, line);
+  if (Math.abs((watch - real) % 1) > 1e-6) hand(a((watch % 1) * 12), 0.78, thick * 0.75, RED);
+  hand(a(real), 0.5, thick * 1.35, line);
+  c.lineCap = 'butt';
+}
+class Clocks extends Sheet {
+  constructor(i, n, names, notes, sheet, large) {
+    super(i, n, sheet, large);
+    this.city = names.map((n) => {
+      const [x, y, h, a, b] = CITIES[n];
+      return { n, x, y, h, a, b };
+    });
+    this.notes = notes.map(([s, t, wrong]) => {
+      const real = this.city[t].h - this.city[s].h;
+      return { s, t, real, h: real + wrong, was: real + wrong };
+    });
+    this.spots = [];
+  }
+  /** The notes as angles: from s to t the watch turns by so many hours, each 30 degrees. */
+  angles() {
+    return this.notes.map((l) => [l.s, l.t, 30 * l.h]);
+  }
+  between(a, b) {
+    return this.notes.find((l) => (l.s === a && l.t === b) || (l.s === b && l.t === a));
+  }
+  /** The time in a city, and what a watch shows that was right in the first city of a trip and then set by every note. */
+  walk(trip) {
+    let w = this.leaving(trip);
+    return [w, ...trip.map((v, k) => (w += this.step(v, trip[(k + 1) % trip.length])))];
+  }
+  leaving(trip) {
+    return START + this.city[trip[0]].h;
+  }
+  step(a, b) {
+    const l = this.between(a, b);
+    return l.s === a ? l.h : -l.h;
+  }
+  /** Under the map stand its words; in a low window beside it, so that the map stays large. */
+  words() {
+    this.aside = !phone && this.slot.clientHeight < 560;
+    this.beside.classList.toggle('low', !this.aside);
+    return phone ? this.below : this.aside ? 0 : 72;
+  }
+  room() {
+    return phone ? [200, 200] : [this.aside ? 150 : 220, 330];
+  }
+  wide() {
+    return this.aside ? this.w * 0.64 : this.w;
+  }
+  /** Longitude and latitude to a rect, everything in the box [west, east, south, north] inside it; every map has one for a large and one for a small place. */
+  view(w, h, [a, b, c, d]) {
+    const k = Math.min(w / (b - a), h / (d - c) / 1.15),
+      ox = w / 2 - (k * (a + b)) / 2,
+      oy = h / 2 + (k * 1.15 * (c + d)) / 2;
+    return Object.assign((x, y) => [ox + k * x, oy - k * 1.15 * y], { k });
+  }
+  land(c, at, colour) {
+    c.beginPath();
+    for (const l of D.world)
+      for (let i = 0; i < l.length; i += 2) {
+        const p = at(l[i] / 10, l[i + 1] / 10);
+        if (i) c.lineTo(...p);
+        else c.moveTo(...p);
+      }
+    c.fillStyle = colour;
+    c.fill();
+  }
+  lay() {
+    const { w, h, d } = this.big;
+    this.at = this.view(w, h, this.boxes[+(phone || this.aside)]);
+    const e = (this.ground = document.createElement('canvas'));
+    e.width = w * d;
+    e.height = h * d;
+    const c = e.getContext('2d');
+    c.scale(d, d);
+    this.land(c, this.at, '#dfe5f7');
+    this.P = this.city.map((v) => this.at(v.x, v.y));
+  }
+  /** The map with a trip: at every stop the watch after its note, on every leg the note. */
+  map(trip, gone = () => false) {
+    const c = this.big.clear(),
+      { w, h } = this.big,
+      { P } = this,
+      f = phone ? 12 : 15,
+      R = phone ? 10 : 13;
+    c.drawImage(this.ground, 0, 0, w, h);
+    const watch = trip ? this.walk(trip) : [],
+      wrong = trip && face(watch.at(-1) - watch[0]),
+      col = trip ? (wrong ? RED : BLUE) : BLUE;
+    c.beginPath();
+    for (const l of this.notes)
+      if (!gone(l.s) && !gone(l.t)) {
+        c.moveTo(...P[l.s]);
+        c.lineTo(...P[l.t]);
+      }
+    c.strokeStyle = trip ? '#a9b6e0' : BLUE;
+    c.lineWidth = trip ? 1 : 1.6;
+    c.stroke();
+    this.spots = [];
+    if (trip) {
+      c.beginPath();
+      trip.forEach((v) => c.lineTo(...P[v]));
+      c.closePath();
+      c.strokeStyle = col;
+      c.lineWidth = 2.4;
+      c.stroke();
+      // which way the trip goes
+      c.fillStyle = col;
+      trip.forEach((v, k) => {
+        const [a, b] = P[v],
+          [x, y] = P[trip[(k + 1) % trip.length]],
+          l = Math.hypot(x - a, y - b),
+          [p, q] = [(x - a) / l, (y - b) / l],
+          e = l - R - 3;
+        c.beginPath();
+        c.moveTo(a + p * e, b + q * e);
+        c.lineTo(a + p * (e - 13) - q * 6, b + q * (e - 13) + p * 6);
+        c.lineTo(a + p * (e - 13) + q * 6, b + q * (e - 13) - p * 6);
+        c.fill();
+      });
+    }
+    // the cities: a clock, the name, the time on the watch
+    const taken = [];
+    at(c, f);
+    const order = this.city.map((_, k) => k).sort((a, b) => (trip ? trip.includes(b) - trip.includes(a) : 0));
+    for (const k of order) {
+      const v = this.city[k],
+        [x, y] = P[k],
+        n = trip ? trip.indexOf(k) : -1,
+        off = gone(k),
+        on = !off && (n >= 0 || !trip);
+      const shown = n < 0 ? START + v.h : watch[n];
+      if (on) {
+        c.beginPath();
+        c.arc(x, y, R + 2.5, 0, TAU);
+        c.fillStyle = '#fff';
+        c.fill();
+        dial(c, x, y, R, shown, shown, true);
+      } else {
+        c.beginPath();
+        c.arc(x, y, 4.5, 0, TAU);
+        c.fillStyle = off ? '#fff' : '#8f9dd3';
+        c.fill();
+        c.strokeStyle = '#8f9dd3';
+        c.lineWidth = 1.5;
+        c.stroke();
+      }
+      const text = v.n + (on ? ' ' + time(shown) : ''),
+        l = c.measureText(text).width,
+        a = clamp(x - l / 2, 2, w - l - 2),
+        b = clamp(y + (v.b < 0 ? -(on ? R : 5) - 8 : (on ? R : 5) + f + 5), f, h - 4);
+      if (!on && taken.some((o) => a < o[2] && a + l > o[0] && b - f < o[3] && b > o[1])) continue;
+      c.textAlign = 'left';
+      c.lineWidth = 4;
+      c.lineJoin = 'round';
+      c.strokeStyle = '#fff';
+      c.strokeText(text, a, b);
+      c.fillStyle = on ? INK : INK2;
+      c.fillText(text, a, b);
+      if (off) {
+        c.beginPath();
+        c.moveTo(a, b - f * 0.32);
+        c.lineTo(a + l, b - f * 0.32);
+        c.strokeStyle = INK2;
+        c.lineWidth = 1;
+        c.stroke();
+      }
+      taken.push([a - 4, b - f, a + l + 4, b + 5], [x - R - 4, y - R - 4, x + R + 4, y + R + 4]);
+    }
+    // the notes of the trip, each where most room is
+    at(c, f);
+    (trip ?? []).forEach((v, k) => {
+      const u = trip[(k + 1) % trip.length],
+        l = this.between(v, u),
+        s = this.step(v, u),
+        text = `${s < 0 ? '−' : '+'}${hours(s).replace(/ hours?/, ' h')}`,
+        W = c.measureText(text).width + 14,
+        H = f + 9;
+      let best = null,
+        cost = 1e9;
+      for (let t = 0.2; t < 0.81; t += 0.05) {
+        const x = clamp(mix(P[v][0], P[u][0], t), W / 2, w - W / 2),
+          y = clamp(mix(P[v][1], P[u][1], t), H / 2, h - H / 2),
+          r = [x - W / 2, y - H / 2, x + W / 2, y + H / 2],
+          z =
+            taken.reduce(
+              (q, o) => q + Math.max(0, Math.min(r[2], o[2]) - Math.max(r[0], o[0])) * Math.max(0, Math.min(r[3], o[3]) - Math.max(r[1], o[1])),
+              0,
+            ) +
+            20 * Math.abs(t - 0.5);
+        if (z < cost) [cost, best] = [z, [x, y, r]];
+      }
+      const [x, y, r] = best;
+      taken.push(r);
+      this.spots.push({ x, y, l });
+      const bad = Math.abs(face(l.h - l.real)) > 1e-6;
+      c.beginPath();
+      c.roundRect(r[0], r[1], W, H, 4);
+      c.fillStyle = bad ? RED : '#fff';
+      c.fill();
+      c.strokeStyle = l === this.note1 ? INK : bad ? RED : col;
+      c.lineWidth = l === this.note1 ? 2.5 : 1.3;
+      c.stroke();
+      c.fillStyle = bad ? '#fff' : INK;
+      c.textAlign = 'center';
+      c.fillText(text, x, y + f * 0.35);
+    });
+    return { watch, wrong };
+  }
+  find(x, y) {
+    return this.spots.findIndex((s) => Math.abs(s.x - x) < 26 && Math.abs(s.y - y) < 18);
+  }
+}
+const list = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l[0]);
+/* 3. Every round trip between eight cities. Two notes are left over from July. */
+class Trips extends Clocks {
+  constructor(i) {
+    const names = ['Basel', 'New York', 'Los Angeles', 'São Paulo', 'Nairobi', 'Kolkata', 'Tokyo', 'Sydney'],
+      // from, to, and by how many hours the note is wrong today
+      notes = [
+        [0, 1, 0],
+        [0, 3, -1],
+        [0, 4, 0],
+        [0, 5, 0],
+        [0, 6, 0],
+        [0, 7, -2],
+        [1, 2, 0],
+        [1, 3, 0],
+        [1, 4, 0],
+        [2, 3, 0],
+        [2, 4, 0],
+        [3, 4, 0],
+        [3, 7, 0],
+        [4, 5, 0],
+        [4, 7, 0],
+        [5, 7, 0],
+        [6, 7, 0],
+      ],
+      trips = cyclesOf(8, notes);
+    super(
+      i,
+      trips.length,
+      names,
+      notes,
+      `All ${trips.length} round trips between eight cities, each a clock: dark where your watch is right when you are back, with a red wedge where it is wrong. Arrow keys go from one to the next.`,
+      'The chosen round trip on the map, with the note of every leg. Left and right arrow keys choose a note, up and down change it by an hour.',
+    );
+    this.boxes = [
+      [-128, 162, -46, 62],
+      [-152, 166, -46, 64],
+    ];
+    this.below = 160;
+    // a round trip can begin in any of its cities
+    this.trips = trips.map((c, k) => {
+      const j = c[0] ? k % c.length : 0;
+      return [...c.slice(j), ...c.slice(0, j)];
+    });
+    this.beside.insertAdjacentHTML(
+      'beforeend',
+      '<p class="edit"><button type="button" aria-label="One hour less">−</button><span></span><button type="button" aria-label="One hour more">+</button></p>',
+    );
+    const [less, more] = this.beside.querySelectorAll('.edit button');
+    this.line = this.beside.querySelector('.edit span');
+    // more hours ahead, or more hours behind, as the note says
+    less.onclick = () => this.set(this.note1.h > 0 ? -1 : this.note1.h ? 1 : -1);
+    more.onclick = () => this.set(this.note1.h < 0 ? -1 : 1);
+    this.act = this.button(this.beside, () => this.go(this.notes.map((l) => (this.bad ? l.real : l.was))));
     this.changed();
+    this.choose(this.trips.findIndex((c, k) => c.length === 4 && !c[0] && Math.abs(this.wrong[k]) === 2));
   }
-  list() {
-    return this.links.map((l) => [l.s, l.t, l.a]);
+  /** Every round trip begins at ten past ten, wherever it begins. */
+  leaving() {
+    return START + 1;
   }
-  /** Turns the links to these angles, each the shorter way. */
+  set(d) {
+    this.way = null;
+    this.touched = true;
+    this.note1.h = ((this.note1.h + d + 36) % 24) - 12 || 0;
+    this.changed();
+    wake();
+  }
+  choose(k) {
+    super.choose(k);
+    const c = this.trips[k],
+      own = c.map((v, j) => this.between(v, c[(j + 1) % c.length]));
+    this.note1 = own.find((l) => face(l.h - l.real)) ?? (own.includes(this.note1) ? this.note1 : own[0]);
+  }
   go(goal) {
-    this.way = this.links.map((l, k) => [l.a, deg(goal[k] - l.a + 180) - 180]);
+    this.way = this.notes.map((l, k) => [l.h, goal[k]]);
     this.u = still.matches ? 1 : 0;
     if (still.matches) this.tick(0);
   }
@@ -817,339 +1165,210 @@ class Net extends Sheet {
     if (!this.way) return false;
     this.u = Math.min(1, this.u + dt / 1500);
     const e = ease(this.u);
-    this.links.forEach((l, k) => (l.a = deg(this.way[k][0] + e * this.way[k][1])));
-    if (this.u === 1) {
-      this.links.forEach((l) => (l.a = deg(Math.round(l.a))));
-      this.way = null;
-    }
+    this.notes.forEach((l, k) => (l.h = this.u === 1 ? this.way[k][1] : mix(...this.way[k], e)));
+    if (this.u === 1) this.way = null;
     this.changed();
     return !!this.way;
   }
-  place(w, h, a, b) {
-    return this.at.map(([x, y]) => [a + x * (w - 2 * a), b + y * (h - 2 * b)]);
-  }
-  /** Where the dials of the large print are. */
-  dial(l) {
-    const a = this.P[l.s],
-      b = this.P[l.t];
-    return [mix(a[0], b[0], l.k), mix(a[1], b[1], l.k)];
-  }
-  find(x, y) {
-    let b = -1,
-      m = phone ? 26 : 24;
-    this.links.forEach((l, k) => {
-      const [p, q] = this.dial(l),
-        e = Math.hypot(p - x, q - y);
-      if (e < m) {
-        m = e;
-        b = k;
-      }
+  changed() {
+    this.wrong = this.trips.map((c) => {
+      const e = face(c.reduce((s, v, j) => s + this.step(v, c[(j + 1) % c.length]), 0));
+      return Math.abs(e) < 1e-9 ? 0 : e;
     });
-    return b;
+    this.bad = this.wrong.filter(Boolean).length;
+    this.least = spectrum(8, this.angles(), true)[0];
+    if (!this.way) this.act.textContent = this.bad ? `Correct the note${this.notes.filter((l) => face(l.h - l.real)).length > 1 ? 's' : ''}` : 'Back to the old notes';
   }
   take(x, y) {
     const k = this.find(x, y);
-    if (k < 0) return false;
-    this.link = k;
-    this.way = null;
-    const l = this.links[k],
-      [p, q] = this.dial(l);
-    this.held = { l, raw: l.a, dir: Math.atan2(q - y, x - p), x, y, far: 0 };
-    return true;
-  }
-  drag(x, y) {
-    const h = this.held,
-      [p, q] = this.dial(h.l);
-    h.far = Math.max(h.far, Math.hypot(x - h.x, y - h.y));
-    if (h.far < 4 || Math.hypot(x - p, y - q) < 7) return;
-    const n = Math.atan2(q - y, x - p),
-      e = deg(((n - h.dir) * 180) / Math.PI + 180) - 180;
-    h.dir = n;
-    h.raw += e;
-    h.l.a = deg(Math.round(h.raw / 5) * 5);
-    this.changed();
+    if (k >= 0) this.note1 = this.spots[k].l;
+    return k >= 0;
   }
   turn(e) {
-    const n = this.links.length,
-      s = { ArrowRight: 1, ArrowLeft: -1 }[e.key],
-      t = { ArrowUp: 5, ArrowDown: -5 }[e.key];
-    if (s) this.link = (Math.max(this.link, s > 0 ? -1 : 0) + s + n) % n;
-    if (t) {
-      const l = this.links[Math.max(this.link, 0)];
-      this.link = Math.max(this.link, 0);
-      this.way = null;
-      l.a = deg(Math.round(l.a / 5) * 5 + t);
-      this.changed();
-    }
-    return s || t;
-  }
-  /** Prints the ground at strength a and says in which colours the network can be read on it: white on strong ink, red on pale. */
-  ground(c, w, h, fits, a) {
-    const pale = !fits && a < 0.56;
-    c.fillStyle = fits ? INK : redAt(a);
-    c.fillRect(0, 0, w, h);
-    this.line = pale ? RED : '#fff';
-    this.pale = fits ? '#5a6cb4' : pale ? redAt(a + 0.22) : redAt(a - 0.44);
-    this.fill = fits ? '#2f3b70' : pale ? redAt(a * 0.45) : redAt(a - 0.2);
-  }
-  /** The network on its print. strong(l): the link belongs to what is shown; gone(v): the point is taken out. */
-  network(c, P, w, strong, gone, large) {
-    c.lineCap = 'round';
-    const seg = (f, a, l) => {
-      c.beginPath();
-      for (const q of this.links)
-        if (f(q)) {
-          c.moveTo(...P[q.s]);
-          c.lineTo(...P[q.t]);
-        }
-      c.strokeStyle = a;
-      c.lineWidth = l;
-      c.stroke();
-    };
-    seg((l) => !strong(l), this.pale, large ? 1.2 : 0.8);
-    seg(strong, this.line, large ? 3 : Math.max(1.4, w * 0.036));
-    if (large) this.dials(c, P, strong, gone);
-    for (const [v, p] of P.entries()) {
-      const r = large ? 6 : Math.max(1.4, w * 0.042),
-        g = gone(v);
-      c.beginPath();
-      c.arc(p[0], p[1], g ? r * 0.75 : r, 0, TAU);
-      c.fillStyle = g ? this.pale : this.line;
-      c.fill();
-    }
-  }
-  dials(c, P, strong) {
-    this.P = P;
-    const R = phone ? 14 : 16,
-      hot = this.big.hot ?? -1;
-    for (const [k, l] of this.links.entries()) {
-      const s = strong(l),
-        r = s ? R : R * 0.66,
-        [x, y] = this.dial(l),
-        [a, b] = [P[l.s], P[l.t]],
-        L = Math.hypot(b[0] - a[0], b[1] - a[1]),
-        ux = (b[0] - a[0]) / L,
-        uy = (b[1] - a[1]) / L,
-        h = (-l.a * Math.PI) / 180;
-      // the arrow: along it the angle counts plus, against it minus
-      c.fillStyle = s ? '#fff' : this.pale;
-      const e = r + (s ? 13 : 10),
-        z = s ? 6.5 : 5;
-      c.beginPath();
-      c.moveTo(x + ux * e, y + uy * e);
-      c.lineTo(x + ux * (e - z * 1.5) - uy * z * 0.65, y + uy * (e - z * 1.5) + ux * z * 0.65);
-      c.lineTo(x + ux * (e - z * 1.5) + uy * z * 0.65, y + uy * (e - z * 1.5) - ux * z * 0.65);
-      c.fill();
-      c.beginPath();
-      c.arc(x, y, r, 0, TAU);
-      c.fill();
-      if (k === hot || k === this.link) {
-        c.beginPath();
-        c.arc(x, y, r + 3, 0, TAU);
-        c.strokeStyle = '#fff';
-        c.lineWidth = 1.5;
-        c.stroke();
-      }
-      c.beginPath();
-      c.arc(x + (r - 3) * Math.cos(h), y + (r - 3) * Math.sin(h), s ? 2.6 : 2, 0, TAU);
-      c.fillStyle = s ? BLUE : '#fff';
-      c.fill();
-      if (s) {
-        at(c, phone ? 10.5 : 11.5);
-        c.textAlign = 'center';
-        c.fillStyle = INK;
-        c.fillText(Math.round(l.a) % 360, x, y + 4);
-      }
-    }
-  }
-}
-/* 3. Every simple cycle of a network of eight points. All angles fit together except those of three links. */
-class Cycles extends Net {
-  constructor(i) {
-    const links = [
-        [1, 3, 145, 0.55],
-        [2, 7, 305, 0.45],
-        [0, 4, 90, 0.5],
-        [4, 6, 120, 0.5],
-        [4, 5, 160, 0.5],
-        [1, 5, 15, 0.65],
-        [2, 4, 165, 0.6],
-        [1, 7, 355, 0.35],
-        [3, 7, 290, 0.65],
-        [2, 3, 95, 0.4],
-        [0, 2, 250, 0.6],
-        [4, 7, 140, 0.55],
-        [0, 6, 175, 0.5],
-        [6, 7, 200, 0.45],
-        [0, 3, 345, 0.55],
-        [5, 6, 320, 0.4],
-      ],
-      at = [
-        [0.87, 1],
-        [0, 0.608],
-        [0.462, 0.752],
-        [0.128, 0.944],
-        [0.768, 0.499],
-        [0.07, 0],
-        [1, 0.107],
-        [0.318, 0.413],
-      ],
-      list = cyclesOf(8, links);
-    super(
-      i,
-      list.length,
-      { at, links },
-      `All ${list.length} cycles of a network, dark where the angles add up to full turns. Arrow keys go from one to the next.`,
-    );
-    this.cycles = list;
-    this.uses = list.map(
-      (c) => new Set(c.map((v, k) => links.findIndex(([s, t]) => [s, t].includes(v) && [s, t].includes(c[(k + 1) % c.length])))),
-    );
-    this.changed();
-    this.pick = list.findIndex((c, k) => c.length === 5 && this.wrong[k] === 145);
-  }
-  changed() {
-    if (!this.cycles) return;
-    const l = this.list();
-    this.sum = this.cycles.map((c) => turnOf(c, l));
-    this.wrong = this.sum.map(off);
-    this.bad = this.wrong.filter(Boolean).length;
-    this.least = spectrum(8, l, true)[0];
-    if (!this.way) this.button.textContent = this.bad ? 'Make them fit' : 'Turn them back';
-  }
-  act() {
-    this.go(this.bad ? fitting(8, this.list()) : this.start);
-  }
-  print(c, k, w, h, a, large) {
-    const cyc = this.cycles[k],
-      t = !large && w > 33;
-    this.ground(c, w, h, !this.wrong[k], a);
-    const P = large ? this.place(w, h, 30, 26) : this.place(w, h - (t ? 11 : 0), w * 0.12, h * 0.13);
-    c.beginPath();
-    cyc.forEach((v) => c.lineTo(...P[v]));
-    c.closePath();
-    c.fillStyle = this.fill;
-    c.fill();
-    this.network(
-      c,
-      P,
-      w,
-      (l) => this.uses[k].has(this.links.indexOf(l)),
-      () => false,
-      large,
-    );
-    if (t) {
-      at(c, 11);
-      c.textAlign = 'left';
-      c.fillStyle = this.line;
-      c.fillText(turned(this.sum[k]), w * 0.08, h - 4);
-    }
+    const n = this.spots.findIndex((s) => s.l === this.note1),
+      d = { ArrowRight: 1, ArrowLeft: -1 }[e.key],
+      u = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+    if (d) this.note1 = this.spots[(n + d + this.spots.length) % this.spots.length].l;
+    if (u) this.set(u);
+    return d || u;
   }
   draw() {
-    this.sheet(
-      (k) => (this.wrong[k] ? this.wrong[k] / 180 : 1),
-      (c, k, w, h, a) => this.print(c, k, w, h, a),
-    );
-    this.print(this.big.clear(), this.pick, this.big.w, this.big.h, 1, true);
-    const o = this.wrong[this.pick];
+    this.sheet((c, k, w, h) => {
+      const now = this.leaving(),
+        e = this.wrong[k];
+      c.fillStyle = e ? redAt(0.2) : INK;
+      c.fillRect(0, 0, w, h);
+      dial(c, w / 2, h / 2, Math.min(w, h) * 0.44, now, now + e, !e);
+    });
+    const trip = this.trips[this.pick],
+      { watch } = this.map(trip),
+      e = this.wrong[this.pick],
+      now = watch[0],
+      home = this.city[trip[0]].n,
+      { w, h } = this.big,
+      c = this.big.c,
+      r = Math.min(phone ? 24 : 54, h * 0.2),
+      l = this.note1,
+      s = Math.round(l.h * 2) / 2;
+    // the clock at home and the watch on the wrist, in the empty south of the Pacific
+    const x = r + 6,
+      y = h - r - (phone ? 6 : 10);
+    c.beginPath();
+    c.arc(x, y, r + 4, 0, TAU);
+    c.fillStyle = e ? redAt(0.35) : BLUE;
+    c.fill();
+    dial(c, x, y, r, now, now + e, !e);
     say(
       2,
-      `<b>${this.n}</b> cycles, ${this.bad ? `<b>${this.bad}</b> ${this.bad === 1 ? 'does' : 'do'} not fit` : 'all fit'}<small>smallest eigenvalue ${num(this.least)}</small>`,
+      `<b>${this.n}</b> round trips. ${this.bad ? `After <b>${this.bad}</b> your watch is wrong.` : 'Your watch is always right.'}<small>one number: ${num(this.least)}</small>`,
     );
     set(
       this.note,
-      `<b>${turned(this.sum[this.pick])} around</b>${o ? `This cycle is ${Math.round(o)}° away from full turns.` : Math.round(this.sum[this.pick]) ? 'Full turns: this cycle fits.' : 'The angles cancel: this cycle fits.'}`,
+      `<b>${e ? `Back in ${home} your watch says ${time(now + e)}. It is ${time(now)}.` : `Back in ${home} your watch is right: ${time(now)}.`}</b>`,
+    );
+    set(
+      this.line,
+      `${this.city[l.t].n} is ${s ? `${hours(s)} ${s > 0 ? 'ahead of' : 'behind'}` : 'at the same time as'} ${this.city[l.s].n}${l.was !== l.real && l.h === l.was ? ' (true in July)' : ''}`,
     );
   }
 }
-// walked the other way round, a cycle has the opposite sum
-const turned = (v) => `${Math.abs(Math.round(v))}°`,
-  num = (v) => (v < 5e-10 ? '0' : v < 0.0005 ? 'under 0.001' : v.toFixed(3));
-/* 4. A network of seven points, and all 128 ways to take points out. */
-class Without extends Net {
+const num = (v) => (v < 5e-10 ? '0' : v < 0.0005 ? 'under 0.001' : v.toFixed(3));
+/* 4. Seven cities, a note between any two, eight of them wrong by three hours. Every way to leave cities out that still leaves a round trip. */
+class LeaveOut extends Clocks {
   constructor(i) {
+    const names = ['Basel', 'Nairobi', 'Kolkata', 'New York', 'São Paulo', 'Sydney', 'Tokyo'],
+      wrong = { '0-3': -3, '0-4': 3, '1-3': 3, '1-4': -3, '2-3': -3, '2-5': 3, '3-4': -3, '5-6': 3 },
+      notes = [];
+    for (let s = 0; s < 7; s++) for (let t = s + 1; t < 7; t++) notes.push([s, t, wrong[`${s}-${t}`] ?? 0]);
     super(
       i,
-      128,
-      {
-        at: [
-          [0.752, 0.375],
-          [0.188, 0.294],
-          [0, 0],
-          [0.591, 0.755],
-          [0.099, 1],
-          [1, 0.945],
-          [0.866, 0.049],
-        ],
-        links: [
-          [0, 6, 90, 0.35],
-          [1, 2, 340, 0.35],
-          [0, 3, 270, 0.4],
-          [1, 4, 125, 0.5],
-          [0, 5, 335, 0.55],
-          [3, 5, 245, 0.35],
-          [1, 3, 225, 0.35],
-          [5, 6, 300, 0.6],
-          [3, 4, 140, 0.3],
-          [2, 4, 315, 0.45],
-          [0, 1, 140, 0.55],
-          [1, 6, 200, 0.55],
-          [2, 6, 5, 0.5],
-          [4, 5, 265, 0.55],
-          [4, 6, 260, 0.3],
-          [0, 2, 275, 0.65],
-        ],
-      },
-      'All 128 ways to take points out of a network of seven, fewest first: dark where the rest fits. Arrow keys go from one to the next.',
+      99,
+      names,
+      notes,
+      'The 99 ways to leave out cities so that a round trip is still left, fewest first: dark blue where all clocks left agree, red where they do not, empty where no trying is needed. Arrow keys go from one to the next.',
+      'The cities that are left on the map. Left and right arrow keys choose a city, Enter leaves it out or puts it back.',
     );
-    this.next = 2;
+    this.boxes = [
+      [-82, 160, -50, 66],
+      [-88, 166, -54, 74],
+    ];
+    this.below = 126;
+    this.columns = [9, 11];
+    this.flat = [0.42, 0.52];
+    const r = thinned(7, this.angles());
+    // two cities have no round trip
+    this.ways = r.ways.filter((w) => w.out <= 4);
+    this.must = r.must;
+    this.least = r.least;
+    this.fit = this.ways.filter((w) => w.fits).length;
+    this.free = this.ways.filter((w) => w.out < r.must).length;
+    this.worst = Math.max(...this.ways.filter((w) => w.out >= r.must).map((w) => w.least));
+    this.loops = cyclesOf(7, notes).filter((c) => c.length === 3);
+    this.act = this.button(this.beside, () => this.choose(this.pick === this.first ? 0 : this.first));
+    this.first = this.ways.findIndex((w) => w.fits);
+    this.city1 = 0;
   }
-  changed() {
-    const r = thinned(7, this.list());
-    Object.assign(this, r);
-    this.fit = r.ways.filter((w) => w.fits).length;
-    this.worst = Math.max(...r.ways.map((w) => (w.out < r.must ? 0 : w.least)));
-    this.free = r.ways.filter((w) => w.out < r.must).length;
-    if (this.pick === 0) this.pick = r.ways.findIndex((w) => w.fits);
-    if (!this.way) this.button.textContent = this.links.every((l, k) => l.a === this.start[k]) ? 'Turn one' : 'Turn it back';
+  find(x, y) {
+    return this.P.findIndex(([a, b]) => Math.hypot(a - x, b - y) < 24);
   }
-  act() {
-    const from = this.start;
-    if (this.links.some((l, k) => l.a !== from[k])) return this.go(from);
-    this.link = this.next;
-    this.next = (this.next + 5) % this.links.length;
-    this.go(from.map((a, k) => (k === this.link ? deg(a + 180) : a)));
+  /** Leaves a city out or puts it back, as long as a round trip is left. */
+  take(x, y, v = this.find(x, y)) {
+    if (v < 0) return false;
+    this.city1 = v;
+    const k = this.ways.findIndex((w) => w.gone === (this.ways[this.pick].gone ^ (1 << v)));
+    if (k >= 0) this.choose(k);
+    return true;
   }
-  print(c, k, w, h, a, large) {
-    const { gone, fits } = this.ways[k],
-      out = (v) => (gone >> v) & 1;
-    this.ground(c, w, h, fits, a);
-    const P = large ? this.place(w, h, 30, 26) : this.place(w, h, w * 0.14, h * 0.18);
-    this.network(c, P, w, (l) => !out(l.s) && !out(l.t), out, large);
+  turn(e) {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (d) this.city1 = (this.city1 + d + 7) % 7;
+    else if (e.key === 'Enter' || e.key === ' ') this.take(0, 0, this.city1);
+    else return false;
+    return true;
+  }
+  lay() {
+    super.lay();
+    // every tile once: the map of what is left
+    const { s, t, d } = this;
+    this.small = this.ways.map((way) => {
+      if (way.out < this.must) return null;
+      const e = document.createElement('canvas');
+      e.width = Math.round(s * d);
+      e.height = Math.round(t * d);
+      const c = e.getContext('2d'),
+        at = this.view(s, t, [-88, 164, -46, 62]),
+        a = way.fits ? 1 : way.least / this.worst,
+        dark = way.fits || a > 0.45,
+        P = this.city.map((v) => at(v.x, v.y)),
+        out = (v) => (way.gone >> v) & 1;
+      c.scale(e.width / s, e.height / t);
+      c.fillStyle = way.fits ? INK : redAt(a);
+      c.fillRect(0, 0, s, t);
+      this.land(c, at, way.fits ? '#2b3868' : redAt(dark ? a * 0.78 : a + 0.1));
+      c.beginPath();
+      for (const l of this.notes)
+        if (!out(l.s) && !out(l.t)) {
+          c.moveTo(...P[l.s]);
+          c.lineTo(...P[l.t]);
+        }
+      c.strokeStyle = c.fillStyle = dark ? '#fff' : RED;
+      c.lineWidth = 1.1;
+      c.stroke();
+      P.forEach((p, v) => {
+        if (out(v)) return;
+        c.beginPath();
+        c.arc(...p, 2.2, 0, TAU);
+        c.fillStyle = dark ? '#fff' : RED;
+        c.fill();
+      });
+      return e;
+    });
   }
   draw() {
-    this.sheet(
-      (k) => {
-        const w = this.ways[k];
-        return w.out < this.must ? 0 : w.fits ? 1 : w.least / this.worst;
-      },
-      (c, k, w, h, a) => this.print(c, k, w, h, a),
-    );
-    this.print(this.big.clear(), this.pick, this.big.w, this.big.h, 1, true);
-    const w = this.ways[this.pick],
-      m = this.must;
+    this.sheet((c, k, w, h) => {
+      if (!this.small[k]) return false;
+      c.drawImage(this.small[k], 0, 0, w, h);
+    });
+    // the ways that need no trying fill whole rows at the top
+    const c = this.c,
+      rows = Math.floor(this.free / this.C) * this.q;
+    c.textAlign = 'center';
+    c.fillStyle = INK;
+    at(c, phone ? 17 : 21, 'Fraunces');
+    c.lineWidth = 8;
+    c.strokeStyle = '#fff';
+    const why = `${this.free} ways need no trying: at least ${this.must} must go`;
+    c.strokeText(why, this.w / 2, rows / 2 + 7);
+    c.fillText(why, this.w / 2, rows / 2 + 7);
+    const way = this.ways[this.pick],
+      out = (v) => (way.gone >> v) & 1,
+      gone = this.city.filter((_, v) => out(v)).map((v) => v.n);
+    // where clocks do not agree: one round trip that shows it
+    const trip = way.fits ? null : this.loops.find((c) => !c.some(out) && face(this.walk(c).at(-1) - this.walk(c)[0])),
+      { watch } = this.map(trip, out);
+    if (this.big.el.matches(':focus-visible')) {
+      const c = this.big.c,
+        [x, y] = this.P[this.city1];
+      c.beginPath();
+      c.arc(x, y, 20, 0, TAU);
+      c.strokeStyle = INK;
+      c.lineWidth = 2;
+      c.stroke();
+    }
     say(
       3,
-      `<b>128</b> ways, <b>${this.free}</b> ruled out by one number, <b>${this.fit}</b> fit<small>smallest eigenvalue ${this.least.toFixed(2)}</small>`,
+      `<b>${this.n}</b> ways to leave out cities. In <b>${this.fit}</b> all clocks agree.<small>one number: ${this.least.toFixed(2)}</small>`,
     );
+    const left = this.city.filter((_, v) => !out(v)).map((v) => v.n);
     set(
       this.note,
-      `<b>${w.out ? `${w.out} out, ` : 'None out, '}${w.fits ? 'the rest fits' : 'the rest does not'}</b>${
-        m
-          ? `No trying needed below ${m}: the eigenvalue is ${this.least.toFixed(2)}, so at least ${m} must go.`
-          : 'The eigenvalue is 0: nothing has to go.'
+      `<b>${gone.length > 3 ? `Only ${list(left)}` : gone.length ? `Without ${list(gone)}` : 'With all seven cities'}: ${way.fits ? 'all clocks agree' : 'the clocks disagree'}</b>${
+        way.fits
+          ? `${gone.length === this.must ? 'Three out is the fewest possible.' : 'Three out are enough.'} Tap a city to put it back.`
+          : `After ${[...trip, trip[0]].map((v) => this.city[v].n).join(', ')} your watch says ${time(watch.at(-1))}, not ${time(watch[0])}.`
       }`,
     );
+    this.act.textContent = this.pick === this.first ? 'Put them back' : 'Leave out three';
   }
 }
 /* ---------- 5. eleven topics on two sheets, each printed as strongly as that side uses it ---------- */
@@ -1157,7 +1376,7 @@ class Words extends Pic {
   constructor(i) {
     super(i);
     this.slot.innerHTML = `<div class="sides">${['answer', 'post']
-      .map((w, j) => `<figure class="side${j}"><figcaption>People who ${w} hate</figcaption><svg role="list" aria-label="Topics of people who ${w} hate"></svg></figure>`)
+      .map((w, j) => `<figure class="side${j}"><figcaption>What people who ${w} hate write about</figcaption><svg role="list" aria-label="Topics of people who ${w} hate"></svg></figure>`)
       .join('')}</div>`;
     this.slot.addEventListener('pointerleave', () => this.tell(-1));
     this.slot.addEventListener('focusout', () => this.tell(-1));
@@ -1196,7 +1415,7 @@ class Words extends Pic {
       [n, a, b] = D.words[k] ?? [];
     say(
       4,
-      `<b>${D.words.length}</b> topics, <b>${more}</b> used more by those who answer<small>${
+      `<b>${D.words.length}</b> topics. <b>${more}</b> are used more by those who answer.<small>${
         n ? `${n}: ${(Math.max(a, b) / Math.min(a, b)).toFixed(1)} times as often ${a > b ? 'on the left' : 'on the right'}` : '&nbsp;'
       }</small>`,
     );
@@ -1231,11 +1450,12 @@ export async function start() {
     l.querySelector('.ask').onclick = () => choose(i);
   });
   let lines;
-  [D, lines] = await Promise.all([loadJSON('published.json'), load('streets.bin')]);
-  D.streets = streets(lines);
+  const D2 = {};
+  [D, D2.weather, D2.world, lines] = await Promise.all([loadJSON('published.json'), loadJSON('weather.json'), loadJSON('world.json'), load('streets.bin')]);
+  Object.assign(D, D2, { streets: streets(lines) });
   await document.fonts.ready;
   phone = innerWidth < 700;
-  pics.push(new Flowers(0), new City(1), new Cycles(2), new Without(3), new Words(4));
+  pics.push(new Rain(0), new City(1), new Trips(2), new LeaveOut(3), new Words(4));
   // nothing runs until it is on the screen
   new IntersectionObserver(
     ([e]) => {

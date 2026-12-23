@@ -1,10 +1,10 @@
-// The exam: every number the page shows, counted again from the letters.
+// The questions: every number the page shows, counted again from the answers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { read } from './files.mjs';
 
 const D = JSON.parse(read('data/majority.json')),
-  N = 500,
+  N = 160,
   R = 32;
 const gold = D.q.map((q) => q[2]);
 const verdict = (a, b, c) => (a === b || a === c ? a : b === c ? b : null);
@@ -20,14 +20,17 @@ const count = (rows, right) => {
   return [ok, bad];
 };
 
-test('500 questions, three models, 32 answers each', () => {
+test('160 questions, three AIs, 32 answers each', () => {
   assert.equal(D.q.length, N);
-  assert.equal(D.models.length, 3);
   assert.equal(D.draws.length, N * 3 * R);
-  for (const [q, options, right] of D.q) assert.ok(q && options.length <= 10 && right.charCodeAt(0) - 65 < options.length);
+  assert.equal(new Set(D.q.map(([q]) => q)).size, N);
+  for (const [q, options, right, why] of D.q) {
+    assert.ok(q && why && new Set(options).size === 5 && options.every((o) => o.length <= 11));
+    assert.ok('ABCDE'.includes(right));
+  }
 });
 
-test('the best order only moves a model’s answers, and no order has more right verdicts', () => {
+test('the best order only moves an AI’s answers, and no order has more right verdicts', () => {
   for (let q = 0; q < N; q++) {
     const now = [0, 1, 2].map((j) => row(D.draws, q, j)),
       best = [0, 1, 2].map((j) => row(D.best, q, j));
@@ -41,8 +44,8 @@ test('the best order only moves a model’s answers, and no order has more right
   }
 });
 
-test('30 settings: the round keeps its promise and changes as many votes as the page says', () => {
-  assert.equal(D.plans.length, 30);
+test('25 settings: the round keeps its promise and changes as many votes as the page says', () => {
+  assert.equal(D.plans.length, 25);
   for (const p of D.plans) {
     let ok = 0,
       bad = 0,
@@ -78,7 +81,24 @@ test('the numbers in the headlines', () => {
     add(now, count(rows(D.draws), gold[q]));
     add(best, count(rows(D.best), gold[q]));
   }
-  assert.deepEqual(round, [341 - 132, 132]);
-  assert.deepEqual([now, best].flat().map((x) => Math.round(x / R)), [201, 126, 227, 84]);
-  assert.equal(Math.floor(D.plans.find((p) => p.c === 70 && p.a === 5).D * N + 1e-6), 153);
+  assert.deepEqual(round, [148 - 18, 18]);
+  assert.deepEqual([now, best].flat().map((x) => +(x / R).toFixed(2)), [128.22, 18.69, 131.09, 15.81]);
+  assert.equal(Math.floor(D.plans.find((p) => p.c === 90 && p.a === 5).D * N + 1e-6), 8);
+});
+
+test('counted differently, 3 more questions are usually right, and none is lost', () => {
+  const usually = (s) =>
+    gold.map((g, q) => {
+      const n = {};
+      for (let k = 0; k < R; k++) {
+        const v = verdict(...[0, 1, 2].map((j) => s[(q * 3 + j) * R + k]));
+        if (v) n[v] = (n[v] ?? 0) + 1;
+      }
+      return Object.entries(n).every(([v, k]) => v === g || k < (n[g] ?? 0)) && !!n[g];
+    });
+  const a = usually(D.draws),
+    b = usually(D.best);
+  assert.equal(a.filter(Boolean).length, 141);
+  assert.equal(b.filter(Boolean).length, 144);
+  assert.ok(a.every((right, q) => !right || b[q]));
 });

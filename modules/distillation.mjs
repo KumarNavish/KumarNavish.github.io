@@ -1,10 +1,10 @@
-// The first project: 160 gaps in real sentences, each with all the words that could stand there, and what is left of them in a small file.
+// The first project: 160 everyday sentences without their last word, each with all the words that could stand there, and what is left of them in a small file.
 import { K } from './maths.mjs';
-import { $, clamp, mix, still, set, esc, loadJSON } from './frame.mjs';
-import { Gap } from './gap.mjs';
+import { $, clamp, mix, set, esc, loadJSON } from './frame.mjs';
+import { Gap, V } from './gap.mjs';
 import { plan, cells } from './tree.mjs';
 import { Press, rgba, fade } from './press.mjs';
-import { Page, corner } from './sheet.mjs';
+import { Page, corner, ease, fit } from './sheet.mjs';
 import { BLUE, CORNER, INK, RED, inkBits } from './ink.mjs';
 const cRed = rgba(RED),
   WHITE = 0xffffffff,
@@ -83,6 +83,7 @@ function number(x, y, s, rest, a) {
   const c = P.c,
     h = rest * s,
     z = Math.min(s * 0.32, h * 0.9);
+  if (z < 7 * P.dpr) return; // a very small share needs no number
   c.globalAlpha = a;
   c.fillStyle = '#fff';
   c.textAlign = 'center';
@@ -99,7 +100,8 @@ const T = () => page.v('T'),
     const t = T();
     return mix(1, 1 - (two < 1 ? mix(g.width(t, false), two && g.width(t, true), two) : g.width(t, true)), know);
   };
-let known = 0;
+let known = 0,
+  alone = null; // the place of the one sentence that is shown before all others
 function draw() {
   const d = P.dpr,
     t = T(),
@@ -110,30 +112,34 @@ function draw() {
   c.setTransform(1, 0, 0, 1, 0, 0);
   P.clip(0, 0, P.W, P.H);
   known = 0;
+  alone = page.rect('alone') ?? alone;
+  const solo = page.open && alone ? page.v('solo') : 0,
+    order = [...G.keys()].filter((i) => i !== ONE).concat(ONE);
   c.strokeStyle = CORNER;
   c.lineWidth = d;
-  for (let i = 0; i < G.length; i++) {
+  for (const i of order) {
     const g = G[i],
-      x = now[3 * i] * d,
-      y = now[3 * i + 1] * d,
-      s = now[3 * i + 2] * d,
-      ink = inkOf(g, i),
+      here = solo > 0 && i === ONE ? ease(solo) : 0,
+      [x, y, s] = [0, 1, 2].map((k) => (here ? mix(now[3 * i + k], alone[k], here) : now[3 * i + k]) * d),
+      seen = solo > 0 && i !== ONE ? 1 - page.part('solo', i) : 1,
+      own = inkOf(g, i),
+      ink = own * seen,
       fold = page.open ? page.part('fold', i) : 0;
-    if (ink >= 1 - KNOWN - 1e-9) known++;
+    if (own >= 1 - KNOWN - 1e-9) known++;
+    if (seen < 0.01) continue;
     const rest = print(g, i, x, y, s, t, fold, ink, page.tall);
     c.setTransform(1, 0, 0, 1, 0, 0);
     number(x, y, s, rest, ink * clamp(2 * fold - 1, 0, 1));
-    if (ink < 0.3) {
-      c.globalAlpha = clamp((0.3 - ink) / 0.1, 0, 1);
+    if (own < 0.3) {
+      c.globalAlpha = seen * clamp((0.3 - own) / 0.1, 0, 1);
       c.beginPath();
       corner(c, x, y, s);
       c.stroke();
     }
   }
   if (page.open) {
-    const h = page.hover >= 0 ? page.hover : page.cursor;
-    if (h >= 0) {
-      c.globalAlpha = 1;
+    if (solo < 1) for (const h of page.phone && page.nr < 2 && page.hover < 0 && page.cursor < 0 ? [] : f) {
+      c.globalAlpha = 1 - solo;
       c.strokeStyle = INK;
       c.lineWidth = 1.5 * d;
       c.strokeRect((now[3 * h] - 1.5) * d, (now[3 * h + 1] - 1.5) * d, (now[3 * h + 2] + 3) * d, (now[3 * h + 2] + 3) * d);
@@ -144,7 +150,7 @@ function draw() {
   P.end();
   return P.more;
 }
-/** The enlarged gaps on the right: always in full ink; when the file is asked, a blue bracket shows between which borders it leaves open. */
+/** The enlarged sentences on the right: always in full colour; when the file is asked, a blue bracket shows between which borders it leaves open. */
 function large(i, k, t, d) {
   const r = page.rect('big' + k);
   if (!r) return;
@@ -160,7 +166,7 @@ function large(i, k, t, d) {
   number(x, y, s, rest, a * clamp(2 * fold - 1, 0, 1));
   const [lo, hi] = g.allows(t, two && page.v('two') > 0.5),
     b = a * page.v('know');
-  if (b < 0.02 || page.nr < 2) return;
+  if (b < 0.02 || page.nr < 2 || hi - lo < 0.01) return;
   c.globalAlpha = b;
   c.fillStyle = BLUE;
   const y0 = y + s * (1 - hi),
@@ -172,98 +178,108 @@ function large(i, k, t, d) {
   c.fillRect(x + s + 3 * d + q - l, y0, l, y1 - y0);
 }
 /* ---------- words ---------- */
-const PAIR = [0, 1]; // two gaps with nearly the same file
-let two = false,
+const PAIR = [0, 1]; // two sentences with nearly the same file
+let ONE = 0, // the sentence that is shown first, alone
+  two = false,
   focused = '';
 const focus = () => {
   const h = page.hover >= 0 ? page.hover : page.cursor;
-  return page.nr < 2 ? [h >= 0 ? h : PAIR[0]] : h >= 0 && !PAIR.includes(h) ? [h, PAIR[1]] : PAIR;
+  return page.nr < 2 ? [h >= 0 ? h : ONE] : h >= 0 && !PAIR.includes(h) ? [h, PAIR[1]] : PAIR;
 };
-const pc = (x) => (x >= 0.0995 ? Math.round(100 * x) : x >= 0.0095 ? Math.round(100 * x) : x > 0.0005 ? 'under 1' : 0) + '%',
+const pc = (x) => (x >= 0.0095 ? Math.round(100 * x) : x > 0.0005 ? 'under 1' : 0) + '%',
   b_ = (x) => `<b>${x}</b>`,
   spoken = { '␣': 'a space', '↵': 'a new line' },
   say = (w) => esc(spoken[w] ?? w),
-  short = (s) => {
-    const w = s.split(' ');
-    return w.length > 5 ? '… ' + w.slice(-4).join(' ') : s;
+  line = (g) => `${esc(g.s)} <span class="gap"></span>`,
+  list = (g, t) => {
+    const p = g.shares(t);
+    return `${[0, 1, 2, 3].map((j) => `<dt>${say(g.w[j])}</dt><dd>${pc(p[j])}</dd>`).join('')}<dt class="red">all other words</dt><dd class="red">${pc(g.rest(t))}</dd>`;
   };
 const STEPS = [
+  () => 'A big AI guesses the next word. The larger a word, the likelier it finds it.',
   () =>
-    'A large model teaches a small one by filling gaps in sentences. Each tile is one gap, and every word that could stand there is as large as its chance.',
+    'To teach a small AI, someone must save these guesses, for millions of sentences. So only the four likeliest words are kept, and one number for all the rest.',
   () =>
-    'Saving all of it takes 304 kilobytes for one gap. So people keep the four likeliest words and one number for everything else: 20 bytes.',
-  () =>
-    T() > 1.9 || !page.tw.know.b
-      ? 'The files are written at temperature 2, where rare words count more. There they are exact.'
-      : `Used at another temperature, a file no longer tells how much everything else is worth. ${page.phone ? 'Above' : 'Right'}, two gaps with nearly the same file and different truths.`,
-  () =>
-    two
-      ? 'Two more bytes, and the file is exact at both temperatures and closer everywhere between.'
-      : 'Save how much everything else is worth at temperature 1 as well.',
+    'An AI can answer strictly or freely. The number was saved for free answers. For strict ones, the small AI can only guess how sure to be.',
+  () => {
+    const t = T();
+    return !two
+      ? 'Save that number for both, strict and free.'
+      : t < 1.01 || t > 1.99
+        ? 'Save that number for both. Two more bytes, and nothing is left to guess.'
+        : 'Save that number for both. Only in between must the small AI still guess.';
+  },
 ];
 function words() {
-  const n = `${b_(G.length)} gaps`;
+  const sure = `${b_(G.length)} sentences. In ${b_(known)} the small AI still knows how sure to be.`;
   if (!page.open) {
-    if (page.home) set($('#homecap'), `160 gaps in sentences, ${known} still known`);
+    if (page.home) set($('#homecap'), `${G.length} sentences. The last word is missing.`);
     return;
   }
   const s = page.nr,
-    bytes = s === 1 ? Math.round(20 * (303872 / 20) ** (1 - clamp(page.v('fold'), 0, 1))) : 0;
+    many = s === 1 ? Math.round(5 * (V / 5) ** (1 - clamp(page.v('fold'), 0, 1))) : 0;
   set(
     page.$('num'),
-    s === 0 ? `${n}, ${page.phone ? '' : 'over '}${b_('150,000')} words each` : s === 1 ? `${n}, ${b_(bytes.toLocaleString('en'))} bytes each` : `${n}, ${b_(known)} still known`,
+    s === 0
+      ? page.solo
+        ? 'One sentence. Its last word is missing.'
+        : `${b_(G.length)} sentences. The last word is missing.`
+      : s === 1
+        ? `Each sentence needs ${b_(many.toLocaleString('en'))} numbers.`
+        : sure,
   );
   set(
     page.$('note'),
-    s === 0
-      ? 'Dark, the four likeliest words. Red, all others.'
-      : s === 1
-        ? 'In red, what everything else is worth together.'
-        : 'Counted: the file leaves at most 10 points open for everything else.',
+    s < 2 ? 'Dark: the four likeliest words. Red: all others.' : 'Red: all other words together. Paler: more is left to guess.',
   );
   set(page.$('text'), STEPS[s]());
-  page.$('act').textContent = s === 1 ? (page.tw.fold.b ? 'Show all words' : 'Keep four and one number') : two ? 'Take it away' : 'Save one more number';
+  page.$('act').textContent =
+    s === 0 ? (page.solo ? 'Show 160 sentences' : 'Show one') : s === 1 ? (page.tw.fold.b ? 'Show all words' : 'Keep only these') : two ? 'Take it away' : 'Save one more number';
   const t = T(),
     f = focus(),
     key = [f, s, t.toFixed(3), two, page.phone].join();
-  page.$('Tv').textContent = t.toFixed(2);
   if (document.activeElement !== page.$('T') || page.tw.T.v === page.tw.T.b) page.$('T').value = t;
+  page.$('T').setAttribute('aria-valuetext', t < 1.01 ? 'strict' : t > 1.99 ? 'free' : 'between strict and free');
   if (key === focused) return;
   focused = key;
   const h = page.hover >= 0 ? page.hover : page.cursor;
-  set(page.$('say'), page.phone && h >= 0 ? `${esc(short(G[h].s))} <span class="gap"></span>` : '');
+  set(
+    page.$('say'),
+    page.phone && h >= 0 && s < 2
+      ? `${line(G[h])} ${say(G[h].w[0])}, ${say(G[h].w[1])}`
+      : s < 2
+        ? 'One open AI. It also finishes cut-off words.'
+        : s === 2
+          ? 'One open AI. Counted: within 10 of 100.'
+          : 'One open AI.',
+  );
+  set(page.$('line'), line(G[ONE]));
+  set(page.$('list'), list(G[ONE], t));
   f.forEach((i, k) => {
     const g = G[i],
-      p = g.shares(t),
-      line = `<p class="s">${esc(s < 2 ? g.s : short(g.s))} <span class="gap"></span></p>`;
-    if (s < 2) {
-      set(
-        page.$('cap' + k),
-        line +
-          `<dl>${[0, 1, 2, 3].map((j) => `<dt>${say(g.w[j])}</dt><dd>${pc(p[j])}</dd>`).join('')}<dt class="red">everything else</dt><dd class="red">${pc(g.rest(t))}</dd></dl>`,
-      );
-    } else {
+      head = `<p class="s">${line(g)}</p>`;
+    if (s < 2) set(page.$('cap' + k), `${head}<dl>${list(g, t)}</dl>`);
+    else {
       const [lo, hi] = g.allows(t, two);
       set(
         page.$('cap' + k),
-        line +
-          `<p class="blue">file says ${hi - lo < 0.005 ? pc(g.rest(t)) : `${Math.round(100 * lo)} to ${Math.round(100 * hi)}%`}</p>`,
+        `${head}<p class="blue">${hi - lo < 0.01 ? `small AI: ${pc(g.rest(t))}` : `small AI: ${Math.round(100 * lo)} to ${Math.round(100 * hi)}%`}</p>`,
       );
     }
   });
   page.box.setAttribute(
     'aria-label',
-    `160 gaps in sentences, with the words that could stand there${s > 1 ? `. ${known} still known` : ''}. Use the arrow keys to read them.`,
+    `160 sentences, with the words that could come last${s > 1 ? `. In ${known} the small AI still knows how sure to be` : ''}. Use the arrow keys to read them.`,
   );
 }
-const told = (i) => `${G[i].s} … ${[0, 1, 2, 3].map((j) => say(G[i].w[j])).join(', ')}, everything else ${pc(G[i].rest(T()))}`;
+const told = (i) => `${G[i].s} … ${[0, 1, 2, 3].map((j) => say(G[i].w[j])).join(', ')}, all other words ${pc(G[i].rest(T()))}`;
 /* ---------- steps ---------- */
 function step(n, first, was) {
   const ms = first ? 0 : 1;
   two = false;
   page.$('heat').hidden = n < 2;
-  page.$('act').hidden = n !== 1 && n !== 3;
-  page.to('side', 1, 500 * ms, 350);
+  page.$('act').hidden = n === 2;
+  page.alone(n === 0, 900 * ms);
   page.to('two', 0, 500 * ms);
   if (n === 0) {
     page.to('know', 0, 700 * ms);
@@ -277,7 +293,7 @@ function step(n, first, was) {
   }
   if (n === 2) {
     page.to('fold', 1, 900 * ms, 200);
-    // first to the temperature at which the files are written, then back to where they are used
+    // first as the number was saved, then to the other end
     page.to('know', first ? 1 : 0, 400 * ms);
     page.to('T', 2, 1300 * ms, 500);
     page.later(first ? 900 : 2600, () => {
@@ -291,32 +307,15 @@ function step(n, first, was) {
     page.to('T', 1, 700 * ms);
   }
 }
-/* ---------- the home page: all words, then what a file still tells of them, then with one number more ---------- */
-let beat = 0;
+/* ---------- the home page: all words of all sentences, at rest ---------- */
 function at(on) {
-  clearTimeout(beat);
   if (!on) return;
   page.to('T', 1);
   page.to('fold', 0);
   page.to('two', 0);
-  page.to('know', still.matches ? 1 : 0);
+  page.to('know', 0);
   page.to('side', 0);
-  if (still.matches) return;
-  const go = [
-    () => page.to('know', 1, 2600),
-    () => page.to('two', 1, 2600),
-    () => {
-      page.to('know', 0);
-      page.to('two', 0);
-    },
-  ];
-  let k = 0;
-  const next = (ms) =>
-    (beat = setTimeout(() => {
-      if (page.seen()) go[k++ % 3]();
-      next([5200, 5200, 100][(k + 2) % 3]);
-    }, ms));
-  next(3200);
+  page.to('solo', 0);
 }
 export const isOpen = () => page.open;
 export const home = (on) => page.show(on);
@@ -330,6 +329,7 @@ export async function start(route) {
     document.fonts.load('16px "DM Sans"'),
   ]);
   G = data.map((d) => new Gap(d));
+  ONE = G.findIndex((g) => g.s === 'Who ate the last piece of');
   P = new Press($('#stage'), '"Wall"');
   page = new Page({
     id: 'distillation',
@@ -338,7 +338,9 @@ export async function start(route) {
     slotId: '#slot',
     n: G.length,
     steps: 4,
+    long: 1.6,
     size: (w, h, d) => P.size(w, h, d),
+    layout: (n, r) => fit(n, r, true),
     draw,
     words,
     step,
@@ -346,11 +348,11 @@ export async function start(route) {
     told,
     route,
     pick: (i) => {
-      page.cursor = i;
+      page.cursor = page.cursor === i ? -1 : i;
       page.wake();
     },
   });
-  for (const [k, v] of Object.entries({ T: 1, fold: 0, know: 0, two: 0, side: 0 })) page.add(k, v);
+  for (const [k, v] of Object.entries({ T: 1, fold: 0, know: 0, two: 0, side: 0, solo: 0 })) page.add(k, v);
   P.onchange = () => page.wake();
   page.$('T').oninput = (e) => {
     page.clear();
@@ -362,7 +364,8 @@ export async function start(route) {
   };
   page.$('act').onclick = () => {
     page.clear();
-    if (page.nr === 1) page.to('fold', page.tw.fold.b ? 0 : 1, 1500);
+    if (page.nr === 0) page.alone(!page.solo, 1300);
+    else if (page.nr === 1) page.to('fold', page.tw.fold.b ? 0 : 1, 1500);
     else {
       two = !two;
       page.to('two', two ? 1 : 0, 1900);

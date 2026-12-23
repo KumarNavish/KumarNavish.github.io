@@ -1,0 +1,122 @@
+/* the photos nearest to what a network remembers */
+[data-step] #r-box {
+  --big: min(168px, (var(--boxh) - 124px) / 2);
+}
+#drift-page .big {
+  display: block;
+}
+#drift-page .cap {
+  margin-top: 8px;
+}
+#r-cap0 {
+  margin-bottom: 14px;
+}
+#r-slide {
+  width: 250px;
+  font-size: 16px;
+}
+#drift-page[data-step="3"] .under {
+  min-height: 116px;
+}
+#r-slide output {
+  font-variant-numeric: tabular-nums;
+}
+#drift-page .acts:has([hidden]) {
+  display: none;
+}
+#r-act {
+  text-align: right;
+}
+[data-open="drift"] #drift-page {
+  display: block !important;
+}
+@media (max-width: 699px) {
+  #slot4 {
+    aspect-ratio: 0.6;
+  }
+  #r-slide {
+    width: 100%;
+  }
+  #r-act {
+    text-align: left;
+  }
+}
+/* the list of the photographers */
+.photos main {
+  padding: 24px var(--left) 80px;
+}
+.photos h1 {
+  font-size: 43px;
+  letter-spacing: -0.022em;
+}
+.photos .lead {
+  margin: 12px 0 30px;
+  max-width: 44em;
+  text-wrap: pretty;
+}
+.photos ol {
+  columns: 24em 2;
+  column-gap: 48px;
+  font-size: 16px;
+}
+.photos li {
+  break-inside: avoid;
+  padding: 5px 0;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+.photos li a {
+  color: var(--ink);
+}
+/* the line about the network needs the room; the same link stands at the top of the page */
+@media (min-width: 1200px) {
+  #drift-page .paper.end {
+    display: none;
+  }
+}
+@media (max-width: 699px) {
+  #r-say {
+    height: auto;
+    min-height: 2.8em;
+    white-space: normal;
+  }
+}
+/* the search, as on a phone; the count stands beside it */
+.search {
+  position: absolute;
+  left: 0;
+  bottom: 15px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 270px;
+  height: 46px;
+  padding: 0 18px;
+  border: 1.5px solid var(--ink);
+  border-radius: 23px;
+  background: #fff;
+  font-size: 20px;
+}
+.search svg {
+  width: 22px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+#r-num {
+  left: 298px;
+}
+@media (max-width: 699px) {
+  #drift-page .head {
+    height: 146px;
+  }
+  .search {
+    bottom: 92px;
+    width: 100%;
+    height: 42px;
+  }
+  #r-num {
+    left: 0;
+  }
+}
