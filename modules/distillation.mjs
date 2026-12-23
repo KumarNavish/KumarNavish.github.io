@@ -10,11 +10,11 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'distillation',
   key: 'd',
   stills: [
-    'A small AI on a phone learns from a large one. Storing how likely all 150,000 words are costs too much. So it gets a note: four words, and one number for all others.',
-    'Two large AIs can leave the same note. An AI can be daring. A careful one mostly says the likely words. Other words then come 61 times in 100 in one of the two, and almost never in the other. The small AI cannot know which.',
+    'A small AI learns from a large one. Storing how likely all 150,000 words are costs too much. So it gets a note: four words, and one number for all others.',
+    'Two large AIs can leave the same note. You can set an AI to daring or careful. Careful means: it mostly says the likely words. Other words then come 61 times in 100 in one of the two, and almost never in the other. The small AI cannot know which.',
     'Careful helps large pieces. Tiny ones almost vanish.',
-    'One more number tells them apart. In a real AI, one number allows 0 to 61 times in 100 for other words. With two, the small AI knows that it is 17.',
-    'In 160 real sentences, one more number shortens the guess from 69 to 15 in 100, on average.',
+    'One more number tells them apart. For a real AI, one number allows 0 to 61 times in 100 for other words when careful. The second number tells it: 17.',
+    'Between the two settings, some guessing remains. In 160 real sentences, a second number shrinks it from 69 to 15 in 100, on average. The small AI then copies the large one better.',
   ],
   async load(stage) {
     const gaps = (await loadJSON('distillation.json')).map((d) => new Gap(d)),

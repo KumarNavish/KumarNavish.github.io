@@ -113,9 +113,8 @@ const OTHERS = ['weekend', 'Saturday', 'Friday', 'evening', 'morning', 'night', 
 const READ = 1.42,
   after = (t, more = 0) => +(t + READ + more).toFixed(2),
   LAID = 1.35, // the strips are laid, and a phone comes
-  PHONE = LAID + 2.1, // A small AI on a phone learns from a large one.
-  COPY = after(PHONE), // the words are written on the phone
-  WORD = COPY + 0.75, // It copies how likely each next word is. ...
+  COPY = LAID + 2.1, // the words are written on it
+  WORD = COPY + 0.6, // A small AI learns from a large one: ...
   NEAR = after(WORD), // the camera goes to where they are thin as hairs
   MANY = NEAR + 1.75, // There are 150,000 words. ...
   BACK = after(MANY),
@@ -139,15 +138,15 @@ const READ = 1.42,
   LID = STRIPS + 1.05, // and under their covers, with a second number
   SECOND = LID + 1.65, // One more number on the note tells the two apart.
   AI = after(SECOND, 0.1), // the camera goes to the AI itself
-  RANGE = AI + 1.75, // For a real AI, one number allows anything from 0 to 61 in 100.
-  SHUT = after(RANGE), // the second number: the open field closes
-  KNOWN = SHUT + 1.35, // Two numbers allow only one answer: ...
+  RANGE = AI + 1.75, // for a real AI, one number leaves the red strip open
+  SHUT = RANGE + 1.3, // the second number: the open field closes
+  KNOWN = SHUT + 1.35, // The second number tells it: 17 in 100.
   FIELD = after(KNOWN), // the camera goes to the 160
-  OPENS = FIELD + 1.8, // 160 real sentences. ...
-  ZIP = after(OPENS, 0.05),
-  CLOSED = ZIP + 2.35, // One more number shortens the guess ...
+  OPENS = FIELD + 1.8, // Between the two settings, some guessing remains. ...
+  ZIP = after(OPENS, 0.1),
+  CLOSED = ZIP + 2.35, // The guess shrinks from 69 to 15 in 100. ...
   END = +(CLOSED + 1.9).toFixed(1);
-export const T = { LAID, PHONE, COPY, WORD, NEAR, MANY, BACK, SWEEP, COVER, GETS, TWO, SAME, OPEN, SHARED, DIAL, MODES, TRY, PULL, PULLED, WHICH, HOME, SQUARE, LASTS, STRIPS, LID, SECOND, AI, RANGE, SHUT, KNOWN, FIELD, OPENS, ZIP, CLOSED, END };
+export const T = { LAID, COPY, WORD, NEAR, MANY, BACK, SWEEP, COVER, GETS, TWO, SAME, OPEN, SHARED, DIAL, MODES, TRY, PULL, PULLED, WHICH, HOME, SQUARE, LASTS, STRIPS, LID, SECOND, AI, RANGE, SHUT, KNOWN, FIELD, OPENS, ZIP, CLOSED, END };
 const REAL = 1.2, // the setting of the 160
   BETWEEN = 1.5, // that of your turn, half way between daring and careful
   THERE = 2.1; // your turn: the camera is there
@@ -244,19 +243,17 @@ export class Notes {
     ];
     this.tries = [{ at: TRY, done: () => this.pulled > 0.7 }];
     this.lines = [
-      [PHONE, COPY + 0.5, 'A small AI on a phone<br>learns from a large one.'],
-      [WORD, NEAR + 0.6, `It copies how likely every next word is.<br>“Week” comes ${b(hundred(p[0]))} times in 100.`],
-      [MANY, BACK + 0.6, 'There are 150,000 words.<br>Storing all costs too much.'],
+      [WORD, NEAR + 0.6, `A small AI learns from a large one:<br>“week” comes next ${b(hundred(p[0]))} times in 100.`],
+      [MANY, BACK + 0.6, 'There are 150,000 words.<br>Storing all their chances costs too much.'],
       [GETS, TWO + 0.6, 'So it gets a note: four words,<br>and one number for all others.'],
       [SAME, OPEN + 0.5, 'Two large AIs can leave the same note.'],
-      [MODES, TRY + 0.4, 'An AI can be daring. A careful one<br>mostly says the likely words.'],
+      [MODES, TRY + 0.4, 'You can set an AI to daring or careful.<br>Careful means: it mostly says the likely words.'],
       [WHICH, HOME + 0.6, `${b(61)} times in 100, or almost never?<br>The small AI cannot know.`],
       [LASTS, STRIPS + 0.6, 'Careful helps large pieces.<br>Tiny ones almost vanish.'],
       [SECOND, AI + 0.6, 'One more number on the note<br>tells the two apart.'],
-      [RANGE, SHUT + 0.4, `For a real AI, one number allows<br>anything from ${this.span.map(b).join(' to ')} in 100.`],
-      [KNOWN, FIELD + 0.6, `Two numbers allow only one answer:<br>${b(hundred(g.rest(CAREFUL)))} times in 100.`],
-      [OPENS, ZIP + 0.6, '160 real sentences: the longer a line,<br>the more must be guessed.'],
-      [CLOSED, END, `One more number shortens the guess<br>from ${b(hundred(this.open[0]))} to ${b(hundred(this.open[1]))} in 100, on average.`],
+      [KNOWN, FIELD + 0.6, `For a real AI, the second number tells it:<br>${b(hundred(g.rest(CAREFUL)))} in 100.`],
+      [OPENS, ZIP + 0.6, 'Between the two settings, some guessing remains.<br>A longer line means more guessing.'],
+      [CLOSED, END, `The guess shrinks from ${b(hundred(this.open[0]))} to ${b(hundred(this.open[1]))} in 100.<br>The small AI then copies the large one better.`],
     ];
     this.shift = 0;
     this.rest();
@@ -658,6 +655,15 @@ export class Notes {
     out.push({ s }, { s: marks });
     const size = this.less;
     const y = F.tops[0] - 14 * k;
+    // one of the lines is named, until they all grow short
+    const i = tall ? 3 : 4,
+      top = F.tops[0] + F.high * (1 - this.lines160[i].one[1]),
+      x = -F.wide / 2 + (i + 0.5) * F.step,
+      from = F.tops[0] + (tall ? 26 : 44) * k,
+      alpha = word(t, FIELD + 1.45, ZIP + 0.1);
+    if (alpha) out.push({ s: [{ x, y: from, spin: Math.PI / 2, len: top - from - 5 * k, wid: 2 * k, colour: 'ink', thick: 0, shade: 0, alpha }], w: [{ s: 'one real sentence', x: -F.wide / 2, y: from - 9 * k, size, alpha }] });
+    // where the lines were, there is room to say what the two numbers are
+    out.push({ s: [], w: [{ s: '69 and 15 are averages.', x: F.wide / 2, y: F.tops.at(-1) + F.high - 6 * k, size, align: 1, alpha: word(t, CLOSED - 0.25) }] });
     out.push({ s: [], w: [
       { s: 'Higher means: other words come more often.', x: -F.wide / 2, y: y - (tall ? 1.35 * size : 0), size },
       { s: 'Dark is what the large AI really says.', x: tall ? -F.wide / 2 : F.wide / 2, y, size, align: tall ? 0 : 1 },

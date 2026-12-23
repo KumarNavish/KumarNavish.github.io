@@ -104,7 +104,7 @@ test('the 160: the truth lies inside every line, and the second number shrinks 6
   for (const o of f.lines160) for (const [lo, hi] of [o.one, o.two]) assert.ok(lo <= o.true + 1e-5 && o.true <= hi + 1e-5);
   near(f.open[0], 0.6923, 1e-3);
   near(f.open[1], 0.1453, 1e-3);
-  assert.match(said(f, T.CLOSED + 1), /from 69 to 15 in 100, on average\.$/);
+  assert.match(said(f, T.CLOSED + 1), /from 69 to 15 in 100\. The small AI then copies the large one better\.$/);
   const F = f.field,
     open = (t) => f.at(t).strips.flatMap((g) => g.s).filter((o) => o.colour === 'red').map((o) => o.len / F.high);
   open(T.ZIP).forEach((v, i) => near(v, f.lines160[i].one[1] - f.lines160[i].one[0]));
@@ -129,13 +129,13 @@ test('what is seen is what is said', () => {
   const field = (t) => f.at(t).strips.flatMap((g) => g.s).filter((o) => o.colour === 'open').map((o) => o.len / L),
     [lo, hi] = f.note.allows(CAREFUL),
     real = f.gap.rest(CAREFUL);
-  near(field(T.RANGE + 0.5)[0], hi - lo);
+  near(field(T.RANGE + 0.8)[0], hi - lo);
   assert.ok(real > lo && real < hi);
-  assert.match(said(f, T.RANGE + 0.5), /one number allows anything from 0 to 61 in 100\.$/);
+  assert.ok(words(f.at(T.RANGE + 0.8)).includes('other words: 0 to 61 in 100'));
   assert.deepEqual(field(T.KNOWN + 0.5), []);
   near(reds(f.at(T.KNOWN + 0.5))[0], real, 2e-3);
-  assert.match(said(f, T.KNOWN + 0.5), /only one answer: 17 times in 100\.$/);
-  assert.match(said(f, T.WORD + 0.5), /“Week” comes 12 times in 100\.$/);
+  assert.match(said(f, T.KNOWN + 0.5), /the second number tells it: 17 in 100\.$/);
+  assert.match(said(f, T.WORD + 0.5), /“week” comes next 12 times in 100\.$/);
   lines(f);
 });
 
@@ -155,7 +155,7 @@ test('the same forwards and backwards, a steady camera, and the question alone a
 test('one thing at a time: a sentence comes when all is still, and nothing moves for a second and more', () => {
   for (const [w, h] of [[1440, 900], [1366, 640], [390, 844]]) {
     const m = motion(film(), w, h);
-    assert.equal(m.sentences.length, 13);
+    assert.equal(m.sentences.length, 11);
     for (const s of m.sentences) assert.ok(!s.comes.length && s.rest > 1.18, `${w} ${s.at} ${s.comes} ${s.rest}`);
     assert.ok(m.camera.length === 4 && m.still > 0.4, JSON.stringify(m.camera));
   }

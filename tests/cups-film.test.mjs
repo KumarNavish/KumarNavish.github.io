@@ -124,8 +124,14 @@ test('the sentences', () => {
   assert.ok(f.lines[0][0] >= TITLE);
   f.at(1.3);
   assert.deepEqual(f.door, film().door);
-  assert.equal(said(f, T.ALL + 1), '20 children: the vote is right 10 times and wrong 8 times.');
-  assert.equal(said(f, T.LAST + 1), 'At least eight answers must be corrected. Then the vote is as good as we want.');
+  assert.equal(said(f, T.ALL + 1), 'Of 20 children, 8 get a wrong amount now.');
+  assert.equal(said(f, T.LAST + 1), 'At least eight answers must be corrected. Then, at best, the vote is good enough.');
+  assert.equal(said(f, T.REAL + 1), 'Here each question keeps its own mistakes. Only which answers meet may change.');
+  // one mistake moves alone first, from Tom to Sam, and is marked
+  f.at(T.TRY + 1);
+  const going = Array.from({ length: 80 }, (_, i) => i).filter((i) => [0, 1].some((k) => Math.abs(f.cups.get(i, 'xy'[k]) - f.spot(Math.floor(i / N), i % N)[k]) > 1));
+  assert.deepEqual(going, [45, 50]);
+  assert.ok(f.cups.get(50, 'ring') < -0.9 && f.cups.get(45, 'ring') === 0);
 });
 
 test('the real answers: eight corrections make the vote as good as was asked, and no seven of these answers do', () => {
@@ -153,9 +159,9 @@ test('the real answers: eight corrections make the vote as good as was asked, an
       const red = Array.from({ length: 160 }, (_, k) => [f.cups.get(80 + k, 'red') > 0, f.cups.get(80 + k, 'cross') > 0.9]);
       return [red.filter(([r, c]) => !r && !c).length, red.filter(([r]) => r).length];
     },
-    over = (t) => f.at(t).words.filter((w) => w.alpha > 0.9 && /votes/.test(w.s)).map((w) => w.s);
+    over = (t) => f.at(t).words.filter((w) => w.alpha > 0.9 && /given|allow/.test(w.s)).map((w) => w.s);
   assert.deepEqual([shown(T.REAL + 1), shown(T.LAST + 1)], [before, after]);
-  assert.deepEqual([over(T.REAL + 1), over(T.LAST + 1)], [['15 of 146 votes are wrong, 7 are allowed'], ['7 of 146 votes are wrong, 7 are allowed']]);
+  assert.deepEqual([over(T.REAL + 1), over(T.LAST + 1)], [15, 7].map((n) => [`${n} of 146 given answers are wrong.`, 'We allow 5 in 100, that is 7.']));
   assert.ok(!good(before) && good(after));
   // one correction changes one question: a wrong vote becomes right or open, an open one right. No seven of these reach it
   for (let a = 0; a <= 7; a++) for (let b = 0; a + b <= 7; b++) for (let c = 0; a + b + c <= 7; c++) assert.ok(!good([131 + a + c, 15 - a - b]));
@@ -166,7 +172,7 @@ test('the real answers: eight corrections make the vote as good as was asked, an
 test('one thing at a time: a sentence comes when all is still, and nothing moves for a second and more', () => {
   for (const [w, h] of [SIZES[0], SIZES[2]]) {
     const m = motion(film(), w, h);
-    assert.equal(m.sentences.length, 13);
+    assert.equal(m.sentences.length, 12);
     for (const s of m.sentences) assert.ok(!s.comes.length && s.rest > 1.18, `${w} ${s.at} ${s.comes} ${s.rest}`);
     assert.ok(m.camera.length <= 6 && m.still > 0.4, JSON.stringify(m.camera));
   }
@@ -197,7 +203,7 @@ test('the try: one handle moves the mistakes; at its end the film goes on from t
     assert.equal(f.hover(finger(l, 0, 0), l, at), '');
     assert.ok(f.down(finger(l, -f.railX, f.railY), l, at));
     f.move(finger(l, 0, f.railY), l);
-    assert.equal(plain(see().say.text).replace('<br>', ' '), 'You only moved mistakes to other children. Now 12 are right and 6 are wrong.');
+    assert.equal(plain(see().say.text).replace('<br>', ' '), 'You only moved mistakes to other children. Now 11 are right and 7 are wrong.');
     f.move(finger(l, f.railX + 9, f.railY), l);
     f.up();
     assert.equal(plain(see().say.text).replace('<br>', ' '), 'You moved the mistakes as well as possible. 15 are right now, and none are wrong.');

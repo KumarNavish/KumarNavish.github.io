@@ -40,8 +40,9 @@ export const MOVES = [
   ...[1, 2, 3, 4].map((k) => [...both(1, 10 + k, k), ...both(2, 10 + k, 5 + k)]),
   [[1, 15, 16], [1, 16, 17], [1, 17, 15], [2, 15, 17], [2, 16, 15], [2, 17, 16]],
 ];
-/** Each move in its part of the way of the handle, 0 to 1. */
-const SPAN = MOVES.map((_, k) => (k < 5 ? [0.13 * k, 0.13 * k + 0.24] : [0.62, 0.86])),
+/** Each move in its part of the way of the handle, 0 to 1. The first one is made alone, up to FIRST. */
+const FIRST = 0.4,
+  SPAN = MOVES.map((_, k) => (!k ? [0, FIRST - 0.1] : k < 5 ? [FIRST + 0.09 * (k - 1), FIRST + 0.09 * (k - 1) + 0.17] : [0.66, 0.86])),
   TURNS = 0.1; // then the cup that is given changes
 export const step = (rows, moves) => {
   const out = rows.map((r) => [...r]);
@@ -65,7 +66,7 @@ const FILL = 1.3, // Mia's three cups are filled
   GIVE = after(FEVER, 1.7),
   AGREE = GIVE + 1.1, // Two of them agree.
   OVER = after(AGREE), // the camera goes back to three children
-  FILL2 = OVER + 1.35,
+  FILL2 = OVER + 1.2,
   GIVE2 = FILL2 + 1.2,
   TOMS = GIVE2 + 1.45, // Tom's two agree as well.
   FILL3 = after(TOMS),
@@ -76,24 +77,23 @@ const FILL = 1.3, // Mia's three cups are filled
   RAILS = after(ALL),
   ADVICE = RAILS + 0.35, // People say: use AIs that make different mistakes.
   TRY = after(ADVICE, 1.5),
-  MOVE = 3.1, // so long the hand of the film needs
+  MOVE = 3.7, // so long the hand of the film needs: first one mistake alone, slowly, then the others
   BEST = TRY + MOVE + 0.35, // The best that moving mistakes can do.
   IN = after(BEST, 1.7),
-  HARM = IN + 1.4, // One wrong AI is fine.
-  WISH = after(HARM),
-  MORE = WISH + 0.95, // We want 18.
+  WISH = IN + 1.4,
+  MORE = WISH + 0.95, // One wrong AI is fine. But we want 18.
   OUT = after(MORE),
-  SIX = OUT + 1.35, // These six have no place left.
+  SIX = OUT + 1.35, // These six are too many.
   FIX = after(SIX, 1.6),
   HOME = FIX + 1.5, // back to their places
   BACK = HOME + 0.75,
   DONE = BACK + 1.72, // Six corrections are enough.
   FAR = after(DONE),
-  REAL = FAR + 1.55, // Three real AIs, 160 questions.
-  EIGHT = after(REAL, 1.6),
+  REAL = FAR + 1.55, // Three real AIs: each question keeps its mistakes.
+  EIGHT = after(REAL, 2.6), // there is more to read over the cups
   LAST = EIGHT + 2.05, // At least eight.
   END = +after(LAST, 1.8).toFixed(1);
-export const T = { FILL, FEVER, GIVE, AGREE, OVER, FILL2, GIVE2, TOMS, FILL3, ADAS, UP, COME, ALL, RAILS, ADVICE, TRY, BEST, IN, HARM, WISH, MORE, OUT, SIX, FIX, HOME, BACK, DONE, FAR, REAL, EIGHT, LAST, END };
+export const T = { FILL, FEVER, GIVE, AGREE, OVER, FILL2, GIVE2, TOMS, FILL3, ADAS, UP, COME, ALL, RAILS, ADVICE, TRY, BEST, IN, WISH, MORE, OUT, SIX, FIX, HOME, BACK, DONE, FAR, REAL, EIGHT, LAST, END };
 const RISE = 0.9, // in the end the sentence to keep goes up first, then the camera goes over to the visitor's board
   THERE = 3;
 
@@ -191,18 +191,17 @@ export class Vote {
     const s = count(START);
     this.lines = [
       [FEVER, GIVE + 0.2, 'Three AIs say how much fever syrup<br>Mia needs. Red is a wrong amount.'],
-      [AGREE, OVER + 0.3, 'Two agree, so Mia gets that much.<br>It is the right amount.'],
+      [AGREE, OVER + 0.3, 'Two agree, so Mia gets the right amount.'],
       [TOMS, FILL3 + 0.3, 'Tom’s two agree as well, but they are wrong.'],
       [ADAS, UP + 0.3, 'Ada’s are all different. We ask a doctor.'],
-      [ALL, RAILS + 0.3, `20 children: the vote is right ${s.right} times<br>and wrong ${s.wrong} times.`],
+      [ALL, RAILS + 0.3, `Of 20 children, ${s.wrong} get a wrong amount now.`],
       [ADVICE, TRY + 0.5, 'People say: use AIs that make different mistakes.'],
-      [BEST, IN + 0.3, 'None are wrong now, but only 15 right.<br>Moving mistakes cannot do more.'],
-      [HARM, WISH + 0.3, 'One wrong AI is fine.<br>The other two outvote it.'],
-      [MORE, OUT + 0.3, 'But we want 18 right, not 15.'],
-      [SIX, FIX + 0.3, 'Every other child already has one wrong cup.<br>These six mistakes have nowhere to go.'],
+      [BEST, IN + 0.3, 'Now 15 are right, and none wrong.<br>Spreading mistakes further cannot do more.'],
+      [MORE, OUT + 0.3, 'One wrong AI is fine: the others outvote it.<br>But we want 18 right, not 15.'],
+      [SIX, FIX + 0.3, 'These six mistakes are too many.<br>No other child can take one more.'],
       [DONE, FAR + 0.3, 'Six corrections are enough. Fewer never are.'],
-      [REAL, EIGHT + 0.3, 'Three real AIs, 160 questions.<br>Different mistakes are not enough.'],
-      [LAST, END, `At least ${cap(this.real.fixed.length)} answers must be corrected.<br>Then the vote is as good as we want.`],
+      [REAL, EIGHT + 0.3, 'Here each question keeps its own mistakes.<br>Only which answers meet may change.'],
+      [LAST, END, `At least ${cap(this.real.fixed.length)} answers must be corrected.<br>Then, at best, the vote is good enough.`],
     ];
     this.tries = [{ at: TRY, done: () => this.u > 0.985 && this.stood > 1.6 }];
     this.u = 0; // how far the visitor has moved the handle in the film
@@ -279,6 +278,7 @@ export class Vote {
     const f = this.fieldSize,
       field = see([[f.x - f.w / 2, f.y0, 20], [f.x + f.w / 2, f.y0, 20], [f.x - f.w / 2, f.y1, 0], [f.x + f.w / 2, f.y1, 0]], undefined, FLAT);
     this.fieldZoom = field.zoom;
+    this.fieldLens = lens(field, w, h, free);
     this.shots = tall
       ? [[0, mia], [OVER, mia], [OVER + 1.3, see(group(1, 22))], [FILL3, see(group(1, 22))], [FILL3 + 1.1, see(group(2, 22))]]
       : [[0, mia], [OVER, mia], [OVER + 1.3, three], [FILL3, three]];
@@ -306,7 +306,7 @@ export class Vote {
     }
     const [, cols, rows] = best,
       x = tall ? 900 : 1300;
-    this.fieldSize = { x, w: cols * p, y0: tall ? -100 : -53, y1: rows * b + (tall ? 30 : -4) };
+    this.fieldSize = { x, w: cols * p, y0: tall ? -140 : -90, y1: rows * b + (tall ? 30 : -4) };
     this.cell = (k) => [x + ((k % cols) + 0.5 - cols / 2) * p + 1.6 * (((k * 7) % 5) / 4 - 0.5), (Math.floor(k / cols) + 0.5) * b + 1.8 * (((k * 3) % 7) / 6 - 0.5)];
   }
 
@@ -315,8 +315,8 @@ export class Vote {
   way(t, trying) {
     if (trying === 0) return this.u;
     if (t < TRY) return 0;
-    const k = part(t, TRY + 0.1, TRY + 0.1 + MOVE); // slowly enough for the eyes to follow a cup
-    return mix(this.u0, 1, k * k * (3 - 2 * k));
+    const go = (a, b) => ((k) => k * k * (3 - 2 * k))(part(t - TRY - 0.1, a, b)); // slowly enough for the eyes to follow a cup
+    return mix(this.u0, 1, FIRST * go(0, 0.48 * MOVE) + (1 - FIRST) * go(0.48 * MOVE, MOVE));
   }
   /** What the board says when the handle is at u. */
   told(u) {
@@ -382,6 +382,7 @@ export class Vote {
       o.x = mix(x0, x1, e);
       o.y = mix(y0, y1, e) + (this.tall ? 0 : up * LANE * Math.sign(x0 - x1));
       if (this.tall) o.z = 34 * up;
+      if (!k && a === 0 && m[1] === TOM) o.ring = -up; // the first mistake that moves is marked
       at = u >= b ? m[2] : at;
       o.now = m[2];
     });
@@ -437,14 +438,21 @@ export class Vote {
   count160(t, put) {
     const f = this.fieldSize,
       { tall } = this,
-      size = Math.min((tall ? 14 : 21) / this.fieldZoom, f.w / (tall ? 23 : 48)), // both find room side by side
+      size = (tall ? 18 : 25) / this.fieldZoom, // both find room side by side
       { right, wrong } = this.real[t < LAST - 0.3 ? 'before' : 'after'],
-      row = (tall ? 21 : 0) / this.fieldZoom,
       alpha = glide(t, REAL - 0.3, REAL - 0.05) * (1 - glide(t, END + 0.3, END + 0.8)),
       y = f.y0 + 16,
       allowed = Math.floor(0.05 * (right + wrong)); // at least 95 in 100 of the answers should be right
-    put('Each cup is the vote on one question.', f.x - f.w / 2, y, size, { align: 0, alpha });
-    put(`${wrong} of ${right + wrong} votes are wrong, ${allowed} are allowed`, tall ? f.x - f.w / 2 : f.x + f.w / 2, y + row / Math.cos((FLAT * Math.PI) / 180), size, { align: tall ? 0 : 1, colour: 'red', alpha: alpha * (1 - glide(t, EIGHT, EIGHT + 0.2) * (1 - glide(t, LAST - 0.3, LAST - 0.05))) });
+    // what is wrong now, and under it what we allow
+    const line = (tall ? 25 : 33) / this.fieldZoom / Math.cos((FLAT * Math.PI) / 180),
+      x = tall ? f.x - f.w / 2 : f.x + f.w / 2,
+      o = { align: tall ? 0 : 1 },
+      l = this.fieldLens,
+      [edge] = l.see(x, y),
+      under = (y) => l.touch(edge, l.see(x, y)[1])[0]; // the lines end one under the other, though the floor runs away from us
+    put('Three real AIs vote on 160 questions.', tall ? under(y - 2 * line) : f.x - f.w / 2, y - (tall ? 2 : 1) * line, size, { align: 0, alpha });
+    put(`${wrong} of ${right + wrong} given answers are wrong.`, under(y - line), y - line, size, { ...o, colour: 'red', alpha: alpha * (1 - glide(t, EIGHT, EIGHT + 0.2) * (1 - glide(t, LAST - 0.3, LAST - 0.05))) });
+    put(`We allow 5 in 100, that is ${allowed}.`, x, y, size, { ...o, alpha });
   }
 
   at(t, { idle = Infinity, calm = false, trying = null } = {}) {
