@@ -56,20 +56,6 @@ function brush(stage) {
   };
   return { start, part };
 }
-/** A thin line on the floor, under the cards. In the state: middle: [x, from y, to y, how much of it is drawn]. */
-export function middle(stage) {
-  const { start, part } = brush(stage);
-  stage.add({
-    order: 'floor',
-    draw(_, lens, { middle: m, come = 1 }) {
-      if (!m?.[3]) return;
-      start(lens);
-      const c = (m[1] + m[2]) / 2,
-        h = ((m[2] - m[1]) / 2) * m[3];
-      part(1, [m[0], c - h, 0, 0.6], [0.663, 0.714, 0.878], come, 1, [m[0], c + h, 0, 0]);
-    },
-  });
-}
 /** The points of a thread that is not quite tight: it lies in one long bend. */
 const thread = ([x, y, X, Y, slack]) =>
   Array.from({ length: Math.abs(slack) > 0.002 ? 11 : 2 }, (_, k, n = Math.abs(slack) > 0.002 ? 10 : 1) => {

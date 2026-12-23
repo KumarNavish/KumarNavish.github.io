@@ -9,9 +9,9 @@
  *
  * So a table that is 2.06 high needs at least three. That is the stair: each of its steps is exactly 1 high, and the table never stands lower than the step of the
  * guest who left last. In the end 160 other parties, and one for the reader. A pure function of time: what lies on the table is told by events, each with its moment. */
-import { Cards, clamp, lens, mix, picture } from './stage.mjs';
+import { Cards, clamp, mix, picture } from './stage.mjs';
 import { chance, freePart, glide, saying, shot } from './film.mjs';
-import { settle, turnPart } from './turn.mjs';
+import { fitting, turnPart } from './turn.mjs';
 import { brought, drawn, reach, stone, swing } from './nature.mjs';
 import { BLUE, PALE, RED, large } from './round.mjs';
 import { calls, fitted, others, parties, seven, without } from './clocks.mjs';
@@ -103,19 +103,6 @@ function thread(e, p, q, t, i) {
     end = (a, z) => a.map((v, k) => mix(v, z[k], u));
   return e.first ? [p, end(p, q), hang] : [end(q, p), q, hang];
 }
-/** The camera that shows all these points, as large as they fit into the box [x, y, w, h] of the window. */
-function fitting(cam, points, box, w, h, free) {
-  let c = { x: 0, y: 0, zoom: 0.5, ...cam };
-  for (let k = 0; k < 14; k++) {
-    const l = lens(c, w, h, free),
-      P = points.map((p) => l.see(...p)),
-      [x, X, y, Y] = [0, 0, 1, 1].map((i, j) => Math[j % 2 ? 'max' : 'min'](...P.map((p) => p[i])));
-    c = { ...c, x: c.x + ((x + X) / 2 - box[0] - box[2] / 2) / c.zoom, y: c.y + ((y + Y) / 2 - box[1] - box[3] / 2) / c.zoom / Math.cos((c.pitch * Math.PI) / 180) };
-    c.zoom *= Math.min(box[2] / (X - x), box[3] / (Y - y));
-  }
-  return c;
-}
-
 export class Leave {
   constructor() {
     const N = (this.N = seven()),

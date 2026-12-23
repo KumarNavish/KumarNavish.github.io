@@ -123,7 +123,7 @@ export const films = {
   },
   clocks: async () => new (await use('trips-film')).Trips(),
   party: async () => new (await use('leave-film')).Leave(),
-  words: async () => new (await use('words-film')).Topics(json('published.json').words),
+  words: async () => new (await use('words-film')).Words(json('published.json').words),
 };
 if (import.meta.url === `file://${process.argv[1]}`) {
   const want = process.argv[2] ?? 'birds';

@@ -193,20 +193,28 @@ export const papers = [
   {
     id: 'interaction-dynamics',
     key: 'w',
-    turn: '<button type="button" id="w-turn" class="turn">The next topic; then left or right</button>',
-    about: 'Social networks often block people who post hate. Another way is to answer them. We collected Twitter users who post hate and users who answer them, and compared how the two groups write.',
+    turn: '<button type="button" id="w-turn" class="turn">Hang this word up, or take it down. Up and down: another word</button>',
+    about: 'Social networks often delete hateful posts, or block the people who write them. Another way is to answer them. But who would do that? We collected Twitter users who post hate and users who answer it, and asked if the way they write tells the two groups apart.',
+    fresh: 'This was the first collection of such pairs: 1,290 answers to 558 hateful tweets, by 1,239 people who answered and 548 who posted. The two groups write differently. Those who post hate swear more, and write more about envy and ugly things. Those who answer write more about government, law, leaders and religion.',
+    now: 'From their writing alone, a program tells the two groups apart in 78 of 100 cases. So a network could look for people who are likely to answer, and support them, before it deletes a post. In the other 22 cases the program is wrong. It can give a hint about a group, and it must never be a verdict on a person.',
     measured: [
-      'The length of a bar shows how often a group writes about the topic. The values are read from Figure 6 of our 2018 preprint on the same subject.',
+      'How often each group writes about the 11 topics is read from Figure 6 of our 2018 preprint on the same subject.',
+      'The beam is a simple example. It is not the program that was right in 78 of 100 cases. Every word weighs the same. It hangs at the logarithm of how many times as often one group writes about the topic. So the beam multiplies these numbers, as if every topic counted by itself. It stands level if a word is equally common in both groups.',
+      'The new person in the film is made up, and so are the words this person writes. A beam that leans to one side shows what is more common in a group. It cannot tell what one person thinks or does.',
+      'In the crowds, each figure stands for one user in the collection. The 100 people stand for the share of right answers. Which of them are pale is chosen by chance. The covered post and the answers are drawings, and no real post is shown.',
     ],
-    ask: 'What do people write about when they post hate, or when they answer it?',
-    keep: 'Those who post hate swear more. Those who answer mention law more.',
+    ask: 'Can writing show who answers hate?',
+    keep: 'How people write shows who is likely to answer hate.',
     caption: '11 topics. Blue: people who answer hate. Red: people who post it.',
     paper:
-      'topics that differ clearly between the tweets of hate users and counter users.',
+      'words, activity and personality of the users who post hate and of those who counter it, compared on 1,290 replies to 558 hateful tweets. A classifier separates the two groups of accounts with an accuracy of 78%.',
     title: 'Interaction dynamics between hate and counter users on Twitter',
     authors: ['Binny Mathew', 'Navish Kumar', 'Pawan Goyal', 'Animesh Mukherjee'],
     venue: 'Proceedings of the 7th ACM IKDD CoDS and 25th COMAD, pages 116–124, 2020',
-    links: [['DOI', 'https://doi.org/10.1145/3371158.3371172']],
+    links: [
+      ['DOI', 'https://doi.org/10.1145/3371158.3371172'],
+      ['Preprint of 2018, arXiv', 'https://arxiv.org/abs/1812.02712'],
+    ],
   },
 ];
 
