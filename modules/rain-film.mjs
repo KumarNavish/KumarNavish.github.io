@@ -1,385 +1,322 @@
-/* The film of the forecasts, as a pure function of time. One window in the rain, seen close: one forecast says 62%. Then 160 forecasters, each a window, as they
- * guess at first; a hand lays out the same 60 days for all of them, and they learn. The next morning is dry. So all 45 days are laid out on which they said
- * about the same, each a print of its real weather, and a hand puts the dry ones aside. In the end the days and the forecast are the reader's own.
- * Every number comes from the algorithm of the paper or from the weather of Seattle; hills, light and drops are drawn freely. How drops move: glass.mjs, how
- * prints and the camera move: nature.mjs. */
-import { Cards, clamp, fill, mix, picture } from './stage.mjs';
-import { chance as luck, freePart, saying, shot } from './film.mjs';
-import { dealt, dice, layOut, pushed, spring } from './nature.mjs';
-import { settle, turnPart } from './turn.mjs';
-import { Belief, normals, chance } from './published-maths.mjs';
-import { dropsAt, KEYS, Pane, storyOf, take, way } from './glass.mjs';
+/* The film of the 160 forecasters, as a pure function of time. One window in the rain: an AI gives rain 90%. 160 copies of it disagree. Each window goes
+ * to the place of its answer, and one ball holds them all: left and right is their middle, further back they are further apart. They learn from the last
+ * 14 days, from two starts, to the same end. Then the table shows the ground they roll on. With the spread squared a straight string cuts through it; with
+ * the spread itself it is a bowl. In a bowl every round is sure to close a part of the way, so the number of rounds is promised before the start.
+ * Worked out, not drawn: the ground, every run, every promise (published-maths.mjs), and 160 runs in data/natural-gradient/starts.json. The days are real
+ * days of Seattle. Drawn freely: hills, light and drops in the windows. The ground: ground.mjs, the windows: windows.mjs, the drops: glass.mjs. */
+import { Cards, clamp, fill, lens as eye, mix, picture, travel } from './stage.mjs';
+import { chance as luck, freePart, glide, saying, shot } from './film.mjs';
+import { dolly, layOut, reach } from './nature.mjs';
+import { margins, settle, sink, turnPart } from './turn.mjs';
+import { Ground, quantile } from './published-maths.mjs';
+import { dropsAt, KEYS, Pane, take } from './glass.mjs';
 import { DROP, EACH, PANE } from './windows.mjs';
+import { back, DEEP, FAR, HIGH, NEAR, OVER, place, S, WIDE } from './ground.mjs';
 
 const N = 160,
   CW = 96,
   CH = 74,
-  DAYS = 60,
-  OWN = 14, // the mornings in the reader's hand
-  MONTHS = 'January February March April May June July August September October November December'.split(' '),
-  WEEK = 'Sunday Monday Tuesday Wednesday Thursday Friday Saturday'.split(' '),
-  ONE = 15; // 16 January 2015
+  SHEET = 900; // where the middle of the 160 windows lies at first
+export const WEEKS = 14, // the days it learns from
+  KEPT = 24,
+  DAY = '2014-04-27'; // the morning after them
+/** Did it rain on each of these days? */
+export const wetDays = ({ from, wet }) => {
+  const day = Math.round((Date.parse(DAY) - Date.parse(from)) / 864e5);
+  return [...wet.slice(day - WEEKS, day)].map(Number);
+};
 const b = (n) => `<b>${n}</b>`,
-  pc = (v) => Math.round(100 * v),
-  LEAST = 8, // so many of the 160 are left out at either end when it says what most say
-  MOST = N - 1 - LEAST;
+  number = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ','),
+  sure = (x) => 1 / (1 + Math.exp(-x)),
+  between = (p, q, u) => p.map((v, k) => mix(v, q[k], u));
+/** Where the ball starts, [middle, spread]: first, for the second time, and what the hand does to show what the ball is. */
+export const START = [-1, 1.5],
+  AGAIN = [2, 1.7];
+const CLOSE = [-1, 0.45],
+  BALL = 140; // its radius
 
 /* ---------- the times ---------- */
 /* One thing at a time: the camera, or things, or words. A sentence comes when all is still, and nothing moves for READ seconds from then on. */
-const READ = 1.45,
+const READ = 1.42,
   after = (t, more = 0) => +(t + READ + more).toFixed(2);
-const SAID = 2.4, // One forecast says 62%. Until then it rains on the one window
-  MORE = after(SAID, -0.05), // it rains on
-  UP = MORE + 2.6, // the camera goes back
-  GUESS = UP + 1.7, // Here are 160 forecasters ...
-  LAY = after(GUESS, 0.6), // the 60 days are laid down
-  SAME = LAY + 2.15, // Each learns from the same 60 days.
-  LEARN = after(SAME), // their weather changes
-  KNOW = LEARN + 3.3, // Now they are much closer ...
-  DOWN = after(KNOW), // the camera goes down to a few of them
-  MORNING = DOWN + 1.5, // it clears
-  DRY = MORNING + 2.75, // Next morning, it stays dry.
-  WRONG = after(DRY, -0.05), // Was the forecast wrong? You cannot tell from one day.
-  OVER = after(WRONG, 0.35), // the camera goes over to the empty table
-  COUNT = OVER + 1.6, // the 45 days are laid out
-  THEM = COUNT + 2.1, // On 45 days it said 60 to 70%.
-  SPLIT = after(THEM), // a hand puts the dry ones aside
-  WET = SPLIT + 3.45, // On 28 of them, it rained. That is 62 in 100.
-  END = +after(WET, 0.2).toFixed(1),
-  RISE = 0.8, // the sentence to keep goes up first; then the camera goes over to the reader's days
-  THERE = 2.5,
-  GIVE = 2.8; // and then they are the reader's: so long after the end, in the hand's time
-export const T = { SAID, MORE, UP, GUESS, LAY, SAME, LEARN, KNOW, DOWN, MORNING, DRY, WRONG, OVER, COUNT, THEM, SPLIT, WET, END };
+const SAID = 2.4, // This AI says 90%.
+  UP = after(SAID, 0.3), // back over all the windows
+  ALL = UP + 1.6, // 160 copies of it disagree.
+  LINE = after(ALL), // every window goes to the place of its answer
+  DOWN = LINE + 2.05, // the ball is put down
+  FAN = DOWN + 0.35,
+  SHOW = FAN + 0.6, // a hand pushes it to the front and pulls it back
+  ONE = SHOW + 2.1, // One ball moves them all.
+  DAYS = after(ONE), // the 14 days are laid down
+  RUN = DAYS + 1.35, // it learns
+  RUNS = 1.7,
+  KNOW = RUN + RUNS + 0.15, // Now 130 of 160 say rain.
+  TRY = after(KNOW), // the visitor's hand,
+  PULL = TRY + 0.1, // or the film's own
+  RUN2 = PULL + 1.05,
+  SAME = RUN2 + RUNS + 0.15, // They agree again.
+  RISE = after(SAME), // the ground comes up out of the table
+  HILL = RISE + 2.5, // This is the ground.
+  STRING = after(HILL), // a string is stretched
+  CUT = STRING + 0.75, // It cuts through the ground.
+  MAP = after(CUT), // the squares are taken back
+  MORE = MAP + 1.75, // more strings
+  BOWL = MORE + 0.85, // Every string stays above.
+  OFF = after(BOWL), // the strings go, the ball is carried up
+  PROMISE = OFF + 2.0, // at most 4,817 rounds
+  ROLL = after(PROMISE), // it rolls, and the promised line sinks
+  ROLLS = 3.4,
+  TOOK = ROLL + ROLLS + 0.15, // It took 220.
+  MANY = after(TOOK), // 160 balls
+  FALL = MANY + 0.95,
+  FALLS = 2.2,
+  LAST = FALL + FALLS + 0.15,
+  END = +after(LAST, 0.2).toFixed(1);
+export const T = { SAID, UP, ALL, LINE, DOWN, ONE, DAYS, RUN, KNOW, TRY, PULL, RUN2, SAME, RISE, HILL, STRING, CUT, MAP, BOWL, OFF, PROMISE, ROLL, TOOK, MANY, FALL, LAST, END };
+const UPWARD = 0.8, // the sentence to keep goes up first; then the camera goes a little back
+  THERE = 2.3, // words
+  GIVE = 2.6; // and then it is the reader's
 const calm = globalThis.matchMedia?.('(prefers-reduced-motion:reduce)') ?? {};
-/** Words come and go in a quarter of a second. */
 const word = (t, a, z = Infinity) => clamp(Math.min((t - a) / 0.25, z === Infinity ? 1 : (z - t) / 0.25));
 
-/* ---------- the weather of a window ---------- */
-/** How wet the glass is for a chance of rain: not at all up to 50%, then in three steps. */
-export const level = (p) => (p <= 0.5 ? 0 : p < 0.65 ? 1 : p < 0.82 ? 2 : 3);
-/** How dark the sky is: clear up to 25%, all clouds from 60% on. */
-const gloom = (p) => clamp((p - 0.25) / 0.35);
-/** Light comes and goes slowly at first and at last, as clouds do. */
-const light = (t, a, long) => ((u) => u * u * (3 - 2 * u))(clamp((t - a) / long));
+/* ---------- the windows ---------- */
+/** How wet the glass is for a chance of rain, in steps, and how dark the sky is. */
+const level = (p) => (p <= 0.5 ? 0 : p < 0.65 ? 1 : p < 0.82 ? 2 : 3),
+  gloom = (p) => clamp((p - 0.3) / 0.4);
 const TAKES = 9, // so many stories of a small pane, each also seen in a mirror
-  NEAR = 3, // and of one that is seen from near, with finer drops
-  SMALL = { size: [0.7, 2.3], many: 44, hold: 2.05 },
-  FINE = { size: [0.3, 1.5], many: 190, hold: 1.75 };
-const takes = {};
-const small = (i) => (takes[i] ??= take(40 + i, SMALL)),
-  fine = (i) => (takes['f' + i] ??= take(70 + i, FINE));
+  NEARS = 3, // and of one that is seen from near, with finer drops
+  takes = {},
+  small = (i) => (takes[i] ??= take(40 + i, { size: [0.7, 2.3], many: 44, hold: 2.05 })),
+  fine = (i) => (takes['f' + i] ??= take(70 + i, { size: [0.3, 1.5], many: 190, hold: 1.75 }));
 /** Works all of them out, one after the other, with a pause for the page after each. */
 export async function prepare(pause = () => new Promise((then) => setTimeout(then))) {
-  const all = [hero, ...Array.from({ length: TAKES }, (_, i) => () => small(i)), ...Array.from({ length: NEAR }, (_, i) => () => fine(i))];
-  for (const make of all) {
+  for (const make of [hero, ...Array.from({ length: TAKES }, (_, i) => () => small(i)), ...Array.from({ length: NEARS }, (_, i) => () => fine(i))]) {
     make();
     await pause();
   }
 }
-/** The one window: it has rained for a while; it rains until the first words, once more after them, a little when it learns; and in the morning it dries. at: when
- * each of them ends on its own clock. */
-const BEFORE = 6,
-  SHOWERS = [[2.25, 1.55, 1.3], [2.5, 1.75, 1.3], [1.5, 0.9, 0.6]];
+/** The one window: it has rained for a while, it rains until the first words, and once more after them. */
+const BEFORE = 6;
 function hero() {
   if (takes.hero) return takes.hero;
   const p = new Pane(14, { size: [0.3, 1.6], many: 62, hold: 1.62 }),
     at = [];
   p.shower(BEFORE, BEFORE - 1);
   at.push(p.t);
-  for (const s of SHOWERS) {
+  for (const s of [[2.25, 1.55, 1.3], [2.5, 1.75, 1.3]]) {
     p.shower(...s);
     at.push(p.t);
   }
-  p.drain(1.1);
-  p.dries(1.4);
-  at.push(p.t);
   return (takes.hero = Object.assign(p.told(), { at }));
 }
-/** The clock of the one window at time t of the film. */
-function heroTime(t) {
+const heroTime = (t) => {
   const { at } = hero(),
     go = (k, a) => mix(at[k], at[k + 1], clamp((t - a) / (at[k + 1] - at[k])));
-  return t < MORE ? go(0, 0) : t < LEARN ? go(1, MORE) : t < MORNING ? go(2, LEARN + 0.35) : go(3, MORNING);
-}
-/** Where a pane is `t` seconds after it began to go along the pieces of a way. */
-function along(at, pieces, t) {
-  for (const { on, a, b: z } of pieces) {
-    if (t < z - a) return t <= 0 ? at : { on, u: a + t };
-    t -= z - a;
-    at = { on, u: z };
-  }
-  return at;
-}
-
-/* ---------- the reader's own days ---------- */
-/** What the 160 learn from a row of days, the oldest first: was it wet on the day before, and on the day before that. The algorithm
- * of the paper from the same start as in the film, in fewer and larger steps to the same place. */
-export function learned(wet, steps = 160, rho = 0.1) {
-  const at = (i) => [wet[i - 1] ? 1 : -1, wet[i - 2] ? 1 : -1, 1],
-    days = wet.map((_, i) => i).slice(2),
-    l = new Belief(days.map(at), days.map((i) => +wet[i]), 1, [0, 0, 0], 1);
-  while (l.t < steps) l.step(rho);
-  return { l, next: at(wet.length) };
-}
-const Z = normals(N),
-  /** What each of the 160 says about a day x. */
-  say = ([m0, m1, m2, ...C], x) => Z.map((z) => chance([m0 + C[0] * z[0], m1 + C[1] * z[0] + C[2] * z[1], m2 + C[3] * z[0] + C[4] * z[1] + C[5] * z[2]], x));
-/** The forecast for the day after the last one: what each of the 160 says, the surest rain first, their middle, and what most say. */
-export function tomorrow(wet, ...o) {
-  const { l, next } = learned(wet, ...o);
-  return summed(say([...l.m, ...l.C], next));
-}
-function summed(all) {
-  const p = [...all].sort((x, y) => y - x);
-  return { p, middle: p.reduce((s, v) => s + v, 0) / N, from: p[MOST], to: p[LEAST] };
-}
-/** Why it says so: the same row, had only the last day been the other way round. */
-export const instead = (wet) => tomorrow([...wet.slice(0, -1), +!wet.at(-1)]).middle;
-/** The mornings that stand there before the reader has touched them: an example. */
-export const EXAMPLE = [0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 1, 0];
+  return t < SAID + READ ? go(0, 0) : go(1, SAID + READ);
+};
 
 export class Rain {
-  /** weather: weather.json; learned: forecast.json; now: the day of the reader */
-  constructor(weather, learned, now = new Date()) {
-    this.W = weather;
-    this.L = learned;
-    this.zero = Date.parse(weather.from);
-    this.first = Math.round((Date.UTC(2015, 0, 1) - this.zero) / 864e5);
-    const p = (this.known = this.rain(ONE)),
-      { middle } = (this.now = summed(p));
-    this.guess = this.rain(ONE, learned.grow[0]);
-    this.hero = p.findIndex((v) => pc(v) === 62);
-    // they lie as they come
-    const mixed = Array.from({ length: N }, (_, i) => i).sort((i, j) => luck(i, 7) - luck(j, 7));
+  /** weather: weather.json; starts: natural-gradient/starts.json */
+  constructor(weather, starts) {
+    this.wet = wetDays(weather);
+    const g = (this.ground = new Ground(WEEKS, this.wet.filter(Boolean).length));
+    this.home = [g.m, g.c]; // the lowest place
+    this.first = g.run(...START);
+    this.second = g.run(...AGAIN);
+    this.starts = starts.map(([rounds, took, ...at]) => ({ rounds, took, at: Array.from({ length: KEPT }, (_, k) => [at[2 * k] / 1000, at[2 * k + 1] / 1000]) }));
+    // the 160: each always as many spreads away from the middle
+    this.z = Array.from({ length: N }, (_, i) => quantile((i + 0.5) / N));
+    const say = this.z.map((z) => sure(START[0] + START[1] * z));
+    this.hero = say.findIndex((p) => Math.round(100 * p) === 90);
+    this.yes = ([m, c]) => this.z.filter((z) => m + c * z > 0).length;
     this.mixed = [];
-    mixed.forEach((i, k) => (this.mixed[i] = k));
-    // the days on which the middle of the 160 was 60 to 70%
-    this.like = Array.from({ length: 365 }, (_, d) => d).filter((d) => {
-      const m = summed(this.rain(d)).middle;
-      return m >= 0.6 && m < 0.7;
-    });
-    this.wet = this.like.filter((d) => this.rained(d));
-    this.dry = this.like.filter((d) => !this.rained(d));
-    const M = this.like.length;
-    // windows: the 160, and on the reader's part of the table 14 mornings and 160 small ones; prints: the 45 days and the 60 days
-    this.all = 2 * N + OWN;
-    this.cards = new Cards(this.all + M + DAYS);
-    this.panes = new Float32Array(EACH * (N + OWN));
+    Array.from({ length: N }, (_, i) => i).sort((i, j) => luck(i, 7) - luck(j, 7)).forEach((i, k) => (this.mixed[i] = k));
+    this.cards = new Cards(N + WEEKS);
+    this.panes = new Float32Array(EACH * N);
     this.drops = new Float32Array(DROP * 4000);
     this.found = new Float32Array((KEYS + 1) * 1200);
-    // a print for each of the 60 days, of the same weather
-    const roll = dice(5);
-    this.band = Array.from({ length: DAYS }, (_, k) => {
-      const list = this.rained(ONE - DAYS + k) ? this.wet : this.dry;
-      return this.like.indexOf(list[Math.floor(roll() * list.length)]);
-    });
-    this.start(now);
+    // the strings: the first one straight back from near the lowest place, and others, each between two places
+    this.strings = [[[g.m, 0.7], [g.m, FAR]], [[-3.6, 1.2], [3.2, 6.4]], [[-3.4, 5.4], [2.6, 0.5]], [[-3.2, 3.2], [3.6, 3.4]], [[-1.6, 7.6], [3.7, 1.6]]];
+    const { rounds, took } = this.first;
     this.length = END;
     this.chapters = [
-      { name: 'One forecast', at: 0, still: MORE - 0.05 },
-      { name: '160 forecasters', at: UP, still: DOWN - 0.05 },
-      { name: 'The next morning', at: DOWN, still: WRONG - 0.4 },
-      { name: '45 such days', at: OVER, still: END - 0.3 },
+      { name: '160 answers', at: 0, still: LINE - 0.05 },
+      { name: 'One ball', at: LINE, still: TRY - 0.4 },
+      { name: 'Any start', at: TRY, still: RISE - 0.05 },
+      { name: 'The ground', at: RISE, still: MAP - 0.05 },
+      { name: 'A bowl', at: MAP, still: OFF - 0.05 },
+      { name: 'The promise', at: OFF, still: END - 0.3 },
       { name: 'Your turn', at: END },
     ];
     this.lines = [
-      [SAID, MORE + 0.4, `A forecast says ${b('62%')} chance of rain.`],
-      [GUESS, LAY + 0.4, `Here are ${b(N)} forecasters, all beginners.<br>At first they only guess.`],
-      [SAME, LEARN + 0.6, `They all learn from the same ${b(DAYS)} days.`],
-      [KNOW, DOWN + 0.5, `Now they agree much better, around ${b(pc(middle) + '%')}.`],
-      [DRY, WRONG, this.rained(ONE) ? 'The next morning it rains.' : 'The next morning it stays dry.'],
-      [WRONG, OVER + 0.5, 'Was the forecast wrong?<br>You cannot tell from one day.'],
-      [THEM, SPLIT + 0.5, `On ${b(M)} days it said 60 to 70%.`],
-      [WET, END, `It rained on ${b(this.wet.length)} of them.<br>That is ${b(Math.round((100 * this.wet.length) / M))} in 100.`],
+      [SAID, UP + 0.3, `Will it rain at the wedding tomorrow?<br>This AI says ${b('90%')}.`],
+      [ALL, LINE + 0.3, `${b(N)} copies of it disagree.<br>How sure can we be?`],
+      [ONE, DAYS + 0.3, 'One ball moves them all.<br>Further back, their answers spread more.'],
+      [KNOW, TRY, `They learn from the last ${b(WEEKS)} days.<br>Now ${b(this.yes([this.first.m.at(-1), this.first.c.at(-1)]))} of ${N} say rain.`],
+      [SAME, RISE + 0.3, 'Again they agree. But nobody can<br>try every start.'],
+      [HILL, STRING + 0.3, `Under the ball lies a ground. The higher,<br>the worse they fit the ${WEEKS} days.`],
+      [CUT, MAP + 0.3, 'Usually this spread is squared.<br>Then a tight string cuts through the ground.'],
+      [BOWL, OFF + 0.3, 'We leave the spread as it is: a bowl.<br>Every string stays above it.'],
+      [PROMISE, ROLL + 0.3, `In a bowl, every round leads closer.<br>We promise: at most ${b(number(rounds))} rounds.`],
+      [TOOK, MANY + 0.3, `It stayed below the promised line.<br>It took ${b(number(took))} rounds.`],
+      [LAST, END, `${b(N)} other starts: all keep their promise.<br>Now we can plan the wedding.`],
     ];
+    this.tries = [{ at: TRY, done: () => this.hand.phase === 'there' && this.hand.clock > 1.3 }];
+    this.rest();
     this.frame(1440, 900);
   }
-  /* ---------- the forecasts ---------- */
-  /** Two things of a day that anybody knows: did it rain, and how warm was it. */
-  facts(t) {
-    return [+this.W.wet[t] ? 1 : -1, (this.W.warm[t] - 16) / 7, 1];
-  }
-  /** The chance of rain on a day of 2015 that each of the 160 gives; learned: nine numbers, middle and spread. */
-  rain(day, learned = this.L.year[day]) {
-    return say(learned, this.facts(this.first + day - 1));
-  }
-  yes(day) {
-    return this.rain(day).filter((v) => v > 0.5).length;
-  }
-  rained(day) {
-    return +this.W.wet[this.first + day];
-  }
-  date(day) {
-    const d = new Date(this.zero + (this.first + day) * 864e5);
-    return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+
+  /* ---------- the places ---------- */
+  height(m, c) {
+    return this.ground.at(m, c).L - this.ground.least;
   }
   frame(w, h) {
+    Object.assign(this, { w, h });
     const tall = (this.tall = w < 0.8 * h),
       free = (this.free = freePart(w, h)),
-      flat = !tall && free[2] / free[3] > 2.2, // a low window
-      see = (zoom) => [w / zoom, h / zoom];
-    this.cols = tall ? 10 : 16;
-    this.rows = N / this.cols;
-    this.w = this.cols * CW - 8;
-    this.h = this.rows * CH - 8;
-    const { cols, rows } = this;
+      turn = (this.turn = turnPart(w, h)),
+      cols = tall ? 10 : 16,
+      rows = N / cols;
     // the one window lies near the middle; its neighbour changes places with it
-    const at = tall ? 74 : 72,
-      was = this.mixed.indexOf(at),
-      own = this.mixed[this.hero];
-    this.mixed[was] = own;
-    this.mixed[this.hero] = at;
-    this.slots = this.mixed.map((k) => [((k % cols) + 0.5 - cols / 2) * CW, (Math.floor(k / cols) + 0.5 - rows / 2) * CH]);
+    const mixed = [...this.mixed],
+      at = tall ? 74 : 72;
+    mixed[mixed.indexOf(at)] = mixed[this.hero];
+    mixed[this.hero] = at;
+    this.slots = mixed.map((k) => [((k % cols) + 0.5 - cols / 2) * CW, SHEET + (Math.floor(k / cols) + 0.5 - rows / 2) * CH]);
     const [x, y] = this.slots[this.hero];
-    this.near = this.slots.map(([a, c], i) => i !== this.hero && Math.abs(a - x) < (tall ? 1.6 : 2.6) * CW && Math.abs(c - y) < (tall ? 2.6 : 1.6) * CH);
-    /* the 60 days: small prints in rows between the sheet and the edge of the table where the reader sits */
-    const bc = tall ? 15 : 30,
-      cell = (this.w + 8) / bc,
-      s = (cell - 4) / PANE.w,
-      deep = cell * 0.79;
-    this.strip = Array.from({ length: DAYS }, (_, k) => ({
-      x: ((k % bc) + 0.5 - bc / 2) * cell + 1.2 * (luck(k, 3) - 0.5),
-      y: this.h / 2 + 30 + (Math.floor(k / bc) + 0.5) * deep + 1.2 * (luck(k, 5) - 0.5),
-      s, spin: 0.03 * (luck(k, 7) - 0.5),
-    }));
-    const foot = this.h / 2 + 30 + (DAYS / bc) * deep,
-      all = { x: 0, y: (foot - this.h / 2) / 2, zoom: fill(free, this.w, this.h / 2 + foot), blur: 0 };
-
-    /* the 45 days: they lie in lines, as the year runs; then the dry ones go over to lines of their own, and the wet ones close up */
-    const M = this.like.length,
-      R = tall ? 6 : flat ? 6 : 7, // so many in a line: a column, or a row on a phone
-      long = tall ? CH + 2 : CW,
-      wide = tall ? CW : CH + 2,
-      L = Math.ceil(M / R),
-      Lw = Math.ceil(this.wet.length / R),
-      Ld = Math.ceil(this.dry.length / R),
-      GAP = tall ? 60 : 44,
-      total = (L + Ld) * long + GAP,
-      place = (line, k, more = 0) => ((u, v) => (tall ? [v, u] : [u, v]))((line + 0.5) * long + more - total / 2, (k + 0.5 - R / 2) * wide),
-      view = fill(free, tall ? R * wide : total, tall ? total + 60 : R * wide + 74);
-    this.away = tall ? [0, foot + see(view)[1] / 2 + 80] : [this.w / 2 + see(view)[0] / 2 + 60, 0];
-    const off = (p, j) => [p[0] + this.away[0] + 3 * (luck(j, 3) - 0.5), p[1] + this.away[1] + 3 * (luck(j, 5) - 0.5)];
-    this.days1 = this.like.map((_, j) => off(place(Math.floor(j / R), j % R), j));
-    this.lay({ R, L, Lw, place, off, GAP, edge: (h - 100 - free[1] - free[3] / 2) / view, wide: Math.min(0.32 * w / view, 420) });
-    const top = this.away[1] - (tall ? total / 2 : (R * wide) / 2),
-      left = (line, more) => place(line, 0, more)[0] + this.away[0] - PANE.w / 2 + 2;
-    this.sides = [
-      { n: this.wet.length, s: 'rain', x: left(0, 0), y: tall ? top - 9 : top - 14 },
-      { n: this.dry.length, s: 'dry', x: left(L, GAP), y: tall ? top + L * long + GAP - 9 : top - 14 },
-    ];
-    this.big = tall ? 26 : 25;
-
-    /* your turn: the 14 mornings, the chance for tomorrow, and what each of the 160 says, small */
-    const sc = (this.small = tall ? 0.436 : flat ? 0.5 : 0.62),
-      sCols = tall ? 16 : flat ? 20 : 16,
-      sRows = N / sCols,
-      wideY = tall ? 7 * CW : OWN * CW,
-      sw = sCols * CW * sc,
-      sh = sRows * CH * sc,
-      row = tall ? 116 : 100, // a window and its day
-      strip = tall ? 2 * row : row,
-      head = tall ? 180 : 34,
-      H = strip + head + sh,
-      { two, less } = turnPart(w, h),
-      zoom = settle(turnPart(w, h), free, wideY, H).zoom,
-      // it lies further down on the table, where it is not seen from the 45 days
-      mid = [this.away[0], this.away[1] + see(view)[1] / 2 + see(zoom)[1] / 2 + 60],
-      turn = settle(turnPart(w, h), free, wideY, H, { x: mid[0], y: mid[1] }),
-      top_ = mid[1] - H / 2;
-    this.yours = { wide: wideY, x: mid[0], sc, sw, sh, y0: top_ + strip + head, H };
-    this.type = { two: two / zoom, less: less / zoom };
-    this.mornings = Array.from({ length: OWN }, (_, k) => (tall ? [mid[0] + ((k % 7) - 3) * CW, top_ + 33 + Math.floor(k / 7) * row] : [mid[0] + (k - (OWN - 1) / 2) * CW, top_ + 33]));
-    this.minis = Array.from({ length: N }, (_, k) => [mid[0] + wideY / 2 - sw + (Math.floor(k / sRows) + 0.5) * CW * sc, this.yours.y0 + ((k % sRows) + 0.5) * CH * sc]);
-
-    /* the camera: close to the one window; back over all; down to a few; over to the 45 days */
+    this.near = this.slots.map(([a, c], i) => i !== this.hero && Math.abs(a - x) < 2.6 * CW && Math.abs(c - y) < 2.6 * CH);
+    // on the line: as far as there is room; what is surer than that lies at its end
+    this.ends = tall ? 3.1 : 4.1;
+    this.size = tall ? 1.9 : 1.36; // of a window there
+    const box = [free[0], free[1] - 8, free[2], free[3] + 8],
+      W = 2 * this.ends * S + 240,
+      top = tall ? -2850 : -2080,
+      foot = tall ? 2300 : 1720;
+    this.days = this.wet.map((_, k) => (tall ? [((k % 7) - 3) * 700, -2540 + 530 * Math.floor(k / 7)] : [(k - (WEEKS - 1) / 2) * 486, -1700]));
+    this.daySize = tall ? 7.2 : 5;
+    const flat = { x: 0, y: (top + foot) / 2, zoom: fill(box, W, foot - top), blur: 0 };
+    this.laid = layOut(this.days, { hands: [[1500, foot + 1500], [-1500, foot + 1500]], every: 0.2, size: 4, seed: 4 });
+    /* the camera */
     const one = { x, y, zoom: tall ? fill(free, 92, 80) : fill(free, 108, 73), pitch: 15, yaw: -5, blur: 26, focus: [x, y, 0] },
-      few = { x: x + (tall ? 0 : 0), y, zoom: tall ? fill(free, 1.45 * CW, 2.4 * CH) : fill(free, 2.35 * CW, 1.5 * CH), pitch: 16, yaw: 5, blur: 26, focus: [x, y, 0] },
-      over = { x: this.away[0], y: this.away[1] + (tall ? 4 : 8), zoom: view, blur: 0 };
-    this.shots = [[0, one], [UP, one], [UP + 1.7, all], [DOWN, all], [DOWN + 1.5, few], [OVER, few], [OVER + 1.6, over]];
-    this.look = [[0, over], [RISE, over], [THERE, turn]];
+      rim = (far, map = 0, side = WIDE) =>
+        [-1, -0.5, 0, 0.5, 1].flatMap((u) => [NEAR, 1, far / 2, far].map((c) => place(side * u, c, this.height(side * u, c), map))),
+      heap = [[-900, 200, 0], [1300, 200, 0], [S * this.home[0], 130 + this.deep(this.home[1]), 0]],
+      mine = turn.box,
+      room = [box[0], tall ? 84 : 88, box[2], h - (tall ? 226 : 188) - (tall ? 84 : 88) - 20],
+      all = settle({ box: room }, free, cols * CW - 8, rows * CH - 8, { y: SHEET, blur: 0 }),
+      low = this.fits({ pitch: 70, yaw: tall ? -48 : -58 }, [...rim(FAR, 0), ...rim(FAR, 1)], room),
+      bowl = this.fits({ pitch: 52, yaw: -12 }, [...rim(tall ? 3.6 : 4.4, 0, tall ? 2.7 : 3.6), ...heap], room),
+      wide = this.fits({ pitch: 57, yaw: -30 }, [...rim(FAR), ...heap], room),
+      last = this.fits({ pitch: 57, yaw: -30 }, [...rim(FAR), ...heap], mine);
+    this.side = this.fits({ pitch: 70, yaw: tall ? -48 : -58 }, [...rim(FAR, 0), ...rim(FAR, 1), ...heap], mine);
+    this.shots = [[0, one], [UP, one], [ALL - 0.05, all], [LINE + 0.1, all], [DOWN, flat], [RISE, flat], [HILL - 0.1, low], [OFF, low], [PROMISE - 0.1, bowl], [MANY, bowl], [MANY + 1.3, wide]];
+    this.look = [[0, wide], [UPWARD, wide], [THERE, last]];
+    const [bx, by, bw, bh] = mine;
+    this.other = tall ? { at: [bx, by + bh + 4], align: 0 } : { at: [bx + bw, by + bh - 24], align: 1 };
+    this.white = { ...margins(turn, h), bottom: tall ? 226 : 188, soft: 30 }; // the sentences of the film are higher than those of your turn
+    this.sunk = margins(turn, h).bottom;
     return free;
   }
-  /** How the prints come and go: the 60 days from the left to the right, a few at a time, from a hand that goes along; the 45 days from two hands; and then
-   * which goes where when the dry ones are put aside. */
-  lay({ R, L, Lw, place, off, GAP, edge, wide }) {
-    const roll = dice(12);
-    let at = 0.05,
-      k = 0;
-    this.laid = [];
-    while (k < DAYS) {
-      const some = Math.min(DAYS - k, Math.round(roll.between(4, 7.4))),
-        mid = this.strip[k + (some >> 1)],
-        hand = [mid.x * 0.86 + roll.between(-30, 30), this.strip[DAYS - 1].y + roll.between(330, 380)];
-      for (let j = 0; j < some; j++, k++) {
-        const { x, y } = this.strip[k],
-          move = dealt([x - hand[0], y - hand[1]], Math.floor(roll() * 3)),
-          start = at + roll.between(0, 0.08);
-        this.laid[k] = { start, move, lift: 0.8 * (j + 1) };
+  /** The camera that looks this way and has all the points in a box of the screen. */
+  fits(way, points, [bx, by, bw, bh]) {
+    const cam = { x: 0, y: -2000, z: 1000, zoom: 0.08, blur: 0, ...way };
+    for (let n = 0; n < 12; n++) {
+      const l = eye(cam, this.w, this.h, this.free),
+        all = points.map((p) => l.see(...p)),
+        [x0, x1, y0, y1] = [0, 1].flatMap((k) => [Math.min(...all.map((p) => p[k])), Math.max(...all.map((p) => p[k]))]),
+        dx = ((x0 + x1) / 2 - bx - bw / 2) / cam.zoom,
+        dy = ((y0 + y1) / 2 - by - bh / 2) / cam.zoom;
+      cam.x += l.R[0] * dx + l.N[0] * dy;
+      cam.y += l.R[1] * dx + l.N[1] * dy;
+      cam.z += l.R[2] * dx + l.N[2] * dy;
+      cam.zoom *= Math.min(bw / (x1 - x0), bh / (y1 - y0));
+    }
+    return cam;
+  }
+  /** Where window i lies when the ball is at [m, c]: on the line at its own answer, in a heap that is as high as many of them say about the same. */
+  spot(i, [m, c]) {
+    const z = this.z[i],
+      x = clamp(m + c * z, -this.ends, this.ends),
+      deep = Math.max(0.45 * PANE.h * this.size, this.deep(c) * Math.exp((-z * z) / 2));
+    return [S * x, 130 + ((i * 0.6180339887) % 1) * deep];
+  }
+  /** How deep the heap is at its middle, for a spread c: as deep as so many windows for every millimetre of the line need. */
+  deep(c) {
+    return (N / Math.sqrt(2 * Math.PI) / (c * S)) * PANE.w * PANE.h * this.size ** 2 * 0.9;
+  }
+
+  /* ---------- the ball ---------- */
+  /** Where a run is, a part u (0 to 1) of its rounds. */
+  along(r, rounds) {
+    const k = clamp(rounds, 0, r.took),
+      a = Math.floor(k),
+      z = Math.min(r.took, a + 1);
+    return [mix(r.m[a], r.m[z], k - a), mix(r.c[a], r.c[z], k - a)];
+  }
+  /** The rounds that have passed when the ball rolls for u of its time. */
+  static rounds(r, u) {
+    return r.took * clamp(u) ** 1.7;
+  }
+  /** The place of the ball at time t of the film. */
+  ball(t) {
+    const { home, first, second } = this;
+    if (t < RUN) return between(START, CLOSE, reach(t - SHOW, 0.8, 0) - reach(t - SHOW - 1, 0.85, 0));
+    if (t < TRY) return this.along(first, Rain.rounds(first, (t - RUN) / RUNS));
+    if (t < RUN2) return between(this.from, AGAIN, reach(t - PULL, 0.85, 0));
+    if (t < OFF) return this.along(second, Rain.rounds(second, (t - RUN2) / RUNS));
+    if (t < ROLL) return between(home, START, reach(t - OFF - 0.35, 1.2, 0));
+    return this.along(first, this.passed(t));
+  }
+  /** Rounds that have passed while the promised line sinks. */
+  passed(t) {
+    return this.first.rounds * clamp((t - ROLL) / ROLLS) ** 3.2;
+  }
+  /** On the ground, or carried over it. */
+  sphere([m, c], { map = 0, up = 1, lift = 0, r = BALL, colour = 'blue', alpha = 1 } = {}) {
+    const g = place(m, c, this.height(m, c), map, up);
+    // it touches the ground beside its lowest point
+    const { along, back: b_ } = this.ground.at(m, c),
+      dy = map ? mix(1, (2 * c) / FAR, map) : 1,
+      n = [(-up * HIGH * along) / S, (up * HIGH * b_) / dy / DEEP, 1],
+      long = Math.hypot(...n);
+    return [g[0] + (r * n[0]) / long, g[1] + (r * n[1]) / long, g[2] + (r * n[2]) / long + lift, r, colour, alpha, g[2]];
+  }
+  /** A string between two places, as far as `u` stretched: { lines, faces }: red where it runs under the ground. */
+  string([p, q], u, map, faces, lines, only) {
+    if (u <= 0) return;
+    const A = place(...p, this.height(...p), map),
+      B = place(...q, this.height(...q), map),
+      n = only ? 24 : 48;
+    let was = null;
+    for (let k = 0; k <= n; k++) {
+      const P = between(A, B, (u * k) / n),
+        y = -P[1] / DEEP,
+        // the spread that lies so far back
+        c = map < 1e-3 ? y : ((q_) => (Math.sqrt((1 - map) ** 2 + 4 * q_ * y) - (1 - map)) / (2 * q_))(map / FAR),
+        m = P[0] / S,
+        g = place(m, c, this.height(m, c), map);
+      if (was) {
+        const over = P[2] + was[0][2] >= g[2] + was[1][2] - 3,
+          colour = over ? 'blue' : 'red';
+        if (only) lines.push([...was[1], ...g, 0.6, 'ink', 0.4]); // its trace on the ground
+        lines.push([...was[0], ...P, only ? 1.5 : 2.4, colour, 1]);
+        if (!only) {
+          lines.push([...was[1], ...g, 1, 'ink', 0.75]);
+          for (const f of [[...was[0], ...P, ...g], [...was[0], ...g, ...was[1]]]) faces.push([f, colour, over ? 0.16 : 0.34]);
+        }
       }
-      at += roll.between(0.1, 0.17);
-    }
-    const [ax, ay] = this.away;
-    this.dealt = layOut(this.days1, { hands: [[ax + wide, ay + edge + 120], [ax - wide, ay + edge + 120]], every: 0.2, size: 8, seed: 9, start: 0.05 });
-    /* the dry ones first, from the right to the left as they lie, one hand after the other; meanwhile the wet ones that lie far out fill the holes */
-    const isWet = this.like.map((d) => this.rained(d)),
-      line = (j) => Math.floor(j / R),
-      to = [...this.days1],
-      moves = [],
-      dry = [...isWet.keys()].filter((j) => !isWet[j]).reverse(),
-      holes = [...isWet.keys()].filter((j) => !isWet[j] && line(j) < Lw),
-      out = [...isWet.keys()].filter((j) => isWet[j] && line(j) >= Lw);
-    holes.length = out.length; // the last places stay empty
-    dry.forEach((j, n) => {
-      to[j] = off(place(L + Math.floor(n / R), n % R, GAP), j + 60);
-      moves.push([j, 0.1 + 0.105 * n + 0.05 * (n % 2) * roll()]);
-    });
-    const from = 0.1 + 0.105 * dry.length;
-    out.forEach((j, n) => {
-      const h = holes.sort((a, c) => Math.hypot(this.days1[a][0] - this.days1[j][0], this.days1[a][1] - this.days1[j][1]) - Math.hypot(this.days1[c][0] - this.days1[j][0], this.days1[c][1] - this.days1[j][1])).shift();
-      to[j] = off(this.days1[h].map((v, q) => v - this.away[q]), j + 90);
-      moves.push([j, from - 0.1 + 0.11 * n + 0.04 * roll()]);
-    });
-    this.days2 = to;
-    this.sorted = [];
-    for (const [j, start] of moves) {
-      const [x0, y0] = this.days1[j];
-      this.sorted[j] = { start, ...pushed({ to: [to[j][0] - x0, to[j][1] - y0], turn: roll.between(-0.03, 0.03) }) };
+      was = [P, g];
     }
   }
-  /** The weather of window i of the 160 at time t: { p, dark, take, at }. */
-  weather(i, t) {
-    const one = i === this.hero,
-      own = one ? null : this.near[i] ? fine(i % NEAR) : small(i % TAKES),
-      g = this.guess[i],
-      k = this.known[i],
-      learns = LEARN + (one ? 0.35 : 0.1 + 0.95 * luck(i, 1)),
-      clears = MORNING + (one ? 0 : 0.05 + 0.45 * luck(i, 2)),
-      dry = 0.1,
-      is = +this.rained(ONE);
-    let p = t < learns ? g : k,
-      dark = mix(gloom(g), gloom(k), light(t, learns - 0.1, 1.1));
-    if (one && t < LEARN) {
-      // the sky changes only once the camera has left: from there it is the guess of a beginner, one of 160
-      p = t < UP + 0.1 ? k : g;
-      dark = mix(gloom(k), gloom(g), light(t, UP + 0.1, 0.9));
-    }
-    if (t >= clears && !is) {
-      p = dry;
-      dark = mix(dark, 0, light(t, clears + 0.75, 1.5));
-    }
-    if (one) return { p, dark, story: hero(), u: heroTime(t) };
-    const from = { on: 0, u: own.wet.R[level(g)] },
-      way1 = way(own, from, level(k));
-    let at = along(from, way1, t - learns);
-    if (t >= clears && !is) at = along(at, way(own, at, 0), t - clears);
-    return { p, dark, story: storyOf(own, at.on), u: at.u };
-  }
+
+  /* ---------- the picture ---------- */
   /** Puts a window with its drops into the picture. */
-  window(i, x, y, z, s, id, { p, dark, story, u }) {
-    const { cards, panes, found } = this,
-      mirror = luck(id, 8) < 0.5 ? -1 : 1;
-    cards.set(i, { x, y, z, w: PANE.w * s, h: PANE.h * s, ink: 1, alpha: 1 });
-    panes.set([x, y, z, p, id + 1, dark, 1, s], EACH * this.n++);
+  window(i, x, y, z, s, p, story, u) {
+    const { panes, found } = this,
+      mirror = luck(i, 8) < 0.5 ? -1 : 1,
+      dark = gloom(p);
+    this.cards.set(i, { x, y, z, w: PANE.w * s, h: PANE.h * s, ink: 1, alpha: 1 });
+    panes.set([x, y, z, p, i + 1, dark, 1, s], EACH * this.n++);
     if (!u) return;
     const n = dropsAt(story, u, found);
     if ((this.m + n) * DROP > this.drops.length) {
@@ -387,258 +324,266 @@ export class Rain {
       more.set(this.drops);
       this.drops = more;
     }
-    const D = this.drops;
     for (let k = 0; k < n; k++) {
-      const a = k * (KEYS + 1),
-        o = this.m++ * DROP;
-      D[o] = x + s * mirror * found[a];
-      D[o + 1] = y + s * found[a + 1];
-      D[o + 2] = z;
-      D[o + 3] = s;
-      D[o + 4] = found[a + 2];
-      D[o + 5] = found[a + 3];
-      D[o + 6] = mirror * found[a + 4];
-      D[o + 7] = found[a + 5];
-      D[o + 8] = found[a + 6];
-      D[o + 9] = id + 1;
-      D[o + 10] = p;
-      D[o + 11] = dark;
-      D[o + 12] = x;
-      D[o + 13] = y;
-      D[o + 14] = 1;
+      const a = k * (KEYS + 1);
+      this.drops.set([x + s * mirror * found[a], y + s * found[a + 1], z, s, found[a + 2], found[a + 3], mirror * found[a + 4], found[a + 5], found[a + 6], i + 1, p, dark, x, y, 1, 0], this.m++ * DROP);
     }
-  }
-  /** What is printed of day j of the 45: one window and its drops, for windows.mjs. */
-  print(j) {
-    const rains = this.rained(this.like[j]),
-      own = small(j % TAKES);
-    this.n = this.m = 0;
-    this.window(0, 0, 0, 0, 1, 200 + j, { p: rains ? 0.93 : 0.1, dark: rains, story: own.wet, u: rains ? own.wet.R[2 + (j % 2)] : 0 });
-    return this.drawn();
   }
   drawn() {
     const { n, m } = this;
     return { n, data: this.panes.subarray(0, EACH * n), drops: { n: m, data: this.drops.subarray(0, DROP * m) } };
   }
-  at(t) {
-    const { cards, like } = this,
-      yours = t >= END,
-      gone = t >= OVER + 1.6; // the 160 are out of sight
+  /** What is printed of day k of the 14: one window and its drops, for windows.mjs. */
+  print(k) {
+    const own = small(k % TAKES);
     this.n = this.m = 0;
+    this.window(k, 0, 0, 0, 1, this.wet[k] ? 0.95 : 0.05, own, this.wet[k] ? own.R[2 + (k % 2)] : 0);
+    return this.drawn();
+  }
+  at(t, { trying = null } = {}) {
+    const { cards, hand } = this,
+      yours = t >= END;
+    if (trying === null && t < TRY - 0.01) this.from = this.home;
+    const held = trying === 0 || yours,
+      ball = held ? hand.at : this.ball(t),
+      map = yours ? hand.map : glide(t, RISE, RISE + 0.6) * (1 - glide(t, MAP, MAP + 1.6)),
+      up = yours ? 1 : glide(t, RISE + 0.35, HILL - 0.1),
+      out = { lines: [], under: [], faces: [], balls: [] };
+    this.n = this.m = 0;
+    /* the windows */
+    const go = LINE + 0.1;
     for (let i = 0; i < N; i++) {
-      if (gone) cards.set(i, { alpha: 0 });
-      else this.window(i, ...this.slots[i], 0, 1, i, this.weather(i, t));
-    }
-    for (let k = 0; k < N + OWN; k++) {
-      if (!yours) {
-        cards.set(N + k, { alpha: 0 });
+      const p = sure(ball[0] + ball[1] * this.z[i]),
+        [x0, y0] = this.slots[i],
+        u = reach(t - go - 0.45 * luck(i, 5), 1.35, 0);
+      if (t < go) {
+        const own = i === this.hero ? hero() : this.near[i] ? fine(i % NEARS) : small(i % TAKES);
+        this.window(i, x0, y0, 0, 1, p, own, i === this.hero ? heroTime(t) : own.R[level(p)]);
         continue;
       }
-      const o = this.hand.panes[k],
-        own = small(k % TAKES),
-        mini = k >= OWN;
-      this.window(N + k, ...(mini ? this.minis[k - OWN] : this.mornings[k]), mini ? 0 : Math.max(0, this.hand.up[k][0]), mini ? this.small : 1, 300 + k, { p: o.p, dark: o.dark, story: storyOf(own, o.at.on), u: o.at.u });
+      const [x, y] = this.spot(i, ball);
+      this.window(i, mix(x0, x, u), mix(y0, y, u), u > 0 && u < 1 ? 2 + i * 0.1 : 0, mix(1, this.size, u), p, null, 0);
     }
-    /* the days */
-    like.forEach((d, j) => {
-      const i = this.all + j,
-        lies = this.dealt[j],
-        spin = 0.04 * (luck(j, 7) - 0.5);
-      if (t < COUNT + lies.start) return cards.set(i, { alpha: 0 });
-      const o = lies.at(t - COUNT),
-        go = this.sorted[j],
-        s = t - SPLIT - (go?.start ?? 0);
-      if (go && s > 0) {
-        const m = go.at(s);
-        Object.assign(o, { x: this.days1[j][0] + m.x, y: this.days1[j][1] + m.y, spin: o.spin + m.spin, z: s < go.T ? 1 + 0.02 * j : 0 });
-      }
-      o.spin += spin;
-      cards.set(i, { ...o, w: PANE.w, h: PANE.h, front: picture(0, j), ink: 1, alpha: 1 });
+    /* the 14 days: they are there as long as the table is flat */
+    this.wet.forEach((_, k) => {
+      const lies = this.laid[k],
+        off = clamp((t - RISE - 0.03 * k) / 0.4) ** 2,
+        s = this.daySize;
+      if (yours || t < DAYS + lies.start || off >= 1) return cards.set(N + k, { alpha: 0 });
+      const o = lies.at(t - DAYS);
+      cards.set(N + k, { ...o, y: o.y - off * 2600, z: o.z * s, spin: o.spin + 0.04 * (luck(k, 7) - 0.5), w: PANE.w * s, h: PANE.h * s, front: picture(0, k), ink: 1, alpha: 1 });
     });
-    this.strip.forEach(({ x, y, s, spin }, k) => {
-      const i = this.all + like.length + k,
-        { start, move, lift } = this.laid[k],
-        u = t - LAY - start;
-      if (u < 0 || gone) return cards.set(i, { alpha: 0 });
-      const o = move.at(u);
-      cards.set(i, { ...o, x: o.x + x, y: o.y + y, z: o.z * s + (u < move.T ? lift * clamp(Math.hypot(o.x, o.y) / 130) : 0), spin: o.spin + spin, w: PANE.w * s, h: PANE.h * s, front: picture(0, this.band[k]), ink: 1, alpha: 1 });
-    });
-    const since = this.hand.time;
+    /* the ball, and what it holds */
+    if (t >= DOWN) {
+      const fallen = clamp((t - DOWN) / 0.3),
+        carried = t > OFF + 0.35 && t < ROLL ? 420 * Math.sin(Math.PI * reach(t - OFF - 0.35, 1.2, 0)) : 0;
+      out.balls.push(this.sphere(ball, { map, up, lift: 2600 * (1 - fallen * fallen) + carried + (yours ? hand.lift : 0) }));
+      const fan = clamp((t - FAN) / 0.45) * (1 - clamp((t - RISE) / 0.25)),
+        from = [S * ball[0], back(ball[1], 0), 12];
+      if (fan > 0)
+        for (let i = 0; i < N; i++) {
+          const x = clamp(ball[0] + ball[1] * this.z[i], -this.ends, this.ends) * S;
+          out.under.push([...from, ...between(from, [x, 60, 0], fan), 0.45, 'blue', 0.34]);
+        }
+    }
+    const ground = t > RISE ? { map, up, alpha: yours ? 1 : glide(t, RISE + 0.15, RISE + 0.7), ring: -1 } : null;
+    /* the strings */
+    if (yours) {
+      if (hand.pulls > 0) this.string(this.strings[0], clamp(hand.pulls), hand.map, out.faces, out.lines);
+    } else if (t > STRING && t < OFF + 0.4) {
+      const gone = clamp((t - OFF) / 0.35) ** 2;
+      this.strings.forEach((s, k) => this.string(s, (k ? reach(t - MORE - 0.12 * k, 0.45, 0) : reach(t - STRING, 0.6, 0)) * (1 - gone), map, out.faces, out.lines, k));
+    }
+    /* the promise */
+    const { first } = this;
+    if (yours) ground.ring = hand.ring;
+    else if (t >= PROMISE - 0.4 && t < MANY) ground.ring = first.gap * first.share ** this.passed(t) * clamp((t - PROMISE + 0.4) / 0.35);
+    /* 160 starts */
+    const some = yours ? 1 - clamp(hand.time / 0.5) : 1;
+    if (t >= MANY && some > 0)
+      this.starts.forEach((r, i) => {
+        const down = clamp((t - MANY - 0.05 - 0.55 * luck(i, 3)) / 0.32);
+        if (down <= 0) return;
+        const k = clamp((t - FALL - 0.2 * luck(i, 4)) / (FALLS - 0.2)) * (KEPT - 1),
+          a = Math.min(KEPT - 2, Math.floor(k));
+        out.balls.push(this.sphere(between(r.at[a], r.at[a + 1], k - a), { lift: 1500 * (1 - down * down), r: 62, alpha: some }));
+      });
+    // while the spread is squared, the reader sees the ground from the side
+    const cam = !yours ? shot(this.shots, t) : hand.map ? travel(this.look[2][1], this.side, dolly(hand.map)) : shot(this.look, hand.time);
     return {
-      cam: yours ? shot(this.look, since) : shot(this.shots, t), cards, floor: 1, words: this.words(t), windows: this.drawn(), white: this.white(t), live: yours && since < GIVE,
-      say: yours ? { text: this.told(), alpha: word(since, THERE) * this.hand.word, key: this.aloud(), loud: this.aloud() } : saying(this.lines, t),
+      cam, cards, windows: this.drawn(), ...out, ground, floor: 1, words: this.words(t, cam), white: yours ? { ...sink(this.white, this.sunk, clamp((hand.time - UPWARD) / 0.6)), soft: this.tall ? 14 : 30 } : this.white, live: yours && hand.time < GIVE,
+      say: yours ? { text: this.told(), alpha: word(hand.time, THERE), key: hand.phase + hand.goal, loud: this.told().replace(/<br>/g, ' ').replace(/<\/?b>/g, '') } : trying === 0 ? this.trying() : saying(this.lines, t),
     };
   }
-  /** White at the upper edge, where the name stands, and under the scene; more of it where a sentence of two lines comes over windows. */
-  white(t) {
-    const { tall } = this,
-      foot = tall ? 142 : 132;
-    if (t >= END) return [{ bottom: mix(foot, tall ? 218 : 160, light(this.hand.time, RISE, 0.7)), soft: 14 }, { top: tall ? 84 : 48, soft: 12 }];
-    const two = light(t, DOWN + 0.5, 0.8) * (1 - light(t, OVER + 0.6, 0.6));
-    return [{ bottom: foot + 46 * two, soft: 34 - 14 * two }, { top: tall ? 64 : 56, soft: 20 }];
-  }
-  words(t) {
-    const out = [];
-    if (t >= WET) for (const s of this.sides) out.push({ s: `${s.n} days: ${s.s}`, x: s.x, y: s.y, size: this.big, alpha: word(t, WET) });
-    if (t >= END) this.labels(out, word(this.hand.time, THERE), this.hand.middle);
+  words(t, cam) {
+    const { tall, hand } = this,
+      out = [],
+      yours = t >= END,
+      { zoom } = this.shots[4][1],
+      size = (tall ? 17 : 21) / zoom,
+      end = this.ends * S,
+      flat = word(t, DOWN - 0.3, RISE + 0.3);
+    if (flat > 0) out.push({ s: 'dry', x: -end, y: 640 + size, size, alpha: flat }, { s: 'rain', x: end, y: 640 + size, size, align: 1, alpha: flat });
+    // how many rounds have passed
+    const passed = yours ? hand.run && Math.min(hand.passed, hand.run.rounds) : t > ROLL && this.passed(t),
+      there = yours ? +(hand.phase === 'rolls') : word(t, ROLL, ROLL + ROLLS);
+    if (there > 0 && passed !== null) out.push({ s: `round ${number(Math.round(passed))}`, x: 2100, y: 330, size: (tall ? 17 : 21) / (yours ? this.look[2][1] : this.shots.at(-3)[1]).zoom, top: true, stand: true, colour: 'blue', alpha: there });
+    if (!yours) return out;
+    // blue words at a place of the screen, upright on the table
+    const l = eye(cam, this.w, this.h, this.free),
+      [x, y] = l.touch(...this.other.at);
+    out.push({ x, y, size: this.turn.two / l.see(x, y)[2], stand: true, top: true, align: this.other.align, colour: 'blue', s: hand.goal ? 'Back to the bowl' : 'Square the spread', alpha: word(hand.time, THERE) });
     return out;
   }
-  labels(out, alpha, middle) {
-    const { tall, yours: Y, hand } = this,
-      { two, less } = this.type,
-      left = Y.x - Y.wide / 2;
-    this.mornings.forEach(([x, y], k) => {
-      const d = this.day(k - OWN + 1);
-      out.push({ s: k === OWN - 1 ? 'today' : `${WEEK[d.getDay()].slice(0, 3)} ${d.getDate()}`, x, y: y + 38 + less, size: less, align: 0.5, alpha, colour: this.keys && k === hand.pick ? 'blue' : 'ink2' });
-    });
-    // the number, and what it says; nothing of the days is sent or kept, and that is said until the first one is tapped
-    const [x, y] = tall ? [left + 262, Y.y0 - 124] : [left + 4, Y.y0 + 0.5 * Y.sh + 28 + two];
-    out.push(
-      { s: `${pc(middle)}%`, x: left - (tall ? 3 : 0), y: tall ? Y.y0 - 62 : Y.y0 + 0.5 * Y.sh + 10, size: tall ? 118 : 150, alpha },
-      { s: 'rain tomorrow', x, y, size: two, alpha },
-      { s: this.why(), x, y: y + 1.6 * two, size: less, colour: 'ink2', alpha: alpha * hand.word },
-    );
-    if (!this.touched) out.push({ s: 'This stays on your device.', x, y: y + 1.6 * two + 1.5 * less, size: less, colour: 'ink2', alpha });
-  }
 
-  /* ---------- your turn: the reader's own days ---------- */
-  /** now: the day of the reader; the row of mornings ends with it. */
-  start(now = this.date0) {
-    this.date0 = now;
-    const f = (this.example ??= { ...tomorrow(EXAMPLE), instead: instead(EXAMPLE) }),
-      rests = (p, k) => ({ p, dark: gloom(p), at: { on: 0, u: small(k % TAKES).wet.R[level(p)] }, way: [], wait: 0, to: p });
-    // panes: the 14 mornings, then the 160; up: how high a tapped one is just now, and how fast
-    this.hand = { wet: [...EXAMPLE], up: EXAMPLE.map(() => [0, 0]), f, told: f, middle: f.middle, word: 1, pick: OWN - 1, time: 0, panes: [...EXAMPLE.map((v) => (v ? 0.93 : 0.1)), ...f.p].map(rests) };
-    this.touched = this.keys = false;
+  /* ---------- the hand ---------- */
+  rest() {
+    this.from = this.home;
+    this.hand = { at: [...this.home], phase: 'rest', clock: 0, run: null, time: 0, passed: 0, map: 0, goal: 0, pulls: 0, ring: -1, lift: 0 };
   }
-  day(k) {
-    const d = this.date0;
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + k, 12);
+  trying() {
+    const { phase } = this.hand;
+    return phase === 'there'
+      ? { text: 'They agree again.', alpha: 1, key: 'there' }
+      : phase === 'rolls' ? { text: 'They learn again.', alpha: 1, key: 'rolls' }
+        : { text: 'Pull the ball to another start<br>and let go.', alpha: 1, key: 'try' };
   }
   told() {
-    if (this.hand.told === this.example) return 'Tap the mornings when it rained. See what it means for tomorrow.';
-    const n = pc(this.hand.told.middle);
-    return `Tomorrow: ${b(n + '%')} chance of rain. On 100 days like this, it rains on about ${b(n)}.`;
+    const { phase, run, map, goal } = this.hand;
+    if (goal || map > 0.5) return 'Now the string cuts through the ground.<br>Here our proof fails.';
+    if (phase === 'held') return `From here we promise:<br>at most ${b(number(this.ground.promise(...this.hand.at).rounds))} rounds.`;
+    if (phase === 'rolls') return `We promised: at most ${b(number(run.rounds))} rounds.`;
+    if (phase === 'there') return `We promised at most ${b(number(run.rounds))} rounds.<br>It took ${b(number(run.took))}.`;
+    return 'Put the ball anywhere and let go.<br>We promise when it arrives.';
   }
-  /** What the last day did: the forecast had it been the other way round. */
-  why() {
-    return `If ${this.hand.told.today ? 'today had been dry' : 'it had rained today'}: ${pc(this.hand.told.instead)}%.`;
+  drop() {
+    this.from = [...this.hand.at];
+    this.hand.phase = 'rest';
   }
-  /** Rain or none on morning k: there the weather changes at once. Everybody learns anew, and their windows follow, each in its time. */
-  set(k) {
-    const h = this.hand;
-    h.wet[k] = +!h.wet[k];
-    h.up[k][1] = 95; // the tap shakes it
-    h.f = { ...tomorrow(h.wet), instead: instead(h.wet), today: h.wet[OWN - 1] };
-    this.touched = true;
-    this.turn(k, h.wet[k] ? 0.93 : 0.1, 0);
-    h.f.p.forEach((p, i) => this.turn(OWN + i, p, 0.3 + 0.5 * luck(i, 2)));
-  }
-  turn(i, p, wait) {
-    Object.assign(this.hand.panes[i], { to: p, wait });
-  }
-  /** One pane goes on for dt seconds. True while it changes. */
-  goes(o, k, dt) {
-    const own = small(k % TAKES);
-    if (o.p !== o.to) {
-      if ((o.wait -= dt) > 0) return true;
-      // a piece that has begun is played to its end, then comes the new way
-      const now = o.way[0],
-        then = now ? { on: now.on, u: now.b } : o.at;
-      o.p = o.to;
-      o.way = [...(now ? [now] : []), ...way(own, then, level(o.p))];
-      if (now) now.a = o.at.u;
-    }
+  tick(dt, t) {
+    const h = this.hand,
+      yours = t >= END;
+    if (!yours && h.time) this.rest();
     let live = false;
-    const dark = gloom(o.p);
-    if (o.dark !== dark) {
-      // the light goes after the drops when it clears
-      o.dark = dark > o.dark ? Math.min(dark, o.dark + 1.6 * dt) : Math.max(dark, o.dark - (o.way.length ? 0.45 : 1.2) * dt);
+    if (yours && h.time < GIVE) {
+      h.time = calm.matches ? GIVE : Math.min(GIVE, h.time + dt);
+      // meanwhile the ball is carried up to the first start
+      const u = reach(h.time - 0.6, 1.4, 0);
+      h.at = between(this.home, START, u);
+      h.lift = 420 * Math.sin(Math.PI * u);
+      if (h.time >= GIVE) h.ring = this.height(...h.at);
       live = true;
     }
-    for (let left = dt; o.way.length && left > 0; ) {
-      const [q] = o.way,
-        on = o.at.on === q.on && o.at.u >= q.a ? o.at.u : q.a,
-        go = Math.min(left, q.b - on);
+    // the string is stretched while the spread is squared
+    const go = (key, to, long) => {
+      if (h[key] === to) return;
+      h[key] = calm.matches ? to : to > h[key] ? Math.min(to, h[key] + dt / long) : Math.max(to, h[key] - dt / long);
       live = true;
-      left -= go;
-      o.at = { on: q.on, u: on + go };
-      if (on + go < q.b - 1e-9) break;
-      o.at.u = q.b;
-      o.way.shift();
+    };
+    go('map', h.goal, 1.3);
+    go('pulls', h.goal || h.map > 0 ? 1 : 0, 0.7);
+    if (h.phase === 'rolls') {
+      h.clock += dt;
+      const u = calm.matches ? 1 : clamp(h.clock / (yours ? ROLLS : RUNS)),
+        passed = yours ? h.run.rounds * u ** 3.2 : Rain.rounds(h.run, u);
+      h.at = this.along(h.run, passed);
+      h.passed = passed;
+      h.ring = yours ? h.run.gap * h.run.share ** passed : -1;
+      if (u === 1) Object.assign(h, { phase: 'there', clock: 0 });
+      return true;
+    }
+    if (h.phase === 'there' && h.clock < 2) {
+      h.clock += dt;
+      live = true;
     }
     return live;
   }
-  tick(dt, t) {
-    const h = this.hand;
-    if (t < END) {
-      if (h.time) this.start();
-      return false;
-    }
-    let live = h.time < GIVE;
-    if (live) h.time = calm.matches ? GIVE : Math.min(GIVE, h.time + dt);
-    let turning = false;
-    h.panes.forEach((o, k) => (turning = this.goes(o, k, calm.matches ? 99 : dt) || turning));
-    h.up = h.up.map((v) => {
-      if (!v[0] && !v[1]) return v;
-      live = true;
-      const n = calm.matches ? [0, 0] : spring(v, 0, dt, 3.2, 0.5);
-      return Math.abs(n[0]) < 0.02 && Math.abs(n[1]) < 0.6 ? [0, 0] : n;
-    });
-    // the number is what the 160 say just now; the sentence comes once most have changed: the last panes may still dry meanwhile
-    const said = h.panes.slice(OWN).reduce((s, o) => s + o.p, 0) / N,
-      busy = turning && h.panes.filter((o) => o.p !== o.to).length > N / 10;
-    h.middle = said;
-    const goal = busy || h.told !== h.f ? 0 : 1;
-    if (!busy && h.word === 0) h.told = h.f;
-    if (h.word !== goal || h.told !== h.f) {
-      h.word = calm.matches ? goal : clamp(h.word + (goal ? 4 : -5) * dt);
-      live = true;
-    }
-    return live || turning;
+  here(t) {
+    return t >= END ? this.hand.time >= GIVE : t === TRY;
   }
-  find(e, lens) {
-    const [x, y] = lens.touch(e.clientX, e.clientY);
-    return this.mornings.findIndex(([a, c]) => Math.abs(x - a) < CW / 2 && y - c > -42 && y - c < 80);
+  /** The place of the ground, or of the table, that is seen at a place of the screen. */
+  under(px, py, lens, t) {
+    if (t < END) {
+      const [x, y] = lens.touch(px, py);
+      return [clamp(x / S, -2.6, 2.6), clamp(-y / DEEP, 0.25, 1.95)];
+    }
+    let best = [0, 0],
+      far = Infinity,
+      [m0, m1, c0, c1] = [-WIDE + 0.15, WIDE - 0.15, NEAR + 0.05, 7];
+    for (let n = 0; n < 4; n++) {
+      const dm = (m1 - m0) / 20,
+        dc = (c1 - c0) / 20;
+      for (let i = 0; i <= 20; i++)
+        for (let j = 0; j <= 20; j++) {
+          const m = m0 + i * dm,
+            c = c0 + j * dc,
+            [x, y] = lens.see(...place(m, c, this.height(m, c))),
+            d = Math.hypot(x - px, y - py);
+          if (d < far) [best, far] = [[m, c], d];
+        }
+      m0 = Math.max(m0, best[0] - dm);
+      m1 = Math.min(m1, best[0] + dm);
+      c0 = Math.max(c0, best[1] - dc);
+      c1 = Math.min(c1, best[1] + dc);
+    }
+    return best;
+  }
+  onBall(e, lens, t) {
+    const [x, y, z, r] = this.sphere(this.hand.at, { up: +(t >= END) }),
+      [a, c, unit] = lens.see(x, y, z);
+    return Math.hypot(e.clientX - a, e.clientY - c) < Math.max(30, r * unit * 1.8);
+  }
+  /** On the words that square the spread. */
+  onWords(e, t) {
+    const { at: [x, y], align } = this.other,
+      { two } = this.turn,
+      wide = 8.6 * two,
+      a = e.clientX - (x - align * wide),
+      c = e.clientY - y;
+    return t >= END && a > -12 && a < wide + 12 && c > -1.6 * two && c < 0.9 * two;
   }
   hover(e, lens, t) {
     if (!this.here(t)) return '';
-    return this.find(e, lens) >= 0 ? 'pointer' : '';
+    return this.onWords(e, t) ? 'pointer' : !this.hand.goal && this.onBall(e, lens, t) ? 'grab' : '';
   }
-  down(e, lens, t) {
-    const k = this.here(t) ? this.find(e, lens) : -1;
-    if (k < 0) return false;
-    this.keys = false;
-    this.set((this.hand.pick = k));
-    return true;
-  }
-  /** The reader's days have come. */
-  here(t) {
-    return t >= END && this.hand.time >= GIVE;
+  /** The spread squared, or not. */
+  square() {
+    this.hand.goal = 1 - this.hand.goal;
   }
   tap(e, lens, t) {
-    return t >= END;
-  }
-  key(e, t) {
-    const d = { ArrowUp: -1, ArrowDown: 1 }[e.key];
-    if (t < END || !d) return false;
-    const h = this.hand;
-    h.pick = (h.pick + d + OWN) % OWN;
-    this.keys = true;
+    if (!this.here(t) || !this.onWords(e, t)) return t >= END;
+    this.square();
     return true;
   }
-  /** The morning that the keys have chosen changes. */
+  down(e, lens, t) {
+    if (!this.here(t) || this.hand.goal || this.hand.map || !this.onBall(e, lens, t)) return false;
+    Object.assign(this.hand, { phase: 'held', run: null, ring: t >= END ? this.height(...this.hand.at) : -1, lift: 0 });
+    this.time = t;
+    return true;
+  }
+  move(e, lens) {
+    this.hand.at = this.under(e.clientX, e.clientY, lens, this.time);
+    if (this.time >= END) this.hand.ring = this.height(...this.hand.at);
+  }
+  up() {
+    this.go();
+  }
+  key(e, t) {
+    const h = this.hand;
+    if (t < END || h.phase === 'rolls') return false;
+    if (e.key === 's') this.square();
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      h.at = [h.at[0], clamp(h.at[1] * (e.key === 'ArrowUp' ? 1.25 : 0.8), NEAR + 0.05, 7)];
+      Object.assign(h, { phase: 'held', run: null, ring: this.height(...h.at), lift: 0 });
+    } else return false;
+    return true;
+  }
+  /** It is let go. */
   go() {
-    this.keys = true;
-    this.set(this.hand.pick);
-  }
-  /** What is read aloud: with the keys also which morning is chosen. */
-  aloud() {
-    return ((this.keys ? this.name(this.hand.pick) + ' ' : '') + this.told() + (this.hand.told !== this.example ? ' ' + this.why() : '')).replace(/<\/?b>/g, '');
-  }
-  name(k) {
-    const d = this.day(k - OWN + 1);
-    return `${WEEK[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}: ${this.hand.wet[k] ? 'rain' : 'dry'}.`;
+    const h = this.hand;
+    if (h.phase === 'rolls') return;
+    h.run = this.ground.run(...h.at);
+    Object.assign(h, { phase: 'rolls', clock: 0 });
   }
   /** The card of the home sheet turns into the first window. */
   get door() {

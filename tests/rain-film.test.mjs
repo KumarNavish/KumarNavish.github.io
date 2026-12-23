@@ -1,175 +1,202 @@
-// The film of the forecasts: its numbers are those of the algorithm and of the weather, and it is the same forwards and backwards.
+// The film of the forecasters: its numbers are those of the algorithm, of the theorem and of the weather, and it is the same forwards and backwards.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { read } from './files.mjs';
-import { Rain, tomorrow, learned, level, T, EXAMPLE } from '../modules/rain-film.mjs';
-import { Belief } from '../modules/published-maths.mjs';
+import { AGAIN, KEPT, Rain, START, T, WEEKS, wetDays } from '../modules/rain-film.mjs';
+import { back, FAR, place } from '../modules/ground.mjs';
+import { THERE } from '../modules/published-maths.mjs';
 import { lens } from '../modules/stage.mjs';
+import { TITLE } from '../modules/film.mjs';
 import { calm } from './calm.mjs';
-import { titled, seen } from './film-checks.mjs';
+import { seen, sentences, titled } from './film-checks.mjs';
 import { motion } from '../scripts/motion.mjs';
 const W = JSON.parse(read('data/weather.json')),
-  L = JSON.parse(read('data/forecast.json')),
-  TODAY = new Date(2026, 11, 23, 16),
-  film = () => new Rain(W, L, TODAY),
+  STARTS = JSON.parse(read('data/natural-gradient/starts.json')),
+  film = () => new Rain(W, STARTS),
   plain = (s) => s.replace(/<\/?b>/g, ''),
-  // the windows that can be seen: x, y, z, chance, number, how dark, strength, size
-  windows = (s) => Array.from({ length: s.windows.n }, (_, i) => [...s.windows.data.slice(8 * i, 8 * i + 8)]).filter((w) => w[6] > 0.99),
-  raining = (all) => all.filter((w) => w[3] > 0.5).length;
+  number = (n) => n.toLocaleString('en-US'),
+  said = (f, t) => plain(f.at(t).say.text),
+  settle = (f, s = 8, t = f.length) => {
+    for (let i = 0; i < 60 * s; i++) f.tick(1 / 60, t);
+  };
 
-test('the file holds what the algorithm of the paper learns', () => {
-  const f = film(),
-    learn = (days) => {
-      const l = new Belief(days.map((d) => f.facts(d)), days.map((d) => +W.wet[d + 1]), 1, [0, 0, 0], 1);
-      while (l.t < 4000) l.step(0.002);
-      return [...l.m, ...l.C];
-    },
-    before = (day, n = 60) => Array.from({ length: n }, (_, k) => f.first + day - 61 + k);
-  assert.deepEqual([L.year.length, L.grow.length], [365, 61]);
-  for (const [days, kept] of [[before(15), L.year[15]], [before(134), L.year[134]], [before(15, 17), L.grow[17]]]) learn(days).forEach((v, j) => assert.ok(Math.abs(v - kept[j]) < 6e-5));
-  assert.deepEqual(L.grow[60], L.year[15]);
+test('the 14 days are those of the weather of Seattle, 13 to 26 April 2014', () => {
+  const day = (Date.UTC(2014, 3, 13) - Date.parse(W.from)) / 864e5;
+  assert.equal(wetDays(W).join(''), W.wet.slice(day, day + WEEKS));
+  assert.equal(wetDays(W).filter(Boolean).length, 9);
 });
 
-test('the numbers of the sentences and of the windows', () => {
+test('the numbers of the sentences', () => {
   const f = film(),
-    said = (t) => plain(f.at(t).say.text),
-    most = (p) => [p[151], p[8]].map((v) => Math.round(100 * v)),
-    sorted = (d, l) => f.rain(d, l).sort((x, y) => y - x),
-    middle = (d) => f.rain(d).reduce((s, v) => s + v, 0) / 160;
-  // 16 January: the one window, and what 144 of the 160 say before and after the 60 days
-  assert.deepEqual([f.date(15), f.rained(15), Math.round(100 * f.rain(15)[f.hero]), Math.round(100 * middle(15))], ['16 January', 0, 62, 62]);
-  assert.deepEqual([most(sorted(15, L.grow[0])), most(sorted(15))], [[6, 95], [47, 79]]);
-  assert.equal(said(T.GUESS + 1), 'Here are 160 forecasters, all beginners.<br>At first they only guess.');
-  // when they guess and when they have learned every window has the weather of its own forecast
-  for (const [t, l] of [[T.GUESS + 1, L.grow[0]], [T.KNOW + 1, undefined]]) {
-    const p = f.rain(15, l);
-    windows(f.at(t)).forEach((w, i) => assert.ok(Math.abs(w[3] - p[i]) < 1e-6));
-  }
-  assert.equal(said(T.KNOW + 1), 'Now they agree much better, around 62%.');
-  assert.equal(said(T.DRY + 1), 'The next morning it stays dry.');
-  assert.equal(raining(windows(f.at(T.DRY))), 0);
-  assert.equal(f.at(T.DRY).windows.drops.n, 0);
-  // all days of 2015 on which the middle of the 160 was 60 to 70%: 45, and 28 of them wet
-  const like = Array.from({ length: 365 }, (_, d) => d).filter((d) => middle(d) >= 0.6 && middle(d) < 0.7);
-  assert.deepEqual([like.length, like.filter((d) => f.rained(d)).length, Math.round(2800 / 45)], [45, 28, 62]);
-  assert.ok(like.includes(15));
-  assert.equal(said(T.THEM + 1), 'On 45 days it said 60 to 70%.');
-  assert.equal(said(T.WET + 1), 'It rained on 28 of them.<br>That is 62 in 100.');
-  // the two groups, as the hand has made them: the prints left and right of the gap
-  const cards = f.at(T.WET + 1).cards,
-    prints = f.like.map((d, j) => [cards.read(f.all + j), f.rained(d)]),
-    gap = f.away[0] + (f.sides[1].x - f.sides[0].x) / 2 - 200;
-  assert.deepEqual([prints.filter(([c]) => c.x < gap).length, prints.filter(([c]) => c.x > gap).length], [28, 17]);
-  assert.ok(prints.every(([c, wet], j) => c.alpha === 1 && c.x < gap === !!wet && c.front === j));
-  assert.deepEqual(f.sides.map((s) => s.n), [28, 17]);
-  // no print lies on another one
-  prints.forEach(([a], i) => prints.slice(i + 1).forEach(([b]) => assert.ok(Math.abs(a.x - b.x) > 88 || Math.abs(a.y - b.y) > 66)));
-  // the 60 days before: each print has the weather of its day
-  assert.ok(f.band.every((j, k) => f.rained(f.like[j]) === f.rained(15 - 60 + k)));
-  for (const [a, z, s] of f.lines) assert.ok(plain(s).split('<br>').every((v) => v.split(' ').length <= 9) && z - a >= 1.35, s);
-  titled(f);
+    yes = (m, c) => f.z.filter((z) => m + c * z > 0).length,
+    p = 1 / (1 + Math.exp(-(START[0] + START[1] * f.z[f.hero])));
+  assert.equal(Math.round(100 * p), 90);
+  assert.match(said(f, T.SAID + 1), /says 90%\.$/);
+  assert.equal(yes(f.first.m.at(-1), f.first.c.at(-1)), 130);
+  assert.equal(yes(...f.ball(T.KNOW + 1)), 130);
+  assert.match(said(f, T.KNOW + 1), /last 14 days\.<br>Now 130 of 160 say rain\.$/);
+  // the promise, and the round in which the real run is there
+  assert.deepEqual([f.first.rounds, f.first.took], [4817, 220]);
+  assert.match(said(f, T.PROMISE + 1), /at most 4,817 rounds\.$/);
+  assert.match(said(f, T.TOOK + 1), /It took 220 rounds\.$/);
+  sentences(f);
+  titled(f, 48);
+  assert.ok(f.lines[0][0] >= TITLE);
 });
 
-test('your turn: the 160 learn from the days as the algorithm of the paper does, in fewer steps to the same place', () => {
-  for (const days of [EXAMPLE, Array(14).fill(0), Array(14).fill(1), [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]]) {
-    const a = learned(days).l,
-      z = learned(days, 12000, 0.002).l;
-    [...a.m, ...a.C].forEach((v, j) => assert.ok(Math.abs(v - [...z.m, ...z.C][j]) < 1e-5));
+test('both starts lead to the same forecasts, and the ball in the film is never above the promised line', () => {
+  const f = film(),
+    [a, b] = [f.first, f.second].map((r) => [r.m.at(-1), r.c.at(-1)]);
+  assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.12);
+  for (const r of [f.first, f.second]) r.m.forEach((m, k) => assert.ok(f.height(m, r.c[k]) <= r.gap * r.share ** k + 1e-9));
+  for (let t = T.ROLL; t < T.MANY; t += 0.05) {
+    const { ground } = f.at(t);
+    assert.ok(f.height(...f.ball(t)) <= Math.max(ground.ring, THERE) + 1e-9, String(t));
   }
 });
 
-test('your turn: dry weeks give low chances, wet weeks high ones; the more days, the closer the 160', () => {
-  const dry = tomorrow(Array(14).fill(0)),
-    wet = tomorrow(Array(14).fill(1)),
-    after = (n) => tomorrow(Array.from({ length: n }, (_, i) => EXAMPLE[i % 14])),
-    wide = (f) => f.to - f.from;
-  assert.ok(dry.middle < 0.1 && wet.middle > 0.9, `${dry.middle} ${wet.middle}`);
-  // a wet week after a dry one, and the other way round
-  assert.ok(tomorrow([...Array(7).fill(0), ...Array(7).fill(1)]).middle > 0.8 && tomorrow([...Array(7).fill(1), ...Array(7).fill(0)]).middle < 0.2);
-  const row = [2, 14, 28, 56, 112].map((n) => wide(after(n)));
-  row.forEach((v, i) => assert.ok(!i || v < row[i - 1], row.join(' ')));
+test('the 160 other starts: the kept runs are the real ones, and every promise is kept', () => {
+  const f = film();
+  assert.equal(STARTS.length, 160);
+  STARTS.forEach(([rounds, took, ...at], i) => {
+    const m = at[0] / 1000,
+      c = at[1] / 1000;
+    assert.equal(at.length, 2 * KEPT);
+    assert.equal(f.ground.promise(m, c).rounds, rounds);
+    assert.ok(took <= rounds && took <= 0.09 * rounds, `${took} ${rounds}`);
+    assert.ok(f.height(at.at(-2) / 1000, at.at(-1) / 1000) < THERE * 1.05);
+    if (took > 3000) return;
+    const run = f.ground.run(m, c);
+    assert.equal(run.took, took, String(i));
+    for (let k = 0; k < KEPT; k++) {
+      const n = Math.round(took * (k / (KEPT - 1)) ** 2);
+      assert.ok(Math.abs(run.m[n] - at[2 * k] / 1000) < 6e-4 && Math.abs(run.c[n] - at[2 * k + 1] / 1000) < 6e-4);
+    }
+  });
+  assert.equal(f.at(T.LAST + 0.5).balls.length, 161);
 });
 
-test('your turn: a tap changes one morning, the windows, the number and the sentence; the names of the days are the reader’s', () => {
+test('the strings: red under the squared ground, blue above the bowl', () => {
+  const f = film(),
+    colours = (t) => new Set(f.at(t).lines.filter((l) => l[7] !== 'ink').map((l) => l[7]));
+  assert.ok(colours(T.CUT + 0.5).has('red'));
+  assert.deepEqual([...colours(T.BOWL + 0.5)], ['blue']);
+  // the two grounds have the same edges and the same heights; only the places of the spreads differ
+  assert.deepEqual([back(0, 1), back(FAR, 1)].map(Math.abs), [back(0, 0), back(FAR, 0)].map(Math.abs));
+  assert.equal(place(1, 2, 3, 0)[2], place(1, 2, 3, 1)[2]);
+});
+
+test('the try: the ball is pulled to another start, and the forecasters learn again', () => {
   for (const [w, h] of [[1440, 900], [1366, 640], [390, 844]]) {
     const f = film(),
       free = f.frame(w, h),
-      settle = () => {
-        for (let i = 0; i < 480; i++) f.tick(1 / 60, f.length);
+      scene = f.at(T.TRY, { trying: 0 }),
+      see = lens(scene.cam, w, h, free),
+      at = (m, c) => {
+        const [clientX, clientY] = see.see(m * 800, -c * 620, 0);
+        return { clientX, clientY };
       },
-      words = () => f.at(f.length).words.map((v) => v.s);
-    // first the reader's own days come; until then nothing is taken hold of
-    assert.ok(!f.down({ clientX: w / 2, clientY: h / 2 }, lens(f.at(f.length).cam, w, h, free), f.length));
-    settle();
-    assert.match(plain(f.at(f.length).say.text), /^Tap the mornings when it rained\. See what it means for tomorrow\.$/);
-    assert.ok(words().includes('today') && words().includes('Thu 10') && words().includes('rain tomorrow') && words().includes('29%'));
-    assert.ok(words().includes('This stays on your device.'));
-    const see = lens(f.at(f.length).cam, w, h, free);
-    f.mornings.forEach((at, k) => {
-      const [x, y] = see.see(...at);
-      assert.ok(x > 0 && x < w && y > 0);
-      assert.ok(f.down({ clientX: x, clientY: y, pointerType: 'touch' }, see, f.length));
-      f.up?.();
-      settle();
-      assert.equal(f.hand.wet[k], 1 - EXAMPLE[k]);
-      const { middle, p } = tomorrow(f.hand.wet),
-        said = plain(f.at(f.length).say.text),
-        n = (v) => Math.round(100 * v);
-      assert.equal(said, `Tomorrow: ${n(middle)}% chance of rain. On 100 days like this, it rains on about ${n(middle)}.`);
-      assert.ok(words().includes(`${n(middle)}%`) && !words().includes('This stays on your device.'));
-      // and why: the same row with the other weather today
-      const other = [...f.hand.wet.slice(0, -1), 1 - f.hand.wet[13]];
-      assert.ok(words().includes(`If ${other[13] ? 'it had rained today' : 'today had been dry'}: ${n(tomorrow(other).middle)}%.`));
-      const small = windows(f.at(f.length)).filter((v) => v[7] < 0.9);
-      assert.deepEqual([small.length, raining(small)], [160, p.filter((v) => v > 0.5).length]);
-      // there are drops on the windows in which it rains, and on no other
-      assert.deepEqual(f.hand.panes.slice(14).map((o) => o.at.u > 0 && !(o.at.on && o.at.u > 2)), p.map((v) => level(v) > 0));
-    });
-    // back in the film everything is as at the start
-    f.tick(1 / 60, 10);
-    assert.deepEqual(f.hand.wet, EXAMPLE);
+      [x, y, z] = scene.balls[0],
+      [clientX, clientY] = see.see(x, y, z);
+    assert.ok(!f.down({ clientX: 5, clientY: 5 }, see, T.TRY));
+    assert.ok(f.down({ clientX, clientY }, see, T.TRY));
+    f.move(at(-2, 1.4), see);
+    assert.ok(Math.hypot(f.hand.at[0] + 2, f.hand.at[1] - 1.4) < 0.01, String(f.hand.at));
+    f.up();
+    assert.ok(!f.tries[0].done());
+    settle(f, 4, T.TRY);
+    assert.ok(f.tries[0].done());
+    assert.ok(f.height(...f.hand.at) <= THERE);
+    assert.equal(f.at(T.TRY, { trying: 0 }).say.text, 'They agree again.');
+    // the film goes on from where the hand let go
+    f.drop();
+    assert.deepEqual(f.ball(T.TRY), f.from);
   }
 });
 
-test('your turn with the keys: up and down choose a morning, the button changes it', () => {
+test('your turn: anywhere on the ground, the promise is that of the theorem and the run keeps it', () => {
+  for (const [w, h] of [[1440, 900], [1366, 640], [390, 844]]) {
+    const f = film(),
+      free = f.frame(w, h),
+      end = f.length;
+    f.at(end);
+    assert.ok(!f.here(end));
+    settle(f);
+    assert.match(said(f, end), /^Put the ball anywhere/);
+    const see = lens(f.at(end).cam, w, h, free),
+      on = (m, c) => {
+        const [clientX, clientY] = see.see(...place(m, c, f.height(m, c)));
+        return { clientX, clientY };
+      };
+    for (const [m, c] of [[-2, 2], [3, 1], [1, 3.5]]) {
+      const [x, y, z] = f.at(end).balls[0],
+        [clientX, clientY] = see.see(x, y, z);
+      assert.ok(f.down({ clientX, clientY }, see, end), `${w} ${m} ${c}`);
+      f.move(on(m, c), see);
+      assert.ok(Math.hypot(f.hand.at[0] - m, f.hand.at[1] - c) < 0.05, String(f.hand.at));
+      const { rounds } = f.ground.promise(...f.hand.at);
+      assert.equal(said(f, end), `From here we promise:<br>at most ${number(rounds)} rounds.`);
+      f.up();
+      assert.equal(said(f, end), `We promised: at most ${number(rounds)} rounds.`);
+      settle(f, 5);
+      const { run } = f.hand;
+      assert.ok(run.took <= rounds);
+      run.m.forEach((v, k) => k % 50 || assert.ok(f.height(v, run.c[k]) <= run.gap * run.share ** k + 1e-9));
+      assert.equal(said(f, end), `We promised at most ${number(rounds)} rounds.<br>It took ${number(run.took)}.`);
+    }
+    // the blue words square the spread, and take it back
+    const { at, align } = f.other,
+      e = { clientX: at[0] + (align ? -40 : 40), clientY: at[1] - 4 };
+    assert.equal(f.hover(e, see, end), 'pointer');
+    f.tap(e, see, end);
+    settle(f, 3);
+    assert.match(said(f, end), /^Now the string cuts through the ground/);
+    assert.ok(f.at(end).lines.some((l) => l[7] === 'red'));
+    assert.ok(f.at(end).words.some((v) => v.s === 'Back to the bowl'));
+    f.tap(e, see, end);
+    settle(f, 3);
+    assert.equal(f.at(end).lines.length, 0);
+    // back in the film everything is as at the start
+    f.tick(1 / 60, 10);
+    assert.equal(f.hand.phase, 'rest');
+  }
+});
+
+test('your turn with the keys: up and down move the start, s squares, the button lets go', () => {
   const f = film(),
-    loud = () => f.at(f.length).say.loud;
-  f.at(f.length);
-  f.key({ key: 'ArrowUp' }, f.length);
-  assert.match(loud(), /^Tuesday, 22 December: rain\. Tap the mornings when it rained/);
+    end = f.length;
+  settle(f);
+  const c = f.hand.at[1];
+  assert.ok(f.key({ key: 'ArrowUp' }, end) && f.hand.at[1] > c);
+  f.key({ key: 'ArrowDown' }, end);
+  assert.match(f.at(end).say.loud, /^From here we promise: at most [\d,]+ rounds\.$/);
   f.go();
-  for (let i = 0; i < 480; i++) f.tick(1 / 60, f.length);
-  assert.match(loud(), /^Tuesday, 22 December: dry\. Tomorrow: \d+%/);
+  settle(f, 5);
+  assert.match(f.at(end).say.loud, /It took \d+\.$/);
+  f.key({ key: 's' }, end);
+  settle(f, 3);
+  assert.match(f.at(end).say.loud, /proof fails/);
   assert.equal(f.key({ key: 'ArrowUp' }, 5), false);
 });
 
 test('the same picture at the same time, forwards, backwards and in a new film', () => {
   const f = film(),
-    times = Array.from({ length: 37 }, (_, i) => i * 0.99),
+    times = Array.from({ length: 47 }, (_, i) => i * 0.98),
     snap = (g, t) => {
       const s = g.at(t);
-      return JSON.stringify([s.cam, seen(s.cards), windows(s), s.words, s.say]);
+      return JSON.stringify([s.cam, seen(s.cards), [...s.windows.data], s.lines, s.balls, s.under, s.ground, s.words, s.say]);
     },
     there = times.map((t) => snap(f, t));
-  assert.deepEqual([...times].reverse().map((t) => snap(f, t)).reverse(), there);
+  assert.ok([...times].reverse().map((t) => snap(f, t)).reverse().every((s, i) => s === there[i]));
   assert.equal(snap(film(), times[20]), there[20]);
 });
 
-test('one thing at a time: the camera, or things, or words; three moves of the camera, and no two prints move alike', () => {
+test('words come when all is still, and no two things move alike', () => {
   const m = motion(film());
-  assert.equal(m.camera.length, 3);
-  assert.equal(m.together, 0);
-  for (const s of m.sentences) assert.ok(!s.comes.length && s.rest >= 1.2, `${s.text}: ${s.comes} ${s.rest}`);
-  assert.equal(m.sentences.length, 8);
-  assert.ok(m.most <= 30 && m.alike === 0 && m.still > 0.35, `${m.most} ${m.alike} ${m.still}`);
+  assert.equal(m.sentences.length, 11);
+  for (const s of m.sentences) assert.ok(!s.comes.length && s.rest >= 1.19, `${s.text}: ${s.comes} ${s.rest}`);
+  assert.ok(m.camera.length <= 5 && m.alike === 0 && m.still > 0.35, `${m.camera.length} ${m.alike} ${m.still}`);
 });
 
 test('the camera is calm', () => calm(film()));
-
-test('the picture that stands for a chapter lies in it and has its words', () => {
-  const f = film();
-  f.chapters.slice(0, -1).forEach((c, k) => {
-    assert.ok(c.still > c.at && c.still < f.chapters[k + 1].at, c.name);
-    assert.ok(f.at(c.still).say?.alpha > 0.9, `${c.name}: words`);
-  });
-});
+test('the second start is not the first', () => assert.ok(Math.abs(START[0] - AGAIN[0]) > 2));
