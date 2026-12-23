@@ -1,6 +1,6 @@
 /* Can a map tell how long a delivery takes? A van at two stops of one example area; 795 blank areas of Boston, and close to them a van that can try only a few (the
  * visitor puts it there); the same example beside another one, and the signs of both, counted; then the map alone sorts all 795, and beside them lies
- * what the routes of real vans say. In the end the city under the visitor's hand.
+ * what the planned times of the stops say. In the end the city under the visitor's hand.
  * A pure function of time; how things move: nature.mjs and van.mjs. The numbers of the areas are read off a figure; the two large areas are examples. */
 import { Cards, clamp, fill, lens as eye, mix } from './stage.mjs';
 import { chance, framed, freePart, glide, part, saying, shot } from './film.mjs';
@@ -24,6 +24,7 @@ const b = (s) => `<b>${s}</b>`,
   STANDS = [63, 262], // so many seconds it stands at the two stops
   LONG = 150, // longer than that is a long stop
   MEDIAN = [95, 147], // seconds of a typical stop: homes, city
+  MOST = [231, 675], // areas in the middle of many homes, and in the middle of the busy city
   MIDDLE = 0.3, // an area with this share of long stops is neither blue nor red
   KNOWN = 0.62, // how blue or red the two kinds are
   LIES = -72, // on a wide window the city lies on its long side: so far the camera goes round it
@@ -76,17 +77,18 @@ const HALF = 2.4, // Drivers spend more than half their day ...
   MAP = BACK + 1.85, // A map already shows ...
   COUNT = after(MAP),
   LIGHT = 0.5,
-  SIGNS = COUNT + 4 * LIGHT + 0.25, // We count 674 such things ...
+  SIGNS = COUNT + 4 * LIGHT + 0.25, // A computer learned which mean long stops
   OVER = after(SIGNS),
   SORT = OVER + 1.8, // the map sorts them
   SORTED = SORT + 1.6,
-  TIMES = after(SORTED), // A typical stop takes ...
-  WIDER = after(TIMES, 0.15), // beside it the routes of real vans
+  SLIPS = after(SORTED), // slow, quick
+  TIMES = SLIPS + 0.3, // A typical stop is planned ...
+  WIDER = after(TIMES, 0.1), // beside it the planned times
   LAY = WIDER + 1.8,
-  REAL = LAY + 1.92, // Real routes mostly agree ...
+  REAL = LAY + 1.92, // The planned times agree in two of three areas
   LAST = after(REAL), // Before a van drives ...
   END = after(LAST, 0.4);
-export const T = { HALF, GO, STAND, SHORT, ON, STAND2, FULL, OUT, AREAS, TAKE, NEAR, TRY, UP, KNOW, BACK, MAP, COUNT, SIGNS, OVER, SORT, SORTED, TIMES, WIDER, LAY, REAL, LAST, END };
+export const T = { HALF, GO, STAND, SHORT, ON, STAND2, FULL, OUT, AREAS, TAKE, NEAR, TRY, UP, KNOW, BACK, MAP, COUNT, SIGNS, OVER, SORT, SORTED, SLIPS, TIMES, WIDER, LAY, REAL, LAST, END };
 const AWAY = 0.05, // your turn: the second city is drawn away,
   TURN = 0.45, // the camera goes over,
   LIFT = TURN + 1.4, // and one area is lifted out;
@@ -186,21 +188,21 @@ export class Deliveries {
       { name: 'Try them all?', at: TAKE, still: BACK - 0.05 },
       { name: 'The map', at: BACK, still: OVER - 0.05 },
       { name: 'Sorted', at: OVER, still: WIDER - 0.05 },
-      { name: 'Real routes', at: WIDER, still: END - 0.25 },
+      { name: 'Planned times', at: WIDER, still: END - 0.25 },
       { name: 'Your turn', at: END },
     ];
     this.lines = [
       [HALF, GO + 0.3, 'Drivers spend more than half their day<br>parking and walking to doors.'],
       [SHORT, ON + 0.3, 'This stop takes one minute.'],
-      [FULL, OUT + 0.3, 'Here no place is free near the door.<br>This stop takes more than four.'],
+      [FULL, OUT + 0.3, 'Here no parking is free.<br>This stop takes over four minutes.'],
       [AREAS, TAKE + 0.3, `Here are ${b(this.n)} small areas of Boston.<br>Where are stops slow?`],
       [KNOW, BACK + 0.3, () => `Red areas have more long stops.<br>${b(this.n - this.mine.length - 3)} are left. Try them all?`],
-      [MAP, COUNT + 0.3, 'No. A free map already shows<br>parking, buildings and roads.'],
-      [SIGNS, OVER + 0.3, `We count ${b(674)} such things per area.<br>A computer learns which mean long stops.`],
-      [SORTED, TIMES + 0.1, 'The map alone sorts all areas:<br>blue for homes, red for the busy city.'],
-      [TIMES + 0.1, WIDER + 0.3, `A typical stop takes ${b(MEDIAN[0])} seconds in blue<br>and ${b(MEDIAN[1])} in red.`],
-      [REAL, LAST + 0.1, 'Real vans mostly agree: the map explains<br>over half of the differences.'],
-      [LAST + 0.1, END, 'Before a van drives, the map shows slow areas:<br>plan fewer stops, or try a cargo bike.'],
+      [MAP, COUNT + 0.3, 'A free map already shows<br>parking, buildings and roads.'],
+      [SIGNS, OVER + 0.3, 'A computer learned from planned times<br>which things mean long stops.'],
+      [SORTED, TIMES + 0.1, 'The map alone gives two groups:<br>homes in blue, city in red.'],
+      [TIMES + 0.1, WIDER + 0.3, 'The planned times differ:<br>a typical stop is slower in red.'],
+      [REAL, LAST + 0.1, 'The planned times agree<br>in about two of three areas.'],
+      [LAST + 0.1, END, 'Before a van drives, the map shows slow areas.<br>Plan fewer stops there, or test a bike.'],
     ];
     this.tries = [{ at: TRY, done: () => this.mine.length > 2 && this.hold.stood > 1.6 }];
     this.frame(1440, 900);
@@ -276,16 +278,15 @@ export class Deliveries {
       left = tall ? this.print.x + pw / 2 + 20 : this.print.x - pw / 2,
       top = tall ? this.print.y - 40 : this.print.y + ph / 2 + 24;
     this.rows = { left, top, step: tall ? 74 : 60, unit: (tall ? 262 - left : pw) / (100 * MEDIAN[1]), high: tall ? 14 : 12 };
-    this.views = [['by the map', -252, -318], ['by van routes', -252, -318 + (tall ? 1.4 : 1.75) * two_]].map(([s, x, y]) => ({ s, x: x - (tall ? 6 : 170), y, w: 0.52 * two_ * s.length, h: two_ }));
+    this.views = [['by the map', -252, -318], ['by planned times', -252, -318 + (tall ? 1.4 : 1.75) * two_]].map(([s, x, y]) => ({ s, x: x - (tall ? 6 : 170), y, w: 0.52 * two_ * s.length, h: two_ }));
     // words at places of the screen: the times of a typical stop, and what each of the two cities shows
     const at = (cam, px, py, size, o) => {
       const l = eye(cam, w, h, free),
         [x, y] = l.touch(px, py);
       return { x, y, size: size / l.see(x, y)[2], ...o };
     };
-    this.typical = tall ? [at(city, fx, fy + 20, 26, {}), at(city, fx, fy + 54, 26, {})] : [at(city, fx, fy + fh * 0.9, 34, {}), at(city, fx + fw, fy + fh * 0.22, 34, { align: 1 })];
     const seen = eye(both, w, h, free);
-    this.names = ['the map says', 'real vans say'].map((s, k) => {
+    this.names = ['the map says', 'planned times'].map((s, k) => {
       const [x, y] = seen.see(k * this.other[0], k * this.other[1]);
       return tall ? at(both, fx, y - 124, 16, { s }) : at(both, x, Math.min(...all.map((p) => seen.see(...p)[1])) - 24, 22, { s, align: 0.5 });
     });
@@ -450,7 +451,7 @@ export class Deliveries {
   trial() {
     const n = this.mine.length;
     if (!n) return 'Put the van into an area<br>to find out how long stops take there.';
-    return `Here ${b(Math.round(100 * this.p[this.mine.at(-1)[0]]))} of 100 stops take over 2½ minutes.<br>${b(this.n - n)} areas are still unknown.`;
+    return `The plan gives ${b(Math.round(100 * this.p[this.mine.at(-1)[0]]))} of 100 stops here<br>over 2½ minutes. ${b(this.n - n)} areas are left.`;
   }
   /** The film goes on: the van has arrived where it was going. */
   drop() {
@@ -496,9 +497,16 @@ export class Deliveries {
       this.slips.set(k++, { x, y, z: 1.2, w: 2 * half, h: size * 1.7, spin: this.turn, alpha: a });
       s.words.push({ s: `${Math.round(100 * this.p[r])} of 100 are long`, ...put([x, y], 0, size * 0.33), align: 0.5, z: 1.4, stand: false, spin: this.turn, size, top: true, alpha: a, colour: this.p[r] < MIDDLE ? 'blue' : 'red' });
     }
+    // a typical stop in both kinds of areas: two slips on the map
+    const typical = glide(t, SLIPS, SLIPS + 0.3) * (1 - glide(t, WIDER, WIDER + 0.3));
+    if (typical > 0) MEDIAN.forEach((m, i) => {
+      const text = `${i ? 'slow' : 'quick'}: ${m} seconds`,
+        size = (tall ? 19 : 33) / this.cams.city.zoom,
+        [x, y] = [this.X[MOST[i]], this.Y[MOST[i]]];
+      this.slips.set(k++, { x, y, z: 1.2, w: 0.54 * size * text.length, h: size * 1.6, spin: this.turn, alpha: typical });
+      s.words.push({ s: text, ...put([x, y], 0, size * 0.33), align: 0.5, z: 1.4, stand: false, spin: this.turn, size, top: true, alpha: typical, colour: i ? 'red' : 'blue' });
+    });
     for (; k < 12; k++) this.slips.set(k, { alpha: 0 });
-    // a typical stop in both kinds of areas
-    if (t > TIMES && t < WIDER + 1) MEDIAN.forEach((m, k) => s.words.push({ s: `${m} seconds`, ...this.typical[k], stand: true, alpha: glide(t, TIMES + 0.02, TIMES + 0.3) * (1 - glide(t, WIDER, WIDER + 0.3)), colour: k ? 'red' : 'blue' }));
     if (t > LAY) this.names.forEach((o) => s.words.push({ ...o, stand: true, alpha: glide(t, REAL - 0.3, REAL - 0.05), colour: 'ink' }));
   }
 
@@ -542,17 +550,17 @@ export class Deliveries {
     };
   }
   seen() {
-    return this.hand.to ? 'routes' : 'map';
+    return this.hand.to ? 'times' : 'map';
   }
   tell() {
     const { hand } = this,
       r = hand.said;
     if (!this.answered) return 'Tap an area of Boston.<br>Is a stop there quick or slow?';
-    if (hand.to) return `Van routes: here ${b(Math.round(100 * this.p[r]))} of 100 stops<br>take longer than 2½ minutes.`;
-    return `Map: ${this.B.k[r] ? 'homes' : 'city'}, so a typical stop takes ${b(MEDIAN[+!this.B.k[r]])} seconds.<br>Van routes: here ${b(Math.round(100 * this.p[r]))} of 100 stops are long.`;
+    if (hand.to) return `The plan gives ${b(Math.round(100 * this.p[r]))} of 100 stops here<br>more than 2½ minutes.`;
+    return `Map: ${this.B.k[r] ? 'homes' : 'city'}, so a typical stop takes ${b(MEDIAN[+!this.B.k[r]])} seconds.<br>Planned times: here ${b(Math.round(100 * this.p[r]))} of 100 stops are long.`;
   }
   /** pick: the area that was tapped; big: those on their way or large: u: how far, to: 1 there, 0 back, down: seconds since it was let go; said: the one
-   * of which the sentence speaks, told: how strong it stands there; to: 0 the map, 1 the routes, view: how far its colours have come; over, lift: under the mouse. */
+   * of which the sentence speaks, told: how strong it stands there; to: 0 the map, 1 the planned times, view: how far its colours have come; over, lift: under the mouse. */
   let() {
     Object.assign(this.hand, { pick: HERO, big: new Map(), said: HERO, told: 1, over: -1, lift: new Map(), to: 0, view: 0 });
     this.touched = this.answered = false;
@@ -640,7 +648,7 @@ export class Deliveries {
       this.answered = true;
     }
   }
-  /** The colours of the city by the map (0) or by the routes of the vans (1). */
+  /** The colours of the city by the map (0) or by the planned times (1). */
   show(k) {
     if (this.hand.to !== k) this.hand.told = 0;
     this.hand.to = k;

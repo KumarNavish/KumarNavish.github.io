@@ -30,16 +30,16 @@ test('Boston: the sentences', () => {
   titled(f, 48);
   assert.equal(said(f, T.AREAS + 1), 'Here are 795 small areas of Boston. Where are stops slow?');
   assert.equal(said(f, T.KNOW + 1), 'Red areas have more long stops. 792 are left. Try them all?');
-  assert.equal(said(f, T.TIMES + 1), 'A typical stop takes 95 seconds in blue and 147 in red.');
-  assert.equal(said(f, T.LAST + 1), 'Before a van drives, the map shows slow areas: plan fewer stops, or try a cargo bike.');
+  assert.equal(said(f, T.TIMES + 1), 'The planned times differ: a typical stop is slower in red.');
+  assert.equal(said(f, T.LAST + 1), 'Before a van drives, the map shows slow areas. Plan fewer stops there, or test a bike.');
   // the clocks of the first two stops, and of a typical one in both kinds of areas
-  const clocks = (t) => f.at(t).words.filter((w) => /^\d+(:\d\d| seconds)$/.test(w.s) && w.alpha > 0.9).map((w) => [w.s, w.colour]);
+  const clocks = (t) => f.at(t).words.filter((w) => /^(\w+: )?\d+(:\d\d| seconds)$/.test(w.s) && w.alpha > 0.9).map((w) => [w.s, w.colour]);
   assert.deepEqual(clocks(T.SHORT), [['1:03', 'blue']]);
   assert.deepEqual(clocks(T.FULL), [['1:03', 'blue'], ['4:22', 'red']]);
-  assert.deepEqual(clocks(T.TIMES + 1), [['95 seconds', 'blue'], ['147 seconds', 'red']]);
+  assert.deepEqual(clocks(T.TIMES + 1), [['quick: 95 seconds', 'blue'], ['slow: 147 seconds', 'red']]);
 });
 
-test('Boston: what is said about the map and the routes is true', () => {
+test('Boston: what is said about the map and the planned times is true', () => {
   const long = boston.p.map((p) => p > 0.3),
     share = (test, of) => boston.p.filter((_, i) => of(i) && test(i)).length / boston.p.filter((_, i) => of(i)).length,
     city = (i) => !boston.k[i];
@@ -47,6 +47,10 @@ test('Boston: what is said about the map and the routes is true', () => {
   assert.equal(Math.round(100 * share(city, (i) => long[i])), 61);
   assert.equal(Math.round(100 * share((i) => !city(i), (i) => !long[i])), 73);
   assert.ok(share(city, () => true) < 0.42);
+  const agree = boston.p.filter((_, i) => city(i) === long[i]).length;
+  assert.equal(agree, 538);
+  assert.ok(Math.abs(agree / 795 - 2 / 3) < 0.02);
+  assert.equal(said(film(), T.REAL + 1), 'The planned times agree in about two of three areas.');
   // the colours: blue below the middle, red above it, and always more red for more long stops
   for (let p = 0; p < 1; p += 0.01) assert.ok(shade(p + 0.01) >= shade(p) && (Math.abs(p - 0.3) < 0.005 || Math.sign(shade(p)) === Math.sign(p - 0.3)));
   const f = film(),
@@ -179,7 +183,7 @@ test('Boston, the try: the visitor puts the van into areas, and learns one at a 
       f.up();
       run(1);
       const s = f.at(t, now);
-      assert.equal(plain(s.say.text), `Here ${Math.round(100 * boston.p[r])} of 100 stops take over 2½ minutes. ${794 - k} areas are still unknown.`);
+      assert.equal(plain(s.say.text), `The plan gives ${Math.round(100 * boston.p[r])} of 100 stops here over 2½ minutes. ${794 - k} areas are left.`);
       assert.ok(Math.abs(known(s, r) - shade(boston.p[r])) < 1e-6);
       assert.equal(!!f.tries[0].done(), false);
     });
@@ -195,7 +199,7 @@ test('Boston, the try: the visitor puts the van into areas, and learns one at a 
   }
 });
 
-test('Boston, your turn: every area says its kind, and by the routes its share of long stops', () => {
+test('Boston, your turn: every area says its kind, and by the planned times its share of long stops', () => {
   const f = film(),
     END = f.length,
     run = () => {
@@ -216,12 +220,12 @@ test('Boston, your turn: every area says its kind, and by the routes its share o
     f.show(0);
     f.tap(at(f.X[r], f.Y[r]), LENS, END);
     let s = run();
-    assert.equal(plain(s.say.text), `Map: ${boston.k[r] ? 'homes' : 'city'}, so a typical stop takes ${boston.k[r] ? 95 : 147} seconds. Van routes: here ${Math.round(100 * boston.p[r])} of 100 stops are long.`);
+    assert.equal(plain(s.say.text), `Map: ${boston.k[r] ? 'homes' : 'city'}, so a typical stop takes ${boston.k[r] ? 95 : 147} seconds. Planned times: here ${Math.round(100 * boston.p[r])} of 100 stops are long.`);
     assert.deepEqual(s.prints.map((p) => [p.i, p.z]), [[r, 0]]);
     const [, v] = f.views;
     f.tap(at(v.x + 5, v.y), LENS, END);
     s = run();
-    assert.equal(plain(s.say.text), `Van routes: here ${Math.round(100 * boston.p[r])} of 100 stops take longer than 2½ minutes.`);
+    assert.equal(plain(s.say.text), `The plan gives ${Math.round(100 * boston.p[r])} of 100 stops here more than 2½ minutes.`);
     assert.ok(Math.abs(s.prints[0].known - shade(boston.p[r])) < 1e-6 && Math.abs(known(s, 5) - shade(boston.p[5])) < 1e-6);
   }
   assert.equal(new Set(f.order).size, 795);
