@@ -1,4 +1,4 @@
-/* The page of the paper on who answers hate. data/published.json: words: [topic, how often those write about it who answer hate, and those who post it], read off
+/* The page of the paper on who answers hate, and who posts it. data/published.json: words: [topic, how often those write about it who answer hate, and those who post it], read off
  * Figure 6 of the group's 2018 preprint. */
 import { $, loadJSON } from './frame.mjs';
 import { filmPage } from './film-page.mjs';
@@ -10,10 +10,10 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   key: 'w',
   stills: [
     'Someone posts hate about others. We keep the words covered. The network can delete the post. Or somebody can answer.',
-    'We compared 1,239 people who answered hate, in blue, with 548 people who posted it, in red. Somebody new writes about religion. Both groups do, and those who answer only 1.2 times as often.',
+    'We compared 1,239 people who answered hate, in blue, with 548 people who posted it, in red. Somebody new writes about religion. Those who answer do so a little more often: 1.2 times as often as the others.',
     'Words hang on a beam. The more one group writes about a topic, the further out the word hangs on its side. Swearing pulls to those who post hate. Religion, leader, law and government pull to those who answer. No word decides alone. All together, they show a side.',
-    'A program weighs the words of 100 people and is right about 78 of them. It is wrong about the pale ones. So it gives a hint, never a verdict.',
-    'Now a network can look for people who are likely to answer hate.',
+    'A program looks at words and activity. It is right about 78 of 100 people, and wrong about the pale ones. So it gives a hint, never a verdict.',
+    'It could help to find people who may answer hate. That was not tested yet.',
   ],
   async load(stage) {
     const { words } = await loadJSON('published.json'),

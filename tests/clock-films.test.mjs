@@ -34,12 +34,16 @@ test('clocks: the sentences, with the numbers that were counted', () => {
   assert.equal(f.N.wrong(f.route), 1);
   assert.equal(f.N.step(0, 1), -6);
   assert.match(plain(f.at(AT.WRONG + 0.5).say.text), /one hour wrong/);
-  assert.match(plain(f.at(AT.MANY + 0.5).say.text), /160 round trips. After 41 of them/);
+  // all three cities have been seen before the film speaks of three notes
+  assert.match(plain(f.at(AT.AGAIN + 0.5).say.text), /São Paulo: two hours later/);
+  assert.equal(f.N.step(1, 3), 2);
+  assert.match(plain(f.at(AT.LIES + 0.5).say.text), /one of three notes is an hour off/);
+  assert.match(plain(f.at(AT.MANY + 0.5).say.text), /Of 160 round trips, 41 are wrong/);
   assert.equal(f.bad(AT.MANY), 41);
   assert.equal(f.trips.filter((c) => f.N.wrong(c)).length, 80);
   // the number of three lines with 20 minutes each: 1 - cos 10 degrees
   near(f.must, 1 - Math.cos(Math.PI / 18), 1e-9);
-  assert.deepEqual([AT.BEST + 0.5, AT.GONE + 0.5, AT.SEES + 0.5, AT.ALL + 0.1, f.length - 0.01].map((t) => stands(f.at(t))), ['0.015', '0', '0.021', '0', '0']);
+  assert.deepEqual([AT.BEST + 0.5, AT.GONE + 0.5, AT.MANY + 0.5, AT.ALL + 0.1, f.length - 0.01].map((t) => stands(f.at(t))), ['0.015', '0', '0.021', '0', '0']);
   // it is 0 only when no watch is wrong
   for (let t = AT.KNOWS + 0.3; t < f.length; t += 0.05) if (stands(f.at(t)) === '0') for (let k = 0; k < f.n; k++) assert.deepEqual(f.shows(k, t), { e: 0, side: 0 }, `${t} ${k}`);
 });

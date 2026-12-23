@@ -9,11 +9,11 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'gain-graphs',
   key: 'g',
   stills: [
-    'You fly from Basel to New York, São Paulo and back. In every city a note says how far to turn your watch. Back home, your watch is one hour wrong. So one of the three notes is old.',
-    'Now the clocks may be set as one likes. Red shows how far a note is off. Turn a clock, and the red only moves to the next line. It is still one hour.',
+    'You fly from Basel to New York, São Paulo and back. A note says how far two clocks are apart: New York is six hours earlier than Basel, and São Paulo two hours later than New York. Back home, your watch is one hour wrong.',
+    'Now the clocks show the real time. One of the three notes is an hour off: this hour is red. When we turn one clock, the red hour only moves to the next line.',
     'Turn a clock: what one line loses, the other line gets.',
-    'At best, each line keeps 20 minutes. One number says how much stays: 0.015. When the old note is corrected, it is 0.',
-    'Eight cities have 160 round trips. The number is 0 exactly when all of them fit. We proved it for any cities, so nobody must check trips one by one.',
+    'At best, each line keeps 20 minutes of red. One number says how much must stay. Zero means that all notes fit. Here it is 0.015. When the wrong note is corrected, it is 0.',
+    'Eight cities have 160 round trips. The number is 0 exactly when all of them fit. We proved it for any cities joined by notes, so nobody must check trips one by one.',
   ],
   async load(stage) {
     const film = new Trips();
