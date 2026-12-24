@@ -86,7 +86,7 @@ test('in the film: it is laid down, learned, answered in a sentence, and taken a
   f.bring({ id: -1, shape: 0.75 });
   run(3);
   assert.ok(f.learning && f.goal(0) === 0); // nothing is shown that was not told
-  assert.match(f.means(), /^A small AI now learns this photo/);
+  assert.match(f.means(), /^A small program now learns this photo/);
   all.slice(0, 5).forEach((now) => f.hear(now));
   run(6);
   assert.ok(f.learning && f.hand.at === 4);

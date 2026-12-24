@@ -25,9 +25,11 @@ vec4 t0,t1;void take(int i){t0=texelFetch(uP,ivec2(0,i),0);t1=texelFetch(uP,ivec
 vec2 flat_(vec2 l){float c=cos(t1.z),s=sin(t1.z);return vec2(c*l.x-s*l.y,s*l.x+c*l.y)*t0.w;}
 vec3 put(vec2 l,float up){return t0.xyz+vec3(flat_(l),up+(uOn>.5?dot(l,uL.yz)*t0.w:0.));}
 `,
-  HEX = `const float R=${R.toFixed(5)};float hex(vec2 p,float g){p=abs(vec2(p.x,p.y/${FLAT}));return max(p.x,p.x*.5+p.y*.8660254)-R*.8660254+g;}
+  HEX = `uniform float uFill;const float R=${R.toFixed(5)};float hex(vec2 p,float g){p=abs(vec2(p.x,p.y/${FLAT}));return max(p.x,p.x*.5+p.y*.8660254)-R*.8660254+g;}
 // what is known of an area: 0 neither (nearly white; k: 1 nothing at all, a clear pale blue), below that blue, above red
 vec3 ground(float a,float k){vec3 o=mix(vec3(.935,.95,.995),vec3(.735,.79,.945),k);return a<0.?mix(o,vec3(.30,.41,.80),min(1.,-a)):mix(o,vec3(.812,.208,.09),a);}
+// an area that is filled from below up to a line
+float tone(float a,vec2 p){return uFill>90.?a:p.y>uFill?-.85:0.;}
 vec3 edge(float a,float k){vec3 o=mix(vec3(.74,.79,.93),vec3(.56,.64,.88),k);return a<0.?mix(o,vec3(.22,.32,.68),min(1.,-a)):mix(o,vec3(.62,.16,.09),a);}`;
 const HEX_V = `#version 300 es
 precision highp float;${ROOM}${PIECE}
@@ -41,7 +43,7 @@ precision highp float;${ROOM}${HEX}
 in vec2 l;in vec3 wp;flat in vec4 k;uniform float uPart,uBlank;out vec4 o;
 void main(){float px=length(fwidth(l))*.7,d=hex(l,k.w);
  if(uPart<.5){float a=mix(.30,.10,min(1.,k.x/3.))*(1.-smoothstep(-k.x,k.x*1.7,d))*k.z;o=vec4(vec3(.17,.25,.60)*a,a);return;}
- float e=px*(.6+soft(wp)),a=clamp(.5-d/(2.*e),0.,1.)*k.z;o=vec4(edge(k.y,uBlank)*a,a);}`;
+ float e=px*(.6+soft(wp)),a=clamp(.5-d/(2.*e),0.,1.)*k.z;o=vec4(edge(tone(k.y,l),uBlank)*a,a);}`;
 const LINE_V = `#version 300 es
 precision highp float;precision highp int;${ROOM}${PIECE}
 layout(location=0)in vec4 a;layout(location=1)in vec2 b;
@@ -57,8 +59,8 @@ const LINE_F = `#version 300 es
 precision highp float;${ROOM}${HEX}
 in vec2 l;in vec3 wp;flat in vec4 seg;flat in vec4 k;flat in vec2 kind;uniform float uBlank;out vec4 o;
 void main(){float px=length(fwidth(l))*.7,s=soft(wp)/uS.z,e=px*(.6+s*.9),h=clamp(.5-hex(l,k.z)/(2.*e),0.,1.)*k.y;
- if(kind.x>6.5){o=vec4(edge(k.x,uBlank)*h,h);return;}
- if(kind.x<.5){o=vec4(ground(k.x,uBlank)*h,h);return;}
+ if(kind.x>6.5){o=vec4(edge(tone(k.x,l),uBlank)*h,h);return;}
+ if(kind.x<.5){o=vec4(ground(tone(k.x,l),uBlank)*h,h);return;}
  vec2 v=seg.zw-seg.xy;float d=length(l-seg.xy-v*clamp(dot(l-seg.xy,v)/max(dot(v,v),1e-9),0.,1.));
  float w=k.w,E=px*(.6+s*1.1),a=clamp(.5+(w-d)/(2.*E),0.,1.);a=a*a*(3.-2.*a)*min(1.,(w+.4*px)/(w+s*px*.6))*sqrt(kind.y)*h;o=vec4(vec3(a),a);}`;
 const BAR_V = `#version 300 es
@@ -197,14 +199,14 @@ export class City {
   }
   /** state: { pieces: a list of Pieces, blank: 1 while an area at 0 is one of which nothing is known; tiles: areas that lie large, like prints; bodies: rows of houses.mjs, and among them
    * vans, parcels, drivers: [{ x, y, z, way, size, roll, nose }]; prints: [{ i, known, x, y, z, size, spin, tilt: [x, y] }], single pieces over all that;
-   * over: bars, on top } */
+   * over: bars, on top }. fill: a print is blue below this line (its own y), plain: without its streets */
   draw(stage, lens, { layer, pieces = [], tiles = [], bodies = [], vans = [], parcels = [], drivers = [], prints = [], over = [], blank = 0, come = 1 }) {
     if (layer !== this || come < 0.004) return;
     this.blank = blank;
     for (const p of pieces) this.lay(stage, lens, p, come);
     const large = (p) => {
       this.hexes(stage, lens, 0, p.i, 1, p);
-      this.streets(stage, lens, p.i, p.i + 1, 1, p);
+      this.streets(stage, lens, p.i, p.i + 1, 1, p, p.plain);
     };
     tiles.forEach(large);
     const thing = (what) => (o) => ({ at: [o.x, o.y], draw: () => this.thing(stage, lens, what, o, come) });
@@ -261,6 +263,7 @@ export class City {
     gl.uniform1f(at.uAir, this.air ?? 0);
     gl.uniform4f(at.uO, over?.x ?? 0, over?.y ?? 0, over?.z ?? 0, over?.size ?? 1);
     gl.uniform1f(at.uKnown, over?.known ?? 0);
+    gl.uniform1f(at.uFill, over?.fill ?? 99);
     gl.uniform3f(at.uL, over?.spin ?? 0, ...(over?.tilt ?? [0, 0]));
   }
   hexes(stage, lens, part, first, n, over) {
@@ -273,7 +276,7 @@ export class City {
     gl.bindVertexArray(this.empty);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
   }
-  streets(stage, lens, a, b, rim, over) {
+  streets(stage, lens, a, b, rim, over, plain) {
     const { gl } = stage,
       { at } = this.pLine,
       from = this.from[a];
@@ -285,6 +288,6 @@ export class City {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bLines);
     gl.vertexAttribPointer(0, 4, gl.UNSIGNED_SHORT, false, 12, from * 12);
     gl.vertexAttribPointer(1, 2, gl.UNSIGNED_SHORT, false, 12, from * 12 + 8);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.from[b] - from);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, plain ? 2 : this.from[b] - from);
   }
 }

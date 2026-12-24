@@ -5,38 +5,20 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const links = (list) => `<p class="links">${list.map(([text, url]) => `<a href="${esc(url)}">${text}</a>`).join('')}</p>`;
 export const mail = (question) => `mailto:${c.email}?subject=${encodeURIComponent(question)}`;
 
-/** What stands beside the sheet of cards while it shows this work: a sentence above it, a line below it. */
-const about = (caption, line) => `<div class="about"><p>${caption}</p><div>${line}</div></div>`;
+/** The moving picture of a work. While it rests one sees the still; the question beside it says it all. */
+const pic = (id, w, h) =>
+  `<div class="pic" aria-hidden="true"><img src="data/loops/${id}.webp" width="${w}" height="${h}" loading="lazy" alt=""><video src="data/loops/${id}.mp4" width="${w}" height="${h}" muted loop playsinline disablepictureinpicture preload="none" tabindex="-1"></video></div>`;
+/** The question is the one link of a room; it reaches over all of it. Under it the hook, or what was found, once the film has been seen. */
+const ask = (p) =>
+  `<h3><a class="ask" href="#${p.id}">${p.question ?? p.ask}</a></h3><div class="under"><p class="hook">${p.hook}</p><p class="keep">${p.keep}</p></div><p class="go" aria-hidden="true"><span>Watch the film</span><span>Watch it again</span></p>`;
 const current = (p) => `
-   <li data-project="${p.id}"><a class="ask" href="#${p.id}">${p.question}</a><p class="keep">${p.keep}</p>${about(p.caption, [p.small, p.line].filter(Boolean).join(' '))}</li>`;
-
+   <li class="room" data-id="${p.id}"><div class="words"><p class="field">${p.field}</p>${ask(p)}</div>${pic(p.id, 1440, 960)}</li>`;
 const paper = (p) => `
-  <li id="${p.id}"><a class="ask" href="#${p.id}">${p.ask}</a><p class="keep">${p.keep}</p>${about(p.caption, `<p class="t">${esc(p.title)}</p><p>${p.authors.join(', ')}. ${p.venue}</p>${links(p.links)}`)}</li>`;
-/** Where the sheet of cards lies: the words are those of the work that is up. */
-const sheet = (n) => `<div class="panel" id="sheet${n}"><p class="sent"></p><div class="p"></div><div class="slot"></div></div>`;
+   <li class="room" data-id="${p.id}"><p class="when">${p.venue.match(/20\d\d$/)[0]}</p>${pic(p.id, 960, 576)}<div class="words">${ask(p)}</div><div class="what"><p>${esc(p.title)}</p><p class="in">${p.venue}</p>${links(p.links)}</div></li>`;
 
-/** The works in the columns of their years, each a piece of its own picture, and under them the places. The last year is two columns wide. */
-const ROWS = 2;
-const life = () => {
-  const [first, last] = c.years,
-    column = (year) => year - first + 1;
-  const work = ([, id, name, field]) => {
-    const p = c.projects.find((p) => p.id === id);
-    return `<li><a href="#${id}${p ? '/1' : ''}"><i class="tile" style="--k:${c.works.findIndex((w) => w[1] === id)}"><img src="${p ? p.tile : `assets/works/${id}.webp`}" width="240" height="240" loading="lazy" alt=""></i><b>${name}</b><small>${field}</small></a></li>`;
-  };
-  const year = (y) => {
-    const own = c.works.filter(([w]) => w === y),
-      free = ROWS * (y === last ? 2 : 1) - own.length;
-    return `
-  <li class="year" style="--n:${column(y)}"><h3>${y}</h3><ul>${'<li class="free" aria-hidden="true"></li>'.repeat(free)}${own.map(work).join('')}</ul></li>`;
-  };
-  return `<div class="life"><ol>${Array.from({ length: last - first + 1 }, (_, k) => year(first + k)).join('')}</ol>${c.places
-    .map(
-      (p, k) => `
-  <div class="place p${k}" style="--from:${column(p.from)};--to:${p.to ? column(p.to) + 1 : -1}"><i></i><p><b>${p.name}</b>${p.what}</p></div>`,
-    )
-    .join('')}</div>`;
-};
+/** Where, from when to when: rows on the same lines as the papers. */
+const place = (p) => `
+   <li><p class="when">${p.from} to ${p.to ?? 'now'}</p><h3>${p.name}</h3><p>${p.what}</p></li>`;
 
 export const home = () => `<div id="home">
  <header class="top"><nav aria-label="Primary"><a href="#current">Current work</a><a href="#published">Published</a><a href="#background">Background</a><a href="#contact">Contact</a></nav></header>
@@ -44,18 +26,23 @@ export const home = () => `<div id="home">
  <section id="first">
   <h1>${c.name}</h1>
   <p class="role">${c.role}</p>
-  <p class="small">${c.group}</p>
   <p class="question">${c.question}</p>
-  <p class="before">${c.before}</p>
-  ${sheet(1)}
-  <h2 id="current">Current work, papers in preparation</h2>
+  <div id="table" aria-hidden="true"><noscript><img src="data/home/memory.webp" alt=""></noscript></div>
+ </section>
+ <section id="current"><h2>Current work</h2><p class="lead">Four questions I am working on now. The papers are in preparation. Each question opens a film of about one minute.</p>
   <ol id="work">${c.projects.map(current).join('')}
   </ol>
  </section>
- <section id="published"><h2>Published</h2>${sheet(2)}<ol id="papers">${c.papers.map(paper).join('')}</ol></section>
- <section id="background"><h2>Background</h2>${life()}</section>
+ <section id="published"><h2>Published</h2><p class="lead">Five papers, from 2020 to 2025.</p>
+  <ol id="papers">${c.papers.map(paper).join('')}
+  </ol>
+ </section>
+ <section id="background"><h2>Background</h2>
+  <ol id="places">${c.places.map(place).join('')}
+  </ol>
+ </section>
  </main>
- <footer id="contact"><h2>Contact</h2><p class="mail"><a href="mailto:${c.email}">${c.email}</a></p>${links(c.profiles)}<p class="credits"><a href="https://github.com/KumarNavish/KumarNavish.github.io/blob/master/CREDITS.md">Credits</a></p></footer>
+ <footer id="contact"><h2>Contact</h2><p class="mail"><a href="mailto:${c.email}">${c.email}</a></p>${links(c.profiles)}<p class="credits">Photos: iNaturalist and Open Images. Map: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. <a href="https://github.com/KumarNavish/KumarNavish.github.io/blob/master/CREDITS.md">All credits</a></p></footer>
 </div>`;
 
 const all = [...c.projects, ...c.papers],

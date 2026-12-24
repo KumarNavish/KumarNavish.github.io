@@ -1,16 +1,17 @@
-// The page around a film: going in from the sheet of the home page without a cut and out again, the address, and the player.
+// The page around a film: going in from its moving picture on the home page without a cut and out again, the address, and the player.
 import { $, hash, setHash, still, toProject, arrived, toHome, goBack } from './frame.mjs';
 import { stage } from './stage.mjs';
 import { Player } from './film.mjs';
-import { back, rest } from './home.mjs';
+import { rest } from './home.mjs';
+import { back } from './rooms.mjs';
 import { known } from './known.mjs';
 
 /**
  * id: of the work; key: the letter of its elements;
  * stills: the sentences of the chapters, for browsers that cannot draw the film; their pictures are data/<id>/still-1.webp and so on;
  * load(stage): fetches the data, fills the stage's pictures and gives back the film (film.mjs says what that is). Besides, a film has
- *   door             { x, y, w, z }: place and width of its first thing (z: how high it lies, if it does not lie on the floor;
- *                    fade: when the card goes, two parts of the way), into which the card of the home sheet turns
+ *   door             { x, y, w, z }: place and width of its first thing (z: how high it lies, if it does not lie on the floor);
+ *                    over it the camera comes in
  *   entered(player)  optional: the page's own controls
  */
 export function filmPage({ id, key, load, stills = [] }) {
@@ -19,7 +20,7 @@ export function filmPage({ id, key, load, stills = [] }) {
     room = $('#room');
   let film, player, own, route;
 
-  /** n: the chapter; from: what begin() of home.mjs gave, if the sheet is already on its way here. */
+  /** n: the chapter; from: what begin() of rooms.mjs gave, if its picture is already growing. */
   function enter(n, from) {
     if (player.open) return player.go(n);
     if (el.hidden) toProject(el, false, () => true);
@@ -30,23 +31,23 @@ export function filmPage({ id, key, load, stills = [] }) {
       if (!room.contains(stage().canvas)) room.append(stage().canvas);
       stage().guest = own;
       film.onstage?.();
-      // the window's size is told first: the door may depend on it
-      film.frame(document.documentElement.clientWidth, innerHeight);
     }
-    const start = film && from ? { ...from.from(film.door), titled: from.titled } : null;
+    // the window's size is told first: the door may depend on it
+    const free = film?.frame(document.documentElement.clientWidth, innerHeight),
+      start = film && from ? { ...from.from({ door: film.door, at: (...a) => film.at(...a), free }), titled: from.titled } : null;
+    if (!film) from?.stop?.();
     rest();
     player.start(n, start);
     arrived(el, !!from);
   }
   function leave() {
     if (!player.open) return;
-    const { state, free } = player;
     part('about').close();
     player.stop();
     document.documentElement.classList.remove('filming');
     document.documentElement.classList.toggle('returning', !!film && !still.matches); // the words come after the film has gone
     toHome(el);
-    if (film) back(id, state && { state, free, door: film.door });
+    back(id, !!film);
   }
   /** To another film without the home page: what the next one needs to come from here. The picture stays until it does. */
   function pass() {

@@ -1,9 +1,9 @@
-/* The birds. data/memory/, all from one AI that learned 200 kinds of birds, ten at a time, while it practised old photos; four times:
+/* The birds. data/memory/, all from one program that learned 200 kinds of birds, ten at a time, while it practised old photos; four times:
  * `once`: as many old photos as new ones; `often`: 16 times as many; and both again with a new view at every look (`onceViews`, `oftenViews`).
  *  large/       our photos in their own proportions, for the one shown large
  *  photos.bin   the JPEG files of 158 practised photos one after the other, 128 px square
  *  fresh.bin    the same of 120 photos of the same birds that it never practised, 112 px square
- *  lesson.bin   how sure the very small AI of learn.mjs is of the example: 12 x 568 bytes, see TOLD and VIEWS there
+ *  lesson.bin   how sure the very small program of learn.mjs is of the example: 12 x 568 bytes, see TOLD and VIEWS there
  *  memory.json  names[species]; for each of the 158: bytes (file size), shape (width by height), lab (species), slot; example: the photo of the film;
  *               old[120]: which of them lie on the sheet; fresh.bytes, fresh.shape: the 120 beside them, the same bird in the same place;
  *               birds: how many kinds it had learned; once[those], often, onceViews, oftenViews: { old, new: chance of the right species,
@@ -16,6 +16,8 @@ import { filmPage } from './film-page.mjs';
 import { Birds, classmates } from './birds-film.mjs';
 import { PIX, seedOf, teach } from './learn.mjs';
 import { Strips } from './strips.mjs';
+import { Phone } from './phone.mjs';
+import { ripples } from './ripple.mjs';
 
 /* The visitor's photo is read, shrunk and learned here; it is neither sent nor kept. */
 const canvas = (w, h) => new OffscreenCanvas(w, h).getContext('2d', { alpha: false, willReadFrequently: true });
@@ -70,12 +72,12 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'memory',
   key: 'f',
   stills: [
-    'A pale print means that the AI is not sure of this bird. After 20 kinds of birds, 66 of 120 photos that it never practised were right. After 200 kinds only 33 of them are right, although it practises old photos.',
-    'When it practises 16 times as much, it knows the practised photos by heart. That does not save the others: 20 are right.',
-    'Red shows how much a photo can teach. New birds teach much, photos known by heart almost nothing.',
-    'In a new view the photo is cut differently. The AI is less sure, so the photo teaches again. With new views every time, 35 of the others are right, not 20.',
-    'After little practice new views hurt. The gap between the sheets shows how much worse the AI does on photos it never practised. If the gap is large, past the blue line, cut the photos differently.',
-    '266 other trainings, each one dot. To the right the gap is larger, further up new views helped more. Past the blue line they helped in 177 of 201. In all, the gap was right in 226.',
+    'This app names birds. You show a photo, it says the name. When it is wrong, its memory changes a little. So it learns.',
+    'It cannot store every old photo, so it keeps a few and practises them. New birds change the same memory. Of 120 other photos of the old birds, 66 were right. After 200 kinds of birds, only 33 are.',
+    'It practises 16 times as much. Now the kept photos are perfect, but only 20 of the other photos are right.',
+    'It knows the kept photo by heart, so it makes hardly any mistake here. Hardly a mistake, hardly a change: only the new birds, in red, change its memory now.',
+    'So we move the frame to make a new cut of the old photo, and it teaches again. With a new cut each time, 35 others are right instead of 20. Too early, new cuts only confuse the app. The gap between the two sheets tells us: small, leave the photo; wide, cut it differently.',
+    '266 other trainings, each with its two sheets and its own gap. In 226 of them the gap told us rightly if new cuts help. The other 40 are red.',
   ],
   async load(stage) {
     const bytes = (x) => new Uint8Array(x),
@@ -88,19 +90,43 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
       },
       files = cut(old, D.bytes),
       sets = [stage.pictures(0, { width: 128, count: files.length }), stage.pictures(1, { width: 112, count: D.fresh.bytes.length })],
-      large = [film.hero, ...D.meet.map(([i]) => i)],
-      big = stage.pictures(2, { width: 512, count: large.length + 2 }); // the two last ones: the photo of "Your turn", the one that comes and the one that goes
+      large = [film.hero, ...D.meet.map(([i]) => i), D.old[118]],
+      big = stage.pictures(2, { width: 512, count: large.length + 3 }); // then the other photo of the same bird; the two last ones: the photo of "Your turn", the one that comes and the one that goes
     await Promise.all([
       ...[files, cut(fresh, D.fresh.bytes)].map(async (list, k) => (await Promise.all(list.map((f) => createImageBitmap(f)))).forEach((p, i) => sets[k].set(i, p))),
       ...large.map(async (i, k) => big.set(k, await whole(i))),
+      createImageBitmap(cut(fresh, D.fresh.bytes)[118]).then((p) => big.set(large.length, p)),
     ]);
     for (const s of [...sets, big]) s.ready();
-    film.big = Object.fromEntries(large.map((i, k) => [k ? 'pick' + i : 'hero', { front: big.at(k) }]));
+    film.big = Object.fromEntries([...large.map((i, k) => [!k ? 'hero' : k > D.meet.length ? 'first' : 'pick' + i, { front: big.at(k) }]), ['other', { front: big.at(large.length) }]]);
+    // the two sheets as they are seen from far away in the other trainings: a few of their photos, as strong as they are printed
+    const minis = stage.pictures(3, { width: 256, count: 2 }),
+      FEW = [...D.old.keys()].filter((i) => i % 7 === 3 && D.often.old[i] > 0.9).slice(0, 12);
+    await Promise.all(
+      [D.old.map((i) => files[i]), cut(fresh, D.fresh.bytes)].map(async (list, k) => {
+        const prints = await Promise.all(FEW.map((i) => createImageBitmap(list[i])));
+        minis.set(k, (o, w, h) =>
+          prints.forEach((p, i) => {
+            const at = [((i % 4) + 0.05) * (w / 4), (Math.floor(i / 4) + 0.05) * (h / 3), 0.9 * (w / 4), 0.9 * (h / 3)];
+            o.globalAlpha = 1;
+            o.fillStyle = '#e3eaf8';
+            o.fillRect(...at);
+            o.globalAlpha = D.often[k ? 'new' : 'old'][FEW[i]];
+            o.drawImage(p, ...at);
+            o.globalAlpha = 1;
+          }),
+        );
+      }),
+    );
+    minis.ready();
+    film.sheets = [minis.at(0), minis.at(1)];
+    ripples(stage);
     new Strips(stage);
+    new Phone(stage);
     // the same by keyboard and for screen readers
     film.entered = (player) => {
       film.player = player;
-      choice(film, player, files, big, large.length, whole);
+      choice(film, player, files, big, large.length + 1, whole);
     };
     return film;
   },

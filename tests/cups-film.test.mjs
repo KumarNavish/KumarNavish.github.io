@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { read } from './files.mjs';
-import { BOARDS, END_BOARD, FIXED, MOVES, N, NAMES, START, T, Vote, WANT } from '../modules/cups-film.mjs';
+import { BOARDS, END_BOARD, FIXED, MOVES, N, NAMES, SORTED, START, T, Vote, WANT } from '../modules/cups-film.mjs';
 import { FULL, WRONG } from '../modules/cups.mjs';
 import { amount, count, lay, least, most, NOBODY, RIGHT, verdict } from '../modules/vote.mjs';
 import { lens } from '../modules/stage.mjs';
@@ -87,7 +87,14 @@ test('the board: every AI is wrong ten times and stays so while the mistakes mov
   // for 18 six must be corrected, and the film corrects six wrong ones
   assert.equal(least([10, 10, 10], N, WANT), 6);
   assert.equal(new Set(FIXED.map(String)).size, 6);
-  assert.ok(FIXED.every(([j, c]) => BOARDS.at(-1)[j][c] !== RIGHT));
+  // a right vote needs two right answers: 18 need 36, and no move makes more than the 30 there are
+  const rights = (rows) => rows.flat().filter((v) => v === RIGHT).length;
+  assert.deepEqual([...BOARDS, SORTED].map(rights), Array(BOARDS.length + 1).fill(30));
+  assert.equal(2 * WANT - 30, 6);
+  // every child keeps its three glasses when the right ones are put in front, and there they stand in pairs as far as they go
+  SORTED[0].forEach((_, c) => assert.deepEqual(SORTED.map((r) => r[c]).sort(), BOARDS.at(-1).map((r) => r[c]).sort()));
+  for (const j of [1, 2]) assert.deepEqual(SORTED[j].map((v) => v === RIGHT), [...Array(15).fill(true), ...Array(5).fill(false)]);
+  assert.ok(FIXED.every(([j, c]) => SORTED[j][c] !== RIGHT));
   assert.deepEqual(count(END_BOARD), { right: 18, wrong: 0, doctor: 2 });
   // every child but the last two has exactly one wrong cup then
   assert.deepEqual(Array.from({ length: N }, (_, c) => END_BOARD.filter((r) => r[c] !== RIGHT).length), [...Array(18).fill(1), 3, 3]);
@@ -113,7 +120,18 @@ function seen(f, t, now) {
 test('the picture shows these boards, and under them what the vote gives', () => {
   const f = film(),
     votes = (rows) => rows[0].map((_, c) => verdict(rows[0][c], rows[1][c], rows[2][c]));
-  for (const [t, board] of [[T.ALL, START], [T.TRY, START], [T.BEST, BOARDS.at(-1)], [T.MORE, BOARDS.at(-1)], [T.DONE, END_BOARD]]) assert.deepEqual(seen(f, t), [...board, votes(board)], String(t));
+  for (const [t, board] of [[T.ALL, START], [T.TRY, START], [T.BEST, BOARDS.at(-1)], [T.COUNT, BOARDS.at(-1)], [T.CLOSE, SORTED], [T.MISS, SORTED], [T.DONE, END_BOARD]]) assert.deepEqual(seen(f, t), [...board, votes(board)], String(t));
+  // Mia's glasses alone: a second mistake of the same amount comes from another child, and wins
+  const near = (t, j) => {
+      f.at(t);
+      const [x, y] = f.out(j),
+        i = Array.from({ length: 80 }, (_, i) => i).find((i) => Math.hypot(f.cups.get(i, 'x') - x, f.cups.get(i, 'y') - y) < 20);
+      return [f.cups.get(i, 'red'), +f.cups.get(i, 'full').toFixed(2)];
+    },
+    right = [0, FULL],
+    wrong = [1, WRONG[1]];
+  assert.deepEqual([0, 1, 2, 3].map((j) => near(T.ONE + 1, j)), [right, wrong, right, right]);
+  assert.deepEqual([0, 1, 2, 3].map((j) => near(T.TWO + 1, j)), [right, wrong, wrong, wrong]);
   // Mia, Tom and Ada
   assert.deepEqual([0, 10, 19].map((c) => votes(START)[c]), [RIGHT, 2, NOBODY]);
 });
@@ -124,11 +142,12 @@ test('the sentences', () => {
   assert.ok(f.lines[0][0] >= TITLE);
   f.at(1.3);
   assert.deepEqual(f.door, film().door);
-  assert.equal(said(f, T.ALL + 1), 'Of 20 children, 8 get a wrong amount now.');
-  assert.equal(said(f, T.LAST + 1), 'At least eight answers must be corrected. Then, at best, the vote is good enough.');
-  assert.equal(said(f, T.REAL + 1), 'Here each question keeps its own mistakes. Only which answers meet may change.');
+  assert.equal(said(f, T.ALL + 1), 'Of 20 children, 8 get a wrong amount. When can you trust such a vote?');
+  assert.equal(said(f, T.LAST + 1), 'So at least 8 answers must be corrected. Before that, you cannot trust the vote.');
+  assert.ok(f.asked > T.ALL + 1.3 && f.asked < T.ADVICE);
+  assert.deepEqual(f.chapters.map((c) => c.name), ['What it does', 'The problem', 'Try it', 'Why', 'The idea', 'The test', 'Your turn']);
   // one mistake moves alone first, from Tom to Sam, and is marked
-  f.at(T.TRY + 1);
+  f.at(T.TRY + 0.65);
   const going = Array.from({ length: 80 }, (_, i) => i).filter((i) => [0, 1].some((k) => Math.abs(f.cups.get(i, 'xy'[k]) - f.spot(Math.floor(i / N), i % N)[k]) > 1));
   assert.deepEqual(going, [45, 50]);
   assert.ok(f.cups.get(50, 'ring') < -0.9 && f.cups.get(45, 'ring') === 0);
@@ -159,9 +178,9 @@ test('the real answers: eight corrections make the vote as good as was asked, an
       const red = Array.from({ length: 160 }, (_, k) => [f.cups.get(80 + k, 'red') > 0, f.cups.get(80 + k, 'cross') > 0.9]);
       return [red.filter(([r, c]) => !r && !c).length, red.filter(([r]) => r).length];
     },
-    over = (t) => f.at(t).words.filter((w) => w.alpha > 0.9 && /given|allow/.test(w.s)).map((w) => w.s);
+    over = (t) => f.at(t).words.filter((w) => w.alpha > 0.9 && /are wrong/.test(w.s)).map((w) => w.s);
   assert.deepEqual([shown(T.REAL + 1), shown(T.LAST + 1)], [before, after]);
-  assert.deepEqual([over(T.REAL + 1), over(T.LAST + 1)], [15, 7].map((n) => [`${n} of 146 given answers are wrong.`, 'We allow 5 in 100, that is 7.']));
+  assert.deepEqual([over(T.REAL + 1), over(T.LAST + 1)], [['15 are wrong'], ['7 are wrong']]);
   assert.ok(!good(before) && good(after));
   // one correction changes one question: a wrong vote becomes right or open, an open one right. No seven of these reach it
   for (let a = 0; a <= 7; a++) for (let b = 0; a + b <= 7; b++) for (let c = 0; a + b + c <= 7; c++) assert.ok(!good([131 + a + c, 15 - a - b]));
@@ -172,9 +191,9 @@ test('the real answers: eight corrections make the vote as good as was asked, an
 test('one thing at a time: a sentence comes when all is still, and nothing moves for a second and more', () => {
   for (const [w, h] of [SIZES[0], SIZES[2]]) {
     const m = motion(film(), w, h);
-    assert.equal(m.sentences.length, 12);
+    assert.equal(m.sentences.length, 14);
     for (const s of m.sentences) assert.ok(!s.comes.length && s.rest > 1.18, `${w} ${s.at} ${s.comes} ${s.rest}`);
-    assert.ok(m.camera.length <= 6 && m.still > 0.4, JSON.stringify(m.camera));
+    assert.ok(m.camera.length <= 7 && m.still > 0.4, JSON.stringify(m.camera));
   }
 });
 
@@ -232,7 +251,7 @@ test('your turn: two handles, the exact answer, and the corrections', () => {
     const [gx, gy] = f.grip;
     to(gx + 3 * 27, gy);
     assert.deepEqual(f.task, { w: 10, want: 18, fixed: false });
-    assert.match(say(), /^Different mistakes are not enough. At least six cups must be corrected. Correct them/);
+    assert.match(say(), /^Different mistakes are not enough. At least six glasses must be corrected. Correct them/);
     f.finish();
     see();
     assert.equal(f.own.filter((q) => q.ring < 0).length, 6);

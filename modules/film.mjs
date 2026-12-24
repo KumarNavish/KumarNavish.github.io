@@ -80,8 +80,8 @@ const FOOT = { bottom: 132, soft: 36 }, // and once more words stand there
 
 const strip = (a, b, u) => ({ bottom: mix(a.bottom, b.bottom, u), soft: mix(a.soft, b.soft, u) });
 
-/** A film's picture as strong as `a`, on the way in and out; sheet: the cards of the home page under it. */
-export function veiled(state, a, sheet) {
+/** A film's picture as strong as `a`, on the way to another film. */
+export function veiled(state, a) {
   const thin = (c) => {
     const data = c.data.slice();
     for (let i = ALPHA; i < data.length; i += STRIDE) {
@@ -90,7 +90,7 @@ export function veiled(state, a, sheet) {
     }
     return { n: c.n, data };
   };
-  return { ...state, come: a, cards: [...(sheet ? [sheet] : []), ...[state.cards ?? []].flat().map((c) => (a < 1 ? thin(c) : c))], words: state.words?.map((w) => ({ ...w, alpha: (w.alpha ?? 1) * a })) };
+  return { ...state, come: a, cards: [state.cards ?? []].flat().map((c) => (a < 1 ? thin(c) : c)), words: state.words?.map((w) => ({ ...w, alpha: (w.alpha ?? 1) * a })) };
 }
 
 /** From one film to the next over the empty floor. was, will: the last camera and the first one; the next film lies `far` to the right of
@@ -181,6 +181,7 @@ const still = globalThis.matchMedia?.('(prefers-reduced-motion:reduce)') ?? { ma
 /**
  * film: {
  *   length      seconds until "Your turn"
+ *   asked       when its question goes up to the top, where it stands until the sentence to keep takes its place
  *   chapters    [{ name, at, still }]: at: when it starts; still: the moment that stands for it (none: its end). The last one is
  *               "Your turn" and starts at `length`.
  *   at(t, now)  the picture: { cam, cards, words, floor, say: { text, alpha, key }, live }. `now` = { idle: seconds at rest,
@@ -245,8 +246,8 @@ export class Player {
   get ft() {
     return filmTime(this.t, this.film.length);
   }
-  /** Opens at chapter n. from: { cam, free, floor } to come from, over `ms`; with sheet: from the home page, with film: from another film. */
-  start(n = 0, from = null, ms = 2600) {
+  /** Opens at chapter n. from: { cam, free, floor } to come from, over `ms`; with film: from another film. */
+  start(n = 0, from = null, ms = from?.film ? 2600 : 1900) {
     this.open = true;
     this.resize();
     this.from = still.matches ? null : from && { ...from, ms, at: performance.now() };
@@ -391,7 +392,6 @@ export class Player {
         state = first ? { ...veiled(f.state, 1 - glide(come, 0.3, 0.46)), say: null } : { ...veiled(state, glide(come, 0.48, 0.66)), say: state.say };
         if (come >= 1) stage().guest = this.host.own;
       }
-      if (f.sheet) state = { ...veiled(state, glide(come, 0.62, 0.9), f.sheet(come)), more: f.white?.(come) };
       if (state.say) state.say = { ...state.say, alpha: state.say.alpha * clamp(3 * u - 2) };
       live = true;
       if (come >= 1) this.from = null;
@@ -399,7 +399,7 @@ export class Player {
     const { w, h } = stage();
     this.state = { ...state, cam };
     const last = glide(this.t, this.end - 0.6, this.end);
-    this.seen = stage().show({ ...state, white: [state.white === undefined ? strip(...(w < 0.8 * h ? [FOOT_TALL, LAST_TALL] : [FOOT, LAST]), last) : state.white, state.more], cam }, free);
+    this.seen = stage().show({ ...state, white: [state.white === undefined ? strip(...(w < 0.8 * h ? [FOOT_TALL, LAST_TALL] : [FOOT, LAST]), last) : state.white], cam }, free);
     // its question first, then its words, then the sentence to keep, which goes up to the top
     const named = this.t < TITLE && !this.run_ && !still.matches,
       kept = this.t >= this.film.length && this.t < this.end,
@@ -415,6 +415,7 @@ export class Player {
     this.say(this.run_ || named ? null : kept ? { text: '', alpha: 1, key: 'keep', loud: this.keep.textContent } : state.say);
     if (over && !this.ended) this.host.onend?.();
     this.ended = over;
+    this.keep.closest('.film-page').toggleAttribute('data-asked', this.t >= (this.film.asked ?? Infinity) && !kept && !over);
     const n = chapterAt(this.chapters, this.t);
     if (n !== this.chapter) {
       this.chapter = n;
@@ -429,7 +430,7 @@ export class Player {
     const e = this.host.say;
     if (l?.text && this.told !== l.text) {
       this.told = l.text;
-      e.innerHTML = l.text;
+      e.innerHTML = l.text.replaceAll('<br>', ' <br>'); // on a phone the lines break where they fit
     }
     const a = l?.text ? (still.matches ? 1 : l.alpha) : 0;
     e.style.opacity = a.toFixed(3);

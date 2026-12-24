@@ -67,7 +67,10 @@ test('160 parties: the number is never higher than the fewest who must leave, an
     assert.equal(p.fewest, Math.min(...Array.from({ length: 128 }, (_, g) => (balanced(7, p.links, g) ? [...g.toString(2)].filter((c) => c === '1').length : 9))));
   }
   assert.equal(all.filter((p) => Math.ceil(p.least - 1e-9) === p.fewest).length, 102);
-  assert.equal(new Leave().exact, 102);
+  // the film shows every fourth of them, and in front one each for one, two and three guests
+  const { many } = new Leave();
+  assert.deepEqual([many.length, ...many.slice(0, 3).map((p) => p.fewest)], [40, 1, 2, 3]);
+  assert.ok(many.every((p) => all.some((q) => q.least === p.least && q.fewest === p.fewest)));
 });
 
 test('the sentences, with the numbers that were counted', () => {
@@ -79,7 +82,7 @@ test('the sentences, with the numbers that were counted', () => {
   titled(f, 48);
   assert.deepEqual([who(f.trip), N.step(0, 2), N.step(2, 4), N.step(4, 0), N.wrong(f.trip)], [['Anna', 'Ben', 'Carla'], 2, 1, -6, -3]);
   assert.deepEqual(f.sum, [2, 1, 6]);
-  assert.equal(said(T.ALL), 'Carla: “I came six hours after Anna.”<br>Someone must be wrong.');
+  assert.equal(said(T.ASK - 0.4), 'But Carla says: “I came six hours after Anna.”<br>Two and one make three, not six.');
   assert.equal(new Set(N.city.map((c) => c.h)).size, 7);
   // the film itself sends four out, and only with the fourth the rest agree
   f.first.reduce((g, v, k) => {
@@ -87,15 +90,17 @@ test('the sentences, with the numbers that were counted', () => {
     if (k === 3) assert.equal(balanced(7, N.angles(), g | (1 << v)), true);
     return g | (1 << v);
   }, 0);
-  assert.equal(said(T.FOUR + 0.5), 'Four are out, and the rest agree.<br>Were fewer enough?');
+  assert.equal(said(T.FOUR + 0.5), 'Four are out, and the rest agree.<br>Would fewer have been enough?');
   assert.ok(2 ** 60 > 1e18);
   // the number, and what it says
   const { must, best } = fewest(N);
   assert.deepEqual([f.number.toFixed(2), f.must, must, best.length, best[0].out], ['2.06', 3, 3, 1, 3]);
   assert.equal(best[0].gone, f.who.reduce((g, v) => g | (1 << v), 0));
-  assert.equal(big(f.at(T.NUMBER)), '2.06');
-  assert.ok(f.at(T.AIR + 0.5).words.some((w) => w.s === 'still 0.06 high' && w.alpha === 1));
-  assert.equal(said(T.WIDE), 'Luis, Mei and Carla leave: the table is down.<br>Fewer is impossible.');
+  assert.equal(big(f.at(T.ONE)), '2.06');
+  // after two of them it still stands, and no other two would have brought it lower
+  assert.equal(big(f.at(T.THREE)), '0.63');
+  for (let p = 0; p < 7; p++) for (let q = 0; q < p; q++) assert.ok(f.state(N, (1 << p) | (1 << q)).least > 0.62);
+  assert.equal(said(T.WIDE), 'Without Mei, Luis and Carla<br>the table is down, and the rest agree.');
   assert.equal(big(f.at(T.WIDE - 0.1)), '0');
   // everybody who is wrong is one of the three: all wrong statements are about them
   const wrong = N.links.filter((l, k) => N.old[k] !== N.right[k]);
@@ -109,8 +114,8 @@ test('the table stands as high as the number says, each step of the stair is 1, 
     const { H, N } = f,
       z = (t) => f.at(t).raised.table.z / H;
     assert.equal(z(T.TRY), 0);
-    assert.ok(Math.abs(z(T.STAIR) - f.number) < 1e-9);
-    const { blocks, step } = f.at(T.NEAR).raised.stair;
+    assert.ok(Math.abs(z(T.ONE) - f.number) < 1e-9);
+    const { blocks, step } = f.at(T.ONE).raised.stair;
     assert.equal(step, H);
     [0, 1, 2].forEach((k) => assert.ok(Math.abs(blocks[k][1] / H - (f.number - k)) < 1e-9));
     assert.equal(blocks[3][1], 0);
@@ -131,7 +136,7 @@ test('the table stands as high as the number says, each step of the stair is 1, 
 test('the other parties: every red and blue column is as high as counted', () => {
   const f = new Leave(),
     { all, step } = f.at(T.NEVER).raised.many;
-  assert.ok(all.length === 160 && step === f.H);
+  assert.ok(all.length === 40 && step === f.H);
   all.forEach(([, , , red, blue], i) => assert.ok(red === f.many[i].least && blue === f.many[i].fewest));
 });
 
@@ -143,9 +148,9 @@ test('the camera has no corner', () => {
 test('one thing at a time: a sentence comes when all is still, and nothing moves for a second and more', () => {
   for (const [w, h] of [[1440, 900], [390, 844]]) {
     const m = motion(new Leave(), w, h);
-    assert.equal(m.sentences.length, 12);
+    assert.equal(m.sentences.length, 14);
     for (const s of m.sentences) assert.ok(!s.comes.length && s.rest > 1.18, `${w} ${s.at} ${s.comes} ${s.rest}`);
-    assert.ok(m.together < 0.1 && m.still > 0.35, `${m.together} ${m.still}`);
+    assert.ok(m.camera.length === 3 && m.together < 0.1 && m.still > 0.35, `${m.together} ${m.still}`);
   }
 });
 

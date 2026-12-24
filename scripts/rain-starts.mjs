@@ -10,8 +10,8 @@ const file = (f) => new URL('../data/' + f, import.meta.url),
   frac = (v) => v - Math.floor(v);
 const out = Array.from({ length: 160 }, (_, i) => {
   // evenly spread, none in the same row or column as another
-  const m = +(-3.75 + 7.5 * frac((i + 0.5) * 0.7548776662)).toFixed(3),
-    c = +(0.3 + 6.5 * frac((i + 0.5) * 0.569840291)).toFixed(3),
+  const m = +(-1.85 + 4.7 * frac((i + 0.5) * 0.7548776662)).toFixed(3),
+    c = +(0.3 + 2.55 * frac((i + 0.5) * 0.569840291)).toFixed(3),
     r = ground.run(m, c),
     at = Array.from({ length: KEPT }, (_, k) => Math.round(r.took * (k / (KEPT - 1)) ** 2));
   for (let t = 0, gap = r.gap; t <= r.took; t += Math.max(1, Math.floor(r.took / 400)), gap = r.gap * r.share ** t)

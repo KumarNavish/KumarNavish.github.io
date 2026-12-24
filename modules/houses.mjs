@@ -117,7 +117,7 @@ void main(){if(dot(N,uE-wp)<=0.)discard;float l=clamp(.5+.5*dot(N,normalize(vec3
   else if(k.z>1.5&&k.z<2.5)w=slot(q.y-size.y*.72,size.y*.34,e)*slot(q.x,size.x*.62,e);
   else if(k.z<.5&&dim.z<1.5){float s=abs(q.x)-size.x*.3;w=slot(s,.12,e)*slot(q.y-.17,.12,e);if(dim.z<.5)w=max(w,slot(q.x,.13,e)*slot(q.y-.1,.2,e));}
  }
- if(k.z>2.5){c=vec3(.93,.95,.995);b=vec3(.30,.41,.80);}
+ if(k.z>2.5&&k.z<4.5){c=vec3(.93,.95,.995);b=vec3(.30,.41,.80);}
  if(k.z>1.5&&k.z<2.5)c=mix(c*vec3(.70,.78,.98),vec3(1.),.12);
  c=mix(c,vec3(.36,.47,.85),w*.62);b=mix(b,vec3(.75,.82,1.),w*.8);
  c=mix(c,b,k.x);
