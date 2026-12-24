@@ -41,12 +41,16 @@
   text-align: center;
   pointer-events: none;
 }
-/* while it plays there is nothing to read but the film */
-.film-page[data-playing]:not([data-awake]):not(:has(:focus-visible)) :is(.top, .bar li button, .run),
+/* while it plays there is nothing to read but the film, its question once it was asked, and the name of the part one is in */
+.film-page[data-playing]:not([data-awake]):not(:has(:focus-visible)) :is(.top > :not(h1), .bar li button:not([aria-current]), .run),
 .film-page[data-end]:not([data-awake]):not(:has(.bar :focus-visible)) .bar li button,
 .film-page h1,
 .film-page:not([data-end]) .keep {
   opacity: 0;
+}
+.film-page[data-asked]:not([data-end]) h1 {
+  opacity: 1;
+  color: var(--ink2);
 }
 .film-page .say {
   position: absolute;
@@ -354,6 +358,9 @@ dialog button {
 }
 /* a tall window */
 @media (max-width: 699px), (max-aspect-ratio: 4/5) {
+  .film-page .say br {
+    display: none;
+  }
   .film-page {
     --one: 21px;
     --two: 17px;
@@ -587,10 +594,10 @@ dialog button {
 .own > [hidden] {
   display: none;
 }
-@media (min-width: 700px) and (max-width: 1199px) and (min-aspect-ratio: 4/5) {
+@media (min-width: 700px) and (max-width: 1499px) and (min-aspect-ratio: 4/5) {
   /* between what stands to the left and to the right */
   .foot .own {
-    left: 185px;
+    left: calc(var(--left) + 150px);
     right: auto;
   }
   .foot:has(.own) .next {

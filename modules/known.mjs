@@ -1,5 +1,5 @@
 /* What this visitor knows by now: the works whose film they have seen to its end. On the home page such a question has its sentence under
- * it. Kept on this computer only; where a page may not keep anything (in a frame, for example), as long as it is open. */
+ * it, where the hook was. Kept on this computer only; where a page may not keep anything (in a frame, for example), as long as it is open. */
 import { still } from './frame.mjs';
 
 const NAME = 'films seen';
@@ -47,9 +47,9 @@ export function show(itemOf, from) {
   news.reverse().forEach(([id, e], k) => bring(e, from?.page.id === id + '-page' ? from : null, k));
 }
 async function bring(e, from, k) {
-  const appear = (ms) => {
+  const appear = (ms, from = 'translateY(9px)') => {
     e.style.opacity = '';
-    e.animate([{ opacity: 0, transform: 'translateY(9px)' }, { opacity: 1, transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.2,0,.1,1)' });
+    e.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.2,0,.1,1)' });
   };
   e.style.opacity = 0;
   let c;
@@ -68,15 +68,14 @@ async function bring(e, from, k) {
     seen = r.height && r.top > 0 && r.bottom < innerHeight;
   if (c && seen) {
     const start = c.style.transform;
-    await c.animate([{ transform: start }, { transform: `translate(${r.left}px,${r.top}px)` }], { duration: 1650, easing: 'cubic-bezier(.55,0,.1,1)', fill: 'forwards' }).finished;
-    e.style.opacity = '';
-    return c.remove();
+    // the question comes when the sentence is past it
+    e.closest('.room').querySelector('.ask').animate({ opacity: [0, 0, 1] }, 1100);
+    await c.animate([{ transform: start }, { transform: `translate(${r.left}px,${r.top}px)` }], { duration: 1000, easing: 'cubic-bezier(.55,0,.1,1)', fill: 'forwards' }).finished;
+    // it lies down in the letters of the page
+    appear(350, 'none');
+    return void (c.animate({ opacity: 0 }, 250).onfinish = () => c.remove());
   }
   c?.animate({ opacity: [1, 0] }, { duration: 300, fill: 'forwards' }).finished.then(() => c.remove());
-  await wait(1700 + 160 * k);
-  if (!seen && !k && !document.getElementById('home').hidden) {
-    e.parentNode.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    await wait(500);
-  }
+  await wait(1100 + 160 * k);
   appear(1100);
 }

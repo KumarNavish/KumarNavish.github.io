@@ -28,8 +28,8 @@ test('every word hangs where the read numbers say, and the beam rests at the ang
       assert.ok(Math.abs(x) < f.half, 'on the beam');
       assert.equal(x < 0, a > p);
     });
-    // in the film: 1, 2 and 5 words hang there when the sentences come
-    for (const [t, names] of [[T.LITTLE, ['Religion']], [T.PULLS, ['Religion', 'Swearing']], [T.SIDE, ['Religion', 'Swearing', 'Law', 'Leader', 'Government']]]) {
+    // in the film: 1 and 7 words hang there when the sentences come
+    for (const [t, names] of [[T.LITTLE, ['Religion']], [T.SIDE, ['Religion', 'Leader', 'Swearing', 'Law', 'Terrorism', 'Negative emotion', 'Government']]]) {
       const ratio = names.reduce((r, n) => ((o) => (r * o[2]) / o[1])(words.find(([w]) => w === n)), 1);
       assert.ok(Math.abs(Math.tan(f.tilt(t)) - PULL * Math.log2(ratio)) < 1e-9);
       assert.equal(f.tilt(t) < 0, ratio < 1);
@@ -39,7 +39,8 @@ test('every word hangs where the read numbers say, and the beam rests at the ang
   const f = film(),
     times = (n) => f.times(f.of(n));
   assert.deepEqual([times('Religion'), times('Swearing'), times('Law'), times('Government')], ['1.2', '1.6', '1.5', '1.6']);
-  assert.ok(f.tilt(T.LITTLE) < 0 && f.tilt(T.PULLS) > 0 && f.tilt(T.SIDE) < 0);
+  assert.ok(f.tilt(T.LITTLE) < 0 && f.tilt(T.SIDE) < 4 * f.tilt(T.LITTLE)); // many small pulls add up
+  assert.equal((2 ** Math.abs(['Religion', 'Leader', 'Swearing', 'Law', 'Terrorism', 'Negative emotion', 'Government'].reduce((s, n) => s + f.arm[f.of(n)], 0))).toFixed(1), '2.3');
 });
 
 test('no two words that hang there touch, at any angle, and all is in the window', () => {
@@ -70,23 +71,24 @@ test('the crowds have as many people as the collection, and 78 of 100 are told r
     assert.equal(ANSWERED + POSTED, 1787);
     assert.equal(f.good.size, RIGHT);
     assert.equal(f.people.length, 100);
-    const dark = f.at(T.HUNDRED + 0.5).folk.all.filter((p) => p[1] >= f.at100 - 20 && p[4] < 0.2);
-    assert.equal(dark.length, 78);
-    // the two labels stand under a figure of their own kind
-    for (const [s, good] of [['right', true], ['wrong', false]]) {
-      const { x, y } = f.at(T.HUNDRED + 0.5).words.find((w) => w.s === s),
-        i = f.people.map(([X, Y]) => Math.hypot(X - x, Y - y)).reduce((m, d, k, l) => (d < l[m] ? k : m), 0);
-      assert.equal(f.good.has(i), good, s);
-    }
+    // the colour is the side on which somebody really is, the place is what the program said: 50 and 50, 78 of them agree
+    const all = f.at(T.HUNDRED + 0.5).folk.all.filter((p) => p[1] >= f.at100 - 20),
+      left = all.filter((p) => p[0] < 0),
+      blue = (p) => p[6] > p[4];
+    assert.deepEqual([all.length, left.length, all.filter(blue).length], [100, 50, 50]);
+    assert.equal(all.filter((p) => blue(p) === p[0] < 0).length, RIGHT);
+    // before that nobody has a colour
+    const [one, ...rest] = f.at(T.TRUTH - 0.05).folk.all.filter((p) => p[1] >= f.at100 - 20);
+    assert.ok(rest.every((p) => p[4] === one[4]));
   }
 });
 
 test('the try: pushed to either side the person stands there, the answer says why nobody can tell, and the film brings the person back', () => {
-  for (const [key, side, says] of [['ArrowLeft', -1, /only 1\.2 times as often as red/], ['ArrowRight', 1, /a little more often than red/]]) {
+  for (const [key, side, says] of [['ArrowLeft', -1, /only 1\.2 times as often/], ['ArrowRight', 1, /a little more often/]]) {
     const f = film(),
       { at, done } = f.tries[0];
     f.at(at, { trying: 0 });
-    assert.match(plain(f.guess()), /^Would this person answer hate, or post it\? Push/);
+    assert.match(plain(f.guess()), /^This person writes about religion\. Would they answer hate, or post it\? Push/);
     assert.ok(!done());
     assert.ok(f.key({ key }, at));
     wait(f, 4, at);
@@ -129,7 +131,7 @@ test('your turn: words are hung up and taken down by a touch, by a pull and by k
     wait(f, 7);
     assert.equal(f.hanging.length, 4);
     level();
-    assert.equal(plain(f.tell()), `Together these 4 words are ${(1 / ratio()).toFixed(1)} times as typical of people who answer hate. A hint, never a verdict.`);
+    assert.equal(plain(f.tell()), `Together these 4 topics are ${(1 / ratio()).toFixed(1)} times as typical of people who answer hate. A hint, never a verdict.`);
     // pulled down from the beam
     const law = f.of('Law'),
       from = e(law);
@@ -143,10 +145,10 @@ test('your turn: words are hung up and taken down by a touch, by a pull and by k
     for (const i of f.hanging) f.turn(i);
     wait(f, 7);
     assert.equal(f.hand.angle, 0);
-    assert.equal(plain(f.tell()), 'No word hangs there. So the beam says nothing.');
+    assert.equal(plain(f.tell()), 'No topic hangs there. So the beam says nothing.');
     f.hand.pick = f.of('Swearing');
     f.press();
-    assert.equal(plain(f.tell()), 'People who post hate write 1.6 times as often about swear words. One word is only a weak hint.');
+    assert.equal(plain(f.tell()), 'People who post hate write 1.6 times as often about swear words. One topic is only a weak hint.');
     assert.ok(f.key({ key: 'ArrowDown' }, END));
     assert.match(f.aloud(), /^[A-Z][a-z ]+: (on|not on) the beam\. /);
     // back in the film nothing of it is left
@@ -158,14 +160,14 @@ test('your turn: words are hung up and taken down by a touch, by a pull and by k
 test('one thing at a time: a sentence comes when all is still, and nothing moves for a second and more', () => {
   for (const [w, h] of [[1440, 900], [390, 844]]) {
     const m = motion(film(), w, h);
-    assert.equal(m.sentences.length, 11);
+    assert.equal(m.sentences.length, 12);
     for (const s of m.sentences) assert.ok(!s.comes.length && s.rest > 1.18, `${w} ${s.at} ${s.comes} ${s.rest}`);
     assert.ok(m.camera.length === 4 && m.still > 0.4, JSON.stringify(m.camera));
   }
 });
 test('short sentences, and the question first', () => {
   sentences(film());
-  titled(film(), 46);
+  titled(film(), 48);
 });
 test('the same picture at the same time, forwards, backwards and in a new film', () => pure(film, (s) => [s.cam, s.cards.map(seen), s.words, s.folk.all, s.folk.rods, s.say]));
 test('the camera is calm', () => calm(film()));

@@ -1,6 +1,6 @@
 # Writing a film with the stage
 
-`stage.mjs` is one room: a white dotted floor (z = 0, x right, y down the page, z up), cards, words on the floor, one camera with a real depth of field. `film.mjs` runs a film. `film-page.mjs` puts it on a page and lets it grow out of the picture on the home page. `birds-film.mjs` is the full example.
+`stage.mjs` is one room: a white dotted floor (z = 0, x right, y down the page, z up), cards, words on the floor, one camera with a real depth of field. `film.mjs` runs a film. `film-page.mjs` puts it on a page and takes over from the picture on the home page. `birds-film.mjs` is the full example.
 
 **A film is a pure function of time.** `at(t)` returns the whole picture. Nothing is remembered between two calls, so it can be scrubbed, tested in Node and photographed.
 
@@ -26,7 +26,7 @@ export class Little {
     return { cam: shot(this.shots, t), cards: this.cards, say: saying(this.lines, t),
       words: [{ s: '47%', x: 53, y: 3, size: 17, alpha: glide(t, 1, 1.4) }] };
   }
-  door = { x: 0, y: 0, w: 88 };                    // where the card of the home sheet becomes the first thing of the film
+  door = { x: 0, y: 0, w: 88 };                    // the first thing of the film: the camera comes down to it
 }
 ```
 
@@ -98,19 +98,15 @@ The camera needs nothing: `shot` is a heavy thing on wheels, slow to start, late
 
 `node scripts/motion.mjs birds` (or another film, or `all`) reads a film and says for every sentence whether it comes alone and how long all rests after it, how often the camera moves, how many cards are on their way at once and how many of their movements are one and the same. Put the numbers you reach into your film's test, as in `tests/birds-film.test.mjs`. Then look: strips of a picture every 0.05 s for one movement, every 0.4 s for the film.
 
-## The home page: 160 cards on the floor, every work laid over the one before
+## The home page: a loop for every film
 
-`home.mjs` lays them out: 16 x 10 cards of 88 x 66 (4 : 3), card i in reading order, seen from low over them. The camera stands still. Hands lay the prints of the next work over them (`layOut`), then all rests for five seconds or more, in which only what the work itself shows happens; what is covered is taken off the pile, and while nothing moves nothing is drawn. About 35 cards are seen well at a time. **No code of yours runs there and none of your data is loaded**, only two small files in `data/home/`:
+Beside each question on the home page runs a short loop without sound, `data/loops/<id>.mp4`, and `<id>.webp` is its still. `scripts/loops.mjs` cuts both from the film: for each work it says which seconds, from where they are seen, and which one stands still. A loop shows the thing itself, never a slider, lasts 4 to 7 seconds, has a pure white ground and stays under 450 KB. After changing a film, run the script for it and look at the loop.
 
-- `<id>.webp`, 100 to 220 KB: the pictures in 4 : 3, 16 in a row, no gaps, each filling its card (a photo brings its own white border). 176 x 132 px for photos; the size is read from the file. Name one picture as often as you like.
-- `<id>.json`, what happens on the table after the work was laid:
-  `{ "card": 71, "moments": [{ "at": 0, "look": [160 numbers of pictures, -1 for white], "ink": [160 strengths, 0 to 1] }, { "at": 2, "ink": [...] }, ...] }`.
-  A moment names only what is new (`ink` not given at all: 1). Where a picture changes, another print is put on the card; if a moment would change more than 44 of them, only the 22 nearest to the middle, and the others stay. Where the strength alone changes, the print bleaches or develops where it lies (`develop`). A moment that only goes back to the first is left out. Two to four moments, the last before second 5. Real numbers only: it is the same data as in the film.
-- `card`: the place whose picture is the first thing of the film; or `first`: a picture that is not in the sheet. On a click a print of it is put on the card in the middle, the others bleach, and the camera goes down to it.
-- In the film, `door = { x, y, w }` (or a getter, if it depends on the window): place and width of the first thing of the film, at t = 0. In the last part of the way, when the card lies exactly at `door`, `at(t, { come })` takes over. Let the film's first thing look like that card. Your own layers find `state.come` (0 to 1) and should be invisible at 0 and there at 1; cards and words are faded for you.
+On a click the loop grows to the whole window and dissolves into the film, whose camera comes down to its `door = { x, y, w }` (or a getter, if it depends on the window): place and width of the first thing of the film, at t = 0. Your own layers find `state.come` (0 to 1) and should be invisible at 0 and there at 1; cards and words are faded for you.
+
+`home.mjs` is the table of bird photos at the top. `data/home/memory.json` has the picture on each of its 160 places and how sure the AI is of it, first as it was learned, then after the small move.
 
 ## The stage in more detail
-
 
 - **Free part**: `freePart(w, h)` from `film.mjs`. Below it every film has a white strip into which the scene fades, for the words; `white: null` in the state takes it away.
 - **Camera** `{ x, y, z, zoom, pitch, yaw, roll, blur, focus: [x, y, z] }`. zoom = CSS pixels to a unit at its middle; pitch 0 from above, 40 to 50 low; blur 0 sharp, 50 to 70 for one subject. Pull focus by giving two shots different `focus`.

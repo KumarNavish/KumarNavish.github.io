@@ -35,7 +35,7 @@ test('the paper: borrowing is ahead with few photos, and slightly behind with al
   assert.deepEqual(borrow, [28.5, 35.3, 37.6, 39.8, 40.8, 41.3, 41.4]);
   assert.deepEqual(own, [29.1, 31.8, 33.6, 36.9, 39.3, 40.9, 41.9]);
   const f = new Pizza(D);
-  assert.deepEqual(f.tests.map((o) => [o.borrow, o.own]), [[14, 14], [29, 29], [35, 32], [38, 34], [40, 37], [41, 39], [41, 41], [41, 42]]);
+  assert.deepEqual(f.tests.map((o) => o.borrow), [14, 29, 35, 38, 40, 41, 41, 41]);
 });
 
 test('every photo has author, title and link', () => {
@@ -56,9 +56,9 @@ test('how far to trust: one photo a third, two a half, five five sevenths; the p
   close(len(spot(D.ways.others)) / len(spot(D.ways.all)), len(D.ways.others) / len(D.ways.all));
   const f = new Pizza(D);
   f.frame(1440, 900);
-  for (const [t, h] of [[T.MORE - 0.1, 1], [T.AGREE, 5], [T.WON, 5]]) {
+  for (const [t, h] of [[T.MOST, 1], [T.AGREE, 5], [T.WON, 5]]) {
     const { pin } = f.at(t),
-      m = p.aim(h);
+      m = p.aim(5); // one road for both, to the middle of the five
     for (const [k, v] of [[0, pin.x], [1, pin.y]]) close(v, p.others[k] + (h / (h + 2)) * (m[k] - p.others[k]));
   }
   // where the rule brings it with these five is close to where it came in the experiment
@@ -93,7 +93,7 @@ test('the new dishes push pizzas one way and all others another, as measured, an
 test('one thing at a time: a sentence comes when all is still, and nothing moves for a second and more', () => {
   for (const [w, h] of [[1440, 900], [390, 844]]) {
     const m = motion(new Pizza(D), w, h);
-    assert.equal(m.sentences.length, 11);
+    assert.equal(m.sentences.length, 12);
     for (const s of m.sentences) assert.ok(!s.comes.length && s.rest > 1.18, `${w} ${s.at} ${s.comes} ${s.rest}`);
     assert.ok(m.camera.length === 5 && m.together < 0.6, JSON.stringify([m.camera, m.together]));
     assert.ok(m.movements > 1000 && m.alike < m.movements / 3, `${m.alike} of ${m.movements} movements alike`);
@@ -105,17 +105,17 @@ test('the sentences: the counted numbers, nine words to a line', () => {
   const f = new Pizza(D),
     all = f.lines.map(([, , s]) => plain(s)).join(' ');
   sentences(f);
-  for (const s of ['close to the pin: 22 of 60 photos are pizza', 'Now only 16 are pizza', 'the pin finds 11. Worse', 'With five old photos, 26 are pizza. The pin that stayed found 16.', 'alone, 32 right. Borrowing from the others, 35.', 'Five old photos per dish are almost as good as all.']) assert.ok(all.includes(s), s);
+  for (const s of ['Of the 60 photos closest to that place, 22 are pizza. By luck, two or three.', 'Now only 16 are pizza.', 'Moved like all other photos, it finds 11.', 'With five old photos, the search finds 26 pizzas instead of 16.', 'left alone, 14 in 100 answers are right. With five photos each, 40.']) assert.ok(all.includes(s), s);
   assert.ok(f.lines[0][0] >= TITLE);
   const door = JSON.stringify(f.door);
   f.at(1.3);
   assert.equal(JSON.stringify(f.door), door);
-  assert.deepEqual(f.chapters.map((c) => chapterAt(f.chapters, c.at)), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(f.chapters.map((c) => chapterAt(f.chapters, c.at)), [0, 1, 2, 3, 4, 5, 6]);
   const { keep } = projects.find((p) => p.id === 'drift');
   assert.ok(keep.split(' ').length <= 12 && keep.endsWith('.'));
 });
 
-test('the same picture at the same time, forwards, backwards and in a new film', () => pure(() => new Pizza(D), (s) => [s.cam, seen(s.cards), s.pin, s.circle, s.ties, s.words, s.say]));
+test('the same picture at the same time, forwards, backwards and in a new film', () => pure(() => new Pizza(D), (s) => [s.cam, seen(s.cards), s.pin, s.circle, s.ties, s.words, s.say, s.phone]));
 
 test('the camera is calm', () => calm(new Pizza(D)));
 
@@ -123,16 +123,30 @@ test('the camera is calm', () => calm(new Pizza(D)));
 /** A pointer over a place of the floor. */
 const over = (l, x, y) => (([a, b]) => ({ clientX: a, clientY: b, pointerType: 'mouse' }))(l.see(x, y, 0));
 
-test('100 dishes: the pins stay, then one old photo each on its own and with the others, then five: the counts of the paper', () => {
+test('100 dishes: left alone, moved like all others, then with five old photos of each: the counts of the paper', () => {
   for (const size of SIZES) {
     const f = new Pizza(D);
     f.frame(...size);
-    for (const [t, right, blue, ...says] of [[T.PRINT, 14, 0, 'the pins stay: 14 of 100 right'], [T.BLUE, 32, 0, 'each dish on its own: 32 of 100 right'], [T.FULL, 35, 3, 'each dish on its own: 32 of 100 right', 'borrowing from the others: 35 of 100'], [END, 40, 3, 'each dish on its own: 37 of 100 right', 'borrowing from the others: 40 of 100', 'with all old photos: 41 of 100 right']]) {
+    for (const [t, right, ...says] of [[T.PRINT, 14, '14 in 100 right'], [T.PRINT2, 29, '29 in 100 right'], [END, 40, '14 in 100 right', '29 in 100 right', '40 in 100 right']]) {
       const s = f.at(t - 0.01);
       assert.equal(Array.from({ length: 100 }, (_, i) => s.cards.read(255 + i)).filter((c) => c.ink === 1 && !c.wash).length, right, `${t}`);
-      assert.equal((s.ties ?? []).filter((l) => l[5].wide === 2.2).length / 4, blue);
       for (const w of says) assert.ok(s.words.some((o) => o.s.startsWith(w) && o.alpha > 0.9), w);
     }
+  }
+});
+
+test('each kept photo lies at the end of its measured way, and the red arrow points to their middle', () => {
+  for (const [w, h] of SIZES) {
+    const f = new Pizza(D);
+    f.frame(w, h);
+    const s = f.at(T.ROAD - 0.05);
+    f.photos.forEach(([x, y], k) => {
+      const [X, Y] = [s.cards.get(250 + k, 'x'), s.cards.get(250 + k, 'y')];
+      close(X * y - Y * x, 0, 0.02 * Math.hypot(x, y) * Math.hypot(X, Y)); // the same way,
+      close(Math.hypot(X, Y) - 30, Math.hypot(x, y), 1.5); // and its near edge as far
+    });
+    const mean = [0, 1].map((k) => f.photos.reduce((a, p) => a + p[k], 0) / 5);
+    assert.ok(s.ties.some(([, , x, y, , o]) => o.colour === 'red' && o.wide === 3.6 && Math.hypot(x - mean[0], y - mean[1]) < 0.5));
   }
 });
 
@@ -144,7 +158,7 @@ test('the try: the pin is pulled along the way of all others; at its end 11 pizz
       s = f.at(at, { trying: 0 }),
       l = lens(s.cam, w, h, free),
       [x, y] = f.others;
-    assert.match(plain(s.say.text), /Pull the pin along it/);
+    assert.match(plain(s.say.text), /Pull the pin along the blue line/);
     assert.equal(f.hover(over(l, 0, 0), l, at), 'grab');
     assert.equal(f.hover(over(l, x, y), l, at), '');
     assert.ok(f.down(over(l, 0, 0), l, at));
@@ -167,7 +181,7 @@ test('the try: the pin is pulled along the way of all others; at its end 11 pizz
   }
 });
 
-test('your turn: every stop shows as many printed photos as it says, and the blue ones are the difference', () => {
+test('your turn: every stop shows as many printed photos as it says', () => {
   for (const [w, h] of SIZES) {
     const f = new Pizza(D),
       free = f.frame(w, h),
@@ -191,7 +205,6 @@ test('your turn: every stop shows as many printed photos as it says, and the blu
         cards = Array.from({ length: 100 }, (_, i) => s.cards.read(255 + i));
       assert.equal(f.stop, k);
       assert.equal(cards.filter((c) => c.ink === 1 && !c.wash).length, o.borrow);
-      assert.equal(s.ties.filter((l) => l[5].wide === 2.2).length / 4, Math.abs(o.borrow - o.own));
       assert.ok(plain(s.say.text).includes(String(o.borrow)));
       assert.ok(plain(s.say.text).split(' ').length <= 18, s.say.text);
       close(s.pin.x, x - half + 2 * half * o.u, 0.5);

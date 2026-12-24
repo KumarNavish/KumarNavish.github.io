@@ -1,13 +1,14 @@
-/* Can a map tell how long a delivery takes? A van at two stops of one example area; 795 blank areas of Boston, and close to them a van that can try only a few (the
- * visitor puts it there); the same example beside another one, and the signs of both, counted; then the map alone sorts all 795, and beside them lies
- * what the planned times of the stops say. In the end the city under the visitor's hand.
+/* Can a map tell where a delivery will take long? A van with 100 parcels stops among quiet homes, and then in the busy city: two example areas. Then 795 blank
+ * areas of Boston, and close to them a van that can try only a few (the visitor puts it there); then the busy area again, large: what makes it slow lights up
+ * and is counted, and beside it the same things in the quiet one. The map alone sorts all 795; then they show their planned times; and an area that is filled
+ * shows how much of the differences the map explained in areas that a computer had not seen. In the end the city under the visitor's hand.
  * A pure function of time; how things move: nature.mjs and van.mjs. The numbers of the areas are read off a figure; the two large areas are examples. */
 import { Cards, clamp, fill, lens as eye, mix } from './stage.mjs';
 import { chance, framed, freePart, glide, part, saying, shot } from './film.mjs';
 import { dice, drawn, letGo, reach, shove, spring } from './nature.mjs';
 import { margins, settle, sink, turnPart } from './turn.mjs';
 import { Pieces, SIDE, bar } from './city.mjs';
-import { area, outside } from './houses.mjs';
+import { area, outside, pieces } from './houses.mjs';
 import { drive, road, trip } from './van.mjs';
 
 const b = (s) => `<b>${s}</b>`,
@@ -18,13 +19,14 @@ const b = (s) => `<b>${s}</b>`,
   SIZE = 34, // how much larger an example lies on the table than an area of the city
   WIDE = 14.32, // an area, from side to side
   HIGH = 16.54 * 0.953,
-  ROUTE = [[18, 165], [127, 87], [207, 182], [91, 288]], // where the van drives; 0 to 255 is 450 metres
-  STOPS = [[56, 136], [96, 109], [183, 153]],
+  // where the van drives among homes and in the city: the streets it takes, where it starts and where it stands; 0 to 255 is 450 metres
+  ROUTES = [[[110, 161], [190, 140], [233, 128]], [[18, 165], [127, 87], [207, 182], [91, 288]]],
+  FROM = [[125, 157], [40, 149]],
+  STOPS = [[160, 148], [183, 153]],
   VAN = 0.9,
   STANDS = [63, 262], // so many seconds it stands at the two stops
   LONG = 150, // longer than that is a long stop
   MEDIAN = [95, 147], // seconds of a typical stop: homes, city
-  MOST = [231, 675], // areas in the middle of many homes, and in the middle of the busy city
   MIDDLE = 0.3, // an area with this share of long stops is neither blue nor red
   KNOWN = 0.62, // how blue or red the two kinds are
   LIES = -72, // on a wide window the city lies on its long side: so far the camera goes round it
@@ -40,90 +42,123 @@ const PLACES = [['Brighton', 49, 105], ['Charlestown', 319, 57], ['East Boston',
 
 /* ---------- the way of the van in the example ---------- */
 const onTile = (p) => p.map((v) => (v / 255 - 0.5) * SIDE),
-  way = road(ROUTE.map(onTile)),
-  along = (p) => {
+  ways = ROUTES.map((l) => road(l.map(onTile))),
+  along = (k, p) => {
     const [x, y] = onTile(p);
     let best = 0,
       far = Infinity;
-    for (let s = 0; s < way.long; s += 0.02) {
-      const [a, c] = way.at(s),
+    for (let s = 0; s < ways[k].long; s += 0.02) {
+      const [a, c] = ways[k].at(s),
         d = Math.hypot(a - x, c - y);
       if (d < far) [far, best] = [d, s];
     }
     return best;
   },
-  PLACE = STOPS.map(along),
-  DOOR_FAR = 3.1, // from the first door to the second, along the street
+  BEGIN = FROM.map((p, k) => along(k, p)),
+  PLACE = STOPS.map((p, k) => along(k, p)),
+  DOOR = along(1, [96, 109]) + 3.2, // the door in the city, that the van must pass
+  CLOSE = along(1, [56, 136]),
   HOW = { go: 7, brake: 8, side: 12 },
-  LEGS = [drive(way, PLACE[0], PLACE[1], HOW), drive(way, PLACE[1], PLACE[2], HOW)];
+  LEGS = ways.map((w, k) => drive(w, BEGIN[k], PLACE[k], HOW));
 
 /* ---------- the times: one thing at a time ---------- */
-const HALF = 2.4, // Drivers spend more than half their day ...
-  GO = after(HALF),
+const SAID = 2.4, // A delivery van has 100 parcels for today.
+  LOAD = after(SAID), // they go into the van
+  LOADS = 1.25,
+  WAY = LOAD + LOADS, // the camera goes up a little, over the streets
+  GO = WAY + 1,
   STAND = GO + LEGS[0].T, // it stands, and the driver walks to the door and back
-  SHORT = STAND + 1.15, // This stop takes one minute.
-  ON = after(SHORT),
-  STAND2 = ON + LEGS[1].T,
-  FULL = STAND2 + 2.5, // Here no place is free ...
-  OUT = after(FULL), // over to the city
-  AREAS = OUT + 2.0, // These are 795 areas ...
-  TAKE = after(AREAS, 0.05), // close to some of them
-  NEAR = TAKE + 1.5, // the van is put there
-  TRY = NEAR + 0.62,
-  EACH = 0.84,
-  UP = TRY + 0.1 + 3 * EACH + 0.1, // and back over the whole city
-  KNOW = UP + 1.5, // Three areas are known ...
-  BACK = after(KNOW),
-  MAP = BACK + 1.85, // A map already shows ...
-  COUNT = after(MAP),
-  LIGHT = 0.5,
-  SIGNS = COUNT + 4 * LIGHT + 0.25, // A computer learned which mean long stops
-  OVER = after(SIGNS),
-  SORT = OVER + 1.8, // the map sorts them
-  SORTED = SORT + 1.6,
-  SLIPS = after(SORTED), // slow, quick
-  TIMES = SLIPS + 0.3, // A typical stop is planned ...
-  WIDER = after(TIMES, 0.1), // beside it the planned times
-  LAY = WIDER + 1.8,
-  REAL = LAY + 1.92, // The planned times agree in two of three areas
-  LAST = after(REAL), // Before a van drives ...
-  END = after(LAST, 0.4);
-export const T = { HALF, GO, STAND, SHORT, ON, STAND2, FULL, OUT, AREAS, TAKE, NEAR, TRY, UP, KNOW, BACK, MAP, COUNT, SIGNS, OVER, SORT, SORTED, SLIPS, TIMES, WIDER, LAY, REAL, LAST, END };
-const AWAY = 0.05, // your turn: the second city is drawn away,
+  SHORT = STAND + 1.05, // Among quiet homes, it parks at the door.
+  ON = after(SHORT), // over to the busy city
+  COME = ON + 1.85, // there the van comes in
+  STAND2 = COME + LEGS[1].T,
+  FULL = STAND2 + 2.4, // No parking is free. Could a map have warned us?
+  OUT = after(FULL), // over to Boston, close to some of its areas
+  NEAR = OUT + 1.8, // the van is put there
+  TRY = NEAR + 0.6,
+  EACH = 0.7,
+  UP = TRY + 0.1 + 3 * EACH + 0.05, // and back over the whole city
+  KNOW = UP + 1.4, // Three areas are known ...
+  BACK = after(KNOW), // to the busy area again
+  COUNT = BACK + 1.6, // what makes it slow lights up
+  LIGHT = 0.45,
+  SIGNS = COUNT + 2 * LIGHT + 0.1, // So look at the busy area again.
+  CAUSE = after(SIGNS, 0.1), // Streets like this often have long stops.
+  BEAT = after(CAUSE, 0.1), // beside it the quiet area
+  COUNT2 = BEAT + 1.68, // the same things light up there
+  TOLD = COUNT2 + 2 * LIGHT + 0.05, // and both show their colour and their time
+  OVER = TOLD + 0.95,
+  SORT = OVER + 1.55, // the map sorts all of them
+  SORTED = SORT + 1.55,
+  TIMES = after(SORTED), // they show their planned times
+  LEARN = TIMES + 0.95, // Then a computer learned from the planned times.
+  WIDER = after(LEARN), // beside them an area
+  LAY = WIDER + 1.45,
+  FILL = LAY + 0.5, // that is filled as far as the map explained
+  FILLS = 0.9,
+  REAL = FILL + FILLS + 0.1, // In areas it had never seen ...
+  LAST = after(REAL), // So we can often expect slow areas ...
+  END = +after(LAST, 0.15).toFixed(2);
+const EXPLAINED = 55; // in 100 of the differences between the areas
+export const T = { SAID, LOAD, WAY, GO, STAND, SHORT, ON, COME, STAND2, FULL, OUT, NEAR, TRY, UP, KNOW, BACK, COUNT, SIGNS, CAUSE, BEAT, COUNT2, TOLD, OVER, SORT, SORTED, TIMES, LEARN, WIDER, LAY, FILL, REAL, LAST, END };
+/** Below which line of an area so large a share of it lies. */
+const below = (share) => {
+  const rows = Array.from({ length: 1601 }, (_, i) => -8 + i / 100),
+    wide = rows.map((y) => Math.max(0, Math.min(WIDE, 2 * (WIDE / 2 - (Math.abs(y) / 0.953) * 0.8660254) * 2))),
+    all = wide.reduce((a, b) => a + b);
+  let sum = 0;
+  for (let i = rows.length - 1; i >= 0; i--) if ((sum += wide[i]) >= share * all) return rows[i];
+  return -9;
+};
+const AWAY = 0.05, // your turn: the filled area is drawn away,
   TURN = 0.45, // the camera goes over,
+  SECOND = 1.1, // so long the map stands alone, then the planned time comes beside it
   LIFT = TURN + 1.4, // and one area is lifted out;
   READY = LIFT + 0.95;
-/** Beside the way at s: the point `off` from its middle, on the far side of the street; and how a house stands there with its door to the street. */
-const beside = (s, off) => {
-    const [x, y] = way.at(s),
-      [X, Y] = way.at(s + 0.1),
+/** Beside way k at s: the point `off` from its middle, on the far side of the street; and how a house stands there with its door to the street. */
+const beside = (k, s, off) => {
+    const [x, y] = ways[k].at(s),
+      [X, Y] = ways[k].at(s + 0.1),
       l = Math.hypot(X - x, Y - y),
       n = [(Y - y) / l, -(X - x) / l];
     return { x: x + n[0] * off, y: y + n[1] * off, a: Math.atan2(-n[0], n[1]), n };
   },
   KERB = 0.44, // where the driver walks
-  DOORS = [PLACE[1] + 0.85, PLACE[1] + 0.1 + DOOR_FAR],
-  house = (s, o) => ({ ...o, ...(({ x, y, a }) => ({ x, y, a }))(beside(s, 0.5 + o.d / 2)) }),
+  DOORS = [PLACE[0] + 0.8, DOOR],
+  house = (k, s, o) => ({ ...o, ...(({ x, y, a }) => ({ x, y, a }))(beside(k, s, 0.5 + o.d / 2)) }),
   // the two houses that get a parcel, and the cars that stand before the second
-  TARGETS = [house(DOORS[0], { sort: 'house', w: 0.95, d: 0.62, h: 0.42, roof: 0.26 }), house(DOORS[1], { sort: 'flat', w: 1.5, d: 0.85, h: 1.05, roof: 0 })],
-  CARS = [-1.05, -0.5, 0.05, 0.6, 1.15, 1.7].flatMap((q, i) => [0.27, -0.27].map((off, j) => ({ sort: 'car', ...beside(DOORS[1] + q + 0.06 * chance(i, j), off), w: 0.42, d: 0.19, h: 0.13, roof: 0 }))),
+  TARGETS = [house(0, DOORS[0], { sort: 'house', w: 0.95, d: 0.62, h: 0.42, roof: 0.26 }), house(1, DOORS[1], { sort: 'flat', w: 1.5, d: 0.85, h: 1.05, roof: 0 })],
+  CARS = [-1.05, -0.5, 0.05, 0.6, 1.15, 1.7].flatMap((q, i) => [0.27, -0.27].map((off, j) => ({ sort: 'car', ...beside(1, DOORS[1] + q + 0.06 * chance(i, j), off), w: 0.42, d: 0.19, h: 0.13, roof: 0 }))),
   // where nothing else may stand, so that the street is seen
-  CLEAR = [...Array.from({ length: 26 }, (_, i) => beside(PLACE[0] + (PLACE[2] - PLACE[0]) * (i / 25), -0.85)).map((o) => [o.x, o.y, 0.62]), ...Array.from({ length: 16 }, (_, i) => beside(PLACE[2] - i * 0.2, KERB)).map((o) => [o.x, o.y, 0.3]), ...TARGETS.map((o) => [o.x, o.y + 0.5, 1.25])],
+  CLEAR = [0, 1].map((k) => {
+    const [a, z] = k ? [CLOSE, PLACE[1]] : [BEGIN[0] - 0.5, PLACE[0] + 1.6];
+    return [...Array.from({ length: 26 }, (_, i) => beside(k, mix(a, z, i / 25), -0.85)).map((o) => [o.x, o.y, k ? 0.62 : 0.8]), ...Array.from({ length: 16 }, (_, i) => beside(k, k ? z - i * 0.2 : z - 0.4 + i * 0.1, KERB)).map((o) => [o.x, o.y, 0.3]), [TARGETS[k].x, TARGETS[k].y + 0.5, 1.25]];
+  }),
   // the way from the van to the door, as points
   PATHS = [0, 1].map((k) => {
-    const from = PLACE[k + 1] - 0.1,
+    const from = PLACE[k] - 0.1,
       to = DOORS[k],
-      row = Array.from({ length: 13 }, (_, i) => beside(mix(from, to, i / 12), KERB));
-    return road([...(k ? [beside(from, 0.26)] : []), ...row, beside(to, 0.56)].map((o) => [o.x, o.y]).filter((q, i, l) => !i || Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) > 0.01), 0.05);
+      row = Array.from({ length: 13 }, (_, i) => beside(k, mix(from, to, i / 12), KERB));
+    return road([...(k ? [beside(k, from, 0.26)] : []), ...row, beside(k, to, 0.56)].map((o) => [o.x, o.y]).filter((q, i, l) => !i || Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) > 0.01), 0.05);
   });
-const van = trip(way, [[GO, LEGS[0]], [ON, LEGS[1]]], { size: 0.69 * VAN });
+const vans = ways.map((w, k) => trip(w, [[k ? COME : GO, LEGS[k]]], { size: 0.69 * VAN }));
 /** The driver's walk: out at `start`, standing at the door, and back, in units of the walk's length. */
 const walk = (t, start, there, rest) => {
   const u = t - start;
   return u <= 0 ? null : u < there ? { u: glide(u, 0, there), box: true } : u < there + rest ? { u: 1, box: false } : u < 2 * there + rest ? { u: 1 - glide(u, there + rest, 2 * there + rest), box: false, back: true } : null;
 };
 
-const SORTS = [['lot', 'parking places'], ['house', 'houses'], ['flat', 'blocks of flats'], ['wide', 'wide roads']],
+const SORTS = [['lot', 'parking places'], ['flat', 'tall houses']],
+  /** The 100 parcels: where each lies beside the van, and when it goes. */
+  PARCELS = (() => {
+    const { x, y, a } = beside(0, BEGIN[0] - 0.1, -1.02),
+      [p, q, r] = [0.152, 0.112, 0.081]; // how long, deep and high one is, with a little room
+    return Array.from({ length: 100 }, (_, i) => {
+      const [u, v, z] = [(i % 5) - 2, (Math.floor(i / 5) % 5) - 2, Math.floor(i / 25)],
+        [X, Y] = [u * p + 0.01 * (chance(i % 25) - 0.5), v * q + 0.01 * (chance(i % 25, 1) - 0.5)];
+      return { x: x + X * Math.cos(a) - Y * Math.sin(a), y: y + X * Math.sin(a) + Y * Math.cos(a), z: z * r, way: a + 0.06 * (chance(i, 2) - 0.5), size: 0.136, go: (0.8 * (99 - i)) / 99 };
+    });
+  })(),
   put = [
     letGo({ w: 240, h: 262, z: 17, lean: [0.03, 0.05], v: [30, -70, -140], whirl: [0.2, 0.3, 0.1], rest: -0.012 }),
     letGo({ w: 240, h: 262, z: 20, lean: [-0.045, 0.03], v: [-40, -50, -110], whirl: [0.3, -0.2, -0.12], rest: 0.015 }),
@@ -168,8 +203,8 @@ export class Deliveries {
     this.B = boston;
     this.p = boston.p;
     this.pieces = new Pieces(n);
-    this.second = new Pieces(n);
     this.slips = new Cards(12); // a slip of paper with what the van has found
+    for (let k = 0; k < 12; k++) this.slips.set(k, { alpha: 0 });
     this.X = boston.x.map((x) => x - 252.8);
     this.Y = boston.y.map((y) => y - 337.4);
     this.kind = boston.k.map((k) => (k ? -KNOWN : KNOWN));
@@ -182,35 +217,41 @@ export class Deliveries {
     this.let();
     this.examples = null;
     this.length = END;
+    this.asked = OUT;
     this.chapters = [
-      { name: 'Two stops', at: 0, still: OUT - 0.05 },
-      { name: '795 areas', at: OUT, still: TAKE - 0.05 },
-      { name: 'Try them all?', at: TAKE, still: BACK - 0.05 },
-      { name: 'The map', at: BACK, still: OVER - 0.05 },
-      { name: 'Sorted', at: OVER, still: WIDER - 0.05 },
-      { name: 'Planned times', at: WIDER, still: END - 0.25 },
+      { name: 'What it does', at: 0, still: ON - 0.05 },
+      { name: 'The problem', at: ON, still: OUT - 0.05 },
+      { name: 'Try it', at: OUT, still: BACK - 0.05 },
+      { name: 'Why', at: BACK, still: BEAT - 0.05 },
+      { name: 'The idea', at: OVER, still: WIDER - 0.05 },
+      { name: 'The test', at: WIDER, still: END - 0.25 },
       { name: 'Your turn', at: END },
     ];
     this.lines = [
-      [HALF, GO + 0.3, 'Drivers spend more than half their day<br>parking and walking to doors.'],
-      [SHORT, ON + 0.3, 'This stop takes one minute.'],
-      [FULL, OUT + 0.3, 'Here no parking is free.<br>This stop takes over four minutes.'],
-      [AREAS, TAKE + 0.3, `Here are ${b(this.n)} small areas of Boston.<br>Where are stops slow?`],
-      [KNOW, BACK + 0.3, () => `Red areas have more long stops.<br>${b(this.n - this.mine.length - 3)} are left. Try them all?`],
-      [MAP, COUNT + 0.3, 'A free map already shows<br>parking, buildings and roads.'],
-      [SIGNS, OVER + 0.3, 'A computer learned from planned times<br>which things mean long stops.'],
-      [SORTED, TIMES + 0.1, 'The map alone gives two groups:<br>homes in blue, city in red.'],
-      [TIMES + 0.1, WIDER + 0.3, 'The planned times differ:<br>a typical stop is slower in red.'],
-      [REAL, LAST + 0.1, 'The planned times agree<br>in about two of three areas.'],
-      [LAST + 0.1, END, 'Before a van drives, the map shows slow areas.<br>Plan fewer stops there, or test a bike.'],
+      [SAID, LOAD + 0.3, `A delivery van has ${b(100)} parcels for today.<br>Will the day be long enough?`],
+      [SHORT, ON + 0.3, 'Among quiet homes, it parks at the door.<br>This stop takes one minute.'],
+      [FULL, OUT + 0.3, 'In the busy city, no parking is free: over<br>four minutes. Could a map have warned us?'],
+      [KNOW, BACK + 0.3, () => `Now we know ${b(this.mine.length + 3)} small areas of Boston.<br>But ${b(this.n - this.mine.length - 3)} are left, too many to try.`],
+      [SIGNS, CAUSE + 0.1, 'So look at the busy area again: many tall<br>houses, and only three parking places.'],
+      [CAUSE + 0.1, BEAT + 0.3, 'Streets like this often have long stops.<br>And they are drawn on every map.'],
+      [SORTED, TIMES + 0.3, 'So the map alone sorts Boston into two kinds:<br>quiet homes and busy city.'],
+      [LEARN, WIDER + 0.3, 'Then a computer learned from planned times<br>where stops take long, and guessed it elsewhere.'],
+      [REAL, LAST + 0.1, 'In areas it had never seen, the map explained<br>more than half of the differences in time.'],
+      [LAST + 0.1, END, 'So we can often expect slow areas before we<br>drive, and plan fewer parcels there.'],
     ];
     this.tries = [{ at: TRY, done: () => this.mine.length > 2 && this.hold.stood > 1.6 }];
     this.frame(1440, 900);
   }
   /** lists: the streets of the areas as in the file. */
   onstreets(lists) {
-    this.examples = [area(lists[HOME], 'homes', 11), area(lists[HERO], 'city', 5, { free: CLEAR, put: TARGETS, taken: [TARGETS[1].x, TARGETS[1].y, 4.3] })];
+    this.examples = [area(lists[HOME], 'homes', 11, { free: CLEAR[0], put: [TARGETS[0]], taken: [TARGETS[0].x, TARGETS[0].y, 2.2] }), area(lists[HERO], 'city', 5, { free: CLEAR[1], put: [TARGETS[1]], taken: [TARGETS[1].x, TARGETS[1].y, 4.3] })];
     this.examples[1].bodies.push(...CARS);
+    // how many wide and small streets the map of an area shows
+    this.signs = lists.map((l) => {
+      const seen = [new Set(), new Set()];
+      for (const [x, y, X, Y, , kind, line] of pieces(l)) for (let u = 0; u <= 1; u += 0.1) if (outside(mix(x, X, u), mix(y, Y, u)) < -0.3) seen[+(kind < 4)].add(line);
+      return seen.map((o) => o.size);
+    });
   }
   close(x, y, most = Infinity) {
     let best = -1,
@@ -237,29 +278,47 @@ export class Deliveries {
       room = [free[0], free[1], free[2], free[3] - under],
       size = tall ? fill(room, tw + 30, 2 * th + 230) : Math.min((free[2] - 390) / (2.08 * tw), (free[3] - 20) / (th * 0.95)),
       gap = tall ? 230 : 350 / size,
-      far = [-1500, 0];
+      far = [-820, 0];
     this.tile = tall ? [go(far, 0, -(th + gap) / 2), go(far, 0, (th + gap) / 2)] : [go(far, -(tw + gap) / 2, 0), go(far, (tw + gap) / 2, 0)];
     const [cx, cy] = this.tile[1],
       s = SIZE,
-      mid = onTile([127, 132]),
-      street = tall
-        ? { x: cx + s * (mid[0] - 0.4), y: cy + s * mid[1], zoom: fill(free, 9 * s, 10 * s), pitch: 40, yaw: -24 }
-        : { x: cx + s * mid[0], y: cy + s * mid[1], zoom: fill(free, 11.2 * s, 5.8 * s), pitch: 42, yaw: -8 },
+      [home, street] = [[150, 144], [127, 132]].map((p, k) => {
+        const mid = onTile(p),
+          [X, Y] = this.tile[k];
+        return tall
+          ? { x: X + s * (mid[0] - 0.4 * k), y: Y + s * mid[1], zoom: fill(free, (k ? 9 : 6.6) * s, (k ? 10 : 7) * s), pitch: 40, yaw: k ? -24 : -20 }
+          : { x: X + s * mid[0], y: Y + s * mid[1], zoom: fill(free, (k ? 11.2 : 8.4) * s, (k ? 5.8 : 4.4) * s), pitch: 42, yaw: k ? -8 : -17 };
+      }),
+      // the van with its parcels
+      [vx, vy] = ((o) => [this.tile[0][0] + s * o.x, this.tile[0][1] + s * o.y])(beside(0, BEGIN[0], -0.42)),
+      start = { x: vx, y: vy, z: 4, zoom: tall ? fill(free, 2.7 * s, 2.7 * s) : fill(free, 4.4 * s, 2.25 * s), pitch: 46, yaw: -27 },
       all = this.X.map((x, i) => [x, this.Y[i], 0]),
       // on its long side: how long it is there, or how deep, and the way to the second city, beside it or under it
       side = (LIES * Math.PI) / 180,
       to = tall ? [-Math.sin(side), Math.cos(side)] : [Math.cos(side), Math.sin(side)],
       far_ = all.map((p) => p[0] * to[0] + p[1] * to[1]),
-      apart = Math.max(...far_) - Math.min(...far_) + (tall ? 0 : 40),
+      big_ = (this.big = tall ? 17 : 21), // the area that is filled
+      apart = Math.max(...far_) + ((tall ? HIGH : WIDE) * big_) / 2 + (tall ? 26 : 50),
       see = (way, points, box) => framed({ yaw, ...way }, points, box, w, h, free, true),
       [fx, fy, fw, fh] = room;
     this.other = to.map((v) => v * apart);
     const city = see({ pitch: tall ? 0 : h < 700 ? 53 : 44 }, all, [fx, fy + 14, fw, fh - (tall ? 20 : 46)]),
       close = see({ pitch: tall ? 20 : 34 }, [-205, 0].flatMap((y) => [[tall ? -22 : 2, y, 0], [tall ? 118 : 110, y, 0]]), [fx, fy, fw, fh]),
       two = { ...(tall ? { x: far[0], y: under / 2 / size, pitch: 14 } : { x: far[0], y: far[1], pitch: 30 }), zoom: size, yaw },
-      both = see({ pitch: tall ? 0 : 16, yaw: LIES }, [...all, ...all.map(([x, y]) => [x + this.other[0], y + this.other[1], 0])], [fx, fy + (tall ? 14 : 46), fw, fh - (tall ? 14 : 56)]);
-    this.cams = { street, city, close, two, both };
-    this.shots = [[0, street], [OUT, street], [AREAS - 0.05, city], [TAKE, city], [NEAR - 0.05, close], [UP, close], [KNOW - 0.05, city], [BACK, city], [MAP - 0.05, two], [OVER, two], [SORT - 0.05, city], [WIDER, city], [LAY - 0.05, both]];
+      both = see({ pitch: tall ? 0 : 16, yaw: LIES }, [...all, ...[-0.5, 0.5].flatMap((u) => [-0.5, 0.5].map((v) => [...go(this.other, tall ? 0 : 0, 0), 0].map((c, k) => (k === 2 ? 0 : c + big_ * 8 * (k ? v : u) * 2))))], [fx, fy + (tall ? 14 : 46), fw, fh - (tall ? 14 : 56)]);
+    // the slow area alone, large; what is counted stands to its left, on a tall picture under it
+    const hex = [0, 1, 2, 3, 4, 5].map((k) => [cx + (tw / Math.sqrt(3)) * Math.sin((k * Math.PI) / 3), cy + (tw / Math.sqrt(3)) * 0.953 * Math.cos((k * Math.PI) / 3), 0]),
+      room_ = tall ? 0 : Math.min(270, 0.22 * fw),
+      alone = see({ pitch: tall ? 30 : 41, yaw: tall ? -20 : -14 }, hex, tall ? [fx, fy + 4, fw, fh - 120] : [fx + room_, fy + 6, fw - room_, fh - 24]);
+    this.start = { x: vx, y: vy };
+    this.cams = { start, home, street, city, close, alone, two, both };
+    const look = eye(alone, w, h, free),
+      less_ = tall ? 18 : 28;
+    this.counts = SORTS.map((_, i) => {
+      const [x, y] = look.touch(tall ? fx + 0.24 * fw : fx, tall ? fy + fh - 84 + 32 * i : fy + fh / 2 + (i - 0.5) * 84);
+      return { x, y, size: less_ / look.see(x, y)[2] };
+    });
+    this.shots = [[0, start], [WAY, start], [GO - 0.05, home], [ON, home], [COME + 0.2, street], [OUT, street], [NEAR - 0.05, close], [UP, close], [KNOW - 0.05, city], [BACK, city], [COUNT - 0.05, alone], [BEAT, alone], [COUNT2 - 0.05, two], [OVER, two], [SORT - 0.05, city], [WIDER, city], [LAY + 0.3, both]];
     const over = eye(close, w, h, free);
     this.park = over.touch(fx + 0.5 * fw, fy + 0.82 * fh); // here the van stands before it tries
     // in the end the city, and beside it one area, large, with two rounds of 100 stops under it
@@ -279,34 +338,8 @@ export class Deliveries {
       top = tall ? this.print.y - 40 : this.print.y + ph / 2 + 24;
     this.rows = { left, top, step: tall ? 74 : 60, unit: (tall ? 262 - left : pw) / (100 * MEDIAN[1]), high: tall ? 14 : 12 };
     this.views = [['by the map', -252, -318], ['by planned times', -252, -318 + (tall ? 1.4 : 1.75) * two_]].map(([s, x, y]) => ({ s, x: x - (tall ? 6 : 170), y, w: 0.52 * two_ * s.length, h: two_ }));
-    // words at places of the screen: the times of a typical stop, and what each of the two cities shows
-    const at = (cam, px, py, size, o) => {
-      const l = eye(cam, w, h, free),
-        [x, y] = l.touch(px, py);
-      return { x, y, size: size / l.see(x, y)[2], ...o };
-    };
-    const seen = eye(both, w, h, free);
-    this.names = ['the map says', 'planned times'].map((s, k) => {
-      const [x, y] = seen.see(k * this.other[0], k * this.other[1]);
-      return tall ? at(both, fx, y - 124, 16, { s }) : at(both, x, Math.min(...all.map((p) => seen.see(...p)[1])) - 24, 22, { s, align: 0.5 });
-    });
-    this.deal();
     return free;
   }
-  /** The second city is laid by hands, a handful of neighbours at a time. */
-  deal() {
-    const { X, Y, tall } = this,
-      roll = dice(17),
-      [ox, oy] = this.other;
-    this.laid = [];
-    handfuls(X, Y, 40, [0.2, -1], 3).forEach((some, k, all) => {
-      const at = LAY + (1.1 * k) / all.length + roll.between(0, 0.03),
-        mid = [X, Y].map((A) => some.reduce((a, i) => a + A[i], 0) / some.length),
-        hand = tall ? [ox + 400, oy + mid[1] * 0.4] : this.go([ox + mid[0] * 0.35, oy + mid[1] * 0.35], k % 2 ? 90 : -90, 620);
-      for (const r of some) this.laid[r] = sent(at + roll.between(0, 0.07), [hand[0] + 0.45 * (X[r] - mid[0]), hand[1] + 0.45 * (Y[r] - mid[1])], [ox + X[r], oy + Y[r]], roll.between(1.5, 4), roll.between(-0.9, 0.9));
-    });
-  }
-
   /* ---------- the picture ---------- */
   at(t, { idle = Infinity, calm = false, trying = null } = {}) {
     const yours = t >= END,
@@ -321,7 +354,7 @@ export class Deliveries {
     const lies = t > OUT,
       sorts = (r) => glide(t, SORT + 0.0021 * (X[r] + 262) + 0.1 * chance(r), SORT + 0.0021 * (X[r] + 262) + 0.1 * chance(r) + 0.35),
       own = this.tried(t), // the areas that the van has tried lie a little larger than the others
-      view = yours ? hand.view : 0,
+      view = yours ? hand.view : glide(t, TIMES + 0.0012 * (X[0] + 262), LEARN - 0.1),
       near = this.near(t),
       more = mix(1.2, 0.3, near);
     for (let r = 0; r < n; r++) {
@@ -333,23 +366,31 @@ export class Deliveries {
     }
     s.pieces = [pieces];
     s.blank = yours ? 0 : 1 - glide(t, SORT, SORT + 1.5);
+    // an area, pushed onto the table and filled
     if (t > LAY && since < TURN) {
-      const go = drawn(this.tall ? [900, 0] : this.go([0, 0], 1700, 0), 0.4, 0).at(yours ? since - AWAY : -1);
-      for (let r = 0; r < n; r++) {
-        const o = this.laid[r],
-          at = t < o.start ? null : o.at(yours ? END + 9 : t);
-        this.second.set(r, ...(at ? [at[0] + go.x, at[1], at[2], 1, shade(this.p[r]), 1, at[3], 0.45] : [0, 0, 0, 1, 0, 0, 0, 0]));
-      }
-      s.pieces.push(this.second);
+      const [x, y] = this.other,
+        come = 1 - reach(t - LAY, 0.45, 0),
+        spin = (LIES * Math.PI) / 180, // as the camera looks at both
+        [cos, sin] = [Math.cos(spin), Math.sin(spin)],
+        off = [900 * come * cos, 900 * come * sin],
+        go = drawn([1700 * cos, 1700 * sin], 0.4, 0).at(yours ? since - AWAY : -1),
+        share = (EXPLAINED / 100) * (yours ? 1 : glide(t, FILL, FILL + FILLS)),
+        o = { x: x + off[0] + go.x, y: y + off[1] + go.y };
+      s.prints.push({ i: HOME, plain: true, fill: below(share), known: 0, ...o, z: 0.3, size: this.big, spin, tilt: [0, 0] });
+      const size = this.big * (this.tall ? 1.3 : 1.25),
+        put = (text, down, colour, big = 1) => s.words.push({ s: text, x: o.x - down * sin, y: o.y + down * cos, z: 0.5, size: size * big, spin, align: 0.5, top: true, colour, alpha: glide(t, REAL - 0.3, REAL - 0.05) });
+      put(`${EXPLAINED} of 100`, 2.6 * this.big, 'white', 1.35);
+      put('explained by the map', 4.35 * this.big, 'white', 0.92);
+      put('not explained', -3.2 * this.big, 'ink', 0.92);
     }
     if (!yours) {
-      if (t < OUT + 1.9) this.example(s, 1, t);
+      if (t < OUT + 1.7) [0, 1].filter((k) => (k ? t > ON : t < COME)).forEach((k) => this.example(s, k, t));
       else if (t > BACK && t < SORT) [0, 1].forEach((k) => this.example(s, k, t));
       if (t > NEAR - 0.01) this.cityVan(s, t);
       this.labels(s, t);
     } else this.mineTurn(s, since);
-    const strip = { top: this.tall ? 60 : 56, bottom: this.tall ? 142 : 146, soft: this.tall ? 40 : 40 };
-    s.say = yours ? { text: this.tell(), alpha: Math.min(part(since, READY - 0.2, READY), hand.told), key: 'yours' + (this.answered ? hand.said + this.seen() : '') }
+    const strip = { top: this.tall ? 82 : 58, bottom: this.tall ? 224 : 176, soft: 26 };
+    s.say = yours ? { text: this.tell(), alpha: Math.min(part(since, READY - 0.2, READY), hand.told), key: 'yours' + (this.answered ? hand.said + this.seen() + (hand.time > SECOND) : '') }
       : this.trying ? { text: this.trial(), alpha: 1, key: 'try' + this.mine.length } : saying(this.lines, t);
     return { ...s, cards: this.slips, layer: this.layer, live: yours && since < READY + 0.3, white: yours ? sink(strip, this.low, part(since, TURN, LIFT)) : strip };
   }
@@ -359,46 +400,51 @@ export class Deliveries {
     if (!e) return;
     const [x, y] = this.tile[k],
       S = SIZE,
-      // one sort of things is blue at a time
-      lit = Object.fromEntries(SORTS.map(([sort], i) => [sort, t < COUNT ? 0 : glide(t, COUNT + i * LIGHT, COUNT + i * LIGHT + 0.22) * (1 - glide(t, COUNT + (i + 1) * LIGHT, COUNT + (i + 1) * LIGHT + 0.22))]));
-    s.tiles.push({ i: k ? HERO : HOME, x, y, z: 0, size: S, spin: 0, tilt: [0, 0], known: 0 });
+      // one sort of things after the other turns blue
+      from = k ? COUNT : COUNT2,
+      lit = Object.fromEntries(SORTS.map(([sort], i) => [sort, glide(t, from + i * LIGHT, from + i * LIGHT + 0.25)]));
+    s.tiles.push({ i: k ? HERO : HOME, x, y, z: 0, size: S, spin: 0, tilt: [0, 0], known: (k ? KNOWN : -KNOWN) * glide(t, TOLD + 0.2 * (1 - k), TOLD + 0.45 + 0.2 * (1 - k)) });
     const row = (o, on, kind) => s.bodies.push([x + S * o.x, y + S * o.y, (o.z ?? 0) * S, o.a, S * o.w, S * o.d, S * o.h, S * o.roof, on, S, kind, 1]);
     for (const o of e.bodies) {
-      if (o.sort === 'car' && t > OUT + 2) continue; // they have driven on
       row(o, o.sort === 'lot' ? 0.3 + 0.7 * lit.lot : (lit[o.sort] ?? 0), { house: 0, flat: 1, car: 2, lot: 3 }[o.sort]);
     }
-    if (lit.wide > 0) for (const w of e.wide) row({ ...w, z: 0.002, w: w.w * lit.wide, h: 0.004, roof: 0 }, 1, 4);
-    if (k && t < OUT + 2) this.drive(s, t, x, y, S, row);
+    this.drive(s, k, t < BACK ? t : OUT - 0.01, x, y, S, row, t);
   }
-  /** The van, the driver on foot, the way that was walked, and how long it stands. */
-  drive(s, t, x, y, S, row) {
-    const o = van.at(t);
+  /** The van in area k, the driver on foot, the way that was walked, and how long it stands. */
+  drive(s, k, t, x, y, S, row, now_) {
+    const o = vans[k].at(t);
+    // the parcels, until they are in it
+    if (!k && t < GO) for (const q of PARCELS) {
+      const u = clamp((t - LOAD - q.go) / 0.42),
+        g = reach(u, 1, 0);
+      if (u < 1) s.parcels.push({ x: x + S * mix(q.x, o.x, g), y: y + S * mix(q.y, o.y, g), z: S * (mix(q.z, 0.2, g) + 1.5 * g * (1 - g)), way: q.way, size: S * q.size });
+    }
     s.vans.push({ ...o, x: x + S * o.x, y: y + S * o.y, size: VAN * S });
-    [[STAND + 0.1, 0.34, 0.16], [STAND2 + 0.1, 0.98, 0.2]].forEach(([start, there, rest], i) => {
-      const way = PATHS[i],
-        now = walk(t, start, there, rest),
-        far = way.long * glide(t, start, start + there),
-        N = i ? 24 : 6;
-      for (let q = 0; q < N; q++) {
-        const [a, z] = [(q / N) * way.long, Math.min(far, ((q + 1) / N) * way.long)];
-        if (z <= a) break;
-        const [p, c] = [way.at(a), way.at(z)];
-        row({ x: (p[0] + c[0]) / 2, y: (p[1] + c[1]) / 2, z: 0.004, a: Math.atan2(c[1] - p[1], c[0] - p[0]), w: Math.hypot(c[0] - p[0], c[1] - p[1]) + 0.03, d: 0.075, h: 0.004, roof: 0 }, 1, 4);
-      }
-      if (now) {
-        const [p, q] = way.at(now.u * way.long),
-          [P, Q] = way.at(Math.min(way.long, now.u * way.long + 0.15)),
-          step = 0.03 * Math.abs(Math.sin(now.u * way.long * 9)),
-          at = { x: x + S * p, y: y + S * q, z: S * step, way: Math.atan2(Q - q, P - p), size: 0.5 * S };
-        s.drivers.push(at);
-        if (now.box) s.parcels.push({ ...at, x: at.x + 0.13 * S * Math.cos(at.way), y: at.y + 0.13 * S * Math.sin(at.way), z: at.z + 0.14 * S, size: 0.26 * S });
-      }
-      // the time, over the van; it stays where it was
-      const all = STANDS[i],
-        sec = Math.floor(all * part(t, start - 0.1, start + 2 * there + rest)),
-        { x: u, y: v } = van.at(i ? STAND2 : STAND);
-      if (t > start - 0.1) s.words.push({ s: clock(sec), x: x + S * (u - 1.25 * beside(PLACE[i + 1], 0).n[0]), y: y + S * (v - 1.25 * beside(PLACE[i + 1], 0).n[1]), z: S * 0.1, size: S * 0.56, align: 0.5, stand: true, top: true, colour: sec > LONG ? 'red' : 'blue', alpha: 1 - glide(t, OUT, OUT + 0.4) });
-    });
+    const [start, there, rest] = k ? [STAND2 + 0.1, 0.98, 0.2] : [STAND + 0.1, 0.34, 0.16],
+      way = PATHS[k],
+      now = walk(t, start, there, rest),
+      far = way.long * glide(t, start, start + there),
+      N = k ? 24 : 6;
+    for (let q = 0; q < N; q++) {
+      const [a, z] = [(q / N) * way.long, Math.min(far, ((q + 1) / N) * way.long)];
+      if (z <= a) break;
+      const [p, c] = [way.at(a), way.at(z)];
+      row({ x: (p[0] + c[0]) / 2, y: (p[1] + c[1]) / 2, z: 0.004, a: Math.atan2(c[1] - p[1], c[0] - p[0]), w: Math.hypot(c[0] - p[0], c[1] - p[1]) + 0.03, d: 0.075, h: 0.004, roof: 0 }, 1, 4);
+    }
+    if (now) {
+      const [p, q] = way.at(now.u * way.long),
+        [P, Q] = way.at(Math.min(way.long, now.u * way.long + 0.15)),
+        step = 0.03 * Math.abs(Math.sin(now.u * way.long * 9)),
+        at = { x: x + S * p, y: y + S * q, z: S * step, way: Math.atan2(Q - q, P - p), size: 0.5 * S };
+      s.drivers.push(at);
+      if (now.box) s.parcels.push({ ...at, x: at.x + 0.13 * S * Math.cos(at.way), y: at.y + 0.13 * S * Math.sin(at.way), z: at.z + 0.14 * S, size: 0.26 * S });
+    }
+    // the time, over the van; it stays where it was. In the large area it stands on the other side, where no house is
+    const off = now_ < BACK ? -1.25 : 1.5,
+      sec = Math.floor(STANDS[k] * part(t, start - 0.1, start + 2 * there + rest)),
+      { x: u, y: v } = vans[k].at(k ? STAND2 : STAND),
+      { n } = beside(k, PLACE[k], 0);
+    if (t > start - 0.1 && (now_ < OUT + 0.5 || (k && now_ > BACK && now_ < BEAT + 0.4))) s.words.push({ s: clock(sec), x: x + S * (u + off * n[0]), y: y + S * (v + off * n[1]), z: S * 0.1, size: S * (k ? 0.56 : 0.46), align: 0.5, stand: true, top: true, colour: sec > LONG ? 'red' : 'blue', alpha: now_ < BACK ? 1 - glide(now_, OUT, OUT + 0.4) : glide(now_, BACK + 0.6, COUNT) * (1 - glide(now_, BEAT, BEAT + 0.4)) });
   }
 
   /* ---------- the van tries a few areas ---------- */
@@ -423,10 +469,10 @@ export class Deliveries {
   }
   /** 1 while the camera is close to the areas that the van tries. */
   near(t) {
-    return glide(t, TAKE, NEAR) * (1 - glide(t, UP, KNOW));
+    return glide(t, OUT + 1, NEAR) * (1 - glide(t, UP, KNOW));
   }
   cityVan(s, t) {
-    if (t > MAP - 0.06) return;
+    if (t > COUNT - 0.06) return;
     const { park, hold } = this,
       size = 20;
     let o;
@@ -450,8 +496,8 @@ export class Deliveries {
   }
   trial() {
     const n = this.mine.length;
-    if (!n) return 'Put the van into an area<br>to find out how long stops take there.';
-    return `The plan gives ${b(Math.round(100 * this.p[this.mine.at(-1)[0]]))} of 100 stops here<br>over 2½ minutes. ${b(this.n - n)} areas are left.`;
+    if (!n) return 'This is Boston. Put the van into an area,<br>to learn how long stops take there.';
+    return `Here ${b(Math.round(100 * this.p[this.mine.at(-1)[0]]))} of 100 stops are long.<br>${b(this.n - n)} areas are left.`;
   }
   /** The film goes on: the van has arrived where it was going. */
   drop() {
@@ -472,15 +518,18 @@ export class Deliveries {
   labels(s, t) {
     const { tall } = this;
     const put = (at, right, down) => (([x, y]) => ({ x, y, stand: true }))(this.go(at, right, down));
+    // what is counted in the slow area, beside it
+    if (t > COUNT - 0.1 && t < COUNT2 && this.examples)
+      SORTS.forEach(([sort, name], i) => s.words.push({ s: `${this.examples[1].count[sort]} ${name}`, ...this.counts[i], stand: true, top: true, colour: 'blue', alpha: glide(t, COUNT + i * LIGHT, COUNT + i * LIGHT + 0.25) * (1 - glide(t, BEAT, BEAT + 0.3)) }));
     // the counts of both examples, face to face, between them
-    if (t > COUNT - 0.1 && t < SORT && this.examples) {
-      const size = (tall ? 14 : 20) / this.cams.two.zoom,
+    if (t > COUNT2 - 0.1 && t < SORT && this.examples) {
+      const size = (tall ? 15 : 22) / this.cams.two.zoom,
         mid = [0, 1].map((k) => (this.tile[0][k] + this.tile[1][k]) / 2);
-      SORTS.forEach(([sort, name], i) => {
-        const a = glide(t, COUNT + i * LIGHT, COUNT + i * LIGHT + 0.25),
-          y = (i - 1.5) * size * (tall ? 1.7 : 3.4);
+      [...SORTS, ['time', 'one stop']].forEach(([sort, name], i) => {
+        const a = (i < 2 ? glide(t, COUNT2 + i * LIGHT, COUNT2 + i * LIGHT + 0.25) : glide(t, TOLD + 0.2, TOLD + 0.45)) * (1 - glide(t, OVER, OVER + 0.4)),
+          y = (i - 1) * size * (tall ? 1.8 : 3.4);
         s.words.push({ s: name, ...put(mid, 0, y + size * 0.3), size, align: 0.5, alpha: a, colour: 'ink' });
-        this.examples.forEach((e, k) => s.words.push({ s: String(e.count[sort]), ...put(mid, (k ? 1 : -1) * size * (tall ? 6.6 : 5.6), y + size * 0.46), size: size * 1.5, align: 0.5, alpha: a, colour: 'blue' }));
+        this.examples.forEach((e, k) => s.words.push({ s: i < 2 ? String(e.count[sort]) : clock(STANDS[k]), ...put(mid, (k ? 1 : -1) * size * (tall ? 6.6 : 5.6), y + size * 0.46), size: size * (i < 2 ? 1.5 : 1.3), align: 0.5, alpha: a, colour: i < 2 || !k ? 'blue' : 'red' }));
       });
     }
     // what the van has found, beside each area it tried, as long as the camera is close
@@ -497,17 +546,7 @@ export class Deliveries {
       this.slips.set(k++, { x, y, z: 1.2, w: 2 * half, h: size * 1.7, spin: this.turn, alpha: a });
       s.words.push({ s: `${Math.round(100 * this.p[r])} of 100 are long`, ...put([x, y], 0, size * 0.33), align: 0.5, z: 1.4, stand: false, spin: this.turn, size, top: true, alpha: a, colour: this.p[r] < MIDDLE ? 'blue' : 'red' });
     }
-    // a typical stop in both kinds of areas: two slips on the map
-    const typical = glide(t, SLIPS, SLIPS + 0.3) * (1 - glide(t, WIDER, WIDER + 0.3));
-    if (typical > 0) MEDIAN.forEach((m, i) => {
-      const text = `${i ? 'slow' : 'quick'}: ${m} seconds`,
-        size = (tall ? 19 : 33) / this.cams.city.zoom,
-        [x, y] = [this.X[MOST[i]], this.Y[MOST[i]]];
-      this.slips.set(k++, { x, y, z: 1.2, w: 0.54 * size * text.length, h: size * 1.6, spin: this.turn, alpha: typical });
-      s.words.push({ s: text, ...put([x, y], 0, size * 0.33), align: 0.5, z: 1.4, stand: false, spin: this.turn, size, top: true, alpha: typical, colour: i ? 'red' : 'blue' });
-    });
     for (; k < 12; k++) this.slips.set(k, { alpha: 0 });
-    if (t > LAY) this.names.forEach((o) => s.words.push({ ...o, stand: true, alpha: glide(t, REAL - 0.3, REAL - 0.05), colour: 'ink' }));
   }
 
   /* ---------- your turn ---------- */
@@ -556,13 +595,15 @@ export class Deliveries {
     const { hand } = this,
       r = hand.said;
     if (!this.answered) return 'Tap an area of Boston.<br>Is a stop there quick or slow?';
-    if (hand.to) return `The plan gives ${b(Math.round(100 * this.p[r]))} of 100 stops here<br>more than 2½ minutes.`;
-    return `Map: ${this.B.k[r] ? 'homes' : 'city'}, so a typical stop takes ${b(MEDIAN[+!this.B.k[r]])} seconds.<br>Planned times: here ${b(Math.round(100 * this.p[r]))} of 100 stops are long.`;
+    const [wide, small] = this.signs?.[r] ?? [0, 0],
+      map = `The map says ${this.B.k[r] ? 'quiet homes' : 'busy city'}: ${b(wide)} wide road${wide === 1 ? '' : 's'}, ${b(small)} small.`,
+      plan = `${b(Math.round(100 * this.p[r]))} of 100 stops here are long.`;
+    return hand.to || hand.time > SECOND ? `${map}<br>Planned times: ${plan}` : `${map}<br>`;
   }
   /** pick: the area that was tapped; big: those on their way or large: u: how far, to: 1 there, 0 back, down: seconds since it was let go; said: the one
    * of which the sentence speaks, told: how strong it stands there; to: 0 the map, 1 the planned times, view: how far its colours have come; over, lift: under the mouse. */
   let() {
-    Object.assign(this.hand, { pick: HERO, big: new Map(), said: HERO, told: 1, over: -1, lift: new Map(), to: 0, view: 0 });
+    Object.assign(this.hand, { pick: HERO, big: new Map(), said: HERO, told: 1, over: -1, lift: new Map(), to: 0, view: 0, time: 0 });
     this.touched = this.answered = false;
   }
   tick(dt, t) {
@@ -613,10 +654,15 @@ export class Deliveries {
     // first the thing, then what is said of it
     const { pick } = hand,
       there = !this.touched || (hand.big.get(pick)?.u ?? 0) >= 0.8;
+    if (this.answered && hand.time <= SECOND) {
+      hand.time += dt;
+      live = true;
+    }
     if (hand.said !== pick) {
       hand.told = Math.max(0, hand.told - dt / 0.15);
       if (there && !hand.told) {
         hand.said = pick;
+        hand.time = 0;
         this.answered = true;
       }
       live = true;
@@ -721,6 +767,6 @@ export class Deliveries {
   }
   /** The card of the home sheet, an area of the city, turns into the one where the van is. */
   get door() {
-    return { x: this.tile[1][0], y: this.tile[1][1], w: SIDE * SIZE, fade: [0.6, 0.86] };
+    return { ...this.start, w: 5 * SIZE, fade: [0.6, 0.86] };
   }
 }

@@ -1,7 +1,9 @@
-/* The film of the 160 forecasters, as a pure function of time. One window in the rain: an AI gives rain 90%. 160 copies of it disagree. Each window goes
- * to the place of its answer, and one ball holds them all: left and right is their middle, further back they are further apart. They learn from the last
- * 14 days, from two starts, to the same end. Then the table shows the ground they roll on. With the usual measure, the spread squared, a straight string cuts
- * through it; with the spread itself it is a bowl. In a bowl every round is sure to close a part of the way, so the number of rounds is promised before the start.
+/* The film of the 160 versions of a weather program, as a pure function of time. One window in the rain: the program says 90%. 160 versions of it say other
+ * numbers. Each window goes to the place of its answer, dry on the left and rain on the right. They learn from the last 14 days, round by round, from two starts.
+ * Then all 160 become one ball: left and right is their middle, further back they are further apart, and its height is how badly they fit the days. The ground
+ * under it is cut open. With the usual measure, the spread squared, it is long and gets no steeper higher up, and a ball that takes plain steps down creeps. With the
+ * spread itself the same heights lie closer: a bowl, where higher means steeper, so every round is sure to take a part of the height, and the number of rounds
+ * is promised before the start.
  * Worked out, not drawn: the ground, every run, every promise (published-maths.mjs), and 160 runs in data/natural-gradient/starts.json. The days are real
  * days of Seattle. Drawn freely: hills, light and drops in the windows. The ground: ground.mjs, the windows: windows.mjs, the drops: glass.mjs. */
 import { Cards, clamp, fill, lens as eye, mix, picture, travel } from './stage.mjs';
@@ -11,7 +13,7 @@ import { margins, settle, sink, turnPart } from './turn.mjs';
 import { Ground, quantile } from './published-maths.mjs';
 import { dropsAt, KEYS, Pane, take } from './glass.mjs';
 import { DROP, EACH, PANE } from './windows.mjs';
-import { back, DEEP, FAR, HIGH, NEAR, OVER, place, S, WIDE } from './ground.mjs';
+import { back, DEEP, FAR, HIGH, LEFT, NEAR, OVER, place, RIGHT, S, SQUARE } from './ground.mjs';
 
 const N = 160,
   CW = 96,
@@ -32,46 +34,68 @@ const b = (n) => `<b>${n}</b>`,
 /** Where the ball starts, [middle, spread]: first, for the second time, and what the hand does to show what the ball is. */
 export const START = [-1, 1.5],
   AGAIN = [2, 1.7];
-const CLOSE = [-1, 0.45],
-  BALL = 140; // its radius
+export const EARLY = 50; // after so many rounds the film asks
+const BALL = 210, // its radius
+  HIGHUP = [0.3, 3]; // from here it shows how plain steps go on both grounds,
+export const STEP = 0.02, // each so long for every unit that the ground is steep,
+  STEPS = 36; // so many
+const EVERY = 3; // after so many it leaves a mark
+/** Plain steps downhill from a place, on the ground with the square of the spread (map 1) or with the spread (0): [[m, c], ...]. */
+export function steps(ground, [m, c], map, rounds = STEPS) {
+  const out = [[m, c]];
+  for (let k = 0; k < rounds; k++) {
+    const { along, back: b_ } = ground.at(m, c);
+    m -= STEP * along;
+    c = map ? Math.sqrt(Math.max(1e-4, c * c - (STEP * b_ * SQUARE * SQUARE) / (2 * c))) : c - STEP * b_;
+    out.push([m, c]);
+  }
+  return out;
+}
 
 /* ---------- the times ---------- */
 /* One thing at a time: the camera, or things, or words. A sentence comes when all is still, and nothing moves for READ seconds from then on. */
 const READ = 1.42,
   after = (t, more = 0) => +(t + READ + more).toFixed(2);
-const SAID = 2.4, // This AI says 90%.
-  UP = after(SAID, 0.3), // back over all the windows
-  ALL = UP + 1.6, // 160 copies of it disagree.
+const SAID = 2.4, // A new weather program says 90%.
+  UP = after(SAID), // back over all the windows
+  ALL = UP + 1.6, // We ask 160 versions of it. They do not agree.
   LINE = after(ALL), // every window goes to the place of its answer
-  DOWN = LINE + 2.05, // the ball is put down
-  FAN = DOWN + 0.35,
-  SHOW = FAN + 0.6, // a hand pushes it to the front and pulls it back
-  ONE = SHOW + 2.1, // Where the ball stands ...
-  DAYS = after(ONE), // the 14 days are laid down
-  RUN = DAYS + 1.35, // it learns
-  RUNS = 1.7,
-  KNOW = RUN + RUNS + 0.15, // Now 130 of 160 say rain.
-  TRY = after(KNOW), // the visitor's hand,
+  THERE_ = LINE + 1.95, // so many say dry, so many rain
+  DAYS = THERE_ + 0.25, // the 14 days are laid down
+  LEARN = DAYS + 1.84, // So all 160 learn ...
+  RUN = after(LEARN),
+  STOP = RUN + 1.2, // After 50 rounds ... When can we trust them?
+  RUNON = after(STOP, 0.2),
+  TRY = RUNON + 1.2, // after 220 rounds they rest: the visitor's hand,
   PULL = TRY + 0.1, // or the film's own
   RUN2 = PULL + 1.05,
-  SAME = RUN2 + RUNS + 0.15, // They agree again.
-  RISE = after(SAME), // the ground comes up out of the table
-  HILL = RISE + 2.5, // This is the ground.
-  STRING = after(HILL), // a string is stretched
-  CUT = STRING + 0.75, // The ground rises above it.
-  MAP = after(CUT), // the squares are taken back
-  BOWL = MAP + 1.75, // Now it is a bowl, below the same string.
-  OFF = after(BOWL), // the string goes, the ball is carried up
-  PROMISE = OFF + 2.0, // the promised line
-  ROLL = after(PROMISE), // it rolls, and the promised line sinks
-  ROLLS = 2.4,
-  TOOK = ROLL + ROLLS + 0.15, // It was faster.
-  MANY = after(TOOK), // 160 balls
-  FALL = MANY + 0.95,
-  FALLS = 1.7,
-  LAST = FALL + FALLS + 0.15,
-  END = +after(LAST, 0.2).toFixed(1);
-export const T = { SAID, UP, ALL, LINE, DOWN, ONE, DAYS, RUN, KNOW, TRY, PULL, RUN2, SAME, RISE, HILL, STRING, CUT, MAP, BOWL, OFF, PROMISE, ROLL, TOOK, MANY, FALL, LAST, END };
+  RUNS = 1.3,
+  SAME = RUN2 + RUNS + 0.15, // Almost the same answer.
+  AWAY = after(SAME), // the days are taken away
+  GATHER = AWAY + 0.35, // the windows fly together into one ball
+  RISE = GATHER + 1.25, // the ground comes up out of the table
+  HOLD = RISE + 1.75, // All 160 are now one ball.
+  LIFT = after(HOLD), // it is put high up
+  CREEP = LIFT + 1.05, // and takes 36 steps down
+  PACE = 2,
+  FLAT = CREEP + PACE + 0.1, // High up, this ground is almost flat.
+  MAP = after(FLAT), // the spread is measured differently
+  BOWL = MAP + 1.75, // the same ground is a bowl
+  OFF = after(BOWL), // we go nearer
+  STEEP = OFF + 1.5, // In a bowl, higher always means steeper.
+  BEAT = after(STEEP), // 36 steps again, without a word
+  BACK = BEAT + PACE + 0.5, // it is carried to the first start
+  SHARE = BACK + 1.05, // So before it starts, we can promise
+  ROLL = after(SHARE), // it rolls, and the promised line sinks
+  ROLLS = 2.3,
+  NEEDED = ROLL + ROLLS + 0.1, // It needed 220.
+  MANY = after(NEEDED), // 160 balls
+  FALL = MANY + 0.65,
+  FALLS = 1.2,
+  LAST = FALL + FALLS + 0.15, // the promise held
+  END = +after(LAST, 0.05).toFixed(1);
+export const T = { SAID, UP, ALL, LINE, DAYS, LEARN, RUN, STOP, RUNON, TRY, PULL, RUN2, SAME, AWAY, GATHER, RISE, HOLD, LIFT, CREEP, FLAT, MAP, BOWL, OFF, STEEP, BEAT, BACK, SHARE, ROLL, NEEDED, MANY, FALL, LAST, END };
+const FLIES = 0.6; // so long a window flies
 const UPWARD = 0.8, // the sentence to keep goes up first; then the camera goes a little back
   THERE = 2.3, // words
   GIVE = 2.6; // and then it is the reader's
@@ -122,6 +146,9 @@ export class Rain {
     this.home = [g.m, g.c]; // the lowest place
     this.first = g.run(...START);
     this.second = g.run(...AGAIN);
+    this.rests = this.along(this.first, Infinity); // where the first run ends
+    this.creeps = steps(g, HIGHUP, 1);
+    this.rolls = steps(g, this.creeps.at(-1), 0);
     this.starts = starts.map(([rounds, took, ...at]) => ({ rounds, took, at: Array.from({ length: KEPT }, (_, k) => [at[2 * k] / 1000, at[2 * k + 1] / 1000]) }));
     // the 160: each always as many spreads away from the middle
     this.z = Array.from({ length: N }, (_, i) => quantile((i + 0.5) / N));
@@ -134,30 +161,32 @@ export class Rain {
     this.panes = new Float32Array(EACH * N);
     this.drops = new Float32Array(DROP * 4000);
     this.found = new Float32Array((KEYS + 1) * 1200);
-    // the string: straight back from near the lowest place
-    this.tight = [[g.m, 0.7], [g.m, FAR]];
     this.length = END;
+    this.asked = RUNON;
     this.chapters = [
-      { name: '160 answers', at: 0, still: LINE - 0.05 },
-      { name: 'One ball', at: LINE, still: TRY - 0.4 },
-      { name: 'Any start', at: TRY, still: RISE - 0.05 },
-      { name: 'The ground', at: RISE, still: MAP - 0.05 },
-      { name: 'A bowl', at: MAP, still: OFF - 0.05 },
-      { name: 'The promise', at: OFF, still: END - 0.3 },
+      { name: 'What it does', at: 0, still: LINE - 0.05 },
+      { name: 'The problem', at: DAYS, still: RUNON - 0.15 },
+      { name: 'Try it', at: RUNON, still: AWAY - 0.05 },
+      { name: 'Why', at: AWAY, still: BEAT - 0.05 },
+      { name: 'The idea', at: BACK, still: ROLL - 0.05 },
+      { name: 'The test', at: MANY, still: END - 0.3 },
       { name: 'Your turn', at: END },
     ];
+    const some = (r, k) => b(this.yes([r.m.at(k), r.c.at(k)])),
+      { rounds, took } = this.first;
     this.lines = [
-      [SAID, UP + 0.3, `Will it rain at the wedding tomorrow?<br>This AI says ${b('90%')}.`],
-      [ALL, LINE + 0.3, `${b(N)} copies of it disagree.<br>How sure can we be?`],
-      [ONE, DAYS + 0.3, `The ball stands for all ${b(N)} copies.<br>Further back, their answers spread more.`],
-      [KNOW, TRY, `Learning from ${b(WEEKS)} days moves the ball.<br>Now ${b(this.yes([this.first.m.at(-1), this.first.c.at(-1)]))} of ${N} say rain.`],
-      [SAME, RISE + 0.3, 'They agree again. But nobody can<br>try every start.'],
-      [HILL, STRING + 0.3, `Every place has a height.<br>Low means: it fits the ${WEEKS} days.`],
-      [CUT, MAP + 0.3, 'With the usual measure, the ground bulges.<br>The simple proof breaks.'],
-      [BOWL, OFF + 0.3, 'We measure the spread differently.<br>Now the ground is a bowl.'],
-      [PROMISE, ROLL + 0.3, 'We promise: this line sinks every round,<br>and the ball stays below it.'],
-      [TOOK, MANY + 0.3, 'The ball was even faster.'],
-      [LAST, END, `${b(N)} starts, one answer. And we know before<br>how long it takes at most.`],
+      [SAID, UP + 0.3, `Will it rain at the wedding tomorrow?<br>This weather program says ${b('90%')}.`],
+      [ALL, LINE + 0.3, `How sure is it? We ask ${b(N)} versions:<br>the more they agree, the surer it is.`],
+      [LEARN, RUN + 0.3, `They disagree. So all ${N} learn from the last<br>${b(WEEKS)} days, and change a little every round.`],
+      [STOP, RUNON + 0.1, `After ${b(EARLY)} rounds, ${some(this.first, EARLY)} say rain.<br>How long must they learn at most?`],
+      [SAME, AWAY + 0.3, `Almost the same: ${some(this.second, -1)} say rain.<br>But nobody can try every start.`],
+      [HOLD, LIFT + 0.3, `All ${b(N)} are now one ball. The better<br>they fit the ${WEEKS} days, the lower it lies.`],
+      [FLAT, MAP + 0.3, 'Here, higher does not mean steeper. So the ball<br>creeps, and we cannot promise an end.'],
+      [BOWL, OFF + 0.3, 'We only measure the spread of answers differently,<br>and the same ground becomes a bowl.'],
+      [STEEP, BEAT + 0.3, 'In a bowl, higher means steeper. So each round<br>takes at least a fixed share of the height.'],
+      [SHARE, ROLL + 0.3, `So before it starts, we can promise:<br>from here, at most ${b(number(rounds))} rounds.`],
+      [NEEDED, MANY + 0.3, `It needed ${b(took)}. We proved such a promise<br>for a fast method that works well in practice.`],
+      [LAST, END, `From many other starts, the promise held, too.<br>So we know before we start when to stop.`],
     ];
     this.tries = [{ at: TRY, done: () => this.hand.phase === 'there' && this.hand.clock > 1.3 }];
     this.rest();
@@ -184,30 +213,36 @@ export class Rain {
     const [x, y] = this.slots[this.hero];
     this.near = this.slots.map(([a, c], i) => i !== this.hero && Math.abs(a - x) < 2.6 * CW && Math.abs(c - y) < 2.6 * CH);
     // on the line: as far as there is room; what is surer than that lies at its end
-    this.ends = tall ? 3.1 : 4.1;
-    this.size = tall ? 1.9 : 1.36; // of a window there
+    this.ends = tall ? 2.7 : 3.3;
+    this.size = tall ? 2 : 1.6; // of a window there
     const box = [free[0], free[1] - 8, free[2], free[3] + 8],
       W = 2 * this.ends * S + 240,
-      top = tall ? -2850 : -2080,
-      foot = tall ? 2300 : 1720;
-    this.days = this.wet.map((_, k) => (tall ? [((k % 7) - 3) * 700, -2540 + 530 * Math.floor(k / 7)] : [(k - (WEEKS - 1) / 2) * 486, -1700]));
-    this.daySize = tall ? 7.2 : 5;
+      top = tall ? -1980 : -790,
+      foot = tall ? 2900 : 1960;
+    this.days = this.wet.map((_, k) => (tall ? [((k % 7) - 3) * 640, -1700 + 500 * Math.floor(k / 7)] : [(k - (WEEKS - 1) / 2) * 384, -580]));
+    this.daySize = tall ? 6.6 : 4;
     const flat = { x: 0, y: (top + foot) / 2, zoom: fill(box, W, foot - top), blur: 0 };
-    this.laid = layOut(this.days, { hands: [[1500, foot + 1500], [-1500, foot + 1500]], every: 0.2, size: 4, seed: 4 });
+    this.flat = flat;
+    this.laid = layOut(this.days, { hands: [[1500, foot + 1500], [-1500, foot + 1500]], every: 0.13, size: 4, seed: 4 });
     /* the camera */
     const one = { x, y, zoom: tall ? fill(free, 92, 80) : fill(free, 108, 73), pitch: 15, yaw: -5, blur: 26, focus: [x, y, 0] },
-      rim = (far, map = 0, side = WIDE) =>
-        [-1, -0.5, 0, 0.5, 1].flatMap((u) => [NEAR, 1, far / 2, far].map((c) => place(side * u, c, this.height(side * u, c), map))),
-      heap = [[-900, 200, 0], [1300, 200, 0], [S * this.home[0], 130 + this.deep(this.home[1]), 0]],
+      rim = (map = 0, right = RIGHT) => [0, 0.25, 0.5, 0.75, 1].flatMap((u) => [NEAR, 0.7, 1.6, FAR].map((c) => ((m) => place(m, c, this.height(m, c), map))(mix(LEFT, right, u)))),
       mine = turn.box,
-      room = [box[0], tall ? 84 : 88, box[2], h - (tall ? 226 : 188) - (tall ? 84 : 88) - 20],
+      room = [box[0], tall ? 100 : 80, box[2], h - (tall ? 226 : 188) - (tall ? 100 : 80) - 12],
       all = settle({ box: room }, free, cols * CW - 8, rows * CH - 8, { y: SHEET, blur: 0 }),
-      low = this.fits({ pitch: 70, yaw: tall ? -48 : -58 }, [...rim(FAR, 0), ...rim(FAR, 1)], room),
-      bowl = this.fits({ pitch: 52, yaw: -12 }, [...rim(tall ? 3.6 : 4.4, 0, tall ? 2.7 : 3.6), ...heap], room),
-      wide = this.fits({ pitch: 57, yaw: -30 }, [...rim(FAR), ...heap], room),
-      last = this.fits({ pitch: 57, yaw: -30 }, [...rim(FAR), ...heap], mine);
-    this.side = this.fits({ pitch: 70, yaw: tall ? -48 : -58 }, [...rim(FAR, 0), ...rim(FAR, 1), ...heap], mine);
-    this.shots = [[0, one], [UP, one], [ALL - 0.05, all], [LINE + 0.1, all], [DOWN, flat], [RISE, flat], [HILL - 0.1, low], [OFF, low], [PROMISE - 0.1, bowl], [MANY, bowl], [MANY + 1.3, wide]];
+      // the ground cut open, from the side: what stands behind the cut, and the cut down to the table
+      cut = (this.cut = this.home[0] + 0.28),
+      base = (map) => [[S * cut, back(FAR, map), 0], [S * cut, back(NEAR, map), 0]],
+      side = tall ? { pitch: 72, yaw: -46 } : { pitch: 79, yaw: -86 },
+      low = this.fits(side, [...rim(1, cut), ...base(1)], tall ? [room[0] + 50, room[1], room[2] - 50, room[3]] : [room[0] + 90, room[1] + 6, room[2] - 90, room[3] - 6]),
+      // as the ground grows shorter, it stays in the middle
+      along = { ...low, y: low.y + (back(FAR, 0) - back(FAR, 1)) / 2 },
+      way = tall ? { pitch: 62, yaw: -40 } : { pitch: 65, yaw: -48 },
+      bowl = this.fits(way, [...rim(0), [S * LEFT, 0, 0], [S * RIGHT, 0, 0], [S * RIGHT, back(FAR, 0), 0]], room),
+      last = this.fits(way, [...rim(0), [S * RIGHT, 0, 0]], mine);
+    this.side = this.fits({ pitch: 72, yaw: tall ? -46 : -62 }, [...rim(0), ...rim(1)], mine);
+    this.shots = [[0, one], [UP, one], [ALL - 0.05, all], [LINE + 0.1, all], [THERE_ - 0.1, flat], [RISE, flat], [HOLD - 0.1, low], [MAP + 0.1, low], [BOWL - 0.1, along], [OFF, along], [STEEP - 0.1, bowl]];
+    const wide = bowl;
     this.look = [[0, wide], [UPWARD, wide], [THERE, last]];
     const [bx, by, bw, bh] = mine;
     this.other = tall ? { at: [bx, by + bh + 4], align: 0 } : { at: [bx + bw, by + bh - 24], align: 1 };
@@ -231,6 +266,17 @@ export class Rain {
     return (N / Math.sqrt(2 * Math.PI) / (c * S)) * PANE.w * PANE.h * this.size ** 2 * 0.9;
   }
 
+  /** When window i leaves for the ball. */
+  leaves(i) {
+    return GATHER + 0.65 * (0.75 * luck(i, 6) + 0.25 * luck(i, 2));
+  }
+  /** Where a height is reached to the right of the lowest place. */
+  edge(h) {
+    let [a, z] = [this.home[0], RIGHT];
+    for (let k = 0; k < 30; k++) this.height((a + z) / 2, this.home[1]) < h ? (a = (a + z) / 2) : (z = (a + z) / 2);
+    return place(a, this.home[1], h);
+  }
+
   /* ---------- the ball ---------- */
   /** Where a run is, a part u (0 to 1) of its rounds. */
   along(r, rounds) {
@@ -245,49 +291,87 @@ export class Rain {
   }
   /** The place of the ball at time t of the film. */
   ball(t) {
-    const { home, first, second } = this;
-    if (t < RUN) return between(START, CLOSE, reach(t - SHOW, 0.8, 0) - reach(t - SHOW - 1, 0.85, 0));
-    if (t < TRY) return this.along(first, Rain.rounds(first, (t - RUN) / RUNS));
-    if (t < RUN2) return between(this.from, AGAIN, reach(t - PULL, 0.85, 0));
-    if (t < OFF) return this.along(second, Rain.rounds(second, (t - RUN2) / RUNS));
-    if (t < ROLL) return between(home, START, reach(t - OFF - 0.35, 1.2, 0));
+    const { first, second } = this,
+      carry = (from, to, at, long = 0.95) => between(from, to, reach(t - at, long, 0));
+    if (t < RUNON) return this.along(first, EARLY * clamp((t - RUN) / (STOP - RUN - 0.15)) ** 1.4);
+    if (t < TRY) return this.along(first, mix(EARLY, first.took, clamp((t - RUNON) / (TRY - RUNON - 0.15)) ** 1.4));
+    if (t < RUN2) return carry(this.from, AGAIN, PULL, 0.85);
+    if (t < LIFT) return this.along(second, Rain.rounds(second, (t - RUN2) / RUNS));
+    if (t < CREEP) return carry(this.along(second, Infinity), HIGHUP, LIFT);
+    if (t < BEAT) return Rain.step(this.creeps, Rain.steps(t, CREEP));
+    if (t < BACK) return Rain.step(this.rolls, Rain.steps(t, BEAT));
+    if (t < ROLL) return carry(this.rolls.at(-1), START, BACK);
     return this.along(first, this.passed(t));
+  }
+  /** How many plain steps are done, both times at the same pace; and where the ball is then. */
+  static steps(t, at) {
+    return STEPS * clamp((t - at) / PACE);
+  }
+  static step(way, k) {
+    const a = Math.min(way.length - 2, Math.floor(k));
+    return between(way[a], way[a + 1], k - a);
+  }
+  /** How high it is carried over the ground at t. */
+  carried(t) {
+    return [LIFT, BACK].reduce((z, at) => z + (t > at && t < at + 0.95 ? 700 * Math.sin(Math.PI * reach(t - at, 0.95, 0)) : 0), 0);
   }
   /** Rounds that have passed while the promised line sinks. */
   passed(t) {
-    return this.first.rounds * clamp((t - ROLL) / ROLLS) ** 3.2;
+    return this.first.rounds * clamp((t - ROLL) / ROLLS) ** 2.6;
   }
   /** On the ground, or carried over it. */
   sphere([m, c], { map = 0, up = 1, lift = 0, r = BALL, colour = 'blue', alpha = 1 } = {}) {
     const g = place(m, c, this.height(m, c), map, up);
     // it touches the ground beside its lowest point
     const { along, back: b_ } = this.ground.at(m, c),
-      dy = map ? mix(1, (2 * c) / FAR, map) : 1,
+      dy = map ? mix(1, (2 * c) / SQUARE, map) : 1,
       n = [(-up * HIGH * along) / S, (up * HIGH * b_) / dy / DEEP, 1],
       long = Math.hypot(...n);
     return [g[0] + (r * n[0]) / long, g[1] + (r * n[1]) / long, g[2] + (r * n[2]) / long + lift, r, colour, alpha, g[2]];
   }
-  /** A string between two places, as far as `u` stretched: { lines, faces }: red where it runs under the ground. */
-  string([p, q], u, map, faces, lines) {
-    if (u <= 0) return;
-    const A = place(...p, this.height(...p), map),
-      B = place(...q, this.height(...q), map),
-      n = 48;
+  /** A piece of the ground under the ball as a flat plate: it shows how steep the ground is there. */
+  plate([m, c], { map, up }, grown, { faces, lines }) {
+    if (grown <= 0) return;
+    const { along, back: b_ } = this.ground.at(m, c),
+      dy = mix(1, (2 * c) / SQUARE, map),
+      // how much higher for every unit of the table to the right, and down the page
+      [gx, gy] = [(up * HIGH * along) / S, (-up * HIGH * b_) / dy / DEEP],
+      flat = Math.hypot(gx, gy) || 1,
+      long = Math.hypot(1, flat),
+      a = [gx / flat / long, gy / flat / long, flat / long],
+      q = [-gy / flat, gx / flat, 0],
+      mid = place(m, c, this.height(m, c), map, up),
+      at = (u, v, z) => mid.map((w, k) => w + grown * (640 * u * a[k] + 330 * v * q[k]) + (k === 2 ? z : 0)),
+      [A, B, C, D] = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => at(u, v, 12)),
+      quad = (P, Q, R, W, colour, alpha) => faces.push([[...P, ...Q, ...R], colour, alpha], [[...P, ...R, ...W], colour, alpha]);
+    quad(A, B, C, D, 'blue', 0.42);
+    [[A, B], [B, C], [C, D], [D, A]].forEach(([P, Q]) => lines.push([...P, ...Q, 1.4, 'blue', grown]));
+  }
+  /** Marks that the ball leaves after every few steps, and under each how high it was, on the cut side of the ground. */
+  marks(way, k, map, left, { balls, lines }) {
+    for (let j = 0; j <= k; j += EVERY) {
+      const [m, c] = way[j],
+        h = this.height(m, c);
+      balls.push(this.sphere(way[j], { map, r: 0.6 * BALL * left, colour: 'pale' }));
+      const y = back(c, map),
+        top = place(this.cut, c, this.height(this.cut, c), map)[2];
+      if (h > 0.05) lines.push([S * this.cut, y, OVER, S * this.cut, y, mix(OVER, top, left), this.tall ? 0.9 : 1.6, 'blue', 0.8]);
+    }
+  }
+
+  /** The side of the ground where it is cut open: from the curve down to the table. */
+  section({ map, up, alpha, cut }, { faces, lines }) {
+    const n = 90;
     let was = null;
     for (let k = 0; k <= n; k++) {
-      const P = between(A, B, (u * k) / n),
-        y = -P[1] / DEEP,
-        // the spread that lies so far back
-        c = map < 1e-3 ? y : ((q_) => (Math.sqrt((1 - map) ** 2 + 4 * q_ * y) - (1 - map)) / (2 * q_))(map / FAR),
-        m = P[0] / S,
-        g = place(m, c, this.height(m, c), map);
+      const c = NEAR + (FAR - NEAR) * (k / n) ** 1.6,
+        g = place(cut, c, this.height(cut, c), map, up),
+        foot = [g[0], g[1], 0];
       if (was) {
-        const over = P[2] + was[0][2] >= g[2] + was[1][2] - 3,
-          colour = over ? 'blue' : 'red';
-        lines.push([...was[0], ...P, 2.4, colour, 1], [...was[1], ...g, 1, 'ink', 0.75]);
-        for (const f of [[...was[0], ...P, ...g], [...was[0], ...g, ...was[1]]]) faces.push([f, colour, over ? 0.16 : 0.5]);
+        faces.push([[...was[0], ...g, ...foot], 'side', alpha], [[...was[0], ...foot, ...was[1]], 'side', alpha]);
+        lines.push([...was[0], ...g, 1.5, 'line', alpha]);
       }
-      was = [P, g];
+      was = [g, foot];
     }
   }
 
@@ -322,16 +406,21 @@ export class Rain {
     this.window(k, 0, 0, 0, 1, this.wet[k] ? 0.95 : 0.05, own, this.wet[k] ? own.R[2 + (k % 2)] : 0);
     return this.drawn();
   }
-  at(t, { trying = null } = {}) {
+  at(t, { trying = null, idle = 0 } = {}) {
     const { cards, hand } = this,
       yours = t >= END;
-    if (trying === null && t < TRY - 0.01) this.from = this.home;
+    if (trying === null && t < TRY - 0.01) this.from = this.rests;
     const held = trying === 0 || yours,
-      ball = held ? hand.at : this.ball(t),
-      map = yours ? hand.map : glide(t, RISE, RISE + 0.6) * (1 - glide(t, MAP, MAP + 1.6)),
-      up = yours ? 1 : glide(t, RISE + 0.35, HILL - 0.1),
-      out = { lines: [], under: [], faces: [], balls: [] };
+      // until it is touched the crowd sways a little: it can be pushed
+      sway = trying === 0 && hand.phase === 'rest' ? 0.07 * Math.sin(2.4 * idle) * clamp(idle) : 0,
+      ball = held ? [hand.at[0] + sway, hand.at[1]] : this.ball(t),
+      map = yours ? hand.map : t < GATHER + 1.3 ? 0 : glide(t, RISE, RISE + 0.6) * (1 - glide(t, MAP + 0.1, MAP + 1.65)),
+      up = yours ? 1 : glide(t, RISE + 0.4, HOLD - 0.1),
+      stands = [S * ball[0], 130 + 0.45 * this.deep(ball[1]), 0], // among the windows
+      out = { lines: [], faces: [], balls: [] };
     this.n = this.m = 0;
+    this.now = held ? hand.at : ball;
+    this.trying = trying === 0;
     /* the windows */
     const go = LINE + 0.1;
     for (let i = 0; i < N; i++) {
@@ -344,71 +433,128 @@ export class Rain {
         continue;
       }
       const [x, y] = this.spot(i, ball);
+      if (t > GATHER) {
+        // it flies up and into the ball
+        const f = clamp((t - this.leaves(i)) / FLIES);
+        if (f >= 1 || yours) {
+          cards.set(i, { alpha: 0 });
+          continue;
+        }
+        const g = f * f * (3 - 2 * f),
+          s = mix(this.size, 0.35, g);
+        this.window(i, mix(x, stands[0], g), mix(y, stands[1], g), 3 + i * 0.1 + 900 * Math.sin(Math.PI * g) * 0.5 + BALL * g, s, p, null, 0);
+        continue;
+      }
       this.window(i, mix(x0, x, u), mix(y0, y, u), u > 0 && u < 1 ? 2 + i * 0.1 : 0, mix(1, this.size, u), p, null, 0);
     }
     /* the 14 days: they are there as long as the table is flat */
     this.wet.forEach((_, k) => {
       const lies = this.laid[k],
-        off = clamp((t - RISE - 0.03 * k) / 0.4) ** 2,
+        off = clamp((t - AWAY - 0.012 * k) / 0.32) ** 2,
         s = this.daySize;
       if (yours || t < DAYS + lies.start || off >= 1) return cards.set(N + k, { alpha: 0 });
       const o = lies.at(t - DAYS);
-      cards.set(N + k, { ...o, y: o.y - off * 2600, z: o.z * s, spin: o.spin + 0.04 * (luck(k, 7) - 0.5), w: PANE.w * s, h: PANE.h * s, front: picture(0, k), ink: 1, alpha: 1 });
+      cards.set(N + k, { ...o, y: o.y - off * 1800, z: o.z * s, spin: o.spin + 0.04 * (luck(k, 7) - 0.5), w: PANE.w * s, h: PANE.h * s, front: picture(0, k), ink: 1, alpha: 1 });
     });
-    /* the ball, and what it holds */
-    if (t >= DOWN) {
-      const fallen = clamp((t - DOWN) / 0.3),
-        carried = t > OFF + 0.35 && t < ROLL ? 420 * Math.sin(Math.PI * reach(t - OFF - 0.35, 1.2, 0)) : 0;
-      out.balls.push(this.sphere(ball, { map, up, lift: 2600 * (1 - fallen * fallen) + carried + (yours ? hand.lift : 0) }));
-      const fan = clamp((t - FAN) / 0.45) * (1 - clamp((t - RISE) / 0.25)),
-        from = [S * ball[0], back(ball[1], 0), 12];
-      if (fan > 0)
-        for (let i = 0; i < N; i++) {
-          const x = clamp(ball[0] + ball[1] * this.z[i], -this.ends, this.ends) * S;
-          out.under.push([...from, ...between(from, [x, 60, 0], fan), 0.45, 'blue', 0.34]);
-        }
+    /* the ball: it grows with every window that comes in */
+    if (t >= GATHER) {
+      const all = yours ? 1 : this.z.reduce((n, _, i) => n + clamp((t - this.leaves(i) - FLIES + 0.12) / 0.12), 0) / N,
+        r = BALL * Math.cbrt(all),
+        lies = up < 1 && t < HOLD,
+        o = this.sphere(ball, { map, up, r, lift: yours ? hand.lift : this.carried(t) });
+      if (lies) [o[0], o[1], o[2]] = [mix(stands[0], o[0], glide(t, RISE, HOLD - 0.1)), mix(stands[1], o[1], glide(t, RISE, HOLD - 0.1)), Math.max(o[2], r)];
+      if (r > 1) out.balls.push(o);
+      if (!yours && t > CREEP) {
+        const shrunk = 1 - clamp((t - MAP) / 0.3);
+        if (shrunk > 0) this.marks(this.creeps, Rain.steps(t, CREEP), 1, shrunk, out);
+        const gone = 1 - clamp((t - BACK) / 0.3);
+        if (t > BEAT && gone > 0) this.marks(this.rolls, Rain.steps(t, BEAT), 0, gone, out);
+      }
     }
     const ground = t > RISE ? { map, up, alpha: yours ? 1 : glide(t, RISE + 0.15, RISE + 0.7), ring: -1 } : null;
-    /* the string */
-    if (yours) {
-      if (hand.pulls > 0) this.string(this.tight, clamp(hand.pulls), hand.map, out.faces, out.lines);
-    } else if (t > STRING && t < OFF + 0.4) {
-      this.string(this.tight, reach(t - STRING, 0.6, 0) * (1 - clamp((t - OFF) / 0.35) ** 2), map, out.faces, out.lines);
+    if (ground && !yours) {
+      ground.cut = mix(this.cut, RIGHT + 0.05, glide(t, BACK + 0.1, SHARE - 0.1));
+      if (t < SHARE - 0.1) this.section(ground, out);
+      this.plate(ball, ground, glide(t, CREEP - 0.1, CREEP + 0.15) * (1 - glide(t, BEAT, BEAT + 0.2)), out);
     }
+    if (yours && hand.map > 0) this.plate(ball, ground, hand.map, out);
     /* the promise */
     const { first } = this;
     if (yours) ground.ring = hand.ring;
-    else if (t >= PROMISE - 0.4 && t < MANY) ground.ring = first.gap * first.share ** this.passed(t) * clamp((t - PROMISE + 0.4) / 0.35);
+    else if (t >= SHARE - 0.35 && t < NEEDED + 9) ground.ring = first.gap * first.share ** this.passed(t) * clamp((t - SHARE + 0.35) / 0.3);
     /* 160 starts */
     const some = yours ? 1 - clamp(hand.time / 0.5) : 1;
     if (t >= MANY && some > 0)
       this.starts.forEach((r, i) => {
-        const down = clamp((t - MANY - 0.05 - 0.55 * luck(i, 3)) / 0.32);
+        const down = clamp((t - MANY - 0.05 - 0.5 * luck(i, 3)) / 0.32);
         if (down <= 0) return;
         const k = clamp((t - FALL - 0.2 * luck(i, 4)) / (FALLS - 0.2)) * (KEPT - 1),
           a = Math.min(KEPT - 2, Math.floor(k));
-        out.balls.push(this.sphere(between(r.at[a], r.at[a + 1], k - a), { lift: 1500 * (1 - down * down), r: 62, alpha: some }));
+        out.balls.push(this.sphere(between(r.at[a], r.at[a + 1], k - a), { lift: 1800 * (1 - down * down), r: 85, alpha: some }));
       });
     // while the spread is squared, the reader sees the ground from the side
     const cam = !yours ? shot(this.shots, t) : hand.map ? travel(this.look[2][1], this.side, dolly(hand.map)) : shot(this.look, hand.time);
     return {
-      cam, cards, windows: this.drawn(), ...out, ground, floor: 1, words: this.words(t, cam), white: yours ? { ...sink(this.white, this.sunk, clamp((hand.time - UPWARD) / 0.6)), soft: this.tall ? 14 : 30 } : this.white, live: yours && hand.time < GIVE,
-      say: yours ? { text: this.told(), alpha: word(hand.time, THERE), key: hand.phase + hand.goal, loud: this.told().replace(/<br>/g, ' ').replace(/<\/?b>/g, '') } : trying === 0 ? this.trying() : saying(this.lines, t),
+      cam, cards, windows: this.drawn(), ...out, ground, floor: 1, words: this.words(t, cam), white: yours ? { ...sink(this.white, this.sunk, clamp((hand.time - UPWARD) / 0.6)), soft: this.tall ? 14 : 30 } : this.white, live: (yours && hand.time < GIVE) || (trying === 0 && hand.phase === 'rest'),
+      say: yours ? { text: this.told(), alpha: word(hand.time, THERE), key: hand.phase + hand.goal, loud: this.told().replace(/<br>/g, ' ').replace(/<\/?b>/g, '') } : trying === 0 ? this.asks() : saying(this.lines, t),
     };
   }
   words(t, cam) {
-    const { tall, hand } = this,
+    const { tall, hand, flat } = this,
       out = [],
       yours = t >= END,
-      { zoom } = this.shots[4][1],
-      size = (tall ? 17 : 21) / zoom,
+      size = (tall ? 17 : 28) / flat.zoom,
       end = this.ends * S,
-      flat = word(t, DOWN - 0.3, RISE + 0.3);
-    if (flat > 0) out.push({ s: 'dry', x: -end, y: 640 + size, size, alpha: flat }, { s: 'rain', x: end, y: 640 + size, size, align: 1, alpha: flat });
-    // how many rounds have passed
-    const passed = yours ? hand.run && Math.min(hand.passed, hand.run.rounds) : t > ROLL && this.passed(t),
-      there = yours ? +(hand.phase === 'rolls') : word(t, ROLL, ROLL + ROLLS);
-    if (there > 0 && passed !== null) out.push({ s: `round ${number(Math.round(passed))}`, ...(tall ? { x: 1050, y: 900 } : { x: 2100, y: 330 }), size: (tall ? 17 : 21) / (yours ? this.look[2][1] : this.shots.at(-3)[1]).zoom, top: true, stand: true, colour: 'blue', alpha: there });
+      /* what each version says, on its glass */
+      own = 1 - glide(t, LINE, LINE + 0.35);
+    if (own > 0)
+      for (let i = 0; i < N; i++) {
+        const p = sure(START[0] + START[1] * this.z[i]),
+          [x, y] = this.slots[i];
+        out.push({ s: `${Math.round(100 * p)}%`, x, y: y + 23, z: 2.2, size: 17, align: 0.5, top: true, colour: gloom(p) > 0.5 ? 'white' : 'blue', alpha: own });
+      }
+    /* how many of them say rain */
+    const there = word(t, THERE_ - 0.3, AWAY + 0.3),
+      learns = this.trying ? hand.phase !== 'rest' && hand.run : t > RUN,
+      ball = this.now,
+      rain = this.yes(ball),
+      low = tall ? -430 : 1330;
+    if (there > 0) {
+      out.push({ s: `${N - rain} say dry`, x: -end, y: low, size, alpha: there }, { s: `${rain} say rain`, x: end, y: low, size, align: 1, alpha: there });
+      const n = this.trying ? hand.passed : t < RUNON ? EARLY * clamp((t - RUN) / (STOP - RUN - 0.15)) ** 1.4 : t < TRY ? mix(EARLY, this.first.took, clamp((t - RUNON) / (TRY - RUNON - 0.15)) ** 1.4) : t > RUN2 ? Rain.rounds(this.second, (t - RUN2) / RUNS) : 0;
+      if (learns && n > 0) out.push({ s: `round ${number(Math.round(n))}`, x: 0, y: tall ? -430 : -80, size, align: 0.5, colour: 'blue', alpha: there });
+    }
+    // what the ground means
+    const px = (n) => n / cam.zoom,
+      up = (x, y, z, o) => out.push({ x, y, z, stand: true, top: true, ...o }),
+      cut = word(t, HOLD - 0.3, LIFT + 0.2);
+    if (cut > 0) {
+      const at = (c, o) => ((p) => up(p[0], p[1], p[2], { size: px(tall ? 16 : 21), colour: 'ink', alpha: cut, ...o }))(place(this.cut, c, this.height(this.cut, c), 1));
+      at(FAR, { s: 'fits badly', align: 1, z: place(this.cut, FAR, this.height(this.cut, FAR), 1)[2] + px(tall ? 9 : 12) });
+      at(this.home[1], { s: 'fits well', align: 1, y: back(this.home[1], 1) + BALL + px(tall ? 4 : 12), z: OVER / 2 });
+    }
+    // how many rounds have passed, over the ball
+    const over = (s, alpha) => {
+        const [x, y, z] = this.sphere(ball, { map: t > MAP ? 0 : 1 }),
+          left = t > BEAT ? 1.6 * BALL * (tall ? 0.8 : 1) : 0; // its marks lie to the right
+        if (alpha > 0) up(x - left, y, z + (left ? 0.3 : 1) * BALL + px(tall ? 14 : 18), { s, size: px(tall ? 19 : 26), align: left ? 1 : tall ? 0.8 : 0.5, colour: 'blue', alpha });
+      };
+    if (!yours) {
+      over(`${Math.round(Rain.steps(t, CREEP))} rounds`, word(t, CREEP, MAP + 0.25));
+      over(`${Math.round(Rain.steps(t, BEAT))} rounds`, word(t, BEAT, BACK + 0.2));
+      // in front of the bowl, under the ball: its rounds, and in the end what the 160 say
+      const under = (s, alpha, colour) => alpha > 0 && up(S * this.home[0], 420, 0, { s, size: px(tall ? 18 : 25), align: 0.5, colour, alpha });
+      under(`the ball: ${number(Math.min(this.first.took, Math.round(this.passed(t))))} rounds`, word(t, ROLL, MANY + 0.2), 'blue');
+      under(`${rain} of ${N} say rain`, word(t, LAST), 'ink');
+      // the promise lies on its line and sinks with it
+      const line = word(t, SHARE - 0.1, MANY + 0.2);
+      if (line > 0) {
+        const { first } = this,
+          h = first.gap * first.share ** this.passed(t),
+          [x, y, z] = this.edge(h);
+        up(x + px(tall ? 10 : 34), y, z - px(8), { s: t > ROLL ? `${tall ? '' : 'our '}promise: ${number(Math.round(this.passed(t)))}${tall ? '' : ' rounds'}` : 'our promise', size: px(tall ? 16 : 23), colour: 'ink', alpha: line });
+      }
+    }
     if (!yours) return out;
     // blue words at a place of the screen, upright on the table
     const l = eye(cam, this.w, this.h, this.free),
@@ -419,19 +565,19 @@ export class Rain {
 
   /* ---------- the hand ---------- */
   rest() {
-    this.from = this.home;
-    this.hand = { at: [...this.home], phase: 'rest', clock: 0, run: null, time: 0, passed: 0, map: 0, goal: 0, pulls: 0, ring: -1, lift: 0 };
+    this.from = this.rests;
+    this.hand = { at: [...this.rests], phase: 'rest', clock: 0, run: null, time: 0, passed: 0, map: 0, goal: 0, ring: -1, lift: 0 };
   }
-  trying() {
+  asks() {
     const { phase } = this.hand;
     return phase === 'there'
-      ? { text: 'They agree again.', alpha: 1, key: 'there' }
+      ? { text: `Almost the same: ${b(this.yes(this.hand.at))} say rain.`, alpha: 1, key: 'there' }
       : phase === 'rolls' ? { text: 'They learn again.', alpha: 1, key: 'rolls' }
-        : { text: 'Pull the ball to another start<br>and let go.', alpha: 1, key: 'try' };
+        : { text: `After ${b(this.first.took)} rounds, almost nothing changes.<br>Now push them to another start.`, alpha: 1, key: 'try' };
   }
   told() {
     const { phase, run, map, goal } = this.hand;
-    if (goal || map > 0.5) return 'With the usual measure, the ground bulges<br>above a tight string. The simple proof breaks.';
+    if (goal || map > 0.5) return 'With the usual measure, higher does not mean steeper,<br>and the simple proof gives no promise.';
     if (phase === 'held') return `From here we promise:<br>at most ${b(number(this.ground.promise(...this.hand.at).rounds))} rounds.`;
     if (phase === 'rolls') return `Our promise: at most ${b(number(run.rounds))} rounds.`;
     if (phase === 'there') return `The ball needed ${b(number(run.took))} rounds. Our careful promise,<br>made before the start, was at most ${b(number(run.rounds))}.`;
@@ -450,19 +596,18 @@ export class Rain {
       h.time = calm.matches ? GIVE : Math.min(GIVE, h.time + dt);
       // meanwhile the ball is carried up to the first start
       const u = reach(h.time - 0.6, 1.4, 0);
-      h.at = between(this.home, START, u);
+      h.at = between(this.rests, START, u);
       h.lift = 420 * Math.sin(Math.PI * u);
       if (h.time >= GIVE) h.ring = this.height(...h.at);
       live = true;
     }
-    // the string is stretched while the spread is squared
+    // the ground bends to the other measure
     const go = (key, to, long) => {
       if (h[key] === to) return;
       h[key] = calm.matches ? to : to > h[key] ? Math.min(to, h[key] + dt / long) : Math.max(to, h[key] - dt / long);
       live = true;
     };
     go('map', h.goal, 1.3);
-    go('pulls', h.goal || h.map > 0 ? 1 : 0, 0.7);
     if (h.phase === 'rolls') {
       h.clock += dt;
       const u = calm.matches ? 1 : clamp(h.clock / (yours ? ROLLS : RUNS)),
@@ -484,13 +629,9 @@ export class Rain {
   }
   /** The place of the ground, or of the table, that is seen at a place of the screen. */
   under(px, py, lens, t) {
-    if (t < END) {
-      const [x, y] = lens.touch(px, py);
-      return [clamp(x / S, -2.6, 2.6), clamp(-y / DEEP, 0.25, 1.95)];
-    }
     let best = [0, 0],
       far = Infinity,
-      [m0, m1, c0, c1] = [-WIDE + 0.15, WIDE - 0.15, NEAR + 0.05, 7];
+      [m0, m1, c0, c1] = [LEFT + 0.05, RIGHT - 0.05, NEAR + 0.05, FAR - 0.05];
     for (let n = 0; n < 4; n++) {
       const dm = (m1 - m0) / 20,
         dc = (c1 - c0) / 20;
@@ -510,7 +651,12 @@ export class Rain {
     return best;
   }
   onBall(e, lens, t) {
-    const [x, y, z, r] = this.sphere(this.hand.at, { up: +(t >= END) }),
+    if (t < END) {
+      const [x, y] = lens.touch(e.clientX, e.clientY),
+        [m, c] = this.hand.at;
+      return Math.abs(x - S * m) < S * Math.max(1, 2.2 * c) && y > -150 && y < 330 + this.deep(c);
+    }
+    const [x, y, z, r] = this.sphere(this.hand.at, { up: 1 }),
       [a, c, unit] = lens.see(x, y, z);
     return Math.hypot(e.clientX - a, e.clientY - c) < Math.max(30, r * unit * 1.8);
   }
@@ -540,11 +686,19 @@ export class Rain {
     if (!this.here(t) || this.hand.goal || this.hand.map || !this.onBall(e, lens, t)) return false;
     Object.assign(this.hand, { phase: 'held', run: null, ring: t >= END ? this.height(...this.hand.at) : -1, lift: 0 });
     this.time = t;
+    this.held = [lens.touch(e.clientX, e.clientY), this.hand.at];
     return true;
   }
   move(e, lens) {
+    if (this.time < END) {
+      // to the sides: drier or wetter; up: the answers go apart, down: together
+      const [x, y] = lens.touch(e.clientX, e.clientY),
+        [[X, Y], [m, c]] = this.held;
+      this.hand.at = [clamp(m + (x - X) / S, -2.6, 2.6), clamp(c * Math.exp((Y - y) / 1400), 0.25, 1.95)];
+      return;
+    }
     this.hand.at = this.under(e.clientX, e.clientY, lens, this.time);
-    if (this.time >= END) this.hand.ring = this.height(...this.hand.at);
+    this.hand.ring = this.height(...this.hand.at);
   }
   up() {
     this.go();
@@ -554,7 +708,7 @@ export class Rain {
     if (t < END || h.phase === 'rolls') return false;
     if (e.key === 's') this.square();
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      h.at = [h.at[0], clamp(h.at[1] * (e.key === 'ArrowUp' ? 1.25 : 0.8), NEAR + 0.05, 7)];
+      h.at = [h.at[0], clamp(h.at[1] * (e.key === 'ArrowUp' ? 1.25 : 0.8), NEAR + 0.05, FAR - 0.05)];
       Object.assign(h, { phase: 'held', run: null, ring: this.height(...h.at), lift: 0 });
     } else return false;
     return true;

@@ -73,7 +73,7 @@ export class Raised {
     this.piece([[x, Y, z], [X, Y, z], [X, Y, Z], [x, Y, Z]], FRONT);
     this.piece([[x, y, Z], [X, y, Z], [X, Y, Z], [x, Y, Z]], TOP);
   }
-  /** state.raised: { table: { x, y, r, z, thick, column }, stair: null or { x: where its first block begins, deep, blocks: [[width, height], ...], step: how high one
+  /** state.raised: { table: { x, y, r, z, thick, column, seams: heights of the steps on its column }, stair: null or { x: where its first block begins, deep, blocks: [[width, height], ...], step: how high one
    * step is }, marks: [[x, y, z, w, h, alpha], ...] shadows of the cards on what they stand, many: null or { r, step, all: [[x, y, z, red, blue], ...] } }
    * state.lines: the threads, [{ x, y, z, X, Y, Z, width, colour, alpha }]. */
   draw(stage, lens, { raised, lines, layer, come = 1 }) {
@@ -86,8 +86,10 @@ export class Raised {
       const { r, step } = many;
       for (const [x, y, z, , blue] of many.all) this.shadow(x + r + 14, y + 16, 0, 2.9 * r, 1.4 * r, 0.24 * (1 - Math.min(1, z / 400)) * (0.6 + 0.1 * blue));
       for (const [x, y, z, red, blue] of [...many.all].sort((a, b) => a[1] - b[1])) {
-        for (let k = 0; k < blue; k++) this.block(x + r * 1.15, x + r * 3.15, y - r * 0.8, y + r * 0.8, z + k * step + (k ? 5 : 0), z + (k + 1) * step, eye);
-        this.round(x, y, r, z, z + red * step, RED, mix(RED, WHITE, 0.25), 6);
+        for (let k = 0; k < blue; k++) this.block(x + r * 1.75, x + r * 3.55, y - r * 0.8, y + r * 0.8, z + k * step + (k ? 5 : 0), z + (k + 1) * step, eye);
+        // a small table on its column
+        this.round(x, y, 0.62 * r, z, z + red * step, RED, RED, 6);
+        this.round(x, y, 1.45 * r, z + red * step, z + red * step + 9, RIM, PLATE, 3);
       }
     }
     // the higher the table, the farther and the softer its shadow
@@ -111,6 +113,13 @@ export class Raised {
       }
     }
     if (up > 0.02) this.round(o.x, o.y, o.column, 0, up, RED, RED);
+    // where the steps of the stair are, on the column
+    for (const z of o.seams ?? [])
+      if (z > 2 && z < up - 2)
+        for (let i = 0; i < N / 2; i++) {
+          const [a, b] = [ring[i], ring[i + 1]].map(([p, q]) => [o.x + (o.column + 0.4) * p, o.y + (o.column + 0.4) * q]);
+          this.piece([[...a, z - 1.6], [...b, z - 1.6], [...b, z + 1.6], [...a, z + 1.6]], mix(RED, WHITE, 0.72));
+        }
     this.round(o.x, o.y, o.r, up, up + o.thick, RIM, PLATE);
     for (let i = 0; i < N; i++) this.line([o.x + o.r * ring[i][0], o.y + o.r * ring[i][1], up + o.thick], [o.x + o.r * ring[i + 1][0], o.y + o.r * ring[i + 1][1], up + o.thick], 1.6, mix(BLUE, WHITE, 0.45));
     for (const m of marks) this.shadow(...m);

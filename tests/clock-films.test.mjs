@@ -1,7 +1,7 @@
 // The clocks: their numbers, their words, their camera, and the visitor's hand.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { T as AT, Trips, number } from '../modules/trips-film.mjs';
+import { SHARE, T as AT, Trips, number } from '../modules/trips-film.mjs';
 import { basel, eight, face, fitted, least } from '../modules/clocks.mjs';
 import { dice } from '../modules/nature.mjs';
 import { cyclesOf, spectrum } from '../modules/published-maths.mjs';
@@ -33,28 +33,28 @@ test('clocks: the sentences, with the numbers that were counted', () => {
   assert.deepEqual(f.route.map((i) => f.N.city[i].n), ['Basel', 'New York', 'São Paulo']);
   assert.equal(f.N.wrong(f.route), 1);
   assert.equal(f.N.step(0, 1), -6);
-  assert.match(plain(f.at(AT.WRONG + 0.5).say.text), /one hour wrong/);
-  // all three cities have been seen before the film speaks of three notes
-  assert.match(plain(f.at(AT.AGAIN + 0.5).say.text), /São Paulo: two hours later/);
+  assert.match(plain(f.at(AT.NOTE + 0.5).say.text), /six hours behind Basel/);
+  assert.match(plain(f.at(AT.SOUTH + 0.5).say.text), /two hours later\. The flight home: five hours later/);
+  assert.equal(f.N.step(3, 0), 5);
+  assert.match(plain(f.at(AT.WRONG + 0.5).say.text), /Back home, your watch is one hour wrong/);
   assert.equal(f.N.step(1, 3), 2);
-  assert.match(plain(f.at(AT.LIES + 0.5).say.text), /one of three notes is an hour off/);
-  assert.match(plain(f.at(AT.MANY + 0.5).say.text), /Of 160 round trips, 41 are wrong/);
+  assert.match(plain(f.at(AT.MANY + 0.5).say.text), /160 round trips\. 41 do not fit/);
   assert.equal(f.bad(AT.MANY), 41);
   assert.equal(f.trips.filter((c) => f.N.wrong(c)).length, 80);
   // the number of three lines with 20 minutes each: 1 - cos 10 degrees
   near(f.must, 1 - Math.cos(Math.PI / 18), 1e-9);
-  assert.deepEqual([AT.BEST + 0.5, AT.GONE + 0.5, AT.MANY + 0.5, AT.ALL + 0.1, f.length - 0.01].map((t) => stands(f.at(t))), ['0.015', '0', '0.021', '0', '0']);
+  assert.deepEqual([AT.BEST + 0.5, AT.GONE + 0.5, AT.MANY + 0.5, AT.ALL + 0.1, AT.FITS].map((t) => stands(f.at(t))), ['0.015', '0', '0.021', '0', '0']);
   // it is 0 only when no watch is wrong
-  for (let t = AT.KNOWS + 0.3; t < f.length; t += 0.05) if (stands(f.at(t)) === '0') for (let k = 0; k < f.n; k++) assert.deepEqual(f.shows(k, t), { e: 0, side: 0 }, `${t} ${k}`);
+  for (let t = AT.KNOWS + 0.3; t < AT.PHOTOS; t += 0.05) if (stands(f.at(t)) === '0') for (let k = 0; k < f.n; k++) assert.deepEqual(f.shows(k, t), { e: 0, side: 0 }, `${t} ${k}`);
 });
 
 test('clocks: the trip begins now, by the clock of Basel, wherever the reader is', () => {
   assert.equal(basel(new Date('2026-12-23T15:20:00Z')), 16 + 20 / 60);
   assert.equal(basel(new Date('2026-07-01T22:05:00Z')), 5 / 60);
-  for (const [start, home] of [[16 + 1 / 3, '16:20'], [23.5, '23:30'], [0, '00:00']]) {
+  for (const start of [16 + 1 / 3, 23.5, 0]) {
     const f = new Trips();
     f.depart(start);
-    assert.match(f.at(3).say.text, new RegExp(home));
+    f.at(3);
     assert.equal(f.bad(AT.MANY), 41);
     const d = { hour: f.dials.get(0, 'hour'), minute: f.dials.get(0, 'minute') };
     assert.ok(Math.abs(d.hour - (start % 12)) < 1e-4 && Math.abs(d.minute - (start % 1)) < 1e-4);
@@ -68,7 +68,12 @@ test('clocks: the red moves from line to line, and all of it together is one hou
     const at = (t) => red(f, f.at(t)).filter((_, k) => f.loop.includes(k));
     for (let t = AT.LIES; t < AT.FIX[0][0]; t += 0.05) near(sum(at(t)), 1, 0.012);
     const on = (t) => at(t).map((v) => +v.toFixed(2)); // Basel to New York, Basel to São Paulo, New York to São Paulo
-    assert.deepEqual([AT.LIES, AT.STAYS, AT.GIVES, AT.BEST, AT.GONE].map(on), [[0, 1, 0], [0, 0, 1], [1, 0, 0], [0.33, 0.33, 0.33], [0, 0, 0]]);
+    assert.deepEqual([AT.LIES, AT.STAYS, AT.GOES, AT.GONE_ROUND, AT.BEST, AT.GONE].map(on), [[0, 1, 0], [0, 0, 1], [1, 0, 0], [1, 0, 0], [0.33, 0.33, 0.33], [0, 0, 0]]);
+    // in between it was on every line: it went once round, and each clock was turned by the hour that passed it
+    const seen_ = new Set();
+    for (let t = AT.GOES; t < AT.GONE_ROUND; t += 0.02) on(t).forEach((v, k) => v === 1 && seen_.add(k));
+    assert.equal(seen_.size, 3);
+    [[AT.GOES, [0, -1, -1]], [AT.GONE_ROUND, [-1, -2, -2]]].forEach(([t, l]) => [0, 1, 3].forEach((v, i) => near(f.turns(t)[v], l[i], 1e-9)));
   }
 });
 
@@ -228,9 +233,9 @@ test('clocks, your turn: every note that is changed is seen in the number; only 
 test('clocks: one thing at a time, and rest after every sentence', () => {
   for (const [w, h] of [[1440, 900], [390, 844]]) {
     const m = motion(new Trips(), w, h);
-    assert.equal(m.sentences.length, 12);
+    assert.equal(m.sentences.length, 13);
     for (const s of m.sentences) assert.ok(!s.comes.length && s.rest > 1.18, `${w} ${s.at} ${s.comes} ${s.rest}`);
-    assert.ok(m.camera.length === 4 && m.still > 0.45, JSON.stringify(m.camera));
+    assert.ok(m.camera.length === 3 && m.still > 0.45, JSON.stringify(m.camera));
     // and while it moves no clock is turned
     const f = new Trips();
     f.frame(w, h);
@@ -238,6 +243,28 @@ test('clocks: one thing at a time, and rest after every sentence', () => {
       const at = [a, z].map((t) => (f.at(t), f.dials.get(v, 'hour')));
       near(at[0], at[1], 1e-6);
     }
+  }
+});
+
+test('clocks: in the end three photos lie in one picture, turned by what their notes say', () => {
+  for (const [w, h] of windows) {
+    const f = new Trips(),
+      free = f.frame(w, h),
+      spins = (t) => (f.at(t), [3, 4, 5].map((i) => (f.cards.get(i, 'spin') * 180) / Math.PI)),
+      see = lens(f.at(AT.TURNS).cam, w, h, free);
+    const [a, b, c] = spins(AT.TURNS);
+    [[b - a, 20], [b - c, 15], [c - a, 5]].forEach(([d, n]) => near(d, n, 1e-3));
+    // the three notes fit: once round is 0
+    for (const n of ['20\u00b0|', '15\u00b0|', '5\u00b0|']) assert.ok(f.tags.includes(n));
+    for (const i of [3, 4, 5]) {
+      const [x, y, k] = see.see(f.cards.get(i, 'x'), f.cards.get(i, 'y'), 0),
+        [W, H] = ['w', 'h'].map((v) => (f.cards.get(i, v) * k) / 2);
+      assert.ok(x - W > 0 && x + W < w && y - H > 50 && y + H < h - (w < h ? 170 : 128), `${w} ${i} ${y + H}`);
+    }
+    spins(AT.FITS).forEach((v) => near(v, 0, 1e-6));
+    const x = [3, 4, 5].map((i) => f.cards.get(i, 'x'));
+    near(x[1] - x[0], (f.wide * (1 - SHARE)) / 2, 1e-2);
+    near(x[2] - x[1], (f.wide * (1 - SHARE)) / 2, 1e-2);
   }
 });
 

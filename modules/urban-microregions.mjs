@@ -11,12 +11,12 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'urban-microregions',
   key: 'u',
   stills: [
-    'A van stops twice. At the first door the stop takes one minute. At the second no parking is free, and it takes over four.',
-    'These are 795 small areas of Boston. Where are stops slow?',
-    'A van has tried three areas. The red ones have more long stops. 792 areas are left.',
-    'A free map already shows parking places, houses, flats and wide roads. A computer learned from planned times which things mean long stops.',
-    'The map alone gives two groups: homes in blue, city in red. The planned times differ: a typical stop takes 95 seconds in blue and 147 in red.',
-    'The planned times agree with the map in about two of three areas. Before a van drives, the map shows slow areas. Plan fewer stops there, or test a bike.',
+    'A delivery van has 100 parcels for today. Will the day be long enough? Among quiet homes, it parks at the door. This stop takes one minute.',
+    'In the busy city, no parking is free: over four minutes. Could a map have warned us?',
+    'A van has tried 3 small areas of Boston. But 792 are left, too many to try.',
+    'So look at the busy area again: many tall houses, and only three parking places. Streets like this often have long stops. And they are drawn on every map.',
+    'So the map alone sorts Boston into two kinds: quiet homes and busy city. Then a computer learned from planned times where stops take long, and guessed it elsewhere.',
+    'In areas it had never seen, the map explained more than half of the differences in time. So we can often expect slow areas before we drive, and plan fewer parcels there.',
   ],
   async load(stage) {
     const [{ boston }, lines] = await Promise.all([loadJSON('published.json'), load('streets.bin')]),

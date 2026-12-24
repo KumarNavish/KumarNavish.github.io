@@ -1,11 +1,13 @@
-/* Can writing show who speaks up against hate? A pure function of time. Two crowds: blue are people who answered hate, red are people who posted it. Somebody new
- * writes about religion, and nobody can tell from this one word. Then words are hung on a beam. Every word weighs the same, but
+/* Who speaks up against hate, and can their writing tell? A pure function of time. Two crowds: blue are people who answered hate, red are people who posted it.
+ * Somebody new writes about religion, and nobody can tell from this one topic, because both sides write about it. Then topics are hung on a beam. Each weighs the
+ * same, but
  *
  *     it hangs as far from the middle as one side writes about it more often than the other: at log2(b / a),
  *
  * a and b being how often those write about the topic who answer hate, and those who post it. What a word does to the beam is its weight times this
  * distance, so the beam adds up the logarithms, that is, it multiplies "so many times as often" for all words that hang there. A beam whose own weight lies
- * a little under its middle comes to rest at the angle tan(angle) = PULL * sum. This is a simple example, and not the program that was right for 78 of 100.
+ * a little under its middle comes to rest at the angle tan(angle) = PULL * sum. So one word hardly moves it, and many small pulls add up. This is a simple
+ * example, and not the program that was right for 78 of 100.
  * a and b are read off a figure of the group's earlier preprint. No hateful post is shown: the one in the film lies there covered. */
 import { Cards, clamp, mix, picture } from './stage.mjs';
 import { chance, freePart, glide, saying, shot } from './film.mjs';
@@ -26,8 +28,7 @@ const BLUE = [0.247, 0.357, 0.753],
   LOW = 62, // so far the camera goes down
   LEVEL = { Pride: 1, Religion: 2, Terrorism: 3, Leader: 4, Government: 1, Law: 3, Ridicule: 1, 'Negative emotion': 4, Hate: 2, Swearing: 1, Envy: 2 }, // how long the thread is
   FIRST = 'Religion',
-  FAR = 'Swearing',
-  MORE = ['Law', 'Leader', 'Government'],
+  MORE = ['Swearing', 'Law', 'Leader', 'Negative emotion', 'Terrorism', 'Government'], // the two sides pull in turn
   START = ['Religion', 'Law', 'Swearing']; // what hangs there when the visitor comes
 /* ---------- the times ---------- */
 /* One thing at a time: the camera, or things, or words. A sentence comes when all is at rest, and nothing moves for READ seconds from then on. */
@@ -36,34 +37,38 @@ const READ = 1.42,
   FLY = 0.95, // so long a word is on its way to the beam
   SWINGS = swing({ swings: 1.1, loss: 0.62 }),
   HATE = 2.45, // Someone posts hate.
-  HELP = after(HATE, 0.2), // somebody comes with an answer
+  HELP = after(HATE, 0.1), // somebody comes with an answer
   REPLY = HELP + 0.95,
-  ANSWER = REPLY + 1.0,
-  BACK = after(ANSWER, 0.15),
+  ANSWER = REPLY + 0.9,
+  BACK = after(ANSWER, 0.05),
   CROWD = BACK + 1.65, // the two crowds
-  IN = after(CROWD, 0.35),
+  IN = after(CROWD, 0.15),
   COME = IN + 1.45, // somebody new
-  NEW = COME + 1.3,
-  TRY = after(NEW, 0.05), // here the visitor pushes the person to a side; else the film does it, and back
+  NEW = COME + 1.2,
+  TOPIC = after(NEW), // the first word that this person writes about
+  TRY = TOPIC + 0.6, // here the visitor pushes the person to a side; else the film does it, and back
   BOTH = TRY + 2.35,
-  BEAM = after(BOTH, 0.25),
-  HANG = BEAM + 1.3,
+  BEAM = after(BOTH, 0.1),
+  HANG = BEAM + 1.25,
   LITTLE = HANG + FLY + SWINGS.T,
-  SWEAR = after(LITTLE, 0.15),
-  PULLS = SWEAR + FLY + SWINGS.T,
-  MANY = after(PULLS, 0.2),
-  EACH = 0.34,
-  SIDE = MANY + 2 * EACH + FLY + SWINGS.T,
-  OUT = after(SIDE, 0.1),
-  TOLD = OUT + 1.6,
-  HUNDRED = TOLD + 1.55,
-  WRONG = after(HUNDRED, 0.25),
-  HOME = after(WRONG, 0.15),
-  JOIN = HOME + 1.55,
-  LAST = JOIN + 1.75,
-  END = +after(LAST, 0.9).toFixed(1),
+  MUCH = after(LITTLE, 0.1), // many words
+  MANY = after(MUCH),
+  EACH = 1,
+  SIDE = MANY + (MORE.length - 1) * EACH + FLY + SWINGS.T,
+  ALL = after(SIDE), // so a program does it
+  GOES = after(ALL), // the person goes to this side
+  OUT = GOES + 1.1,
+  STAND = OUT + 1.55, // a hundred people whom the program does not know
+  PARTS = STAND + 0.1, // it sends each to a side
+  TRUTH = PARTS + 1.55, // and then one sees who is right
+  HUNDRED = TRUTH + 0.95,
+  WRONG = after(HUNDRED, 0.1),
+  HOME = after(WRONG),
+  JOIN = HOME + 1.4,
+  LAST = JOIN + 1.42,
+  END = +after(LAST, 0.05).toFixed(1),
   RISE = 0.9; // in the end the sentence to keep goes up first, then the camera goes over to the visitor's beam
-export const T = { HATE, HELP, ANSWER, BACK, CROWD, IN, COME, NEW, TRY, BOTH, BEAM, HANG, LITTLE, SWEAR, PULLS, MANY, SIDE, OUT, TOLD, HUNDRED, WRONG, HOME, JOIN, LAST, END };
+export const T = { HATE, HELP, ANSWER, BACK, CROWD, IN, COME, NEW, TOPIC, TRY, BOTH, BEAM, HANG, LITTLE, MUCH, MANY, SIDE, ALL, GOES, OUT, STAND, PARTS, TRUTH, HUNDRED, WRONG, HOME, JOIN, LAST, END };
 const word = (t, a, z = Infinity) => clamp(Math.min((t - a) / 0.2, z === Infinity ? 1 : (z - t) / 0.2)),
   mix3 = (a, b, u) => a.map((v, i) => mix(v, b[i], u)),
   b = (s) => `<b>${s}</b>`,
@@ -82,32 +87,35 @@ export class Words {
     this.facing = Array.from({ length: 2 * this.n }, (_, i) => i);
     this.length = END;
     this.chapters = [
-      { name: 'A post', at: 0, still: BACK - 0.05 },
-      { name: 'Two groups', at: BACK, still: BEAM - 0.05 },
-      { name: 'The beam', at: BEAM, still: OUT - 0.05 },
-      { name: '100 people', at: OUT, still: HOME - 0.05 },
-      { name: 'Answers', at: HOME, still: END - 0.3 },
+      { name: 'What it does', at: 0, still: BACK - 0.05 },
+      { name: 'The problem', at: BACK, still: TOPIC - 0.05 },
+      { name: 'Try it', at: TOPIC, still: BEAM - 0.05 },
+      { name: 'Why', at: BEAM, still: MANY - 0.05 },
+      { name: 'The idea', at: SIDE, still: OUT - 0.1 },
+      { name: 'The test', at: OUT, still: END - 0.3 },
       { name: 'Your turn', at: END },
     ];
     this.lines = [
-      [HATE, HELP + 0.4, 'Someone posts hate about others.<br>We keep the words covered.'],
-      [ANSWER, BACK + 0.5, 'The network can delete it.<br>Or somebody can answer.'],
-      [CROWD, IN + 0.5, `Blue: ${b('1,239')} people who answered hate.<br>Red: ${b(POSTED)} people who posted it.`],
-      [NEW, TRY + 0.01, 'Somebody new writes about religion.'],
-      [BOTH, BEAM + 0.5, 'Blue writes about religion<br>a little more often than red.'],
-      [LITTLE, SWEAR + 0.4, 'So we hang the word near the middle.<br>It pulls to blue, but only a little.'],
-      [PULLS, MANY + 0.4, `Red swears ${this.times(this.of(FAR))} times as often.<br>This word hangs far out and pulls to red.`],
-      [SIDE, OUT + 0.5, 'No word decides alone.<br>All together, they show a side.'],
-      [HUNDRED, WRONG - 0.2, `A program looks at words and activity.<br>It is right about ${b(RIGHT)} of 100 people.`],
-      [WRONG, HOME + 0.15, 'It is wrong about the pale ones.<br>So it gives a hint, never a verdict.'],
-      [LAST, END, 'It could help to find people who may answer.<br>That was not tested yet.'],
+      [HATE, HELP + 0.6, 'Someone posts hate about other people.<br>We keep the words covered.'],
+      [ANSWER, BACK + 0.5, 'The network can delete the post.<br>Or people can answer it.'],
+      [CROWD, IN + 0.5, `On Twitter we found ${b('1,239')} people who answered,<br>and ${b(POSTED)} who posted hate.`],
+      [NEW, TOPIC + 0.3, 'Here is somebody new. Can their writing tell<br>which side this person is on?'],
+      [BOTH, BEAM + 0.5, `Nobody can know. Both sides write about religion,<br>those who answer only ${b(this.times(this.of(FIRST)))} times as often.`],
+      [LITTLE, MUCH - 0.1, 'We hang it on a beam. It hardly pulls,<br>because both sides write about it.'],
+      [MUCH, MANY + 0.12, 'But a person writes about many topics,<br>and many small pulls add up.'],
+      [SIDE, ALL - 0.1, 'All together, they lean to one side.'],
+      [ALL, OUT + 0.3, 'So a program weighs all the words<br>that a person has written.'],
+      [HUNDRED, WRONG - 0.1, `Of ${b(100)} new people, half from each side,<br>it told the right side for ${b(RIGHT)}.`],
+      [WRONG, HOME + 0.15, 'A coin would get 50 right.<br>So it gives a hint, never a verdict.'],
+      [LAST, END, 'It could help to find people who may answer,<br>and to support them. That was not tested yet.'],
     ];
+    this.asked = TOPIC;
     this.tries = [{ at: TRY, done: () => this.me.side && this.me.stood > 3.4 }];
     this.me = { x: 0, v: 0, side: 0, stood: 0, held: null }; // whom the visitor pushes
     this.left = 0; // where the visitor has left the person
     // whom the program tells rightly: 78 of the 100, spread evenly
     this.luck = Array.from({ length: 100 }, (_, i) => i).sort((p, q) => chance(p, 4) - chance(q, 4));
-    this.good = new Set(this.luck.slice(0, RIGHT));
+    this.good = new Set([0, 1].flatMap((side) => this.luck.filter((i) => +(i % 10 >= 5) === side).slice(0, RIGHT / 2)));
     this.frame(1440, 900);
     this.reset();
   }
@@ -187,17 +195,25 @@ export class Words {
     const cols = tall ? 10 : 20,
       dx = tall ? 38 : 58,
       dy = tall ? 62 : 92;
+    // the hundred stand in the middle; then half of them on each side, as the program says (chance decides who stands in front)
+    const deep = 100 / cols,
+      half = cols / 2;
+    this.sided = Array.from({ length: 100 }, (_, i) => +(i % cols >= half));
+    this.aside = (tall ? 0.9 : 1.75) * dx;
     this.people = Array.from({ length: 100 }, (_, i) => [((i % cols) - (cols - 1) / 2) * dx + 9 * (chance(i, 7) - 0.5), this.at100 + Math.floor(i / cols) * dy + 12 * (chance(i, 8) - 0.5)]);
+    this.front = this.at100 + (deep - 1) * dy;
     const box = (x, y, Y, z) => [[-x, y, z], [x, y, z], [-x, Y, 0], [x, Y, 0]],
       last = this.at100 + (100 / cols - 1) * dy,
       see = (cam, points, where = [free[0], free[1] + 6, free[2], free[3] - (tall ? 44 : 40)]) => fitting({ blur: 0, yaw: 0, ...cam }, points, where, w, h, free),
       near = see({ pitch: 50 }, box(tall ? 178 : 250, this.Y - (tall ? 170 : 128), this.Y + (tall ? 190 : 140), tall ? 60 : 78)),
-      far = see({ pitch: 56 }, [[Math.min(...xs) - 20, -500, 0], [Math.max(...xs) + 20, -500, 0], [0, Math.min(...ys), 60], [0, this.Y + 90, 0]]),
+      far = see({ pitch: 56 }, [[Math.min(...xs) - 20, -500, 0], [Math.max(...xs) + 20, -500, 0], [0, Math.min(...ys), 60], [0, this.edge + (tall ? 200 : 190), 0]]),
       mine = see({ pitch: LOW }, [[-(tall ? 176 : 620), 0, this.top], [tall ? 176 : 620, 0, this.top], [0, 0, this.top + (tall ? 58 : 172)], [0, this.rowY(this.rows - 1), 0]], turn.box),
-      many = see({ pitch: 54 }, box(((cols - 1) / 2) * dx + 30, this.at100, last + 20, TALL));
+      many = see({ pitch: 54 }, box(((cols - 1) / 2) * dx + this.aside + 34, this.at100, last + (tall ? 100 : 110), TALL));
     this.shots = [[0, near], [BACK, near], [BACK + 1.63, far], [IN, far], [IN + 1.6, mine], [OUT, mine], [OUT + 1.6, many], [HOME, many], [HOME + 1.53, near]];
     this.look = [[0, near], [RISE, near], [RISE + 1.9, mine]];
     this.mine = mine;
+    this.label_ = (tall ? 14 : 22) / far.zoom;
+    this.fore = [this.crowd.slice(0, ANSWERED), this.crowd.slice(ANSWERED)].map((c) => [c.reduce((q, p) => q + p[0], 0) / c.length, Math.max(...c.map((p) => p[1])) + 2.4 * this.label_]);
     this.label = turn.two / mine.zoom;
     this.under = tall ? 520 : 760; // from here a hand brings something: under the picture
     return free;
@@ -222,13 +238,15 @@ export class Words {
   walks(t, trying) {
     if (trying) return this.me.x;
     if (t < TRY) return 0;
+    // in the end to the side that the beam shows
+    if (t > GOES) return -(this.tall ? 0.36 : 0.76) * this.reachs * reach(t - GOES, 0.9, 0);
     const back = (from, at) => mix(from, 0, reach(t - at, 1, 0));
     if (this.left) return back(this.left, TRY + 0.1);
     return t < TRY + 1.25 ? -this.reachs * reach(t - TRY, 1, 0) : back(-this.reachs, TRY + 1.25);
   }
   /** When the words of the film hang on the beam. */
   get story() {
-    return (this.story_ ??= [[this.of(FIRST), HANG], [this.of(FAR), SWEAR], ...MORE.map((s, k) => [this.of(s), MANY + EACH * k])].map(([i, go]) => ({ i, go, on: go + FLY })));
+    return (this.story_ ??= [[this.of(FIRST), HANG], ...MORE.map((s, k) => [this.of(s), MANY + EACH * k])].map(([i, go]) => ({ i, go, on: go + FLY })));
   }
   /** The angle of the beam in the film: each word lets it swing to its next rest. */
   tilt(t) {
@@ -260,7 +278,7 @@ export class Words {
       const come = yours ? 1 : reach(t - COME, 1.15, 0),
         x = yours ? 0 : this.walks(t, trying === 0),
         y = mix(this.under, this.personY, come);
-      all.push([x, y, 0, this.big, ...PALE, 1]);
+      all.push([x, y, 0, this.big, ...(yours ? PALE : mix3(PALE, BLUE, 0.6 * reach(t - GOES, 0.9, 0))), 1]);
       this.person = [x, y];
     }
     const angle = yours ? this.hand.angle : this.tilt(t);
@@ -269,8 +287,17 @@ export class Words {
     if (up !== null && up < 899 && (yours || t < OUT + 1.6)) this.beam(angle, up, rods);
     /* a hundred people, and whom the program tells rightly */
     if (!yours && t > OUT && t < HOME + 1.6)
-      this.people.forEach(([x, y], i) => all.push([x, y, 0, tall ? 0.72 : 1, ...mix3(PALE, INK, this.good.has(i) ? glide(t, TOLD + 0.9 * chance(i, 9), TOLD + 0.45 + 0.9 * chance(i, 9)) : 0), 1]));
-    if (!yours) this.verdicts(t, words);
+      this.people.forEach(([x, y], i) => {
+        const side = this.sided[i] ? 1 : -1,
+          own = this.good.has(i) ? side : -side, // on which side the person really is
+          go = reach(t - PARTS - 0.45 * chance(i, 11), 1, 0),
+          dye = glide(t, TRUTH + 0.4 * chance(i, 9), TRUTH + 0.4 + 0.4 * chance(i, 9));
+        all.push([x + side * this.aside * go, y, 0, tall ? 0.72 : 1, ...mix3(PALE, own < 0 ? BLUE : RED, dye), 1]);
+      });
+    if (!yours) {
+      this.verdicts(t, words);
+      this.names(t, words);
+    }
     if (trying === 0 && !this.me.side && !this.me.held) this.arrows(rods);
     const say = trying === 0 ? { text: this.guess(), alpha: 1, key: this.guess() } : yours ? { text: this.tell(), alpha: 1, key: this.aloud(), loud: this.aloud() } : saying(this.lines, t);
     return {
@@ -278,7 +305,8 @@ export class Words {
       cards: [notes, tags], words, say,
       folk: { still: this.crowd, all, rods },
       live: trying === 0 && !this.me.side,
-      ...(yours ? { white: this.white(clock) } : {}),
+      // the thread of the beam ends under the question
+      white: yours ? this.white(clock) : { top: this.margin.top * (tall ? 0.94 : 0.8) * glide(t, BEAM - 0.4, BEAM), bottom: tall ? 142 : 132, soft: tall ? 34 : 36 },
     };
   }
   /** White under the sentence to keep and over the words for the hand: it comes while the camera is on its way. */
@@ -291,17 +319,14 @@ export class Words {
   get personY() {
     return this.tall ? 6 : 24;
   }
-  /** Under one dark figure of the front row and under one pale one: what the colour means. */
+  /** What the program says of those who stand on each side: before them, on the floor. */
   verdicts(t, words) {
-    const alpha = word(t, HUNDRED - 0.25, HOME + 0.25),
-      n = this.tall ? 10 : 20,
-      row = [...Array(n).keys()].map((k) => 100 - n + k),
-      from = this.tall ? 1 : 4,
-      pale = row.find((i, k) => k >= from + 2 && !this.good.has(i)),
-      dark = row.filter((i) => i < pale - (this.tall ? 1 : 2) && this.good.has(i)).at(-1);
+    const alpha = word(t, PARTS + 1.2, HOME + 0.25),
+      x = this.aside + (this.tall ? 95 : 290),
+      size = this.tall ? 17 : 34;
     if (alpha > 0)
-      for (const [i, s, colour] of [[dark, 'right', 'ink'], [pale, 'wrong', 'blue']])
-        words.push({ s, x: this.people[i][0], y: this.people[i][1] + (this.tall ? 40 : 64), size: this.tall ? 22 : 38, align: 0.5, colour, stand: true, top: true, alpha });
+      for (const [side, s, colour] of [[-1, 'answer hate', 'blue'], [1, 'post hate', 'red']])
+        (this.tall ? ['the program says:', s] : [`the program says: ${s}`]).forEach((s, k) => words.push({ s, x: side * x, y: this.front + (this.tall ? 44 : 84) + 1.9 * k * size, size, align: 0.5, colour, stand: true, top: true, alpha }));
   }
   /** The covered post, and four people who answer: one at the beginning, three more in the end. */
   scene(t, near, all) {
@@ -310,6 +335,8 @@ export class Words {
       ink = glide(t, 1.35, 2.2);
     if (!near) return [0, 1, 2, 3, 4].forEach((i) => notes.set(i, { alpha: 0 }));
     notes.set(0, { x: 0, y: Y, z: 0, w: W, h: 0.75 * W, spin: 0.012, front: picture(1, 0), ink, alpha: 1 });
+    // who posted it
+    all.push([(tall ? 14 : 8) * s, Y - (tall ? 116 : 104) * s, 0, (tall ? 0.95 : 1.12) * s, ...RED, 1]);
     const who = tall ? [[-128, 74, -72, 124], [126, 82, 74, 132], [-138, -92, -72, -104], [136, -98, 74, -108]] : [[-206, 40, -136, 88], [204, 48, 138, 94], [-196, -82, -140, -14], [198, -78, 144, -12]];
     who.forEach(([px, py, cx, cy], i) => {
       const go = i ? JOIN + 0.16 * (i - 1) : HELP,
@@ -346,6 +373,7 @@ export class Words {
     const [x, y] = this.person,
       over = [x, y, this.big * TALL + (this.tall ? 26 : 44) + this.high / 2];
     this.story.forEach(({ i, go, on }, k) => {
+      if (t < TOPIC) return;
       const u = clamp(reach(t - go, FLY, 0)),
         from = k ? [0.5 * this.arm[i] * this.unit, this.under, this.high / 2] : over;
       if (k && t < go) return;
@@ -353,12 +381,22 @@ export class Words {
         at = from.map((v, q) => mix(v, to[q], u));
       if (u > 0) this.thread(rods, [at[0], at[1], at[2] + this.high / 2], u < 1 ? [at[0], at[1], at[2] + this.high / 2 + (this.hook(i, angle)[2] - to[2] - this.high / 2) * clamp(1.4 * u)] : this.hook(i, angle));
       else this.thread(rods, [x, y, this.big * TALL], [x, y, at[2] - this.high / 2]);
-      this.tag(i, at, glide(t, on - 0.35, on + 0.1));
-      const say = word(t, on + 0.5, k ? MANY + 0.2 : SWEAR + 0.2);
-      if (t > on && k < 2) this.mark(i, angle, words, say);
+      this.tag(i, at, glide(t, on - 0.35, on + 0.1), k ? {} : this.rises(t));
+      if (t > on && !k) this.mark(i, angle, words, word(t, on + 0.5, MANY + 0.2));
     });
     const a = word(t, COME + 1, OUT + 0.3);
     this.sides(words, a);
+  }
+  /** The first word opens over the head of the person, like paper that is unfolded. */
+  rises(t) {
+    const u = reach(t - TOPIC, 0.5, 0.06);
+    return u >= 1 ? {} : { turn: (LOW * Math.PI) / 180 + (1 - u) * 1.45 };
+  }
+  /** Whose crowd is whose, on the floor before them. */
+  names(t, words) {
+    const alpha = word(t, CROWD - 0.35, IN + 0.25);
+    if (alpha > 0)
+      this.fore.forEach(([x, y], i) => words.push({ s: ['answer hate', 'post hate'][i], x, y, size: this.label_, align: 0.5, colour: i ? 'red' : 'blue', stand: true, top: true, alpha }));
   }
   /** How many times as often, over the place where the word hangs. */
   mark(i, angle, words, alpha, named) {
@@ -394,9 +432,9 @@ export class Words {
   guess() {
     const { side } = this.me,
       n = this.times(this.of(FIRST));
-    if (side < 0) return `Perhaps. Blue writes about religion<br>only ${b(n)} times as often as red.`;
-    if (side > 0) return 'Perhaps. But blue writes about religion<br>even a little more often than red.';
-    return 'Would this person answer hate, or post it?<br>Push the person to a side.';
+    if (side < 0) return `Perhaps. But people who answer hate write<br>about religion only ${b(n)} times as often.`;
+    if (side > 0) return 'Perhaps. But people who answer hate<br>write about religion even a little more often.';
+    return 'This person writes about religion. Would they<br>answer hate, or post it? Push them to a side.';
   }
   /** After the try the film goes on from there. */
   drop() {
@@ -457,11 +495,11 @@ export class Words {
       sum = this.together,
       n = (2 ** Math.abs(sum)).toFixed(1),
       who = sum < 0 ? 'answer hate' : 'post hate';
-    if (!hand.touched) return 'What does this person write about?<br>Hang up more words, or take some down.';
-    if (!list.length) return 'No word hangs there.<br>So the beam says nothing.';
-    if (Math.abs(sum) < 0.14) return `The words pull equally to both sides.<br>They do not tell who would answer.`;
-    if (list.length === 1) return `People who ${who} write ${b(n)} times as often<br>about ${PLAIN[this.words[list[0]][0]] ?? this.words[list[0]][0].toLowerCase()}. One word is only a weak hint.`;
-    return `Together these ${b(list.length)} words are ${b(n)} times as typical<br>of people who ${who}. A hint, never a verdict.`;
+    if (!hand.touched) return 'What does this person write about?<br>Hang up more topics, or take some down.';
+    if (!list.length) return 'No topic hangs there.<br>So the beam says nothing.';
+    if (Math.abs(sum) < 0.14) return `The topics pull equally to both sides.<br>They do not tell who would answer.`;
+    if (list.length === 1) return `People who ${who} write ${b(n)} times as often<br>about ${PLAIN[this.words[list[0]][0]] ?? this.words[list[0]][0].toLowerCase()}. One topic is only a weak hint.`;
+    return `Together these ${b(list.length)} topics are ${b(n)} times as typical<br>of people who ${who}. A hint, never a verdict.`;
   }
   aloud() {
     const { pick, items } = this.hand,

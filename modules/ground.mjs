@@ -1,30 +1,32 @@
 // The ground on which learning runs downhill, as a layer of the stage: a thin sheet over the table, its height worked out for every place, with strings,
 // balls and see-through faces. In the state of a film:
 // ground: { map: 0 the floor shows the spread, 1 its square; up: 0 flat on the table, 1 at its height; alpha; ring: a height that is marked, with all
-// that lies under it (below 0: none) };
+// that lies under it (below 0: none); cut: the ground is cut open there, only what lies left of this middle is seen };
 // lines: [[x, y, z, X, Y, Z, half its width in pixels, colour, alpha], ...]; faces: [[three points in a row, colour, alpha], ...]; both over the ground;
 // under: lines that lie beneath it; balls: [[x, y, z, radius, colour, alpha, z of what lies under it], ...].
 import { ROOM } from './stage.mjs';
 
 export const S = 800, // of the table to 1 of the middle
-  DEEP = 620, // and to 1 of the spread
-  HIGH = 58, // to 1 of the height
-  OVER = 150, // so high the lowest place lies over the table
-  WIDE = 4, // the middle goes from -4 to 4
+  DEEP = 1000, // and to 1 of the spread
+  HIGH = 172, // to 1 of the height
+  OVER = 200, // so high the lowest place lies over the table
+  LEFT = -2, // the middle goes from here
+  RIGHT = 3, // to here
   NEAR = 0.2, // and the spread from here
-  FAR = 8; // to here
+  FAR = 3, // to here
+  SQUARE = 1.055; // twice the spread at the lowest place: divided by it, the square of the spread grows there as fast as the spread, so both grounds are alike there
 /** How far back a spread lies, on either map. */
-export const back = (c, map) => -DEEP * (map ? c * (1 - map) + (map * c * c) / FAR : c);
+export const back = (c, map) => -DEEP * (map ? c * (1 - map) + (map * c * c) / SQUARE : c);
 /** The point of the ground over (m, c): height is that over its lowest place. */
 export const place = (m, c, height, map = 0, up = 1) => [S * m, back(c, map), up * (OVER + HIGH * height)];
 
-const COLOURS = { blue: [0.247, 0.357, 0.753], red: [0.812, 0.208, 0.09], ink: [0.078, 0.094, 0.169], pale: [0.663, 0.714, 0.878] },
+const COLOURS = { blue: [0.247, 0.357, 0.753], red: [0.812, 0.208, 0.09], ink: [0.078, 0.094, 0.169], pale: [0.56, 0.64, 0.9], side: [0.845, 0.88, 0.972], line: [0.231, 0.294, 0.525] },
   NX = 112,
   NY = 120;
 const SHEET_V = `#version 300 es
 precision highp float;${ROOM}
 layout(location=0)in vec2 a;layout(location=1)in vec3 b;uniform vec4 uG;out vec2 mc;out float high;out vec3 nrm;out vec3 wp;
-void main(){float c=a.y,y=mix(c,c*c/${FAR.toFixed(1)},uG.x),dy=mix(1.,2.*c/${FAR.toFixed(1)},uG.x);
+void main(){float c=a.y,y=mix(c,c*c/${SQUARE},uG.x),dy=mix(1.,2.*c/${SQUARE},uG.x);
  wp=vec3(${S.toFixed(1)}*a.x,-${DEEP.toFixed(1)}*y,uG.y*(${OVER.toFixed(1)}+${HIGH.toFixed(1)}*b.x));
  float k=uG.y*${(HIGH / S).toFixed(6)};nrm=vec3(-k*b.y,k*b.z/dy*${(S / DEEP).toFixed(5)},1.);mc=a;high=b.x;gl_Position=see(wp);}`;
 const SHEET_F = `#version 300 es
@@ -41,9 +43,10 @@ void main(){vec3 N=normalize(nrm);float lit=dot(N,normalize(vec3(-.46,-.20,.87))
  c=mix(c,INK,.42*map*uA);
  if(uG.z>=0.){float d=(high-uG.z)/max(fwidth(high),1e-6);c=mix(c,vec3(.247,.357,.753),.17*clamp(.5-d,0.,1.));c=mix(c,vec3(.247,.357,.753),clamp(.5+1.25*px-abs(d),0.,1.));}
  // its rim
- vec2 e=min(mc-vec2(-${WIDE.toFixed(1)},${NEAR.toFixed(2)}),vec2(${WIDE.toFixed(1)},${FAR.toFixed(1)})-mc)/max(fwidth(mc),1e-6);
+ vec2 e=min(mc-vec2(${LEFT.toFixed(1)},${NEAR.toFixed(2)}),vec2(${RIGHT.toFixed(1)},${FAR.toFixed(1)})-mc)/max(fwidth(mc),1e-6);
  c=mix(c,INK,.8*clamp(1.1*px-min(e.x,e.y),0.,1.));
- o=vec4(c,1)*uA;}`;
+ float cut=uG.w-mc.x,ce=fwidth(mc.x);
+ o=vec4(c,1)*uA*clamp(.5+cut/max(ce,1e-6),0.,1.);}`;
 const SHADE_V = `#version 300 es
 precision highp float;${ROOM}
 uniform vec4 uP;uniform float uW;out vec2 p;
@@ -95,7 +98,7 @@ export function grounds(stage, of) {
   const v = new Float32Array((NX + 1) * (NY + 1) * 5);
   for (let j = 0, o = 0; j <= NY; j++)
     for (let i = 0; i <= NX; i++, o += 5) {
-      const m = WIDE * ((2 * i) / NX - 1),
+      const m = LEFT + ((RIGHT - LEFT) * i) / NX,
         c = NEAR + (FAR - NEAR) * (j / NY) ** 1.5,
         e = of.at(m, c);
       v.set([m, c, e.L - of.least, e.along, e.back], o);
@@ -155,9 +158,9 @@ export function grounds(stage, of) {
       const a = (g?.alpha ?? 0) * come;
       if (a > 0.004) {
         // its shadow on the table
-        const top = OVER + HIGH * 16;
+        const top = OVER + HIGH * 10;
         stage.use(shade, lens);
-        gl.uniform4f(shade.at.uP, -WIDE * S + 0.3 * top * g.up, back(FAR, g.map) + 0.36 * top * g.up, WIDE * S + 0.3 * top * g.up, back(NEAR, g.map) + 0.2 * top * g.up);
+        gl.uniform4f(shade.at.uP, LEFT * S + 0.3 * top * g.up, back(FAR, g.map) + 0.36 * top * g.up, Math.min(RIGHT, g.cut ?? RIGHT) * S + 0.3 * top * g.up, back(NEAR, g.map) + 0.2 * top * g.up);
         gl.uniform1f(shade.at.uW, 40 + 260 * g.up);
         gl.uniform1f(shade.at.uA, 0.17 * a);
         gl.bindVertexArray(none);
@@ -166,9 +169,9 @@ export function grounds(stage, of) {
       lines(under, lens, come);
       if (a <= 0.004) return;
       gl.bindVertexArray(vSheet);
-      order(Math.max(-1, Math.min(NX, Math.round(((lens.E[0] / S / WIDE + 1) / 2) * NX))));
+      order(Math.max(-1, Math.min(NX, Math.round(((lens.E[0] / S - LEFT) / (RIGHT - LEFT)) * NX))));
       stage.use(sheet, lens);
-      gl.uniform4f(sheet.at.uG, g.map, g.up, g.ring ?? -1, 0);
+      gl.uniform4f(sheet.at.uG, g.map, g.up, g.ring ?? -1, g.cut ?? 9);
       gl.uniform1f(sheet.at.uA, a);
       gl.drawElements(gl.TRIANGLES, NX * NY * 6, gl.UNSIGNED_SHORT, 0);
       gl.bindVertexArray(null);

@@ -71,8 +71,9 @@ void main(){vec2 p=q-vec2(clamp(q.x,0.,b.x),0.);float d=length(p),a=clamp(r-d+.5
  vec3 c=k.rgb,s=mix(c*c*vec3(.74,.70,.82),c,smoothstep(.15,.7,l));s=mix(s,vec3(1),.34*smoothstep(.7,1.,l));
  if(r<2.)s=c;o=vec4(s*a,a);}`;
 
-/** Gives two layers: the shadows and what hangs lie under the cards, the figures stand before them. */
-export function folk(stage) {
+/** Gives two layers: the shadows and what hangs lie under the cards, the figures stand before them. of: which part of the state they draw;
+ * behind: the figures stand behind the cards. A film that needs them so asks for its own. */
+export function folk(stage, { of = 'folk', behind = false } = {}) {
   const { gl } = stage,
     pBody = stage.program(BODY_V, BODY_F),
     pShade = stage.program(SHADE_V, SHADE_F),
@@ -110,7 +111,7 @@ export function folk(stage) {
     };
   stage.add({
     order: 'floor',
-    draw(_, lens, { folk: s, come = 1 }) {
+    draw(_, lens, { [of]: s, come = 1 }) {
       if (!s || come < 0.004) return;
       draw(pShade, lens, s, come);
       if (!s.rods?.length) return;
@@ -120,5 +121,5 @@ export function folk(stage) {
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, s.rods.length);
     },
   });
-  stage.add({ order: 'top', draw: (_, lens, { folk: s, come = 1 }) => s && come > 0.004 && draw(pBody, lens, s, come) });
+  stage.add({ order: behind ? 'floor' : 'top', draw: (_, lens, { [of]: s, come = 1 }) => s && come > 0.004 && draw(pBody, lens, s, come) });
 }
