@@ -299,8 +299,10 @@ h1:focus {
   pointer-events: none;
 }
 /* the picture lies on the page itself, its edges dissolve */
+/* it lies above the link of its room and lets the click through */
 .pic {
   position: relative;
+  pointer-events: none;
 }
 .pic,
 .grows {

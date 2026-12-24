@@ -85,6 +85,10 @@ async function played({ reduced = false, saveData = false }) {
   [globalThis.document, globalThis.matchMedia] = was;
   return calls.length;
 }
+test('a click on the picture reaches the question, whose link lies under it', () => {
+  assert.match(read('site.css'), /\n\.pic \{[^}]*pointer-events: none/);
+});
+
 test('with reduced motion, or where data is to be saved, no picture plays', async () => {
   assert.equal(await played({}), 1);
   assert.equal(await played({ reduced: true }), 0);
