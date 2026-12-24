@@ -1,7 +1,7 @@
 // How things move: weight, air, friction, rest; and that a print develops to exactly the strength it is given.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { G, LAID, STOP, brought, coast, crown, dealt, develop, dice, dolly, drawn, inkAt, laid, layOut, letGo, nudge, points, pushed, reach, shove, slide, spring, stone, swept, swing, tremble, turnOver } from '../modules/nature.mjs';
+import { G, LAID, STOP, brought, coast, crown, dealt, develop, dice, dolly, drawn, inkAt, laid, layOut, letGo, nudge, points, pushed, reach, shove, slide, spring, stone, swing, tremble, turnOver } from '../modules/nature.mjs';
 const DT = 1 / 240,
   THIN = 0.05, // millimetres: a sixth of the paper's thickness, between two steps
   times = (T) => Array.from({ length: Math.ceil(T / DT) + 1 }, (_, i) => i * DT),
@@ -192,28 +192,6 @@ test('what is pushed in trembles less and less and stands still', () => {
   assert.equal(at(T), 0);
   assert.ok(swings(0, T / 3) > 0.5 && swings(0, T) <= 1.1);
   assert.ok(swings(T / 3, (2 * T) / 3) < swings(0, T / 3) / 2 && swings((2 * T) / 3, T) < swings(T / 3, (2 * T) / 3) / 2);
-});
-
-test('an arm sweeps the table: nothing moves before it is met, nothing stays behind, and it only goes one way', () => {
-  const places = Array.from({ length: 40 }, (_, i) => [(i % 8) * 90 - 315, Math.floor(i / 8) * 70 - 140]),
-    make = () => swept(places, { from: -420, to: 900 }),
-    all = make();
-  all.forEach((m, i) => {
-    const [x, y] = places[i],
-      before = m.at(m.start - 0.002);
-    assert.deepEqual([before.x, before.y, before.z], [x, y, 0]);
-    let last = x;
-    for (const t of times(m.T)) {
-      const o = m.at(t);
-      assert.ok(o.x >= last - 1e-9 && o.z >= 0, `${i} ${t}`);
-      last = o.x;
-    }
-    assert.ok(last > 700, `${i} stays at ${last}`);
-  });
-  // what lies further to the right is met later
-  assert.ok(all[7].start > all[0].start);
-  const again = make();
-  all.forEach((m, i) => assert.deepEqual(again[i].at(0.6), m.at(0.6)));
 });
 
 test('sent over the table: without a jump in its speed, slowed evenly, and it stands exactly at its place', () => {

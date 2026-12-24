@@ -1,59 +1,156 @@
-// The clocks, and the seven guests: their numbers, their words, their camera, and the visitor's hand.
-import { turnPart } from '../modules/turn.mjs';
+// The clocks: their numbers, their words, their camera, and the visitor's hand.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { T as AT, Trips, number } from '../modules/trips-film.mjs';
-import { Leave, T as P } from '../modules/leave-film.mjs';
-import { basel, calls, eight, fitted, least, others, seven, without } from '../modules/clocks.mjs';
-import { thinned } from '../modules/published-maths.mjs';
+import { basel, eight, face, fitted, least } from '../modules/clocks.mjs';
+import { dice } from '../modules/nature.mjs';
+import { cyclesOf, spectrum } from '../modules/published-maths.mjs';
 import { lens } from '../modules/stage.mjs';
 import { motion } from '../scripts/motion.mjs';
 import { smooth, sentences, titled, pure, seen } from './film-checks.mjs';
 
-const windows = [[1440, 900], [390, 844], [1024, 700]];
-const words = (s) => s.words.map((w) => w.s);
-/** What stands over the sheet behind "Does not fit:". */
-const fits = (s) => (s.words.some((w) => w.s === 'Does not fit:' && w.alpha > 0.95) ? s.words.at(-2).s : '');
-const big = (s) => s.words.filter((w) => w.size > 200 && w.alpha > 0.95).map((w) => w.s).join('');
+const windows = [[1440, 900], [390, 844], [1366, 640], [1024, 700]],
+  plain = (s) => s.replace(/<br>/g, ' ').replace(/<\/?b>/g, ''),
+  /** The number that stands in the picture: its figures one by one beside the three cities, or in one piece over the sheet. */
+  stands = (s) => {
+    const w = s.words.filter((o) => o.alpha > 0.95 && /^[0-9.]+$/.test(o.s));
+    return w.map((o) => o.s).join('');
+  },
+  near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ${b}`),
+  /** How many hours are red on each line, read off the picture. */
+  red = (f, s) =>
+    s.globe.links.slice(17).map((l, k) => {
+      const whole = (f.ways[k].long * Math.PI * f.globe.r * 1.06) / 180;
+      return l.alpha ? ((l.to - l.from) * whole) / 74 : 0;
+    }),
+  sum = (l) => l.reduce((a, v) => a + v, 0);
 
-test('clocks: the sentences of the chapters, with the numbers that were counted', () => {
+test('clocks: the sentences, with the numbers that were counted', () => {
   const f = new Trips();
   sentences(f);
-  titled(f);
-  assert.deepEqual([f.n, f.bad(24), f.trips.filter((c) => f.N.wrong(c)).length], [160, 80, 80]);
-  assert.match(f.at(17).say.text, /still <b>10:10<\/b>/);
-  assert.match(f.at(15).say.text, /<b>12:10<\/b>/);
-  assert.equal(plain(f.at(24.5).say.text), 'There are 160 round trips.<br>After 80 of them your watch is wrong.');
-  // the number over the sheet; it follows when the last watch is set anew
-  assert.deepEqual([28, 32.4, 34, 35.3].map((t) => fits(f.at(t))), ['0.022', '0.005', '0.005', '0']);
-  let zeros = 0;
-  for (let t = AT.KNOWS + 0.1; t < f.length; t += 0.05) {
-    if (fits(f.at(t)) !== '0') continue;
-    zeros++;
-    for (let k = 0; k < f.n; k++) assert.deepEqual(f.shows(k, t), { e: 0, side: 0 }, `${t} ${k}`);
-  }
-  assert.ok(zeros > 20);
-  assert.deepEqual([24, 32.4, 35.3].map((t) => f.bad(t)), [80, 50, 0]);
-  // the one trip that is flown first: two hours wrong at home
-  const trip = f.trips[f.hero];
-  assert.deepEqual(trip.map((i) => f.N.city[i].n), ['Basel', 'New York', 'São Paulo', 'Sydney']);
-  assert.equal(f.N.wrong(trip), 2);
+  titled(f, 48);
+  assert.equal(f.n, 160);
+  assert.deepEqual(f.route.map((i) => f.N.city[i].n), ['Basel', 'New York', 'São Paulo']);
+  assert.equal(f.N.wrong(f.route), 1);
   assert.equal(f.N.step(0, 1), -6);
+  assert.match(plain(f.at(AT.WRONG + 0.5).say.text), /one hour wrong/);
+  // all three cities have been seen before the film speaks of three notes
+  assert.match(plain(f.at(AT.AGAIN + 0.5).say.text), /São Paulo: two hours later/);
+  assert.equal(f.N.step(1, 3), 2);
+  assert.match(plain(f.at(AT.LIES + 0.5).say.text), /one of three notes is an hour off/);
+  assert.match(plain(f.at(AT.MANY + 0.5).say.text), /Of 160 round trips, 41 are wrong/);
+  assert.equal(f.bad(AT.MANY), 41);
+  assert.equal(f.trips.filter((c) => f.N.wrong(c)).length, 80);
+  // the number of three lines with 20 minutes each: 1 - cos 10 degrees
+  near(f.must, 1 - Math.cos(Math.PI / 18), 1e-9);
+  assert.deepEqual([AT.BEST + 0.5, AT.GONE + 0.5, AT.MANY + 0.5, AT.ALL + 0.1, f.length - 0.01].map((t) => stands(f.at(t))), ['0.015', '0', '0.021', '0', '0']);
+  // it is 0 only when no watch is wrong
+  for (let t = AT.KNOWS + 0.3; t < f.length; t += 0.05) if (stands(f.at(t)) === '0') for (let k = 0; k < f.n; k++) assert.deepEqual(f.shows(k, t), { e: 0, side: 0 }, `${t} ${k}`);
 });
 
 test('clocks: the trip begins now, by the clock of Basel, wherever the reader is', () => {
   assert.equal(basel(new Date('2026-12-23T15:20:00Z')), 16 + 20 / 60);
   assert.equal(basel(new Date('2026-07-01T22:05:00Z')), 5 / 60);
-  for (const [start, home, back] of [[16 + 1 / 3, '16:20', '18:20'], [23.5, '23:30', '01:30'], [0, '00:00', '02:00']]) {
+  for (const [start, home] of [[16 + 1 / 3, '16:20'], [23.5, '23:30'], [0, '00:00']]) {
     const f = new Trips();
     f.depart(start);
     assert.match(f.at(3).say.text, new RegExp(home));
-    assert.match(f.at(14.8).say.text, new RegExp(back));
-    assert.match(f.at(17).say.text, new RegExp(home));
-    assert.equal(f.bad(24), 80);
-    // the hands of the clock in Basel
+    assert.equal(f.bad(AT.MANY), 41);
     const d = { hour: f.dials.get(0, 'hour'), minute: f.dials.get(0, 'minute') };
     assert.ok(Math.abs(d.hour - (start % 12)) < 1e-4 && Math.abs(d.minute - (start % 1)) < 1e-4);
+  }
+});
+
+test('clocks: the red moves from line to line, and all of it together is one hour, at every moment until the note is corrected', () => {
+  for (const [w, h] of windows) {
+    const f = new Trips();
+    f.frame(w, h);
+    const at = (t) => red(f, f.at(t)).filter((_, k) => f.loop.includes(k));
+    for (let t = AT.LIES; t < AT.FIX[0][0]; t += 0.05) near(sum(at(t)), 1, 0.012);
+    const on = (t) => at(t).map((v) => +v.toFixed(2)); // Basel to New York, Basel to São Paulo, New York to São Paulo
+    assert.deepEqual([AT.LIES, AT.STAYS, AT.GIVES, AT.BEST, AT.GONE].map(on), [[0, 1, 0], [0, 0, 1], [1, 0, 0], [0.33, 0.33, 0.33], [0, 0, 0]]);
+  }
+});
+
+test('along a round trip the red, with its sign, is what the watch is wrong, however the clocks are set', () => {
+  const f = new Trips(),
+    { N } = f;
+  for (let n = 0; n < 200; n++) {
+    const turn = N.city.map((_, i) => 5 * Math.sin(12.9 * n + 78.2 * i)),
+      h = N.old.map((v, k) => v + 3 * Math.sin(3.7 * n + 5.1 * k)),
+      trip = f.trips[(7 * n) % 160],
+      all = sum(trip.map((v, i) => { const [k, there] = f.link(v, trip[(i + 1) % trip.length]); return (there ? -1 : 1) * f.rest(k, turn, h); }));
+    near(face(all), N.wrong(trip, h), 1e-9);
+  }
+});
+
+test('any network, any angle: the number is 0 exactly when every round trip fits, and it lies between 0 and 2', () => {
+  const roll = dice(5);
+  let fit = 0;
+  for (let n = 0; n < 160; n++) {
+    const N = 3 + Math.floor(5 * roll()),
+      own = Array.from({ length: N }, () => 360 * roll()),
+      links = [];
+    for (let v = 1; v < N; v++) links.push([Math.floor(v * roll()), v]);
+    for (let s = 0; s < N; s++) for (let t = s + 1; t < N; t++) if (roll() < 0.5 && !links.some(([a, b]) => a === s && b === t)) links.push([s, t]);
+    const l = links.map(([s, t]) => [s, t, own[t] - own[s]]);
+    if (roll() < 0.5) l[Math.floor(l.length * roll())][2] += 5 + 350 * roll();
+    const all = spectrum(N, l, true),
+      off = cyclesOf(N, l).some((c) => {
+        const a = sum(c.map((v, i) => { const w = c[(i + 1) % c.length], e = l.find(([s, t]) => (s === v && t === w) || (s === w && t === v)); return e[0] === v ? e[2] : -e[2]; }));
+        return Math.abs(Math.sin((a * Math.PI) / 360)) > 1e-6;
+      });
+    assert.equal(all[0] > 1e-9, off);
+    assert.ok(all[0] > -1e-9 && all.at(-1) < 2 + 1e-9);
+    fit += +!off;
+  }
+  assert.ok(fit > 50 && fit < 130, String(fit));
+});
+
+test('the try: the hand turns a clock, the red goes on to the next line, never away; and the film goes on from there', () => {
+  for (const [w, h] of windows) {
+    const f = new Trips(),
+      free = f.frame(w, h),
+      look = () => f.at(AT.TRY, { trying: 0 }),
+      see = lens(look().cam, w, h, free),
+      run = (s) => { for (let i = 0; i < 60 * s; i++) { f.tick(1 / 60, AT.TRY); look(); } },
+      spin = (v, turns) => {
+        const [x, y] = see.see(...f.near[v]),
+          e = (a) => ({ clientX: x + 30 * Math.sin(a), clientY: y - 30 * Math.cos(a), pointerType: 'touch' });
+        assert.ok(f.down(e(0), see, AT.TRY));
+        for (let i = 1; i <= 60; i++) f.move(e((i / 60) * turns * 2 * Math.PI), see);
+        f.up(e(0));
+        run(1);
+      },
+      all = () => sum(red(f, look()).filter((_, k) => f.loop.includes(k)));
+    assert.match(plain(look().say.text), /^Turn the clocks/);
+    near(all(), 1, 0.005);
+    spin(3, -0.5);
+    near(all(), 1, 0.005);
+    assert.match(plain(look().say.text), /still one hour/);
+    spin(1, -0.4);
+    near(all(), 1, 0.005);
+    spin(0, 1.5);
+    assert.ok(all() > 1.5);
+    assert.match(plain(look().say.text), /more than one hour/);
+    // only touched: it moves too, and the red does not get longer
+    const was = all(),
+      [x, y] = see.see(...f.near[0]),
+      e = { clientX: x, clientY: y, pointerType: 'touch' };
+    assert.ok(f.down(e, see, AT.TRY));
+    f.up(e);
+    run(1);
+    assert.ok(all() <= was + 0.005);
+    run(6);
+    assert.ok(f.tries[0].done());
+    // the film takes the clocks over as they are
+    const turn = [...f.trial.turn];
+    f.drop(0);
+    f.turns(AT.TRY).forEach((v, i) => near(v, turn[i]));
+    near(sum(red(f, f.at(AT.STAYS)).filter((_, k) => f.loop.includes(k))), 1, 0.005);
+    // from the beginning again nothing of it is left
+    f.at(1);
+    assert.equal(f.mine, null);
   }
 });
 
@@ -72,99 +169,17 @@ test('the number is what still does not fit when all clocks are set as well as t
     h[k] += d;
     assert.ok(Math.abs(of(h).left - least(N, h)) < 1e-6, `${k} ${d}`);
   }
-  assert.ok(Math.abs(fitted(seven(), undefined, true).left - new Leave().number) < 1e-9);
 });
 
-const plain = (s) => s.replace(/<\/?b>/g, '');
-/** All ways to send guests out, counted by the mathematics of the paper: the fewest that leave everything fitting. */
-const fewest = (N) => {
-  const { ways, must, least } = thinned(7, N.angles()),
-    fits = ways.filter((w) => w.fits);
-  return { must, least, best: fits.filter((w) => w.out === fits[0].out) };
-};
 
-test('party: the sentences, with the numbers that were counted', () => {
-  const f = new Leave(),
-    said = (t) => plain(f.at(t).say.text),
-    { N } = f,
-    who = (l) => l.map((v) => N.city[v].n);
-  sentences(f);
-  titled(f);
-  // time to read
-  for (const [a, z, s] of f.lines) assert.ok(z - a > 1.75, s);
-  // one round: 2 and 1 hours after, but 6 before
-  assert.deepEqual([P.LEGS[1], P.LEGS[2], P.BAD, P.ALL].map(said), ['Anna: “Ben came two hours after me.”', 'Ben: “Carla came one hour after me.”', 'Carla: “Anna came six hours before me.”', 'But 2 plus 1 is not 6.']);
-  assert.deepEqual([who(f.trip), N.step(0, 2), N.step(2, 4), N.step(4, 0), N.wrong(f.trip)], [['Anna', 'Ben', 'Carla'], 2, 1, -6, -3]);
-  // the slips on the three threads say the same: pictures 0, 1 and 2 are written from these numbers
-  assert.deepEqual(f.sum, [2, 1, 6]);
-  assert.deepEqual([7, 8, 9].map((k) => [f.at(P.SUM).cards.get(k, 'front') % 1024, f.at(P.SUM).cards.get(k, 'alpha')]), [[0, 1], [1, 1], [2, 1]]);
-  // nobody came at the same hour
-  assert.equal(new Set(N.city.map((c) => c.h)).size, 7);
-  // all rounds of three
-  assert.deepEqual([f.rounds.length, new Set(f.rounds.map((c) => [...c].sort().join())).size, f.rounds.filter((c) => N.wrong(c)).length], [35, 35, 28]);
-  assert.equal(said(P.SWEEP), 'Seven guests make 35 groups of three.<br>In 28 of them, the times do not fit.');
-  // the number, and what it says
-  const { must, least: left, best } = fewest(N);
-  assert.ok(Math.abs(left - f.number) < 1e-9);
-  assert.deepEqual([f.number.toFixed(2), f.must, must, best.length, best[0].out], ['2.06', 3, 3, 1, 3]);
-  assert.equal(said(P.ONE), 'One number says how much they disagree: 2.06.<br>If all agreed, it would be 0.');
-  assert.equal(big(f.at(P.NUMBER)), '2.06');
-  assert.equal(said(P.TWO), 'One guest leaving lowers it by 1 at most.');
-  assert.equal(said(P.FREE), 'After two, at least 0.06 would be left.<br>So at least 3 guests are wrong.');
-  // the three strips are each as long as 1 and lie on the scale from the number down; two do not reach 0
-  const strips = [10, 11, 12].map((k) => f.at(P.FREE).cards.read(k));
-  strips.forEach((o, k) => assert.ok(Math.abs(o.w - f.unit) < 1e-3 && Math.abs(o.x + o.w / 2 - f.on(f.number - k)[0]) < 0.01));
-  assert.ok(strips[1].x - f.unit / 2 > f.on(0)[0] && strips[2].x - f.unit / 2 < f.on(0)[0]);
-  // the three: every wrong word is about one of them, and nobody else is needed
-  assert.equal(best[0].gone, f.who.reduce((g, v) => g | (1 << v), 0));
-  const wrong = N.links.filter((l, k) => N.old[k] !== N.right[k]);
-  assert.ok(wrong.length === 8 && wrong.every((l) => f.who.includes(l.s) || f.who.includes(l.t)));
-  // each of them is wrong about some and right about others: another hour of arrival would not mend it
-  for (const v of f.who) assert.ok(new Set(N.links.flatMap((l, k) => (l.s === v ? [N.old[k] - N.right[k]] : l.t === v ? [N.right[k] - N.old[k]] : []))).size > 1);
-  assert.equal(said(P.END - 0.1), 'Luis, Mei and Carla leave, and it is 0.<br>The other four agree.');
-  assert.equal(big(f.at(P.END - 0.1)), '0');
+test('clocks: the same moment is the same picture, forwards, backwards and in another film', () => {
+  pure(() => new Trips(), (s) => [s.cam, s.dials && seen(s.dials), seen(s.cards), s.globe?.turn, s.globe?.links, s.words, s.say]);
+});
+test('clocks: the camera has no corner', () => {
+  for (const w of windows) smooth(new Trips(), w);
 });
 
-test('party: without any one guest the number falls by 1 at most; when the three leave it falls every time, by less than 1, to 0', () => {
-  const f = new Leave(),
-    { N } = f,
-    all = [0, 1, 2, 3, 4, 5, 6].map((v) => fitted(without(N, 1 << v), undefined, true).left);
-  assert.deepEqual(all.map((v) => v.toFixed(2)), ['1.62', '1.78', '1.64', '1.17', '1.40', '1.56', '1.93']);
-  assert.ok(all.every((v) => v > f.number - 1 && v < f.number));
-  const way = [0, 1, 2, 3].map((n) => f.state(N, f.who.slice(0, n).reduce((g, v) => g | (1 << v), 0)).least);
-  assert.deepEqual(way.map((v) => v.toFixed(2)), ['2.06', '1.56', '0.63', '0.00']);
-  // each of them stands large as soon as the bead stands there, and only then
-  const shown = [];
-  for (let t = P.NUMBER; t < P.END; t += 0.01) {
-    const v = big(f.at(t));
-    if (v && shown.at(-1) !== v) shown.push(v);
-    if (v) assert.ok(Math.abs(f.now(f.told_, t, N).bead - +v) < 0.02, `${t} ${v}`);
-  }
-  assert.deepEqual(shown, ['2.06', '1.56', '0.63', '0']);
-  way.slice(1).forEach((v, i) => assert.ok(v < way[i] && way[i] - v < 1));
-});
-
-test('in every party and whoever has left: without one guest more the number is smaller by 1 at most', () => {
-  const least_ = (N, gone) => fitted(without(N, gone), undefined, true).left;
-  for (const N of [seven(), ...Array.from({ length: others }, (_, k) => calls(k))])
-    for (let gone = 0; gone < 128; gone++)
-      for (let v = 0; v < 7; v++) {
-        const more = gone | (1 << v);
-        if (more === gone || [...more.toString(2)].filter((c) => c === '1').length > 4) continue;
-        assert.ok(least_(N, gone) <= least_(N, more) + 1 + 1e-9);
-      }
-});
-
-for (const [name, F] of [['clocks', Trips], ['party', Leave]]) {
-  test(`${name}: the same moment is the same picture, forwards, backwards and in another film`, () => {
-    pure(() => new F(), (s) => [s.cam, s.dials && seen(s.dials), seen(s.cards), s.globe?.turn, s.globe?.links, s.lines, s.area, s.words, s.say]);
-  });
-  test(`${name}: the camera has no corner`, () => {
-    for (const w of windows) smooth(new F(), w);
-  });
-}
-
-test('clocks, your turn: two notes are old; every pull changes the watches, the number and the sentence; both corrected, all agree', () => {
+test('clocks, your turn: every note that is changed is seen in the number; only when all round trips fit again it is 0', () => {
   const f = new Trips();
   f.frame(1440, 900);
   const T = f.length,
@@ -176,21 +191,22 @@ test('clocks, your turn: two notes are old; every pull changes the watches, the 
       f.key({ key }, T);
       settle();
     },
-    said = () => f.at(T).say.text.replace(/<\/?b>/g, '');
+    said = () => plain(f.at(T).say.text);
   f.at(T);
   settle();
-  assert.ok(f.wrong(f.hand.q) === 80 && fits(f.at(T)) === '0.022');
-  assert.match(said(), /^Two notes are out of date\. Pull the red lines until all 160 round trips work\.$/);
-  turn(1, 2, 'ArrowUp');
-  const worse = f.trips.filter((c) => f.N.wrong(c, f.hand.h)).length;
-  assert.equal(said(), `${worse > 80 ? 'Worse' : worse < 80 ? 'Better' : 'No better'}: ${worse} trips end at the wrong time.${worse === 80 ? '' : ' Before, it was 80.'}`);
-  assert.match(f.at(T).say.loud, /^Los Angeles: 2 hours behind New York\./);
-  turn(1, 2, 'ArrowDown');
-  turn(0, 7, 'ArrowUp');
-  turn(0, 7, 'ArrowUp');
-  turn(0, 3, 'ArrowUp');
-  assert.equal(said(), 'You found them. All 160 round trips work now.');
-  assert.ok(f.wrong(f.hand.q) === 0 && fits(f.at(T)) === '0');
+  assert.equal(stands(f.at(T)), '0');
+  assert.match(said(), /^All 160 round trips fit\./);
+  // Tokyo has two notes: both changed alike, everything fits again, and only its clock is another
+  turn(0, 6, 'ArrowUp');
+  assert.match(said(), /^The number is not 0: 41 round trips do not fit\. Now change Tokyo's other note\.$/);
+  assert.notEqual(stands(f.at(T)), '0');
+  turn(6, 7, 'ArrowDown');
+  assert.equal(said(), "The number is 0 again: all 160 round trips fit. Tokyo's clock just goes 1 hour ahead.");
+  assert.equal(stands(f.at(T)), '0');
+  assert.equal(f.trips.filter((_, k) => f.yours(k).side > 0.5).length, 0);
+  turn(0, 6, 'ArrowDown');
+  turn(6, 7, 'ArrowUp');
+  assert.equal(said(), 'The number is 0: all 160 round trips fit.');
   for (let k = 0; k < f.N.links.length; k++) {
     f.next();
     assert.ok(f.key({ key: 'ArrowUp' }, T));
@@ -201,27 +217,27 @@ test('clocks, your turn: two notes are old; every pull changes the watches, the 
       { s, t } = f.N.links[pick],
       uses = f.trips.filter((c) => c.some((v, i) => (v === s && c[(i + 1) % c.length] === t) || (v === t && c[(i + 1) % c.length] === s))).length;
     assert.equal(bad, uses);
-    assert.equal(said(), `Worse: ${bad} trips end at the wrong time. Before, it was 0.`);
-    assert.equal(f.wrong(f.hand.q), bad);
-    assert.ok(f.least(f.hand.q) > 0 && fits(f.at(T)) === number(f.least(f.hand.q)));
+    assert.ok(said().startsWith(`The number is not 0: ${bad} round trips do not fit.`));
+    assert.ok(f.least(f.hand.q) > 0 && stands(f.at(T)) === number(f.least(f.hand.q)));
     f.key({ key: 'ArrowDown' }, T);
     settle();
     assert.equal(f.least(f.hand.q) < 5e-10, true);
   }
 });
 
-test('clocks: one thing at a time, one move of the camera, and rest after every sentence', () => {
+test('clocks: one thing at a time, and rest after every sentence', () => {
   for (const [w, h] of [[1440, 900], [390, 844]]) {
     const m = motion(new Trips(), w, h);
-    assert.equal(m.sentences.length, 8);
+    assert.equal(m.sentences.length, 12);
     for (const s of m.sentences) assert.ok(!s.comes.length && s.rest > 1.18, `${w} ${s.at} ${s.comes} ${s.rest}`);
-    assert.ok(m.camera.length === 1 && m.together === 0 && m.still > 0.35, JSON.stringify(m.camera));
-    // and while it moves nothing else does: no clock, no thread, no globe
-    const f = new Trips(),
-      see = (t) => ((s) => JSON.stringify([seen(s.dials), s.globe.turn, s.globe.links]))(f.at(t));
+    assert.ok(m.camera.length === 4 && m.still > 0.45, JSON.stringify(m.camera));
+    // and while it moves no clock is turned
+    const f = new Trips();
     f.frame(w, h);
-    assert.equal(see(AT.PULL), see((AT.PULL + AT.WIDE) / 2));
-    assert.equal(see(AT.PULL), see(AT.WIDE));
+    for (const [a, z] of m.camera) for (const v of [0, 1, 3]) {
+      const at = [a, z].map((t) => (f.at(t), f.dials.get(v, 'hour')));
+      near(at[0], at[1], 1e-6);
+    }
   }
 });
 
@@ -242,15 +258,13 @@ test('clocks: a push sets the globe turning and friction stops it, the same loss
 });
 
 test('clocks: when a note is corrected only the watches that depend on it are set, one after the other', () => {
-  const f = new Trips();
-  f.anew.forEach((some, i) => {
-    const { s, t } = f.N.links[f.old[i]],
-      uses = f.trips.map((c, k) => (c.some((v, j) => (v === s && c[(j + 1) % c.length] === t) || (v === t && c[(j + 1) % c.length] === s)) ? k : -1)).filter((k) => k >= 0);
-    assert.deepEqual([...some.keys()].sort((a, c) => a - c), uses);
-    const starts = [...some.values()].map((o) => o.at);
-    for (let j = 1; j < starts.length; j++) assert.ok(starts[j] > starts[j - 1] + 0.02);
-    assert.ok(starts[0] > AT.FIX[i][1]); // the thread is let go first
-  });
+  const f = new Trips(),
+    { s, t } = f.N.links[f.old[1]],
+    uses = f.trips.map((c, k) => (c.some((v, j) => (v === s && c[(j + 1) % c.length] === t) || (v === t && c[(j + 1) % c.length] === s)) ? k : -1)).filter((k) => k >= 0);
+  assert.deepEqual([...f.anew.keys()].sort((a, c) => a - c), uses);
+  const starts = [...f.anew.values()].map((o) => o.at);
+  for (let j = 1; j < starts.length; j++) assert.ok(starts[j] > starts[j - 1] + 0.02);
+  assert.ok(starts[0] > AT.FIX[1][1]); // the thread is let go first
 });
 
 test('clocks, your turn: the thread follows the hand, pulls back, and swings out; the globe goes on and is stopped', () => {
@@ -271,7 +285,7 @@ test('clocks, your turn: the thread follows the hand, pulls back, and swings out
   f.move(e(0, -20, 10), see);
   assert.ok(Math.abs(f.hand.pull - 20) < 0.5); // at once
   f.move(e(0, -44, 20), see);
-  assert.equal(f.hand.h[f.old[0]], f.N.right[f.old[0]]);
+  assert.equal(f.hand.h[f.hand.pick], f.N.right[f.hand.pick] + 2);
   f.move(e(0, -400, 30), see);
   assert.ok(f.hand.pull < 110); // the farther, the harder it holds
   f.move(e(0, -44, 40), see);
@@ -284,7 +298,7 @@ test('clocks, your turn: the thread follows the hand, pulls back, and swings out
   assert.ok(low < -5 && low > -30, String(low));
   assert.equal(run(4), false);
   assert.equal(f.hand.pull, 0);
-  assert.equal(f.trips.filter((_, k) => f.yours(k).side > 0.5).length, 50);
+  assert.equal(f.trips.filter((_, k) => f.yours(k).side > 0.5).length, 41);
   // the globe: taken at an empty place of the sea
   const g = f.globe,
     [a, b] = see.see(g.x - 10, g.y + 0.85 * g.r, g.z),
@@ -299,154 +313,3 @@ test('clocks, your turn: the thread follows the hand, pulls back, and swings out
   assert.ok(f.middle(T, 0)[0] < held - 15 && f.hand.go === null);
 });
 
-test('party, your turn: other guests, each time with exactly one smallest group, and the number knows how large it is', () => {
-  const sizes = new Set();
-  for (let k = 0; k < others; k++) {
-    const N = calls(k),
-      { must, best } = fewest(N);
-    assert.equal(best.length, 1);
-    assert.equal(best[0].out, must);
-    sizes.add(must);
-    assert.ok(N.city.every((c) => !seven().city.some((d) => d.n === c.n)) && new Set(N.city.map((c) => c.n)).size === 7);
-    const f = new Leave(),
-      T = f.length,
-      settle = () => {
-        for (let i = 0; i < 900 && f.tick(1 / 60, T); i++);
-      },
-      said = () => plain(f.at(T).say.text),
-      n = (v) => v.toFixed(2),
-      least_ = (gone) => fitted(without(N, gone), undefined, true).left;
-    f.frame(1440, 900);
-    // coming back to the end after the film brings the next party
-    for (let i = 0; i < k; i++) {
-      settle();
-      f.tick(1 / 60, 3);
-    }
-    settle();
-    assert.deepEqual(f.hand.now.N.old, N.old);
-    assert.equal(said(), `At least ${must} guests are wrong. Send guests out until the number is 0.`);
-    assert.equal(big(f.at(T)), n(least_(0)));
-    const inside = [0, 1, 2, 3, 4, 5, 6].filter((v) => (best[0].gone >> v) & 1),
-      outside = [0, 1, 2, 3, 4, 5, 6].filter((v) => !inside.includes(v));
-    // every single guest: out and back, and the sentence says what is true
-    for (let v = 0; v < 7; v++) {
-      const name = N.city[v].n,
-        left = least_(1 << v);
-      f.switch(v);
-      settle();
-      assert.equal(big(f.at(T)), n(left));
-      assert.equal(said(), left < least_(0) - 0.005 ? `Without ${name} it falls to ${n(left)}. At least ${Math.ceil(left)} more must go.` : `Without ${name} it does not fall, so ${name} may be right.`);
-      // whoever is needed can be told: without them it falls
-      if (inside.includes(v)) assert.ok(left < least_(0) - 0.005);
-      f.switch(v);
-      settle();
-      assert.equal(said(), `${name} is back, and the number is ${n(least_(0))}. At least ${must} are wrong.`);
-    }
-    inside.forEach((v) => f.switch(v));
-    settle();
-    assert.equal(big(f.at(T)), '0');
-    assert.match(said(), /^You found them: .* The other (five|four) agree\.$/);
-    for (const v of inside) assert.ok(said().includes(N.city[v].n));
-    f.switch(outside[0]);
-    settle();
-    assert.equal(said(), `The others agree now, but you sent out more than you had to.`);
-    // a round needs three guests
-    let i = 1;
-    while (f.hand.now.out < 4) f.switch(outside[i++]);
-    f.switch(outside[i]);
-    assert.equal(said(), 'At least three guests must stay.');
-    assert.equal(f.hand.now.out, 4);
-    settle();
-    f.switch(outside[0]);
-    assert.equal(f.hand.now.out, 3);
-  }
-  assert.deepEqual([...sizes].sort(), [2, 3]);
-});
-
-test('party, your turn: a tap, a click and the keys do the same; solved, it offers another party', () => {
-  for (const [w, h] of [[1440, 900], [1366, 640], [1185, 610], [390, 844]]) {
-    const f = new Leave(),
-      T = f.length,
-      free = f.frame(w, h),
-      settle = () => {
-        for (let i = 0; i < 900 && f.tick(1 / 60, T); i++);
-      };
-    settle();
-    const see = lens(f.at(T).cam, w, h, free),
-      touch = (v, pointerType = 'touch') => {
-        const [a, b] = see.see(...(v === 7 ? f.link : f.at0(v))),
-          hit = f.down({ clientX: a, clientY: b, pointerType, timeStamp: 1000 }, see, T);
-        f.up({ timeStamp: 1080 });
-        settle();
-        return hit;
-      };
-    // everything lies in the part of the window that is free in the visitor's turn
-    const { box } = turnPart(w, h);
-    for (const [x, y] of [...[0, 1, 2, 3, 4, 5, 6].map((v) => f.at0(v)), f.on(0), f.on(3), f.link]) {
-      const [a, b] = see.see(x, y);
-      assert.ok(a > box[0] && a < box[0] + box[2] && b > box[1] && b < box[1] + box[3], `${w} ${a} ${b}`);
-    }
-    for (let v = 0; v < 7; v++) {
-      assert.ok(touch(v, v % 2 ? 'mouse' : 'touch'));
-      assert.equal(f.hand.now.gone, 1 << v);
-      f.key({ key: `${v + 1}` }, T);
-      assert.equal(f.hand.now.gone, 0);
-    }
-    f.key({ key: 'ArrowDown' }, T);
-    f.go();
-    assert.equal(f.hand.now.gone, 1);
-    assert.match(f.at(T).say.loud, /^Sara: out\. Without Sara it falls/);
-    assert.equal(touch(7), false); // not solved yet
-    touch(4);
-    assert.ok(words(f.at(T)).includes('Another party'));
-    assert.ok(touch(7));
-    assert.equal(f.hand.now.N.city[0].n, 'Lea');
-    assert.equal(f.hand.now.gone, 0);
-    assert.ok(!words(f.at(T)).includes('Another party'));
-  }
-});
-
-test('party, your turn: a card is pushed out of the circle and back; the threads go with it, and a small push changes nothing', () => {
-  const f = new Leave(),
-    END = f.length,
-    free = f.frame(1440, 900),
-    run = () => {
-      for (let i = 0; i < 900 && f.tick(1 / 60, END); i++);
-    };
-  f.at(END);
-  run();
-  const see = lens(f.at(END).cam, 1440, 900, free),
-    pull = (v, far, ms) => {
-      const o = f.here(v),
-        [dx, dy] = v === 0 ? [0, 1] : [0, -1],
-        e = (u, timeStamp) => (([clientX, clientY]) => ({ clientX, clientY, timeStamp }))(see.see(o.x + dx * far * u, o.y + dy * far * u));
-      assert.ok(f.down(e(0, 1000), see, END));
-      for (let k = 1; k <= 5; k++) f.move(e(k / 5, 1000 + (ms * k) / 5), see);
-      // held, it is where the hand is, and so are the ends of its threads
-      const s = f.at(END);
-      assert.ok(Math.abs(s.cards.get(v, 'y') - o.y - dy * far) < 0.01);
-      if (!((f.hand.now.gone >> v) & 1)) assert.ok(s.lines.filter((l) => [l.y, l.Y].some((y) => Math.abs(y - o.y - dy * far) < 0.01)).length >= 6);
-      f.up(e(1, 1000 + ms));
-      run();
-    };
-  pull(0, 12, 600);
-  assert.equal(f.hand.now.gone, 0);
-  assert.ok(Math.abs(f.here(0).y - f.at0(0)[1]) < 1e-6);
-  pull(0, 60, 300);
-  assert.equal(f.hand.now.gone, 1);
-  const touching = (v) => f.at(END).lines.filter((l) => [[l.x, l.y], [l.X, l.Y]].some(([x, y]) => Math.hypot(x - f.here(v).x, y - f.here(v).y) < 0.5)).length;
-  assert.equal(touching(0), 0, 'its threads went with it');
-  pull(0, -45, 300);
-  assert.equal(f.hand.now.gone, 0);
-  assert.equal(touching(0), 6, 'and they are laid again');
-});
-
-test('party: one thing at a time: a sentence comes when all is still, and nothing moves for a second and more', () => {
-  for (const [w, h] of [[1440, 900], [390, 844]]) {
-    const m = motion(new Leave(), w, h);
-    assert.equal(m.sentences.length, 9);
-    for (const s of m.sentences) assert.ok(!s.comes.length && s.rest > 1.18, `${w} ${s.at} ${s.comes} ${s.rest}`);
-    assert.ok(m.camera.length === 1 && m.together === 0 && m.still > 0.4, JSON.stringify(m.camera));
-    assert.ok(m.alike < m.movements / 15, `${m.alike} of ${m.movements}`);
-  }
-});

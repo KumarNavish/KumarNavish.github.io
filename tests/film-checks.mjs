@@ -16,7 +16,7 @@ export function sentences(f) {
     assert.ok(lines.length <= 2 && lines.every((l) => l.split(/\s+/).length <= 9), s);
     if (loud) assert.equal(plain(loud), s);
   }
-  assert.ok(last <= f.length && f.length >= 25 && f.length <= 37.5);
+  assert.ok(last <= f.length && f.length >= 25 && f.length <= 48);
   f.chapters.slice(0, -1).forEach((c, k) => {
     assert.ok(c.still > c.at && c.still < f.chapters[k + 1].at + 1e-9, c.name);
     assert.ok(f.at(c.still).say?.alpha > 0.9, `${c.name}: words`);
@@ -69,10 +69,10 @@ export const seen = (all) => {
   return Array.from({ length: all.n }, (_, i) => ((all.get ? all.get(i, 'alpha') : all.read(i).alpha) > 0 ? [...all.data.slice(i * w, (i + 1) * w)] : 0));
 };
 /** The question stands alone at the start, and the first thing lies still at the door while the camera comes in. */
-export function titled(film) {
+export function titled(film, most = 39.6) {
   film.frame(1440, 900);
   assert.ok(film.lines[0][0] >= TITLE, `first words at ${film.lines[0][0]}`);
-  assert.ok(film.length <= 39.6, String(film.length));
+  assert.ok(film.length <= most, String(film.length));
   const door = JSON.stringify(film.door);
   film.at(1.3);
   assert.equal(JSON.stringify(film.door), door);

@@ -84,6 +84,7 @@ export function filmPage({ id, key, load, stills = [] }) {
     part('back').onclick = goBack(() => route());
     const about = part('about');
     part('open').onclick = () => about.showModal();
+    part('on').onclick = () => player.onward?.();
     about.onclick = (e) => e.target === about && about.close(); // beside it
     if (!stage().gl) return plain();
     await document.fonts.load('20px Fraunces');

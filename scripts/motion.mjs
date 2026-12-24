@@ -107,15 +107,15 @@ const root = new URL('../', import.meta.url),
   unzip = (p) => new Uint8Array(gunzipSync(readFileSync(new URL('data/' + p, root)))),
   use = (name) => import(`../modules/${name}.mjs`);
 export const films = {
-  birds: async () => new (await use('birds-film')).Birds(json('memory/memory.json'), unzip('memory/grid.bin')),
+  birds: async () => new (await use('birds-film')).Birds(json('memory/memory.json'), new Uint8Array(readFileSync(new URL('data/memory/lesson.bin', root))), json('memory/trainings.json')),
   pizza: async () => new (await use('drift-film')).Pizza(json('drift/drift.json')),
-  quiz: async () => new (await use('votes-film')).Votes(json('majority.json')),
-  sentences: async () => {
+  cups: async () => new (await use('cups-film')).Vote(json('majority.json')),
+  note: async () => {
     const { Gap } = await use('gap'),
       gaps = json('distillation.json').map((d) => new Gap(d));
-    return new (await use('sentences-film')).Sentences(gaps, gaps.findIndex((g) => g.s === 'Who ate the last piece of'));
+    return new (await use('notes-film')).Notes(gaps, gaps.findIndex((g) => g.s === 'She called her mother every'));
   },
-  rain: async () => new (await use('rain-film')).Rain(json('weather.json'), json('forecast.json'), new Date(2026, 11, 23, 16)),
+  rain: async () => new (await use('rain-film')).Rain(json('weather.json'), json('natural-gradient/starts.json')),
   boston: async () => {
     const f = new (await use('city-film')).Deliveries(json('published.json').boston);
     f.onstreets((await use('published-maths')).streets(unzip('streets.bin').buffer));
@@ -123,7 +123,7 @@ export const films = {
   },
   clocks: async () => new (await use('trips-film')).Trips(),
   party: async () => new (await use('leave-film')).Leave(),
-  words: async () => new (await use('words-film')).Topics(json('published.json').words),
+  words: async () => new (await use('words-film')).Words(json('published.json').words),
 };
 if (import.meta.url === `file://${process.argv[1]}`) {
   const want = process.argv[2] ?? 'birds';

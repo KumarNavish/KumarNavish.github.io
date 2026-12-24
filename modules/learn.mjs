@@ -1,6 +1,6 @@
-/* Two very small AIs that learn the visitor's photo beside 16 birds, on the visitor's own computer. Nothing is sent anywhere.
- * Both are the same network: 16 x 16 points in colour, 64 units, one answer for each of the 17 photos. Both begin with the same weights
- * and look 500 times at every photo. The first always gets the whole photo, the second a new part of it at every look.
+/* A very small AI that learns one photo beside 16 birds, on the visitor's own computer. Nothing is sent anywhere.
+ * It is a network with 16 x 16 points in colour, 64 units, one answer for each of the 17 photos. It practises every photo 100 times, always the
+ * whole one. After some of these looks it is asked how sure it is of the photo in all the views that the frame can show.
  * What it sees is what differs from point to point: every point less the mean of its neighbours, all of it brought to one strength.
  * The start is fixed by the photo, so the same photo gives the same answers.
  * This file is also the program of the worker in which it runs; where no worker is allowed it runs here, a few milliseconds at a time. */
@@ -18,16 +18,14 @@ export const viewBox = (v) => {
   return [((q % SIDE) / (SIDE - 1)) * (1 - z), (Math.floor(q / SIDE) / (SIDE - 1)) * (1 - z), z];
 };
 export const PIX = 128, // the photos come in this size, in red, green and blue
-  LOOKS = 500,
-  TOLD = [0, 4, 8, 12, 16, 20, 25, 32, 40, 55, 75, 100, 150, 250, LOOKS]; // after so many looks it tells how far it is: most is learned early
+  LOOKS = 100,
+  TOLD = [0, 2, 4, 6, 8, 10, 12, 16, 20, 30, 50, LOOKS]; // after so many looks it tells how sure it is: most is learned early
 const N = 16, // points along a side of what the network sees
   D = N * N * 3,
   H = 64,
   RATE = 0.003,
   SOFT = 0.03, // it is told to be 97% sure, not 100%
-  SMALLEST = 0.55, // the parts that the second one gets are from this size on
-  FAINT = 6, // a photo that differs less than this from point to point (of 255) stays faint
-  STEP = 2; // the size of the frame for which it tells the map while it learns
+  FAINT = 6; // a photo that differs less than this from point to point (of 255) stays faint
 
 /** Numbers from 0 to 1 that are always the same for one seed. */
 export const dice = (s) => () => {
@@ -178,108 +176,84 @@ class Net {
   }
 }
 
-/** One of the two learns K photos, the visitor's first. After every small piece of work it stops for a moment (yield): with nothing, or with
- * { looks, map: how sure it is of the visitor's photo at 9 x 9 places, sure: how sure of each photo in the view it had, views: those views },
- * and at the end with { grid: how sure of every photo in every view, in 255 parts }. */
-export function* lesson(rgb, arm, seed) {
+/** It learns K photos, the visitor's first. After every small piece of work it stops for a moment (yield): with nothing, or with
+ * { looks, grid: how sure of the first photo in every view, in 255 parts }. */
+export function* lesson(rgb, seed) {
   const K = rgb.length / (PIX * PIX * 3),
     all = Array.from({ length: K }, (_, k) => sums(rgb, k * PIX * PIX * 3)),
     net = new Net(K, seed),
-    roll = dice(seed + 1),
-    X = new Float32Array(Math.max(K, 32) * D);
-  let views = all.map(() => [0, 0, 1]);
-  all.forEach((s, k) => look(s, views[k], X, k * D));
+    X = new Float32Array(K * D),
+    Y = new Float32Array(32 * D);
+  all.forEach((s, k) => look(s, [0, 0, 1], X, k * D));
   for (let n = 0; ; n++) {
-    if (arm) {
-      views = views.map(() => {
-        const z = SMALLEST + (1 - SMALLEST) * roll();
-        return [roll() * (1 - z), roll() * (1 - z), z];
-      });
-      views.forEach((v, k) => look(all[k], v, X, k * D));
-    }
     if (TOLD.includes(n)) {
-      const p = net.sure(X, K),
-        sure = Float32Array.from({ length: K }, (_, k) => p[k * K + k]),
-        map = new Float32Array(SIDE * SIDE),
-        Y = new Float32Array(27 * D);
-      for (let from = 0; from < map.length; from += 27) {
+      const grid = new Uint8Array(VIEWS);
+      for (let v = 0; v < VIEWS; v += 32) {
+        const count = Math.min(32, VIEWS - v);
+        for (let q = 0; q < count; q++) look(all[0], viewBox(v + q), Y, q * D);
+        const p = net.sure(Y, count);
+        for (let q = 0; q < count; q++) grid[v + q] = Math.round(255 * p[q * K]);
         yield;
-        for (let q = 0; q < 27; q++) look(all[0], viewBox(viewAt(STEP, 0, 0) + from + q), Y, q * D);
-        const p = net.sure(Y, 27);
-        for (let q = 0; q < 27; q++) map[from + q] = p[q * K];
       }
-      yield { looks: n, map, sure, views: Float32Array.from(views.flat()) };
+      yield { looks: n, grid };
     }
-    if (n === LOOKS) break;
+    if (n === LOOKS) return;
     net.learn(X, n < 0.7 * LOOKS ? RATE : 0.3 * RATE);
     yield;
   }
-  const grid = new Uint8Array(K * VIEWS);
-  for (let k = 0; k < K; k++)
-    for (let v = 0; v < VIEWS; v += 32) {
-      const count = Math.min(32, VIEWS - v);
-      for (let q = 0; q < count; q++) look(all[k], viewBox(v + q), X, q * D);
-      const p = net.sure(X, count);
-      for (let q = 0; q < count; q++) grid[k * VIEWS + v + q] = Math.round(255 * p[q * K + k]);
-      yield;
-    }
-  yield { grid };
 }
 
-/** Lets both learn; tell(arm, what lesson() says). Gives back how to stop it. */
+/** Lets it learn; tell(what lesson() says). Gives back how to stop it. */
 export function teach(rgb, seed, tell, alone = false) {
-  const stops = [0, 1].map((arm) => {
-    let worker,
-      timer,
-      over = false;
-    const here = () => {
-        // no worker: a few milliseconds at a time, so that the picture goes on
-        worker?.terminate();
-        worker = null;
-        clearTimeout(timer);
-        if (over) return;
-        const work = lesson(rgb, arm, seed),
-          go = () => {
-            const end = performance.now() + 2.5; // two of them take turns, and the last piece of work may be longer
-            let now;
-            do {
-              now = work.next();
-              if (now.value) tell(arm, now.value);
-            } while (!now.done && performance.now() < end);
-            if (!now.done && !over) timer = setTimeout(go);
-          };
-        go();
-      },
-      stop = () => {
-        over = true;
-        clearTimeout(timer);
-        worker?.terminate();
-      };
-    if (alone || typeof Worker === 'undefined') timer = setTimeout(here);
-    else
-      try {
-        worker = new Worker(new URL('./learn.mjs', import.meta.url), { type: 'module' });
-        worker.onerror = (e) => {
-          e.preventDefault();
-          here();
+  let worker,
+    timer,
+    over = false;
+  const here = () => {
+      // no worker: a few milliseconds at a time, so that the picture goes on
+      worker?.terminate();
+      worker = null;
+      clearTimeout(timer);
+      if (over) return;
+      const work = lesson(rgb, seed),
+        go = () => {
+          const end = performance.now() + 4;
+          let now;
+          do {
+            now = work.next();
+            if (now.value) tell(now.value);
+          } while (!now.done && performance.now() < end);
+          if (!now.done && !over) timer = setTimeout(go);
         };
-        worker.onmessage = ({ data }) => {
-          clearTimeout(timer);
-          if (data === 'here') return worker.postMessage({ rgb, arm, seed });
-          tell(arm, data);
-          if (data.grid) worker.terminate();
-        };
-        timer = setTimeout(here, 2500); // it never came
-      } catch {
+      go();
+    },
+    stop = () => {
+      over = true;
+      clearTimeout(timer);
+      worker?.terminate();
+    };
+  if (alone || typeof Worker === 'undefined') timer = setTimeout(here);
+  else
+    try {
+      worker = new Worker(new URL('./learn.mjs', import.meta.url), { type: 'module' });
+      worker.onerror = (e) => {
+        e.preventDefault();
         here();
-      }
-    return stop;
-  });
-  return () => stops.forEach((stop) => stop());
+      };
+      worker.onmessage = ({ data }) => {
+        clearTimeout(timer);
+        if (data === 'here') return worker.postMessage({ rgb, seed });
+        tell(data);
+        if (data.looks === LOOKS) worker.terminate();
+      };
+      timer = setTimeout(here, 2500); // it never came
+    } catch {
+      here();
+    }
+  return stop;
 }
 if (typeof WorkerGlobalScope !== 'undefined' && globalThis instanceof WorkerGlobalScope) {
-  onmessage = ({ data: { rgb, arm, seed } }) => {
-    for (const now of lesson(rgb, arm, seed)) if (now) postMessage(now);
+  onmessage = ({ data: { rgb, seed } }) => {
+    for (const now of lesson(rgb, seed)) if (now) postMessage(now);
   };
   postMessage('here');
 }

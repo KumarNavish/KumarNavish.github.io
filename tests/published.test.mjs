@@ -2,10 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  hermite,
-  Belief,
-  normals,
-  chance,
+  Ground,
+  quantile,
+  BETA,
+  THERE,
   spectrum,
   balanced,
   frustration,
@@ -30,69 +30,84 @@ const graph = (n) => {
   return l;
 };
 
-test('averages over a normal are exact for powers', () => {
-  const { x, w } = hermite(24),
-    mean = (p) => x.reduce((s, v, i) => s + w[i] * v ** p, 0);
-  [1, 0, 1, 0, 3, 0, 15].forEach((v, p) => near(mean(p), v, 1e-10));
-});
-
-/** The weather as the page uses it: two facts of a day, and what is learned on the evening of day t from the 60 days before. */
 const weather = JSON.parse(read('data/weather.json')),
-  wet = [...weather.wet].map(Number),
-  facts = (t) => [wet[t] ? 1 : -1, (weather.warm[t] - 16) / 7, 1],
-  evening = (t) => {
-    const days = Array.from({ length: 60 }, (_, k) => t - 60 + k);
-    return new Belief(
-      days.map(facts),
-      days.map((d) => wet[d + 1]),
-      1,
-      [0, 0, 0],
-      1,
-    );
-  },
-  dayOf = (y, m, d) => (Date.UTC(y, m - 1, d) - Date.parse(weather.from)) / 864e5;
+  wet = [...weather.wet].map(Number);
 
 test('the weather: every day of four years', () => {
-  assert.equal(wet.length, dayOf(2015, 12, 31) + 1);
+  assert.equal(wet.length, (Date.parse('2015-12-31') - Date.parse(weather.from)) / 864e5 + 1);
   assert.equal(weather.warm.length, wet.length);
   assert.ok(wet.every((v) => v === 0 || v === 1) && weather.warm.every((v) => v > -10 && v < 40) && weather.snow.every((t) => t < wet.length));
 });
 
-test('what is learned comes to rest where gradient and curvature say it is best', () => {
-  const b = evening(dayOf(2015, 3, 13));
-  for (let i = 0; i < 3000; i++) b.step(0.05);
-  b.expect(true);
-  for (const g of b.g) near(g, 0, 1e-8);
-  const [a, c, d, e, f, g] = b.C,
-    F = [
-      [a, 0, 0],
-      [c, d, 0],
-      [e, f, g],
-    ],
-    H = [
-      [b.H[0], b.H[1], b.H[3]],
-      [b.H[1], b.H[2], b.H[4]],
-      [b.H[3], b.H[4], b.H[5]],
-    ];
-  for (let i = 0; i < 3; i++)
-    for (let j = 0; j < 3; j++) {
-      let s = 0;
-      for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) s += F[p][i] * H[p][q] * F[q][j];
-      near(s, i === j ? 1 : 0, 1e-7);
-    }
-  // and nothing near it is better
-  const at = b.L;
-  for (let k = 0; k < 60; k++) {
-    const o = new Belief(
-      b.X,
-      b.y,
-      1,
-      b.m.map((v) => v + 0.1 * (rnd() - 0.5)),
-      1,
-    );
-    o.C = b.C.map((v) => v * (1 + 0.1 * (rnd() - 0.5)));
-    assert.ok(o.expect(true).L >= at);
+/** The height of the ground, worked out again without anything of the module: a sum over 40,000 narrow stripes. */
+const height = (days, wet, m, c) => {
+  let s = 0;
+  const h = 20 / 40000;
+  for (let k = 0; k < 40000; k++) {
+    const z = -10 + (k + 0.5) * h,
+      x = m + c * z;
+    s += ((h * Math.exp((-z * z) / 2)) / Math.sqrt(2 * Math.PI)) * (days * Math.log1p(Math.exp(x)) - wet * x + (BETA / 2) * x * x);
   }
+  return s - Math.log(c);
+};
+test('the ground is the expected loss of the days, and its slopes are right', () => {
+  const g = new Ground(14, 9);
+  for (let k = 0; k < 12; k++) {
+    const m = 7 * (rnd() - 0.5),
+      c = 0.3 + 4 * rnd(),
+      { L, along, back } = g.at(m, c),
+      e = 1e-4;
+    near(L, height(14, 9, m, c), 1e-6);
+    near(along, (height(14, 9, m + e, c) - height(14, 9, m - e, c)) / 2 / e, 1e-5);
+    near(back, (height(14, 9, m, c + e) - height(14, 9, m, c - e)) / 2 / e, 1e-5);
+    assert.ok(L >= g.least);
+  }
+  near(g.at(g.m, g.c).along, 0, 1e-9);
+  near(g.at(g.m, g.c).back, 0, 1e-9);
+});
+
+test('a bowl in the spread, but not in its square: strings over the ground', () => {
+  const g = new Ground(14, 9);
+  let under = 0;
+  for (let k = 0; k < 4000; k++) {
+    const [p, q] = [0, 0].map(() => [8 * (rnd() - 0.5), 0.2 + 7.8 * rnd()]),
+      u = rnd(),
+      on = (at) => (1 - u) * at(p) + u * at(q),
+      string = on((o) => g.at(...o).L),
+      m = on((o) => o[0]);
+    assert.ok(string >= g.at(m, on((o) => o[1])).L - 1e-9);
+    if (string < g.at(m, Math.sqrt(on((o) => o[1] ** 2))).L - 1e-9) under++;
+  }
+  assert.ok(under > 100, String(under));
+});
+
+test('no run is ever above its promise: other days, other starts, every round', () => {
+  for (const [days, wet] of [[14, 9], [14, 0], [14, 14], [3, 1], [60, 30]]) {
+    const g = new Ground(days, wet);
+    for (let k = 0; k < 12; k++) {
+      const m = 7 * (rnd() - 0.5),
+        c = 0.3 + 1.4 * rnd(),
+        p = g.promise(m, c);
+      let [a, b] = [m, c],
+        n = 0,
+        gap = p.gap;
+      while (gap > THERE && n <= p.rounds) {
+        [a, b] = g.step(a, b, p.rho);
+        n++;
+        gap = g.at(a, b).L - g.least;
+        assert.ok(gap <= p.gap * p.share ** n + 1e-9, `${days} ${wet} ${m} ${c} ${n}`);
+        // the spread stays where the constants of the theorem say
+        assert.ok(b * b > Math.min(c * c, 1 / g.M) - 1e-9 && b * b < Math.max(c * c, 1 / BETA) + 1e-9);
+      }
+      assert.ok(n <= p.rounds);
+    }
+  }
+});
+
+test('the shares of a normal', () => {
+  near(quantile(0.5), 0, 1e-8);
+  near(quantile(0.975), 1.959964, 1e-4);
+  near(quantile(0.1), -quantile(0.9), 1e-8);
 });
 
 test('eigenvalues: a triangle by hand, sums for any graph', () => {
@@ -294,62 +309,6 @@ test('99 ways to send guests out: 29 need no trying, 8 agree, counted again over
       assert.ok(w.fits ? w.out >= must : w.least > 1e-9);
     }
   }
-});
-
-test('14 March: the 160 forecasts agree with the exact chance, at the start and at the end, and 105 say rain', () => {
-  const t = dayOf(2015, 3, 13),
-    best = evening(t),
-    b = evening(t),
-    x = facts(t),
-    phi = (z) => {
-      let s = 0;
-      for (let k = 0; k < 4000; k++) s += Math.exp(-((((k + 0.5) * z) / 4000) ** 2) / 2);
-      return 0.5 + (s * z) / 4000 / Math.sqrt(2 * Math.PI);
-    },
-    rain = (N) => {
-      const { m, C } = b;
-      return normals(N).filter((z) => chance([m[0] + C[0] * z[0], m[1] + C[1] * z[0] + C[2] * z[1], m[2] + C[3] * z[0] + C[4] * z[1] + C[5] * z[2]], x) > 0.5).length;
-    },
-    agree = () => {
-      const { m, C } = b,
-        s = Math.hypot(x[0] * C[0] + x[1] * C[1] + C[3], x[1] * C[2] + C[4], C[5]),
-        p = phi((x[0] * m[0] + x[1] * m[1] + m[2]) / s);
-      // four standard errors
-      for (const N of [160, 4000]) assert.ok(Math.abs(rain(N) / N - p) < 4 * Math.sqrt((p * (1 - p)) / N) + 0.001, `${rain(N) / N} ${p}`);
-    };
-  agree();
-  for (let k = 0; k < 3000; k++) best.step(0.05);
-  best.expect(true);
-  let was = Infinity;
-  for (let k = 0; k <= 4000; k++) {
-    if (k % 100 === 0) {
-      const gap = b.expect(true).L - best.L;
-      assert.ok(gap < was && gap > -1e-9);
-      was = gap;
-    }
-    if (k < 4000) b.step(0.002);
-  }
-  assert.ok(was < 1e-5);
-  agree();
-  assert.equal(rain(160), 105);
-  assert.equal(wet[t + 1], 1);
-});
-
-test('the umbrella advice of 2015: right on 261 of 365 days, "same as today" on 257', () => {
-  const z = normals(160);
-  let right = 0,
-    same = 0;
-  for (let t = dayOf(2014, 12, 31); t < dayOf(2015, 12, 31); t++) {
-    const b = evening(t),
-      x = facts(t);
-    // larger steps to the same place
-    for (let k = 0; k < 400; k++) b.step(0.05);
-    const { m, C } = b,
-      yes = z.filter((z) => chance([m[0] + C[0] * z[0], m[1] + C[1] * z[0] + C[2] * z[1], m[2] + C[3] * z[0] + C[4] * z[1] + C[5] * z[2]], x) > 0.5).length;
-    right += yes > 80 === !!wet[t + 1];
-    same += wet[t] === wet[t + 1];
-  }
-  assert.deepEqual([right, same], [261, 257]);
 });
 
 test('Boston: every piece has streets, and lines go on in the next piece', () => {

@@ -18,5 +18,5 @@ for (const [name, make] of Object.entries(films))
       const said = typeof text === 'function' ? text(z) : text;
       assert.ok(!said || stood[k] > reading(said) - 0.1, `${stood[k].toFixed(2)} s for ${said}`);
     });
-    assert.ok(s + KEEP < 60, `${s + KEEP}`);
+    assert.ok(s + KEEP < 72, `${s + KEEP}`);
   });

@@ -1,7 +1,7 @@
 // Rain on glass: how drops sit, run, stop and grow, and that the story of a pane is the same however it is read.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dropsAt, KEYS, Pane, take, way } from '../modules/glass.mjs';
+import { dropsAt, KEYS, Pane, take } from '../modules/glass.mjs';
 
 const pane = (seed = 14) => {
     const p = new Pane(seed, { size: [0.3, 1.6], many: 62, hold: 1.62 });
@@ -44,31 +44,14 @@ test('no water comes from nowhere: what the drops hold is never more than what h
   }
 });
 
-test('after a shower all lies still; when it clears nothing is left', () => {
+test('after a shower all lies still, and every shower leaves more drops', () => {
   const t = take(5, { size: [0.7, 2.3], many: 44, hold: 2.05 }),
-    at = (s, u) => {
+    at = (u) => {
       const out = new Float32Array(7 * 2000);
-      return [...out.subarray(0, 7 * dropsAt(s, u, out))];
+      return [...out.subarray(0, 7 * dropsAt(t, u, out))];
     };
-  for (let k = 1; k < 4; k++) {
-    const r = t.wet.R[k];
-    assert.ok(at(t.wet, r).length > at(t.wet, t.wet.R[k - 1]).length);
-    // the clearing begins with exactly the drops that are there
-    assert.deepEqual(at(t.clear[k], 0).filter((_, i) => i % 7 < 3), at(t.wet, r).filter((_, i) => i % 7 < 3));
-    assert.equal(at(t.clear[k], t.clear[k].T).length, 0);
-  }
-  assert.deepEqual(at(t.wet, 0), []);
-});
-
-test('the way of a pane to another weather begins where it is and ends as wet as it shall be', () => {
-  const t = take(6, { size: [0.7, 2.3], many: 44, hold: 2.05 });
-  for (let a = 0; a < 4; a++)
-    for (let b = 0; b < 4; b++) {
-      const w = way(t, { on: 0, u: t.wet.R[a] }, b);
-      if (a === b) assert.equal(w.length, 0);
-      else if (b > a) assert.deepEqual(w, [{ on: 0, a: t.wet.R[a], b: t.wet.R[b] }]);
-      else assert.deepEqual([w[0].on, w[0].a, w[0].b], [a, 0, b ? t.clear[a].H : t.clear[a].T]);
-    }
+  assert.deepEqual(at(0), []);
+  for (let k = 1; k < 4; k++) assert.ok(at(t.R[k]).length > at(t.R[k - 1]).length);
 });
 
 test('the same rain every time', () => assert.deepEqual(pane().told().drops.slice(-30), pane().told().drops.slice(-30)));
