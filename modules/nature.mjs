@@ -541,35 +541,6 @@ export function tremble({ swings = 9, T = 0.55 } = {}) {
   const w = 2 * Math.PI * swings;
   return { T, at: (t) => (t <= 0 || t >= T ? 0 : Math.sin(w * t) * Math.exp((-4.2 * t) / T) * (1 - t / T) * 1.35) };
 }
-/** One arm is drawn over the table from the left to the right, faster and faster, and pushes all that lies there over the edge in one pile.
- * places: [[x, y], ...]; from, to: where the arm begins and ends; w: how wide a print is; T: how long it takes. Gives for every print { start, at(t) }. */
-export function swept(places, { from, to, w = 88, T = 1, seed = 1 }) {
-  const roll = dice(seed),
-    // the arm does not lie straight: the hand runs ahead of the elbow
-    high = Math.max(...places.map((p) => Math.abs(p[1]))) || 1,
-    lag = ([, y]) => w * (0.9 * (y / high) + 0.5 * (y / high) ** 2),
-    met = places.map((p) => p[0] - w / 2 + lag(p)), // the arm's place when it meets this one
-    when = (x) => T * Math.sqrt(clamp((x - from) / (to - from))),
-    order = [...places.keys()].sort((a, b) => met[a] - met[b]),
-    rank = [];
-  order.forEach((i, k) => (rank[i] = k));
-  // what is met later pushes those before it along, and slips over or under them
-  const behind = places.map((p, i) => order.slice(rank[i] + 1).filter((j) => Math.abs(places[j][1] - p[1]) < 0.4 * w).map((j) => met[j])),
-    own = places.map(() => [roll.between(-1, 1), roll.between(-1, 1), roll()]);
-  return places.map(([x, y], i) => ({
-    start: when(met[i]),
-    T,
-    at(t) {
-      const u = clamp(t / T),
-        arm = from + (to - from) * u * u,
-        go = arm - met[i];
-      if (go <= 0) return { x, y, z: 0, spin: 0, axis: 0, turn: 0, bend: 0, curl: 0 };
-      const some = 1 - 1 / (1 + go / (1.6 * w)),
-        more = behind[i].reduce((s, m) => s + 0.17 * w * clamp((arm - m) / (0.5 * w)), 0);
-      return { x: x + go + more, y: y + own[i][0] * 0.55 * w * some, z: (0.6 + 8 * own[i][2]) * clamp(go / (0.6 * w)), spin: own[i][1] * 0.7 * some, axis: 0, turn: 0, bend: 0, curl: 0 };
-    },
-  }));
-}
 
 /* ---------- a heavy thing is sent over the table ---------- */
 /** Like a curling stone: a hand (or a thread) moves it faster and faster, `force`, lets go, and it is slowed by friction, `stop`, until it stands exactly at

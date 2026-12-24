@@ -122,11 +122,11 @@ void main(){
 const LINK_V = `#version 300 es
 precision highp float;${ROOM}${BALL}
 layout(location=0)in vec4 a;layout(location=1)in vec4 b;layout(location=2)in float id;
-uniform mat3 uT;uniform vec4 uK[42];uniform vec4 uPull;uniform float uWho;out vec3 wp;out vec2 k;flat out vec4 col;flat out vec4 run;out float half_;
+uniform mat3 uT;uniform vec4 uK[80];uniform vec4 uPull;uniform vec2 uWho;out vec3 wp;out vec2 k;flat out vec4 col;flat out vec4 run;out float half_;
 vec2 px(vec4 q){return vec2(q.x,-q.y)/q.w*uS.xy*.5;}
 void main(){int i=int(id);col=uK[2*i];run=uK[2*i+1];
  float v=a.w+1./64.;vec3 p=uG.xyz+uG.w*(uT*a.xyz)*(1.+run.w*sin(3.14159*min(1.,a.w))),q=uG.xyz+uG.w*(uT*b.xyz)*(1.+run.w*sin(3.14159*min(1.,v)));
- if(id==uWho){p+=uPull.xyz*max(0.,min(a.w/uPull.w,(1.-a.w)/(1.-uPull.w)));q+=uPull.xyz*max(0.,min(v/uPull.w,(1.-v)/(1.-uPull.w)));}
+ if(id==uWho.x||id==uWho.y){p+=uPull.xyz*max(0.,min(a.w/uPull.w,(1.-a.w)/(1.-uPull.w)));q+=uPull.xyz*max(0.,min(v/uPull.w,(1.-v)/(1.-uPull.w)));}
  vec4 P=see(p),Q=see(q);vec2 d=px(Q)-px(P);float l=length(d);d=l>1e-4?d/l:vec2(1,0);
  float s=soft(p)/uS.z,h=run.z*.5+1.+s*1.4;vec2 n=vec2(-d.y,d.x)*b.w*h;
  P.xy+=vec2(n.x,-n.y)/uS.xy*2.*P.w;wp=p;k=vec2(a.w,b.w*h);half_=run.z*.5;gl_Position=P;}`;
@@ -220,11 +220,12 @@ void main(){
  o=s/float(n)*see_;
 }`;
 
-/** The layer. world: data/world.json. links: [way, ...], drawn as state.globe.links = [{ colour: [r, g, b], alpha, from, to, width, sway }, ...]
+/** The layer. world: data/world.json. ways: [way, ...]; each is there twice, for the thread and for the red that lies on it, drawn as state.globe.links = [{ colour: [r, g, b], alpha, from, to, width, sway }, ...]
  * sway: so much of the radius its middle stands out as it swings. globe.pull: { k, u, by: [x, y, z] }: link k is pulled away by a hand at u of its way. */
 const STEPS = 64;
 export class Globe {
-  constructor(stage, world, links) {
+  constructor(stage, world, ways) {
+    const links = [...ways, ...ways];
     const gl = stage.gl;
     this.order = 'floor';
     this.n = links.length;
@@ -292,14 +293,14 @@ export class Globe {
       gl.bindVertexArray(this.empty);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (g.links) {
-        const K = new Float32Array(42 * 4);
+        const K = new Float32Array(80 * 4);
         g.links.forEach((l, i) => K.set([...l.colour, l.alpha * g.alpha, l.from ?? 0, l.to ?? 1, l.width, l.sway ?? 0], 8 * i));
         stage.use(this.pLink, lens);
         const b = this.pLink.at;
         gl.uniform4f(b.uG, g.x, g.y, g.z, g.r);
         gl.uniformMatrix3fv(b.uT, false, T);
         gl.uniform4fv(b['uK[0]'], K);
-        gl.uniform1f(b.uWho, g.pull ? g.pull.k : -1);
+        gl.uniform2f(b.uWho, ...(g.pull ? [g.pull.k, g.pull.k + this.n / 2] : [-1, -1]));
         gl.uniform4f(b.uPull, ...(g.pull ? [...g.pull.by, g.pull.u] : [0, 0, 0, 0.5]));
         gl.bindVertexArray(this.vLink);
         gl.drawArrays(gl.TRIANGLES, 0, this.n * STEPS * 6);

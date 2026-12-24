@@ -1,96 +1,97 @@
-/* How many of these seven guests are wrong? Any two of them say how many hours the one came after the other: a thread from card to card. One round of
- * three does not add up; then all 35 rounds; one number measures it, a bead on a scale. A guest fewer lowers it by at most 1, so 2.06 needs at least three.
- * Three are drawn away with their threads, and it is 0. In the end another party, and the reader pushes guests out. A pure function of time.
- * What lies on the table is told by events, each with its moment: a card is put down, pushed or drawn away; a thread is laid, dyed or pulled after a card;
- * the bead swings to a number. The film has a fixed list of them, the reader's hand adds its own. */
-import { Cards, clamp, fill, mix, picture } from './stage.mjs';
-import { chance, freePart, saying, shot } from './film.mjs';
-import { settle, turnPart } from './turn.mjs';
-import { brought, dice, drawn, layOut, reach, stone, swing } from './nature.mjs';
+/* At least how many of these guests are wrong? A ring is gone, and any two guests say how many hours the one came after the other: a thread from card to card.
+ * Some of it does not fit. The visitor sends guests out until the rest agree, and cannot know if fewer would have been enough. Then one number is worked
+ * out from the threads, and the table is lifted so high. If all agree it stands on the floor, and
+ *
+ *     a guest who leaves lowers it by 1 at most.
+ *
+ * Why: let L be the matrix, x (of length 1) the numbers of the others for which x*Lx is smallest without guest v. With 0 for v, x*Lx grows only by the threads
+ * to v, each by |x_u|^2, and all |x_u|^2 together are 1. So least(all) <= least(without v) + 1, for every guest and every order.
+ *
+ * So a table that is 2.06 high needs at least three. That is the stair: each of its steps is exactly 1 high, and the table never stands lower than the step of the
+ * guest who left last. In the end 160 other parties, and one for the reader. A pure function of time: what lies on the table is told by events, each with its moment. */
+import { Cards, clamp, mix, picture } from './stage.mjs';
+import { chance, freePart, glide, saying, shot } from './film.mjs';
+import { fitting, turnPart } from './turn.mjs';
+import { brought, drawn, reach, stone, swing } from './nature.mjs';
 import { BLUE, PALE, RED, large } from './round.mjs';
-import { calls, fitted, others, seven, without } from './clocks.mjs';
+import { calls, fitted, others, parties, seven, without } from './clocks.mjs';
 import { cyclesOf } from './published-maths.mjs';
 
-const CARD = 126, // a name card
-  TALL = 64,
-  SEAT = [0, 3, 2, 1, 4, 5, 6], // where each guest sits, round the table; the first at the front
-  OUT = 40, // so far a guest who leaves is pushed from the table
-  COLS = 7,
-  ROWS = 5,
-  CW = 77,
-  SMALL = [70, 54],
+const SEAT = [0, 3, 2, 1, 4, 5, 6], // where each guest sits, round the table; the first at the front
+  THICK = 9, // the plate of the table
+  COLUMN = 58,
+  DEEP = 74, // half as deep is the stair
   HOURS = [58, 36], // a slip with the hours that somebody has said
-  STRIP = 34; // how high a strip is that is as long as 1 on the scale
+  LOW = 58, // so far the camera goes down to see how high something is
+  LEAN = 0.66, // so far the cards are raised then, to be read
+  FLAT = 25; // and here it looks at the table from above
 /* ---------- the times ---------- */
 /* One thing at a time: the camera, or things, or words. A sentence comes when all is at rest, and nothing moves for READ seconds from then on. */
 const READ = 1.42,
   after = (t, more = 0) => +(t + READ + more).toFixed(2),
-  LONG = 0.25, // more for a sentence of two lines
-  SAYS = 1.42, // a thread is laid and stands, with its slip
-  COME = [-9, 2.4, 2.68], // Anna lies there; Ben and Carla are put down
-  LEGS = [3.4], // what the three say
-  SAID = [];
-for (let k = 0; k < 3; k++) {
-  SAID[k] = +(LEGS[k] + SAYS).toFixed(2);
-  if (k < 2) LEGS[k + 1] = after(SAID[k]);
-}
-const DYE = 0.7, // so long a thread takes a colour
-  BAD = after(SAID[2]), // the three threads turn red
-  SUM = BAD + 0.95, // But 2 and 1 are not 6.
-  ALL = after(SUM), // the slips are taken away, the others come, each with its threads
-  EACH = 0.24,
-  VIEW = ALL + 2.8, // the camera makes room for more
-  DEAL = VIEW + 1.45, // the 35 rounds are laid out
-  COUNT = DEAL + 1.85, // Of 35 such rounds, 28 do not add up.
-  SWEEP = after(COUNT), // they are taken away
-  RULE = SWEEP + 0.35, // the scale is pushed in
-  BEAD = RULE + 0.95, // the bead goes to its number
-  NUMBER = BEAD + 0.98, // One number measures the trouble.
-  ONE = after(NUMBER, LONG), // a strip as long as 1 is put on the scale
-  FALLS = ONE + 0.75, // Without one guest it falls by 1 at most.
-  TWO = after(FALLS), // two more
-  NEED = TWO + 1.05, // Two are not enough. So at least 3 are wrong.
-  FREE = after(NEED, LONG), // the strips are taken away
-  GO = [0, 1, 2].map((k) => FREE + 0.35 + 1.2 * k), // three leave
-  ZERO = GO[2] + 1.3, // Now it is 0.
-  END = +after(ZERO, 2 * LONG).toFixed(1),
+  LONG = 0.15, // more for a sentence of two lines
+  DYE = 0.7, // so long a thread takes a colour
+  RING = 2.45, // A ring is gone.
+  LEGS = [after(RING), after(RING) + 0.5],
+  TWO = LEGS[1] + 1.46, // what Anna and Ben say
+  THIRD = after(TWO, LONG),
+  RED_ = THIRD + 0.95, // the three threads turn red
+  NOT = RED_ + 0.95, // But 2 plus 1 is not 6.
+  ALL = after(NOT, LONG), // the slips are taken away, the others come, each with threads to all who are there
+  EACH = 0.15,
+  SEVEN = ALL + 2.95,
+  TRY = after(SEVEN, LONG), // here the visitor sends guests out, or the film does it:
+  SENT = 0.42,
+  FOUR = TRY + 4 * SENT + 1.05, // the rest agree, but were fewer enough?
+  WAYS = after(FOUR, LONG) + 0.22,
+  BACK = after(WAYS, LONG), // they come back
+  DOWN = BACK + 1.7, // the camera goes down
+  LIFT = DOWN + 1.4, // the table is lifted
+  NUMBER = LIFT + 1.3,
+  STAIR = after(NUMBER, LONG), // the stair is pushed beside it
+  STEP = STAIR + 1.35,
+  NEAR = after(STEP, LONG), // the camera goes to its last step
+  AIR = NEAR + 1.5,
+  FAR = after(AIR, LONG),
+  GO = [0, 1, 2].map((k) => FAR + 1.45 + 0.77 * k), // three leave
+  LANDS = GO[2] + 1.4,
+  WIDE = after(LANDS, LONG), // the camera goes back
+  FIELD = WIDE + 1.45,
+  MANY = FIELD + 1.5,
+  NEVER = after(MANY, LONG) + 0.3,
+  AWAY = after(NEVER, LONG),
+  HOME = AWAY + 0.75,
+  END = +(HOME + 1.45).toFixed(1),
   RISE = 0.9; // in the end the sentence to keep goes up first, then the next party comes
-export const T = { LEGS, SAID, BAD, SUM, ALL, VIEW, DEAL, COUNT, SWEEP, RULE, BEAD, NUMBER, ONE, FALLS, TWO, NEED, FREE, GO, ZERO, END };
-const INK = [0.078, 0.094, 0.169],
+export const T = { RING, LEGS, TWO, THIRD, RED: RED_, NOT, ALL, SEVEN, TRY, FOUR, WAYS, BACK, DOWN, LIFT, NUMBER, STAIR, STEP, NEAR, AIR, FAR, GO, LANDS, WIDE, FIELD, MANY, NEVER, AWAY, HOME, END };
+const ROSE = [0.95, 0.72, 0.66],
   b = (s) => `<b>${s}</b>`,
-  WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'],
-  hours = (h) => `${WORDS[Math.abs(h)]} hour${Math.abs(h) === 1 ? '' : 's'}`,
+  WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'],
+  hours = (h) => `${WORDS[Math.abs(h)].toLowerCase()} hour${Math.abs(h) === 1 ? '' : 's'}`,
+  guests = (n) => `${b(n)} guest${n === 1 ? '' : 's'}`,
   names = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l[0]),
-  bits = (g) => {
-    let n = 0;
-    for (; g; g &= g - 1) n++;
-    return n;
-  },
   mix3 = (a, c, u) => a.map((v, i) => mix(v, c[i], u)),
   soft = (u) => u * u * (3 - 2 * u),
   calm = globalThis.matchMedia?.('(prefers-reduced-motion:reduce)') ?? {};
 /** Words come and go in a fifth of a second. */
 const word = (t, a, z = Infinity) => clamp(Math.min((t - a) / 0.2, z === Infinity ? 1 : (z - t) / 0.2));
-/** Where seat k is, in halves of the table's width and height; y towards the viewer. */
-const seat = (k) => [-Math.sin((2 * Math.PI * k) / 7), Math.cos((2 * Math.PI * k) / 7)];
-export const seatOf = (v) => seat(SEAT[v]);
-/** The event of a list, in the order of time, that holds at time t. */
-const last = (list, t) => list.findLast((e) => t >= e.at);
+/** Where guest v sits, on a circle of radius 1; y towards the viewer. */
+export const seatOf = (v) => [-Math.sin((2 * Math.PI * SEAT[v]) / 7), Math.cos((2 * Math.PI * SEAT[v]) / 7)];
+/** The event of a list that holds at time t. */
+const last = (list, t) => list.findLast((e) => t >= e.at),
+  /** A value that goes from one event to the next as a hand moves a heavy thing. */
+  slow = (list, t) => ((e) => mix(e.from, e.to, reach(t - e.at, 1, 0)))(last(list, t));
 
 /* ---------- threads ---------- */
 const SWINGS = swing({ swings: 3.5, loss: 0.31 }),
-  runs = (long) => 0.44 + 0.0005 * long, // so long the hand takes from one card to the other
-  LAID = 1.25; // a thread that was laid stands after that
-const SCALE = swing({ swings: 1.65, loss: 0.55 }); // the bead goes to its number, once a little too far
-const ruler = new Map(),
-  RULER = (far) => ruler.get(far) ?? (ruler.set(far, stone({ to: far, stop: 3300, force: 9000 })), ruler.get(far));
+  runs = (long) => 0.4 + 0.0005 * long; // so long the hand takes from one card to the other
 /** A thread from p to q, t seconds after its event: a hand leads its end from the one card to the other, it lies slack behind it, is pulled tight and swings
- * out; or its other end is loose, and it is pulled after the card at `to`. Gives its ends and how far it hangs to the side, or null if it is gone. */
+ * out; or its other end is loose, and it is pulled after the card that leaves. Gives its ends and how far it hangs to the side, or null if it is gone. */
 function thread(e, p, q, t, i) {
   const long = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1,
     side = chance(i, 1) < 0.5 ? -1 : 1;
   if (e.pulls) {
-    const u = clamp(t / 0.44) ** 2;
+    const u = clamp(t / 0.4) ** 2;
     if (u >= 1) return null;
     const loose = (a, z) => a.map((v, k) => mix(v, z[k], u)),
       hang = side * 0.16 * long * Math.sqrt(u) * (1 - u);
@@ -102,220 +103,328 @@ function thread(e, p, q, t, i) {
     end = (a, z) => a.map((v, k) => mix(v, z[k], u));
   return e.first ? [p, end(p, q), hang] : [end(q, p), q, hang];
 }
-
 export class Leave {
   constructor() {
-    const N = (this.N = seven());
-    // the rounds of three; those that do not add up lie first
-    this.rounds = cyclesOf(7, N.links.map((l) => [l.s, l.t]))
-      .filter((c) => c.length === 3)
-      .sort((p, q) => !!N.wrong(q) - !!N.wrong(p));
-    this.n = this.rounds.length;
+    const N = (this.N = seven()),
+      links = N.links.map((l) => [l.s, l.t]);
+    this.rounds = cyclesOf(7, links).filter((c) => c.length === 3);
     this.trip = [0, 2, 4]; // Anna, Ben and Carla
-    this.who = [5, 3, 4]; // who leaves, in this order
+    this.first = [4, 2, 3, 5]; // whom the film sends out, one after the other, until the rest agree
+    this.who = [5, 3, 4]; // the three who are enough
     this.which = 0;
     this.known = new Map();
-    const first = this.state(N, 0);
-    this.number = first.least;
-    this.must = first.must;
-    // the guests; the slips with hours; the strips; the rounds, no two kinds in a row
-    this.cards = new Cards(13 + this.n);
-    this.mixed = [...this.rounds.keys()].sort((p, q) => chance(p, 5) - chance(q, 5));
+    this.many = parties();
+    this.exact = this.many.filter((p) => Math.ceil(p.least - 1e-9) === p.fewest).length;
+    this.number = this.state(N, 0).least;
+    this.must = this.state(N, 0).must;
+    this.cards = new Cards(17); // seven guests, seven more while one party goes and the next comes, three slips
+    this.facing = [...Array(14).keys()];
     this.length = END;
-    this.crook = [0.011, -0.014, 0.008, 0.016, -0.01, -0.006, 0.013];
+    this.crook = [0.02, -0.03, 0.025, 0.035, -0.02, -0.03, 0.02];
+    this.mine = []; // who is out when the visitor's try ends
     const { city } = N,
       [p, q, r] = this.trip,
-      [x, y, z] = [N.step(p, q), N.step(q, r), N.step(p, r)],
-      left = first.least - 2;
+      [x, y, z] = [N.step(p, q), N.step(q, r), N.step(p, r)];
     this.sum = [x, y, z];
     this.chapters = [
-      { name: 'Three guests', at: 0, still: ALL - 0.05 },
-      { name: 'All seven', at: ALL, still: SWEEP - 0.05 },
-      { name: 'One number', at: SWEEP, still: FREE - 0.05 },
-      { name: 'Three leave', at: FREE, still: END - 0.3 },
+      { name: 'A ring is gone', at: 0, still: ALL - 0.05 },
+      { name: 'Your guess', at: ALL, still: BACK - 0.05 },
+      { name: 'One number', at: BACK, still: STAIR - 0.05 },
+      { name: 'Three steps', at: STAIR, still: NEAR - 0.05 },
+      { name: 'Three leave', at: FAR, still: WIDE - 0.05 },
+      { name: '160 parties', at: WIDE, still: AWAY - 0.05 },
       { name: 'Your turn', at: END },
     ];
+    this.tries = [{ at: TRY, done: () => this.trial.now.bad === 0 && this.trial.clock > this.trial.until + 1.3 }];
     this.lines = [
-      [SAID[0], LEGS[1] + 0.6, `${city[p].n}: “${city[q].n} came ${hours(x)} after me.”`],
-      [SAID[1], LEGS[2] + 0.6, `${city[q].n}: “${city[r].n} came ${hours(y)} after me.”`],
-      [SAID[2], BAD + 0.6, `${city[r].n}: “${city[p].n} came ${hours(z)} before me.”`],
-      [SUM, ALL + 0.6, `But ${b(x)} plus ${b(y)} is not ${b(z)}.`],
-      [COUNT, SWEEP + 0.6, `Seven guests make ${b(this.n)} groups of three.<br>In ${b(first.bad)} of them, the times do not fit.`],
-      [NUMBER, ONE + 0.4, `One number says how much they disagree: ${b(first.least.toFixed(2))}.<br>If all agreed, it would be ${b(0)}.`],
-      [FALLS, TWO + 0.6, `One guest leaving lowers it by ${b(1)} at most.`],
-      [NEED, FREE + 0.4, `After two, at least ${b(left.toFixed(2))} would be left.<br>So at least ${b(this.must)} guests are wrong.`],
-      [ZERO, END, `${names(this.who.map((v) => city[v].n))} leave, and it is ${b(0)}.<br>The other four agree.`],
+      [RING, LEGS[0] + 0.5, 'A ring is gone. A detective asks<br>who came when.'],
+      [TWO, THIRD + 0.5, `${city[p].n}: “${city[q].n} came ${hours(x)} after me.”<br>${city[q].n}: “${city[r].n} came ${hours(y)} after me.”`],
+      [NOT, ALL + 0.5, `${city[r].n}: “I came ${hours(z)} after ${city[p].n}.”<br>Someone must be wrong.`],
+      [SEVEN, TRY + 0.01, 'Seven guests. The redder a line,<br>the worse it fits.'],
+      [FOUR, WAYS - 0.22, () => `${WORDS[this.out]} ${this.out === 1 ? 'is' : 'are'} out, and the rest agree.<br>Were fewer enough?`],
+      [WAYS, BACK + 0.5, 'With 60 guests there are over<br>a billion billion choices.'],
+      [NUMBER, STAIR + 0.5, 'The more they disagree, the higher the table stands.<br>At 0, all agree.'],
+      [STEP, NEAR + 0.5, 'Each guest who leaves lowers it<br>by one step at most.'],
+      [AIR, FAR + 0.5, 'After two steps it is still up.<br>So at least three are wrong.'],
+      [LANDS, WIDE + 0.5, `${names(this.who.map((v) => city[v].n))} leave: the table is down.<br>Fewer is impossible.`],
+      [MANY, NEVER - 0.3, `${b(160)} other parties. Blue: the fewest who must leave,<br>found by trying every choice.`],
+      [NEVER, AWAY + 0.4, 'Red, our number, never says too many.<br>So fewer is impossible.'],
     ];
     this.frame(1440, 900);
   }
-  /** The party N without the guests in gone: how many rounds do not add up, what share of its rounds for every pair, the number, and how
-   * many guests at least are still wrong. */
+  /** The party N without the guests in gone: how many groups of three do not fit, what share of its groups for every pair, the number, how many must still
+   * leave at least, and how many are out. */
   state(N, gone) {
     const key = N.city[0].n + gone;
     if (!this.known.has(key)) {
       const rounds = this.rounds.filter((c) => !c.some((v) => (gone >> v) & 1)),
         wrong = rounds.filter((c) => N.wrong(c)),
         of = (list, l) => list.filter((c) => c.includes(l.s) && c.includes(l.t)).length,
-        left = fitted(without(N, gone), undefined, true).left,
-        least = wrong.length ? left : 0;
-      this.known.set(key, { N, gone, bad: wrong.length, rounds: rounds.length, red: N.links.map((l) => of(wrong, l) / (of(rounds, l) || 1)), least, must: Math.ceil(least - 1e-9), out: bits(gone) });
+        least = wrong.length ? fitted(without(N, gone), undefined, true).left : 0;
+      this.known.set(key, { N, gone, bad: wrong.length, red: N.links.map((l) => of(wrong, l) / (of(rounds, l) || 1)), least, must: Math.ceil(least - 1e-9), out: [0, 1, 2, 3, 4, 5, 6].filter((v) => (gone >> v) & 1).length });
     }
     return this.known.get(key);
   }
   /* ---------- where everything lies ---------- */
   frame(w, h) {
     const tall = (this.tall = w < 0.8 * h),
-      free = (this.free = freePart(w, h));
-    if (tall) {
-      // the sentence to keep takes two lines above, and in the end more words stand below
-      free[1] += 12;
-      free[3] -= 84;
-    }
-    const rx = (this.rx = tall ? 192 : 230),
-      ry = (this.ry = tall ? 206 : 178),
-      W = 2 * (rx + OUT) + CARD,
-      H = 2 * (ry + OUT) + TALL,
-      panel = tall ? 290 : 545,
-      gap = tall ? 22 : 62,
-      all = tall ? [W, H + gap + panel] : [W + gap + panel, H];
-    this.table = tall ? [0, -all[1] / 2 + H / 2] : [-all[0] / 2 + W / 2, 0];
-    this.panel = tall ? [0, all[1] / 2 - panel / 2] : [all[0] / 2 - panel / 2 + 8, 0];
-    this.CH = tall ? 56 : 66;
-    this.unit = tall ? 142 : 152; // so long is 1 on the line of the number; there is room for one more on the left
-    const [X, Y] = this.table,
+      free = (this.free = freePart(w, h)),
       turn = turnPart(w, h),
-      end = settle(turn, free, ...all),
-      table = { x: X, y: Y, zoom: fill(free, W - 1.7 * OUT, 0.96 * H - 1.7 * OUT), pitch: tall ? 14 : 24, yaw: tall ? 0 : -4, blur: 8 };
-    this.shots = [[0, table], [VIEW, table], [VIEW + 1.45, end]];
+      { box } = turn;
+    this.card = tall ? [130, 66] : [140, 70];
+    this.R = tall ? 236 : 262; // the table,
+    this.sits = this.R - 52; // its guests,
+    this.outside = this.R + 58; // and those who were sent out, as long as it stands on the floor
+    this.H = tall ? 158 : 134; // so high is 1
+    this.steps = { x: this.R + (tall ? 46 : 44), land: tall ? 84 : 96, w: tall ? 122 : 154 };
+    this.unit = this.steps.w;
+    const { x, land, w: W } = this.steps,
+      right = x + land + 3 * W,
+      { H, R } = this,
+      ring = (r, z) => Array.from({ length: 12 }, (_, i) => [r * Math.cos(i * 0.5236), r * Math.sin(i * 0.5236), z]),
+      from = { pitch: FLAT, yaw: 0, blur: 0 },
+      low = { pitch: LOW, yaw: 0, blur: 0 },
+      // the table as high as it ever is, with its guests; the floor under it; the stair
+      all = [...ring(R, 2.4 * H), [0, -this.sits, 2.4 * H + 76], ...ring(R, 0), [right, DEEP + 150, 0]],
+      top = fitting(from, [...ring(this.outside + 34, 0)], free, w, h, free),
+      end = fitting(low, all, tall ? [box[0], box[1] + 12, box[2], box[3] - 44] : box, w, h, free),
+      gap = [x + land + 1.72 * W, DEEP, 0.12 * H];
+    // the many other parties lie behind the table
+    const cols = tall ? 10 : 20,
+      rows = 160 / cols,
+      dx = tall ? 330 : 345,
+      dy = tall ? 470 : 640,
+      Y = -900;
+    this.places = this.many.map((_, i) => {
+      const c = Math.floor(i / rows),
+        r = i % rows;
+      return [(c - (cols - 1) / 2) * dx + 260 + 24 * (chance(i, 2) - 0.5), Y - (rows - 1 - r) * dy + 24 * (chance(i, 3) - 0.5)];
+    });
+    const xs = this.places.map((p) => p[0]),
+      ys = this.places.map((p) => p[1]),
+      wide = fitting({ ...low, pitch: 50 }, [[Math.min(...xs) - 60, Y, 0], [Math.max(...xs) + 260, Y, 0], [0, Math.min(...ys), 3.4 * H], [0, 460, 0]], free, w, h, free);
+    this.side = 0.62 * (Math.max(...xs) - Math.min(...xs)) + 1500; // so far to the side one of them is not seen
+    this.shots = [[0, top], [DOWN, top], [LIFT - 0.02, end], [NEAR, end], [NEAR + 1.45, { ...low, x: gap[0], y: gap[1], z: gap[2], zoom: (tall ? 2.5 : 3) * end.zoom, blur: 0 }], [FAR, { ...low, x: gap[0], y: gap[1], z: gap[2], zoom: (tall ? 2.5 : 3) * end.zoom, blur: 0 }], [FAR + 1.4, end], [WIDE, end], [FIELD - 0.02, wide], [HOME, wide], [HOME + 1.43, end]];
+    this.end = end;
+    this.below = h / top.zoom; // so far below its middle the picture of the table has ended
+    this.far = w / end.zoom; // and so far to the side the last one
     this.type = turn.two / end.zoom;
-    this.low = Y + (h - free[1] - free[3] / 2) / table.zoom + 40; // here the picture of the table ends below
-    this.foot = end.y + (h - free[1] - free[3] / 2) / end.zoom + 40; // and here the last one
-    this.side = end.x + w / 2 / end.zoom + 60 - this.on(0)[0]; // so far on the right the scale is not seen
-    this.film();
+    this.tell_();
     this.start();
     return free;
   }
-  /** The place of guest v at the table. */
-  at0(v) {
+  /** Where the words "Another party" stand: before the stair. */
+  get link_() {
+    const { x, land, w } = this.steps;
+    return [x + (land + 3 * w) / 2, DEEP + (this.tall ? 150 : 130)];
+  }
+  /** The middle of a step: the k-th guest who leaves stands there (0 for the first). level: how high the table was before anybody left. */
+  step(k, level) {
+    const { x, land, w } = this.steps,
+      at = Math.min(k, 2);
+    return { x: x + land + (at + 0.5) * w + (k > 2 ? 14 : 0), y: k > 2 ? 104 : 6, z: Math.max(0, level - at - 1) * this.H };
+  }
+  /** Where the card of guest v is: at its seat ('in'), beside the table ('out'), or on step k. on: does it go up and down with the table? */
+  lies(v, where, level = 0) {
     const [x, y] = seatOf(v);
-    return [this.table[0] + x * this.rx, this.table[1] + y * this.ry];
-  }
-  /** Where the card of guest v lies: at the table, or pushed out, and then more crooked. */
-  lies(v, out) {
-    const [x, y] = this.at0(v),
-      [dx, dy] = seatOf(v);
-    return { x: x + OUT * out * dx, y: y + OUT * out * dy, spin: this.crook[v] * (1 - out) + 0.075 * out * (v % 2 ? 1 : -1) };
-  }
-  /** Where the number v stands on its line. */
-  on(v) {
-    return [this.panel[0] + (v - 1.5) * this.unit + (this.tall ? 60 : 34), this.panel[1] + (this.tall ? 48 : 78)];
+    if (where === 'in') return { x: x * this.sits, y: y * this.sits, z: 0, on: 1, spin: this.crook[v] };
+    if (where === 'out') return { x: x * this.outside, y: y * this.outside, z: 0, on: 0, spin: 3 * this.crook[v] };
+    return { ...this.step(where, level), on: 0, spin: this.crook[v] };
   }
   /** The card of the home sheet turns into the card of the first guest. */
   get door() {
-    const [x, y] = this.at0(0);
-    return { x, y, w: CARD };
+    const [x, y] = seatOf(0);
+    return { x: x * this.sits, y: y * this.sits, w: this.card[0] };
   }
 
-  /* ---------- events ---------- */
-  /** A card is put down at its seat. */
-  puts(v, at, front, low) {
-    const o = this.lies(v, 0),
-      move = brought({ w: CARD, h: TALL, seed: v, far: low - o.y });
-    return { at, ends: at + move.T, front, pose: (t) => ((m) => ({ ...m, x: o.x + m.x, y: o.y + m.y, spin: m.spin }))(move.at(t)) };
+  /* ---------- a story: what happens to a party ---------- */
+  /** Nobody is there yet. lifted: the table is as high as the number says. */
+  story(N, lifted, level = 0) {
+    return { N, lifted, gone: 0, row: [], guests: N.city.map(() => []), threads: N.links.map(() => ({ moves: [], dyes: [] })), tops: [{ at: -9, from: level, to: level }], levels: [{ at: -9, from: level, to: level }] };
   }
-  /** It lies there. */
-  rests(v, out, front, at = -1) {
-    const o = this.lies(v, out);
-    return { at, ends: at, front, pose: () => o };
+  link(N, p, q) {
+    return N.links.findIndex((l) => (l.s === p && l.t === q) || (l.t === p && l.s === q));
   }
-  /** It is pushed from where it lies, with the speed v that it has, to the place `to`; there it stands. */
-  pushes(at, from, to, front, v = [0, 0]) {
-    const dx = to.x - from.x,
-      dy = to.y - from.y,
-      far = Math.hypot(dx, dy) || 1e-6,
-      move = stone({ to: far, v: (v[0] * dx + v[1] * dy) / far, stop: 1250, force: 4200 });
-    return { at, ends: at + move.T, front, pose: (t) => ((s) => ({ x: from.x + dx * s, y: from.y + dy * s, spin: mix(from.spin, to.spin, s) }))(move.at(t) / far) };
+  /** Guest v is put down at the seat. */
+  puts(s, v, at, front, low) {
+    const o = this.lies(v, 'in'),
+      [w, h] = this.card,
+      move = brought({ w, h, seed: v, far: low - o.y }),
+      e = { at, ends: at + move.T, front, pose: (t) => ((m) => ({ ...m, x: o.x + m.x, y: o.y + m.y, spin: m.spin, on: 1 }))(move.at(t)) };
+    s.guests[v].push(e);
+    return e;
   }
-  /** It is drawn away over the table. */
-  leaves(at, from, way, front) {
-    const move = drawn(way, 0.5, 0.12);
-    return { at, ends: at + 0.5, front, pose: (t) => ((m) => (t >= 0.5 ? null : { x: from.x + m.x, y: from.y + m.y, spin: from.spin + m.spin }))(move.at(t)) };
+  /** It lies there from the beginning. */
+  rests(s, v, where, front, level) {
+    const o = this.lies(v, where, level);
+    s.guests[v].push({ at: -9, ends: -9, front, pose: () => o });
   }
-  /** How the thread i looks in a state: as red as the share of its rounds that do not add up; blue when everything fits. */
+  /** It is carried from where it is to another place. */
+  carries(s, v, at, where, level) {
+    const from = this.pose(s, v, at),
+      to = this.lies(v, where, level),
+      far = Math.hypot(to.x - from.x, to.y - from.y),
+      time = 0.45 + 0.0005 * far + 0.08 * chance(v, 5),
+      hop = Math.min(46, 0.16 * far),
+      e = {
+        at,
+        ends: at + time,
+        front: s.guests[v].at(-1).front,
+        pose: (t) => {
+          const u = clamp(reach(t, time, 0)),
+            o = Object.fromEntries(['x', 'y', 'z', 'spin', 'on'].map((k) => [k, mix(from[k], to[k], u)]));
+          o.hop = 4 * hop * u * (1 - u);
+          return o;
+        },
+      };
+    s.guests[v].push(e);
+    return e;
+  }
+  pose(s, v, t) {
+    if (s.held?.v === v) return s.held.at;
+    const e = last(s.guests[v], t);
+    return e && { z: 0, ...e.pose(t - e.at) };
+  }
+  /** How the thread i looks in a state: as red as the share of its groups that do not fit; blue when everything fits. */
   dye({ red, bad }, i) {
     const r = red[i] ** 1.6;
-    return { colour: mix3(bad ? PALE : BLUE, RED, r), width: mix(bad ? 1.7 : 2.8, 3, r) };
+    return { colour: !bad ? BLUE : r < 0.001 ? PALE : mix3(ROSE, RED, r), width: mix(bad ? 2 : 3.2, 3.6, r) };
+  }
+  /** The threads of all who are there take the colours of the state. */
+  dyes(s, now, at, but = -1) {
+    s.N.links.forEach((l, i) => {
+      const { moves, dyes } = s.threads[i],
+        to = this.dye(now, i),
+        was = dyes.at(-1);
+      if (l.s === but || l.t === but || !moves.length || moves.at(-1).pulls || (was.width === to.width && was.colour.every((c, k) => c === to.colour[k]))) return;
+      dyes.push({ at: at + 0.2 + 0.15 * chance(i, 6), ...to });
+    });
+  }
+  /** Guest v is sent out, or comes back; the threads go with the card, and the table is set to its new height. Gives when all is at rest. */
+  send(s, v, at) {
+    const { N } = s,
+      out = !((s.gone >> v) & 1),
+      level = s.levels.at(-1).to,
+      now = this.state(N, (s.gone ^= 1 << v));
+    s.row = out ? [...s.row, v] : s.row.filter((u) => u !== v);
+    let e = this.carries(s, v, at, out ? (s.lifted ? s.row.length - 1 : 'out') : 'in', level),
+      ends = e.ends;
+    // who came after this one goes one step up
+    if (!out && s.lifted) s.row.forEach((u, k) => this.moved(s, u, k) || this.carries(s, u, at + 0.12 * (k + 1), k, level));
+    N.links.forEach((l, i) => {
+      if (l.s !== v && l.t !== v) return;
+      if ((now.gone >> (l.s === v ? l.t : l.s)) & 1) return;
+      const own = s.threads[i];
+      if (out) own.moves.push({ at: at + 0.04 + 0.1 * chance(i, 2), pulls: true, first: l.s === v });
+      else {
+        const lay = e.ends - 0.2 + 0.12 * chance(i, 2);
+        own.moves.push({ at: lay, first: l.s === v });
+        own.dyes.push({ at: lay - DYE, ...this.dye(now, i) });
+        ends = Math.max(ends, lay + 1);
+      }
+    });
+    const when = out ? at : e.ends;
+    this.dyes(s, now, out ? at : e.ends - 0.45, v);
+    ends = Math.max(ends, when + 1.05);
+    if (s.lifted) {
+      s.tops.push({ at: when + 0.15, from: slow(s.tops, when + 0.15), to: now.least });
+      ends = when + 1.2;
+    }
+    return ends;
+  }
+  /** Is guest u already on its way to step k? */
+  moved(s, u, k) {
+    const o = this.step(k, s.levels.at(-1).to),
+      p = s.guests[u].at(-1).pose(9);
+    return Math.hypot(o.x - p.x, o.y - p.y) < 1;
   }
   /** The film's own list. */
-  film() {
-    const { N, trip, who } = this,
-      { links } = N,
-      guests = N.city.map(() => []),
-      threads = links.map(() => ({ moves: [], dyes: [] })),
-      pale = { colour: PALE, width: 1.7 },
-      blue = { colour: BLUE, width: 3.4 },
-      red = { colour: RED, width: 3.4 },
-      first = this.state(N, 0),
+  tell_() {
+    const { N, trip } = this,
+      s = (this.told_ = this.story(N, false)),
+      pale = { colour: PALE, width: 2 },
+      blue = { colour: BLUE, width: 3.8 },
+      red = { colour: RED, width: 3.8 },
       here = new Set(trip);
-    trip.forEach((v, k) => guests[v].push(k ? this.puts(v, COME[k], v, this.low) : this.rests(v, 0, v, -9)));
-    // what the three say
+    trip.forEach((v) => this.rests(s, v, 'in', v));
+    // what the three say: Anna of Ben, Ben of Carla, and Carla of Anna
     trip.forEach((p, k) => {
-      const q = trip[(k + 1) % 3],
-        i = links.findIndex((l) => (l.s === p && l.t === q) || (l.t === p && l.s === q));
-      threads[i].moves.push({ at: LEGS[k], first: links[i].s === p });
-      threads[i].dyes.push({ at: LEGS[k], ...blue }, { at: BAD + [0, 0.13, 0.05][k], ...red });
+      const i = this.link(N, p, trip[(k + 1) % 3]),
+        at = [...LEGS, THIRD][k];
+      s.threads[i].moves.push({ at, first: N.links[i].s === p });
+      s.threads[i].dyes.push({ at, ...blue }, { at: RED_ + [0, 0.13, 0.05][k], ...red });
     });
     // the others come, each with threads to all who are there
     N.city.map((_, v) => v).filter((v) => !here.has(v)).sort((p, q) => SEAT[p] - SEAT[q]).forEach((v, k) => {
-      const e = this.puts(v, ALL + 0.12 + EACH * k + 0.08 * chance(v), v, this.low);
-      guests[v].push(e);
+      const e = this.puts(s, v, ALL + 0.12 + EACH * k + 0.08 * chance(v), v, this.below);
       [...here].forEach((w, j) => {
-        const i = links.findIndex((l) => (l.s === v && l.t === w) || (l.t === v && l.s === w));
-        threads[i].moves.push({ at: e.ends + 0.055 * j + 0.05 * chance(i, 4), first: links[i].s === v });
-        threads[i].dyes.push({ at: 0, ...pale });
+        const i = this.link(N, v, w);
+        s.threads[i].moves.push({ at: e.ends + 0.03 * j + 0.05 * chance(i, 4), first: N.links[i].s === v });
+        s.threads[i].dyes.push({ at: 0, ...pale });
       });
       here.add(v);
     });
-    threads.forEach((l, i) => l.dyes.push({ at: DEAL + 0.7 + 0.4 * chance(i, 6), ...this.dye(first, i) }));
-    // three leave: to the left, or up, where nobody sits
-    let gone = 0;
-    who.forEach((v, k) => {
-      const way = { 5: [this.tall ? 700 : 260, this.tall ? -60 : -980], 3: [-900, 60], 4: [90, -960] }[v];
-      guests[v].push(this.leaves(GO[k], this.lies(v, 0), way, v));
-      links.forEach((l, i) => l.s !== v && l.t !== v || threads[i].moves.at(-1).pulls || threads[i].moves.push({ at: GO[k] + 0.05 + 0.1 * chance(i, 2), pulls: true, first: l.s === v }));
-      const now = this.state(N, (gone |= 1 << v));
-      links.forEach((l, i) => threads[i].moves.at(-1).pulls || threads[i].dyes.push({ at: GO[k] + 0.35 + 0.15 * chance(i, 6), ...this.dye(now, i) }));
-    });
-    const least = (k) => this.state(N, who.slice(0, k).reduce((g, v) => g | (1 << v), 0)).least,
-      beads = [{ at: -1, from: 0, to: 0 }, { at: BEAD, from: 0, to: this.number }, ...GO.map((g, k) => ({ at: g + 0.25, from: least(k), to: least(k + 1) }))];
-    this.told_ = { guests, threads, beads };
-    this.slips = [];
-    // the rounds are laid out on the free side of the table
-    const [px, py] = this.panel,
-      places = this.rounds.map((_, i) => [px + ((i % COLS) - (COLS - 1) / 2) * CW + 3 * (chance(i, 2) - 0.5), py + (Math.floor(i / COLS) - (ROWS - 1) / 2) * this.CH + 3 * (chance(i, 3) - 0.5)]);
-    this.places = places;
-    this.sheet = layOut(places, { hands: [[px + 150, this.foot + 40], [px - 150, this.foot + 40]], every: 0.17, size: 7, seed: 9, start: 0.03 });
+    const first = this.state(N, 0);
+    s.threads.forEach((l, i) => l.dyes.push({ at: SEVEN - 1.05 + 0.2 * chance(i, 6), ...this.dye(first, i) }));
+    // until the rest agree: the film goes on from what the visitor has done
+    const mine = this.mine.reduce((g, v) => g | (1 << v), 0);
+    for (const v of this.mine) {
+      this.send(s, v, TRY);
+      // it lay there already
+      s.guests[v].splice(-1, 1);
+      const o = this.lies(v, 'out');
+      s.guests[v].push({ at: TRY, ends: TRY, front: v, pose: () => o });
+    }
+    if (this.mine.length) {
+      const now = this.state(N, mine);
+      s.threads.forEach(({ moves, dyes }, i) => {
+        const l = N.links[i],
+          gone = (mine >> l.s) & 1 || (mine >> l.t) & 1;
+        while (moves.at(-1).pulls) moves.pop();
+        while (dyes.length > 1 && dyes.at(-1).at > SEVEN) dyes.pop();
+        if (gone) moves.push({ at: TRY - 0.4, pulls: true, first: true });
+        else dyes.push({ at: TRY - DYE, ...this.dye(now, i) });
+      });
+    }
+    if (this.state(N, mine).bad) {
+      const back = this.mine.filter((v) => !this.first.includes(v)),
+        more = this.first.filter((v) => !this.mine.includes(v));
+      const go = [...back, ...more];
+      go.forEach((v, k) => this.send(s, v, TRY + 0.05 + SENT * k * Math.min(1, 4 / go.length)));
+    }
+    this.out = s.row.length;
+    [...s.row].forEach((v, k) => this.send(s, v, BACK + 0.05 + 0.08 * k));
+    // the table is lifted, and three leave over the stair
+    s.lifted = true;
+    s.tops.push({ at: LIFT, from: 0, to: this.number });
+    s.levels.push({ at: LIFT, from: this.number, to: this.number });
+    this.who.forEach((v, k) => this.send(s, v, GO[k]));
+    this.slide = stone({ to: this.far, stop: 2400, force: 9000 });
+    this.come = this.many.map((_, i) => ({ side: i % 2 ? 1 : -1, at: 0.45 * chance(i, 7), move: stone({ to: this.side, stop: 0.0011 * this.side * 6000, force: 0.0011 * this.side * 26000 }) }));
   }
-  /** How things stand at time t of a list of events. */
-  now({ guests, threads, beads, held }, t, N) {
-    const place = guests.map((list, v) => {
-        const e = last(list, t),
-          o = held?.v === v ? held.at : e?.pose(t - e.at); // what is held is where the hand is, and its threads go with it
-        return o ? { z: 0, axis: 0, turn: 0, bend: 0, ...o, front: e.front } : null;
+  /** How things stand at time t of a story. */
+  now(s, t) {
+    const { N } = s,
+      { H } = this,
+      top = slow(s.tops, t),
+      level = slow(s.levels, t),
+      place = s.guests.map((list, v) => {
+        const o = this.pose(s, v, t);
+        if (!o) return null;
+        const under = o.on * (top * H + THICK) + o.z * (1 - o.on);
+        return { axis: 0, turn: 0, bend: 0, spin: 0, hop: 0, ...o, under, z: under + (o.hop ?? 0) + (o.on ? o.z * o.on : 0), front: last(list, t).front };
       }),
       lines = [];
-    threads.forEach(({ moves, dyes }, i) => {
+    s.threads.forEach(({ moves, dyes }, i) => {
       const e = last(moves, t),
-        { s, t: to } = N.links[i];
-      if (!e || !place[s] || !place[to]) return;
-      const go = thread(e, [place[s].x, place[s].y], [place[to].x, place[to].y], t - e.at, i);
+        { s: a, t: c } = N.links[i];
+      if (!e || !place[a] || !place[c]) return;
+      const go = thread(e, ...[a, c].map((v) => [place[v].x, place[v].y, place[v].under + 1.5]), t - e.at, i);
       if (go) this.draw(lines, go, dyes, t, e.first);
     });
-    const e = last(beads, t),
-      v = mix(e.from, e.to, SCALE.at(t - e.at)),
-      next = beads[beads.indexOf(e) + 1];
-    // at 0 the scale ends: there the bead strikes and comes back. The number is there while the bead stands
-    return { place, lines, bead: Math.abs(v), number: e.to, stands: word(t, e.at + SCALE.T - 0.25, next?.at) };
+    const e = last(s.tops, t),
+      next = s.tops[s.tops.indexOf(e) + 1];
+    return { place, lines, top, level, number: e.to, stands: word(t, e.at + 0.95, next?.at) };
   }
   /** Adds a thread to the lines: bent while it hangs, and in two colours while the new one soaks along it. */
   draw(out, [p, q, hang], dyes, t, first) {
@@ -325,321 +434,312 @@ export class Leave {
       u = was ? clamp((t - now.at) / DYE) : 1,
       wet = u < 1,
       n = Math.abs(hang) > 0.15 ? 16 : wet ? 12 : 1,
-      dx = q[0] - p[0],
-      dy = q[1] - p[1],
-      long = Math.hypot(dx, dy);
+      long = Math.hypot(q[0] - p[0], q[1] - p[1]);
     if (long < 1) return;
     const point = (a) => {
       const h = (hang * Math.sin(Math.PI * a)) / long;
-      return [p[0] + dx * a - dy * h, p[1] + dy * a + dx * h];
+      return [mix(p[0], q[0], a) - (q[1] - p[1]) * h, mix(p[1], q[1], a) + (q[0] - p[0]) * h, mix(p[2], q[2], a)];
     };
     let from = p;
     for (let j = 0; j < n; j++) {
       const to = j === n - 1 ? q : point((j + 1) / n),
         way = first ? (j + 0.5) / n : 1 - (j + 0.5) / n,
         s = wet ? soft(clamp((1.45 * u - way) / 0.45)) : 1;
-      out.push({ x: from[0], y: from[1], X: to[0], Y: to[1], colour: s < 1 ? mix3(was.colour, now.colour, s) : now.colour, width: s < 1 ? mix(was.width, now.width, s) : now.width, alpha: 1 });
+      out.push({ x: from[0], y: from[1], z: from[2], X: to[0], Y: to[1], Z: to[2], colour: s < 1 ? mix3(was.colour, now.colour, s) : now.colour, width: s < 1 ? mix(was.width, now.width, s) : now.width, alpha: 1 });
       from = to;
     }
   }
-  at(t, { idle = 0 } = {}) {
-    const { N, trip, hand, cards } = this,
+  at(t, { trying = null } = {}) {
+    const { trip, hand, cards, H } = this,
       yours = t >= END,
       cam = shot(this.shots, t),
-      words = [],
-      party = yours ? hand.now.N : N,
-      now = this.now(yours ? hand : this.told_, yours ? hand.clock : t, party),
-      { place, lines } = now;
-    place.forEach((o, v) => cards.set(v, o ? { w: CARD, h: TALL, ink: 1, ...o, front: picture(0, o.front), back: -1, alpha: 1, shade: 1, frame: yours && this.keys && hand.pick === v ? 1 : 0 } : { alpha: 0 }));
+      words = [];
+    this.trying_ = trying === 0;
+    if (trying === null && t < TRY - 0.01 && this.mine.length) {
+      this.mine = [];
+      this.tell_();
+    }
+    if (trying === null && t < TRY - 0.01 && this.trial.row.length) this.again();
+    const s = trying === 0 ? this.trial : yours ? hand : this.told_,
+      clock = trying === 0 ? this.trial.clock : yours ? hand.clock : t,
+      { place, lines, top, level, number, stands } = this.now(s, clock),
+      old = yours && s.old ? s.old(clock) : [],
+      // the cards lean towards the eye when it is low
+      lean = LEAN * clamp((cam.pitch - FLAT) / (LOW - FLAT)),
+      [w, h] = this.card,
+      marks = [],
+      chosen = yours || trying === 0 ? this.pick : -1;
+    [...place, ...Array.from({ length: 7 }, (_, k) => old[k] ?? null)].forEach((o, k) => {
+      if (!o) return cards.set(k, { alpha: 0 });
+      const flat = Math.abs(o.turn) + Math.abs(o.bend) > 0.02 && lean < 0.02; // it is just being put down
+      cards.set(k, { x: o.x, y: o.y, z: o.z + (h / 2) * Math.sin(lean), spin: o.spin, bend: flat ? o.bend : 0, w, h, ink: 1, back: -1, alpha: 1, shade: 0, axis: flat ? o.axis : Math.PI / 2, turn: flat ? o.turn : lean, front: picture(0, o.front), frame: chosen === k ? 1 : 0 });
+      const up = Math.max(0, o.z - o.under);
+      marks.push([o.x + 4 + 0.3 * up, o.y + 5 + 0.4 * up, o.under + 0.6, 0.66 * w + 0.4 * up, 0.72 * h * Math.cos(0.6 * lean) + 0.4 * up, 0.42 * Math.exp(-up / 60)]);
+    });
     /* the hours that the three have said, on slips of paper on their threads */
-    LEGS.forEach((a, k) => {
-      const at = a + 0.66,
+    [...LEGS, THIRD].forEach((a, k) => {
+      const at = a + 0.5,
         off = ALL + 0.07 * k;
-      if (yours || t < at || t > off + 0.4) return cards.set(7 + k, { alpha: 0 });
-      const [p, q] = [this.at0(trip[k]), this.at0(trip[(k + 1) % 3])],
-        x = mix(p[0], q[0], 0.5),
-        y = mix(p[1], q[1], 0.5),
-        o = t < off ? brought({ w: HOURS[0], h: HOURS[1], seed: 20 + k, far: this.low - y }).at(t - at) : drawn([40 - 30 * k, this.low + 60 - y], 0.4, 0.1).at(t - off);
-      cards.set(7 + k, { bend: 0, turn: 0, axis: 0, ...o, x: x + o.x, y: y + o.y, w: HOURS[0], h: HOURS[1], alpha: 1, ink: 1, shade: 0.8, front: picture(2, k), back: -1 });
+      if (yours || t < at || t > off + 0.4) return cards.set(14 + k, { alpha: 0 });
+      const [p, q] = [this.lies(trip[k], 'in'), this.lies(trip[(k + 1) % 3], 'in')],
+        x = mix(p.x, q.x, 0.5),
+        y = mix(p.y, q.y, 0.5),
+        o = t < off ? brought({ w: HOURS[0], h: HOURS[1], seed: 20 + k, far: this.below - y }).at(t - at) : drawn([40 - 30 * k, this.below + 60 - y], 0.4, 0.1).at(t - off);
+      cards.set(14 + k, { bend: 0, turn: 0, axis: 0, ...o, x: x + o.x, y: y + o.y, z: o.z + THICK + 2, w: HOURS[0], h: HOURS[1], alpha: 1, ink: 1, shade: 0, front: picture(1, k), back: -1 });
     });
-    this.lay(yours ? Infinity : t);
-    this.strips(yours ? Infinity : t);
-    if (t > RULE) this.line(t, now, words, lines);
-    const say = yours ? { text: this.tell(), alpha: this.ready, key: this.aloud(), loud: this.aloud() } : saying(this.lines, t);
-    return { cam, cards, words, lines, say, layer: this.layer };
-  }
-  /** The 35 rounds: laid out, handful after handful, and drawn away again. */
-  lay(t) {
-    for (let k = 0; k < this.n; k++) {
-      const i = this.mixed[k],
-        id = 13 + k,
-        off = SWEEP + 0.05 * (k % 5) + 0.05 * chance(k, 8),
-        e = this.sheet[k];
-      if (t < DEAL + e.start || t > off + 0.42) {
-        this.cards.set(id, { alpha: 0 });
-        continue;
-      }
-      const o = e.at(t - DEAL),
-        go = t > off ? drawn([this.side * 0.9, 60 * (chance(k, 9) - 0.5)], 0.42, 0.3 * (chance(k, 7) - 0.5)).at(t - off) : { x: 0, y: 0, spin: 0 };
-      this.cards.set(id, { ...o, x: o.x + go.x, y: o.y + go.y, spin: o.spin + go.spin + 0.03 * (chance(k, 4) - 0.5), w: SMALL[0], h: SMALL[1], front: picture(1, i), back: -1, ink: 1, alpha: 1, shade: 1 });
+    const raised = {
+      table: { x: 0, y: 0, r: this.R, z: top * H, thick: THICK, column: COLUMN },
+      stair: yours || t > STAIR ? this.stair(level, yours ? 0 : this.far - this.slide.at(t - STAIR), words) : null,
+      marks,
+      many: !yours && t > FIELD && t < HOME ? this.others(t) : null,
+    };
+    const gap = word(t, AIR - 0.3, FAR + 0.4);
+    if (gap > 0) words.push({ s: `still ${(this.number - 2).toFixed(2)} high`, x: this.steps.x + this.steps.land + 2.08 * this.steps.w, y: 0, z: 0.2 * H, size: this.tall ? 24 : 26, colour: 'red', stand: true, alpha: gap });
+    if (yours) words.push({ s: 'Another party', x: this.link_[0], y: this.link_[1], size: this.type * 1.05, align: 0.5, colour: 'blue', stand: true, alpha: this.ready });
+    const shown = yours || t >= LIFT ? stands * (yours ? 1 : 1 - word(t, NEAR) + word(t, FAR + 1.4) - word(t, WIDE) + word(t, HOME + 1.2)) : 0;
+    if (shown > 0) {
+      const at = [];
+      large(at, number < 0.005 ? '0' : number.toFixed(2), this.steps.x + this.steps.land + (this.tall ? 1.8 : 2.12) * this.steps.w, 0, this.tall ? 128 : 172, { alpha: shown, colour: number < 0.005 ? 'blue' : 'red' });
+      words.push(...at.map((o) => ({ ...o, z: (this.tall ? 2.05 : 1.72) * H, stand: true })));
     }
+    const tell = trying === 0 ? this.guess() : null,
+      say = tell ? { text: tell, alpha: 1, key: this.aloud(tell), loud: this.aloud(tell) } : yours ? ((x) => ({ text: x, alpha: this.ready, key: this.aloud(x), loud: this.aloud(x) }))(this.tell()) : saying(this.lines, t);
+    return { cam, cards, words, lines, raised, say, layer: this.layer };
   }
-  /** What guests can take away at most, 1 each: strips of paper as long as 1, put on the scale one after the other. */
-  strips(t) {
-    [ONE, TWO, TWO + 0.36].forEach((at, k) => {
-      const off = FREE + 0.05 * k,
-        [x, y] = [this.on(this.number - k - 0.5)[0], this.on(0)[1] - 38];
-      if (t < at || t > off + 0.4) return this.cards.set(10 + k, { alpha: 0 });
-      const o = t < off ? brought({ w: this.unit, h: STRIP, seed: 31 + k, far: this.foot - y }).at(t - at) : drawn([-20 + 20 * k, this.foot + 60 - y], 0.4, 0.06).at(t - off);
-      this.cards.set(10 + k, { bend: 0, turn: 0, axis: 0, ...o, x: x + o.x, y: y + o.y, spin: 0.35 * o.spin, w: this.unit, h: STRIP, alpha: 1, ink: 1, shade: 1, front: picture(3, 0), back: -1 });
+  /** The stair: its first block is as high as the table was, and each step is 1 lower, down to the floor. off: so far to the side it still is. */
+  stair(level, off, words) {
+    const { x, land, w } = this.steps,
+      { H } = this;
+    [0, 1, 2, 3].forEach((k) => words.push({ s: `${k} out`, x: (k ? x + land + (k - 0.5) * w : x + land / 2) + off, y: DEEP + (this.tall ? 40 : 34), z: 0, size: 27, align: 0.5, colour: 'blue', stand: true, alpha: 1 }));
+    return { x: x + off, deep: DEEP, step: H, blocks: [[land, level * H], ...[1, 2, 3].map((k) => [w, Math.max(0, level - k) * H])] };
+  }
+  /** The other parties: pushed in from both sides, and drawn away again. */
+  others(t) {
+    const all = [];
+    this.many.forEach((p, i) => {
+      const [x, y] = this.places[i],
+        { side, at, move } = this.come[i],
+        a = t - FIELD - at,
+        z = t - AWAY - 0.5 * at;
+      if (a <= 0 || z > 0.5) return;
+      const off = side * (this.side - move.at(a) + (z > 0 ? this.side * (z / 0.5) ** 2 : 0));
+      all.push([x + off, y, 0, p.least, p.fewest]);
     });
-  }
-  /** The scale from 0 to 3, pushed in from the side with its bead; and over it the number, as soon as the bead stands. */
-  line(t, { bead, number, stands }, words, lines) {
-    const { tall } = this,
-      yours = t >= END,
-      [X, Y] = this.panel,
-      [x0, y] = this.on(0),
-      off = t < RULE + 1 ? this.side - RULER(this.side).at(t - RULE) : 0,
-      none = number < 0.005,
-      alpha = yours || t > BEAD ? stands : 0;
-    if (alpha > 0) large(words, none ? '0' : number.toFixed(2), X, Y - (tall ? 28 : 16), tall ? 150 : 205, { alpha, colour: none ? 'ink' : 'red' });
-    lines.push({ x: x0 + off, y, X: this.on(3)[0] + off, Y: y, colour: INK, width: 2, alpha: 1 });
-    for (let k = 0; k <= 3; k++) {
-      const x = this.on(k)[0] + off;
-      lines.push({ x, y: y - 7, X: x, Y: y + 7, colour: INK, width: 2, alpha: 1 });
-      words.push({ s: String(k), x, y: y + 44, size: 32, align: 0.5 });
-    }
-    const x = this.on(bead)[0] + off;
-    lines.push({ x, y, X: x, Y: y, colour: none && alpha > 0 ? INK : RED, width: 22, alpha: 1 });
-    if (yours && !this.hand.now.bad) words.push({ s: 'Another party', x: this.link[0], y: this.link[1], size: this.type, align: 0.5, alpha: this.ready, colour: 'blue' });
-  }
-  /** Where the words "Another party" stand. */
-  get link() {
-    return [this.panel[0], this.panel[1] + (this.tall ? 138 : 196)];
+    return { r: COLUMN, step: this.H, all };
   }
 
-  /* ---------- your turn: another party ---------- */
-  /** Another party: whoever lies there is drawn away, with all threads, and the next seven are put down. */
-  start() {
+  /* ---------- the hand: in the try, and in your turn ---------- */
+  /** The try begins: all seven are there. */
+  again() {
     const { N } = this,
-      was = this.state(N, this.who.reduce((g, v) => g | (1 << v), 0));
-    this.hand = this.party(calls(this.which), {
-      guests: N.city.map((_, v) => ((was.gone >> v) & 1 ? [] : [this.rests(v, 0, v)])),
-      threads: N.links.map((l, i) => ({ moves: this.told_.threads[i].moves.at(-1).pulls ? [] : [{ at: -9, first: true }], dyes: [{ at: -9, ...this.dye(was, i) }] })),
-      bead: was.least,
-    }, RISE);
-    this.touched = this.keys = false;
-  }
-  party(N, { guests, threads, bead }, at) {
-    const now = this.state(N, 0),
-      low = this.foot,
-      roll = dice(50 + this.which);
-    let come = at;
-    guests = guests.map((list, v) => {
-      const e = list.at(-1),
-        here = e?.pose(9);
-      if (!here) return [];
-      come = at + 0.42;
-      const [dx, dy] = seatOf(v),
-        // away from the scale: down, up or to the left
-        way = this.tall ? [dx * 700, Math.min(0, dy) * 300] : dx > 0.3 ? [dx * 200, Math.sign(dy) * 900] : [dx * 700 - 200, dy * 800];
-      return [e, this.leaves(at + 0.1 * roll(), here, way, e.front)];
+      s = this.story(N, false),
+      first = this.state(N, 0);
+    N.city.forEach((_, v) => this.rests(s, v, 'in', v));
+    s.threads.forEach((l, i) => {
+      l.moves.push({ at: -9, first: true });
+      l.dyes.push({ at: -9, ...this.dye(first, i) });
     });
-    threads = threads.map(({ moves, dyes }, i) => ({ moves: moves.length && !moves.at(-1).pulls ? [moves.at(-1), { at: at + 0.06, pulls: true, first: i % 2 === 0 }] : [], dyes: dyes.slice(-1) }));
-    // the new ones, one after the other round the table, each with the threads to those who are there
-    const index = 7 * (1 + (this.which % others)),
-      order = [0, 1, 2, 3, 4, 5, 6].sort((p, q) => SEAT[p] - SEAT[q]);
+    this.trial = Object.assign(s, { clock: 0, open: 0, until: 0, now: first });
+    this.pick = -1;
+  }
+  guess() {
+    const { now } = this.trial,
+      n = `${b(now.out)} ${now.out === 1 ? 'guest is' : 'guests are'} out`;
+    if (this.trial.full) return 'At least three guests must stay.';
+    if (!now.out) return 'Send guests out, as few as you can,<br>until no line is red.';
+    return now.bad ? `${n}, and some lines are still red.` : `${n}, and the rest agree.`;
+  }
+  /** After the try the film goes on from there. */
+  drop() {
+    this.mine = [...this.trial.row];
+    this.trying_ = false;
+    this.pick = -1;
+    this.tell_();
+    this.again();
+  }
+  /** Your turn: another party. Whoever is there is drawn away, with all threads, and the next seven are put down. */
+  start() {
+    this.again();
+    const s = this.told_;
+    this.hand = this.party(calls(this.which), this.now(s, END - 0.001), RISE);
+    this.touched = false;
+  }
+  party(N, was, at) {
+    const now = this.state(N, 0),
+      s = this.story(N, true, 0),
+      gone = was.place.map((o, v) => o && { o, move: drawn([(o.on ? -1.2 : 0.6) * this.far, -260 + 90 * v], 0.55, 0.2), at: at + 0.18 * chance(v, 3) }),
+      index = 7 * (1 + (this.which % others));
+    s.tops = [{ at: -9, from: was.top, to: was.number }];
+    s.levels = [{ at: -9, from: was.level, to: was.level }];
+    s.old = (t) => gone.map((g) => {
+      const u = t - (g?.at ?? 0);
+      if (!g || u > 0.55) return null;
+      const m = g.move.at(u);
+      return { ...g.o, x: g.o.x + m.x, y: g.o.y + m.y, spin: g.o.spin + m.spin, z: g.o.z + 60 * clamp(u / 0.3) };
+    });
     let end = 0;
+    const order = [0, 1, 2, 3, 4, 5, 6].sort((p, q) => SEAT[p] - SEAT[q]);
     order.forEach((v, k) => {
-      const e = this.puts(v, come + 0.13 * k + 0.05 * roll(), index + v, low);
-      guests[v].push(e);
+      const e = this.puts(s, v, at + 0.5 + 0.13 * k + 0.05 * chance(v, 4), index + v, this.below);
       order.slice(0, k).forEach((w, j) => {
-        const i = N.links.findIndex((l) => (l.s === v && l.t === w) || (l.t === v && l.s === w));
-        threads[i].moves.push({ at: e.ends + 0.04 * j, first: N.links[i].s === v });
-        threads[i].dyes.push({ at: e.ends - DYE, ...this.dye(now, i) });
-        end = Math.max(end, e.ends + 0.04 * j + LAID);
+        const i = this.link(N, v, w);
+        s.threads[i].moves.push({ at: e.ends + 0.04 * j, first: N.links[i].s === v });
+        s.threads[i].dyes.push({ at: e.ends - DYE, ...this.dye(now, i) });
+        end = Math.max(end, e.ends + 0.04 * j + 1);
       });
     });
-    const swings = end - 0.9;
-    return { now, clock: calm.matches ? 1e6 : 0, open: end, until: swings + SCALE.T, ends: 0, guests, threads, beads: [{ at: -9, from: bead, to: bead }, { at: swings, from: bead, to: now.least }], pick: -1, held: null, told: null };
+    const lift = end - 0.5;
+    s.levels.push({ at: lift, from: was.level, to: now.least });
+    s.tops.push({ at: lift, from: was.number, to: now.least });
+    return Object.assign(s, { now, clock: calm.matches ? 1e6 : 0, down: Math.max(...s.guests.map((l) => l[0].ends)), open: end, until: lift + 1.1, told: null });
   }
-  /** How far the words are there: all has come to rest. */
+  /** How far the words are there: the new party has come to rest. */
   get ready() {
-    return word(this.hand.clock, this.hand.until);
+    return word(this.hand.clock, this.hand.open + 0.6);
   }
   tell() {
-    const { now, told } = this.hand,
-      { N, bad, least, must, out, gone } = now,
-      first = this.state(N, 0).must,
-      n = (v) => b(v.toFixed(2)),
-      still = out ? `At least ${b(must)} more must go` : `At least ${b(must)} are wrong`;
-    if (told === 'full') return 'At least three guests must stay.';
-    if (!bad) return out > first ? `The others agree now, but you sent out more than you had to.` : `You found them: ${names(N.city.filter((_, v) => (gone >> v) & 1).map((c) => c.n))}. The other ${WORDS[7 - out]} agree.`;
-    if (!told) return `At least ${b(must)} guests are wrong. Send guests out until the number is ${b(0)}.`;
+    const { now, told, full, N, row } = this.hand,
+      need = this.state(N, 0).must,
+      n = b(now.least.toFixed(2)),
+      still = `At least ${b(now.must)} more must leave.`;
+    if (full) return 'At least three guests must stay.';
+    if (this.hand.hint >= 0) return `Bring ${N.city[this.hand.hint].n} ${(now.gone >> this.hand.hint) & 1 ? 'to the table' : 'to the stair'},<br>or just tap the card.`;
+    if (!now.bad)
+      return now.out > need
+        ? `The rest agree. You sent out ${b(now.out)}.<br>At least ${b(need)} had to leave: can you find them?`
+        : `${names(row.map((v) => N.city[v].n))} are out, and the rest agree.<br>Nobody can do it with fewer than ${b(need)}.`;
+    if (!told) return `At least ${guests(need)} must leave: this is certain.<br>Send guests out until the table lands.`;
     const { n: who } = N.city[told.v];
-    if (!((gone >> told.v) & 1)) return `${who} is back, and the number is ${n(least)}. ${still}.`;
-    return least < told.before - 0.005 ? `Without ${who} it falls to ${n(least)}. ${still}.` : `Without ${who} it does not fall, so ${who} may be right.`;
+    if (!((now.gone >> told.v) & 1)) return `${who} is back.<br>${now.out ? still : `At least ${guests(need)} must leave.`}`;
+    return now.least < told.before - 0.005 ? `Without ${who} the table sinks to ${n}.<br>${still}` : `Without ${who} the table does not sink.<br>${still}`;
   }
   /** What is read aloud: with the keys also who is chosen. */
-  aloud() {
-    const { pick, now } = this.hand,
-      who = pick === 7 ? 'Another party. ' : pick >= 0 ? `${now.N.city[pick].n}: ${(now.gone >> pick) & 1 ? 'out' : 'in'}. ` : '';
-    return ((this.keys ? who : '') + this.tell()).replace(/<\/?b>/g, '');
+  aloud(text) {
+    const s = this.trying_ ? this.trial : this.hand,
+      who = this.pick >= 0 ? `${s.N.city[this.pick].n}: ${(s.now.gone >> this.pick) & 1 ? 'out' : 'in'}. ` : '';
+    return (who + text).replace(/<br>/g, ' ').replace(/<\/?b>/g, '');
   }
   tick(dt, t) {
-    const h = this.hand;
-    if (t < END) {
-      if (h.clock) {
+    const s = this.trying_ ? this.trial : this.hand;
+    if (!this.trying_ && t < END) {
+      if (s.clock) {
         // the next time there is another party
         this.which = (this.which + 1) % others;
         this.start();
       }
       return false;
     }
-    if (h.clock >= Math.max(h.until, h.ends) + 0.25) return false;
-    h.clock += dt;
-    return true;
+    if (!this.trying_ && s.clock >= Math.max(s.until, s.open + 0.6) + 0.25) return false;
+    s.clock += dt;
+    return s.clock < s.until + 2;
   }
-  /** Where the card of guest v lies just now. */
-  here(v) {
-    const h = this.hand,
-      e = last(h.guests[v], h.clock);
-    return h.held?.v === v ? h.held.at : e.pose(h.clock - e.at);
-  }
-  /** Pushes a guest out or back, as long as a round of three is left. speed: with which the hand lets go. */
-  switch(v, speed) {
-    const h = this.hand,
-      { N, gone, least } = h.now;
+  /** Sends a guest out or calls back, as long as three are left. */
+  switch(v) {
+    const s = this.trying_ ? this.trial : this.hand;
     this.touched = true;
-    h.clock = Math.max(h.clock, h.open); // all lie there
-    if (bits(gone ^ (1 << v)) > 4) {
-      this.goes(v, +!!((gone >> v) & 1), speed);
-      return (h.told = 'full');
-    }
-    const now = this.state(N, gone ^ (1 << v)),
-      out = !((gone >> v) & 1),
-      at = h.clock,
-      land = this.goes(v, +out, speed),
-      bead = last(h.beads, at),
-      from = Math.abs(mix(bead.from, bead.to, SCALE.at(at - bead.at)));
-    let ready = land;
-    N.links.forEach((l, i) => {
-      const own = h.threads[i],
-        other = l.s === v ? l.t : l.s;
-      if (l.s === v || l.t === v) {
-        if ((now.gone >> other) & 1) return;
-        if (out) own.moves = [own.moves.at(-1), { at: at + 0.04 + 0.1 * chance(i, 2), pulls: true, first: l.s === v }];
-        else {
-          const lay = land + 0.12 * chance(i, 2);
-          own.moves = [...own.moves.slice(-1), { at: lay, first: l.s === v }];
-          own.dyes = [{ at: -9, ...this.dye(now, i) }];
-          ready = Math.max(ready, lay + 0.6);
-          return;
-        }
-      }
-      const to = this.dye(now, i),
-        d = own.dyes.at(-1);
-      if (d.width !== to.width || d.colour.some((c, k) => c !== to.colour[k])) own.dyes = [d, { at: (out ? at : ready) + 0.25 + 0.15 * chance(i, 6), ...to }];
-    });
-    h.beads = [{ at: -9, from, to: from }, { at: out ? at + 0.15 : ready, from, to: now.least }];
-    Object.assign(h, { now, told: { v, before: least }, until: h.beads[1].at + SCALE.T - 0.2 });
+    s.clock = Math.max(s.clock, s.open); // all lie there
+    s.full = !((s.gone >> v) & 1) && s.row.length > 3;
+    if (s.full) return this.returns(s, v);
+    s.hint = -1;
+    const before = s.now.least,
+      from = this.pose(s, v, s.clock);
+    s.held = null;
+    s.guests[v].push({ at: s.clock - 1e-6, ends: s.clock, front: s.guests[v].at(-1).front, pose: () => from });
+    s.until = this.send(s, v, s.clock);
+    s.now = this.state(s.N, s.gone);
+    s.told = { v, before };
   }
-  /** The card of guest v goes to its seat or out of the circle. Gives when it stands. */
-  goes(v, out, speed) {
-    const h = this.hand,
-      e = this.pushes(h.clock, { spin: this.crook[v], ...this.here(v) }, this.lies(v, out), h.guests[v].at(-1).front, speed);
-    h.guests[v] = [this.rests(v, out, e.front, -9), e];
-    h.held = null;
-    h.ends = e.ends;
-    return e.ends;
+  /** Its card goes back to where it belongs. */
+  returns(s, v) {
+    const from = this.pose(s, v, s.clock),
+      k = s.row.indexOf(v);
+    s.held = null;
+    s.guests[v].push({ at: s.clock - 1e-6, ends: s.clock, front: s.guests[v].at(-1).front, pose: () => from });
+    s.until = Math.max(s.until, this.carries(s, v, s.clock, k < 0 ? 'in' : s.lifted ? k : 'out', s.levels.at(-1).to).ends + 0.1);
   }
   /** The next party, at once. */
   next() {
-    const { guests, threads, beads } = this.hand;
+    const was = this.now(this.hand, Math.max(this.hand.clock, this.hand.open + 2));
     this.which = (this.which + 1) % others;
-    this.hand = this.party(calls(this.which), { guests: guests.map((l) => [{ ...l.at(-1), at: -1, pose: ((o) => () => o)(l.at(-1).pose(99)) }]), threads: threads.map(({ moves, dyes }) => ({ moves: moves.map((m) => ({ ...m, at: -99 })), dyes })), bead: beads.at(-1).to }, 0.02);
-    this.keys = false;
+    this.hand = this.party(calls(this.which), was, 0.02);
+    this.pick = -1;
   }
-  /** Who is there on the screen: 0 to 6, 7 for another party, or -1. */
-  find(e, lens) {
-    const [x, y] = lens.touch(e.clientX, e.clientY),
-      { now } = this.hand;
-    if (!now.bad && Math.abs(x - this.link[0]) < 130 && Math.abs(y - this.link[1] + 10) < 34) return 7;
-    return now.N.city.findIndex((_, v) => {
-      const o = this.lies(v, (now.gone >> v) & 1);
-      return Math.abs(x - o.x) < CARD / 2 + 8 && Math.abs(y - o.y) < TALL / 2 + 14;
-    });
+  /** Whose card is under the pointer: 0 to 6, 7 for another party, or -1. */
+  find(e, l) {
+    const s = this.trying_ ? this.trial : this.hand,
+      lean = this.trying_ ? 0 : LEAN,
+      [w, h] = this.card,
+      { place } = this.now(s, Math.max(s.clock, s.open)),
+      near = place.map((o, v) => {
+        const [x, y, k] = l.see(o.x, o.y, o.z + (h / 2) * Math.sin(lean));
+        return [Math.max(Math.abs(e.clientX - x) / (k * w), Math.abs(e.clientY - y) / (k * h)), v];
+      }).sort((a, c) => a[0] - c[0])[0];
+    if (near[0] < 0.66) return near[1];
+    const [x, y] = l.see(...this.link_, 0);
+    return !this.trying_ && s.clock > s.open && Math.abs(e.clientX - x) < 74 && Math.abs(e.clientY - y + 6) < 22 ? 7 : -1;
   }
-  hover(e, lens, t) {
-    if (t < END) return '';
-    const v = this.find(e, lens);
-    if (v >= 0) this.keys = false;
+  hover(e, l, t) {
+    if (t < END ? !this.trying_ : this.hand.clock < this.hand.down) return ''; // or they are still coming
+    const v = this.find(e, l);
     return v < 0 ? '' : v < 7 ? 'grab' : 'pointer';
   }
-  down(e, lens, t) {
-    const v = t >= END ? this.find(e, lens) : -1,
-      h = this.hand;
+  down(e, l, t) {
+    if (t < END && !this.trying_) return false;
+    const s = this.trying_ ? this.trial : this.hand,
+      v = this.find(e, l);
     if (v < 0) return false;
-    this.keys = false;
-    h.pick = v;
+    this.pick = -1;
     if (v === 7) {
       this.next();
       return true;
     }
-    if (h.clock < h.open) return false;
-    const [x, y] = lens.touch(e.clientX, e.clientY),
-      at = { spin: this.lies(v, (h.now.gone >> v) & 1).spin, ...this.here(v) };
-    h.held = { v, at, from: at, dx: at.x - x, dy: at.y - y, seen: [e.clientX, e.clientY], way: [[e.timeStamp, at.x, at.y]] };
+    if (s.clock < (s.down ?? 0)) return false;
+    s.clock = Math.max(s.clock, s.open);
+    const o = this.pose(s, v, s.clock),
+      z = this.now(s, s.clock).place[v].z,
+      [x, y] = l.touch(e.clientX, e.clientY, z);
+    s.hint = -1;
+    s.held = { v, z, at: o, from: o, dx: o.x - x, dy: o.y - y, seen: [e.clientX, e.clientY], far: 0 };
     return true;
   }
-  move(e, lens) {
-    const { held } = this.hand;
+  move(e, l) {
+    const { held } = this.trying_ ? this.trial : this.hand;
     if (!held) return;
-    const [x, y] = lens.touch(e.clientX, e.clientY);
-    held.at = { ...held.at, x: x + held.dx, y: y + held.dy };
-    held.far = Math.max(held.far ?? 0, Math.hypot(e.clientX - held.seen[0], e.clientY - held.seen[1]));
-    held.way.push([e.timeStamp, held.at.x, held.at.y]);
+    const [x, y] = l.touch(e.clientX, e.clientY, held.z);
+    held.at = { ...held.at, x: x + held.dx, y: y + held.dy, hop: 8 };
+    held.far = Math.max(held.far, Math.hypot(e.clientX - held.seen[0], e.clientY - held.seen[1]));
   }
-  /** Let go: only touched, or pushed over the line, it changes sides; else it goes back to where it lay. */
-  up(e) {
-    const { held, now } = this.hand;
+  /** Let go: only touched, or brought to the other side of the edge of the table, it changes sides; else it goes back to where it was. */
+  up() {
+    const s = this.trying_ ? this.trial : this.hand,
+      { held } = s;
     if (!held) return;
-    const { v, at, way, far = 0 } = held,
-      end = e?.timeStamp ?? way.at(-1)[0],
-      old = way.find(([t]) => end - t < 100),
-      s = old ? (end - old[0]) / 1000 : 0,
-      speed = s > 0.012 ? [1, 2].map((k) => clamp((way.at(-1)[k] - old[k]) / s, -1500, 1500)) : [0, 0],
-      [x, y] = this.at0(v),
-      [dx, dy] = seatOf(v),
-      len = Math.hypot(dx, dy),
-      out = ((at.x + 0.1 * speed[0] - x) * dx + (at.y + 0.1 * speed[1] - y) * dy) / len / OUT, // 0 at the seat, 1 outside
-      is = (now.gone >> v) & 1;
-    if (far < 6 || (is ? out < 0.55 : out > 0.55)) this.switch(v, speed);
-    else this.goes(v, is, speed);
+    const out = Math.hypot(held.at.x, held.at.y) > this.R - 10,
+      is = !!((s.gone >> held.v) & 1);
+    if (held.far < 6 || out !== is) this.switch(held.v);
+    else {
+      this.returns(s, held.v);
+      s.hint = held.v;
+    }
   }
-  tap(e, lens, t) {
+  tap(e, l, t) {
     return t >= END;
   }
-  /** Up and down choose a guest, or another party once this one is solved; the button, or the guest's number, sends out or brings back. */
+  /** Up and down choose a guest; the button, or the guest's number, sends out or calls back. */
   key(e, t) {
-    if (t < END) return false;
-    const h = this.hand,
-      d = { ArrowUp: -1, ArrowDown: 1 }[e.key],
-      n = h.now.bad ? 7 : 8;
-    if (/^[1-7]$/.test(e.key)) {
-      h.pick = +e.key - 1;
-      this.go();
-    } else if (d) h.pick = (Math.max(h.pick, d > 0 ? -1 : 0) + d + n) % n;
+    if (t < END && !this.trying_) return false;
+    const d = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (e.key === 'p' && !this.trying_) this.next();
+    else if (/^[1-7]$/.test(e.key)) {
+      this.pick = +e.key - 1;
+      this.switch(this.pick);
+    } else if (d) this.pick = (Math.max(this.pick, d > 0 ? -1 : 0) + d + 7) % 7;
+    else if (this.trying_ && e.key === 'Enter' && this.pick >= 0) this.switch(this.pick);
     else return false;
-    this.keys = true;
     return true;
   }
-  go(keys = true) {
-    const h = this.hand;
-    this.keys = keys;
-    if (h.pick < 0) h.pick = 0;
-    if (h.pick === 7) this.next();
-    else this.switch(h.pick);
+  go() {
+    if (this.pick < 0) this.pick = 0;
+    this.switch(this.pick);
   }
 }

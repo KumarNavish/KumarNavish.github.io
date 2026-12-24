@@ -1,31 +1,35 @@
-/* The words. data/published.json: words: [topic, how often those write about it who answer hate, and those who post it], read off
+/* The page of the paper on who answers hate, and who posts it. data/published.json: words: [topic, how often those write about it who answer hate, and those who post it], read off
  * Figure 6 of the group's 2018 preprint. */
 import { $, loadJSON } from './frame.mjs';
 import { filmPage } from './film-page.mjs';
-import { middle } from './pin.mjs';
-import { Topics } from './words-film.mjs';
+import { folk } from './folk.mjs';
+import { WIDE, Words } from './words-film.mjs';
 
 export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'interaction-dynamics',
   key: 'w',
   stills: [
-    'People who post hate write about swearing words 1.6 times as often.',
-    'People who answer them write 1.6 times as often about government, and 1.5 times as often about law.',
-    'Both groups write about all 11 topics, but not equally often. People who post hate write more about 5 of them: swearing, envy, hate, negative emotion and ridicule.',
+    'Someone posts hate about others. We keep the words covered. The network can delete the post. Or somebody can answer.',
+    'We compared 1,239 people who answered hate, in blue, with 548 people who posted it, in red. Somebody new writes about religion. Those who answer do so a little more often: 1.2 times as often as the others.',
+    'Words hang on a beam. The more one group writes about a topic, the further out the word hangs on its side. Swearing pulls to those who post hate. Religion, leader, law and government pull to those who answer. No word decides alone. All together, they show a side.',
+    'A program looks at words and activity. It is right about 78 of 100 people, and wrong about the pale ones. So it gives a hint, never a verdict.',
+    'It could help to find people who may answer hate. That was not tested yet.',
   ],
   async load(stage) {
     const { words } = await loadJSON('published.json'),
-      film = new Topics(words, (s) => stage.letters.width(s));
-    middle(stage);
-    const strips = stage.pictures(0, { width: 1024, height: 168, count: 2 * film.n + 2 });
-    for (let k = 0; k < 2 * film.n + 2; k++) strips.set(k, (c, w, h) => film.paint(k, c, w, h));
-    strips.ready();
+      film = new Words(words, (s) => stage.letters.width(s)),
+      tags = stage.pictures(0, { width: 96 * WIDE, height: 96, count: 2 * film.n }),
+      notes = stage.pictures(1, { width: 512, height: 384, count: 5 });
+    for (let k = 0; k < 2 * film.n; k++) tags.set(k, (c, w, h) => film.paintWord(k, c, w, h));
+    for (let k = 0; k < 5; k++) notes.set(k, (c, w, h) => film.paintNote(k, c, w, h));
+    tags.ready();
+    notes.ready();
+    folk(stage);
     film.entered = (player) => {
-      film.speak = () => {
-        document.getElementById('w-live').textContent = film.told().replace(/<\/?b>/g, '');
+      $('#w-turn').onclick = () => {
+        film.press();
         player.wake(true);
       };
-      $('#w-turn').onclick = () => film.another();
     };
     return film;
   },

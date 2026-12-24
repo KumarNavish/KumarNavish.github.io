@@ -1,368 +1,605 @@
-/* The film of the words, as a pure function of time. Topics on paper slips; three in the film, then eight more that the visitor pushes to a side.
- * A slip is sent over the table like a curling stone and draws a ribbon behind it: to the left as long as those write about it who answer hate, to the
- * right as long as those who post it. There the ribbon is tight and the slip stands. So it is sent to the one side, and then to the other, where it is
- * written about more; there it stays. Lengths are exact, one scale for all. The numbers are read off a figure of the group's earlier preprint. */
-import { Cards, clamp, fill, picture } from './stage.mjs';
-import { freePart, saying, shot } from './film.mjs';
-import { settle, turnPart } from './turn.mjs';
-import { brought, develop, spring, stone } from './nature.mjs';
+/* Can writing show who speaks up against hate? A pure function of time. Two crowds: blue are people who answered hate, red are people who posted it. Somebody new
+ * writes about religion, and nobody can tell from this one word. Then words are hung on a beam. Every word weighs the same, but
+ *
+ *     it hangs as far from the middle as one side writes about it more often than the other: at log2(b / a),
+ *
+ * a and b being how often those write about the topic who answer hate, and those who post it. What a word does to the beam is its weight times this
+ * distance, so the beam adds up the logarithms, that is, it multiplies "so many times as often" for all words that hang there. A beam whose own weight lies
+ * a little under its middle comes to rest at the angle tan(angle) = PULL * sum. This is a simple example, and not the program that was right for 78 of 100.
+ * a and b are read off a figure of the group's earlier preprint. No hateful post is shown: the one in the film lies there covered. */
+import { Cards, clamp, mix, picture } from './stage.mjs';
+import { chance, freePart, glide, saying, shot } from './film.mjs';
+import { fitting, margins, sink, turnPart } from './turn.mjs';
+import { brought, reach, spring, swing } from './nature.mjs';
+import { TALL } from './folk.mjs';
 
-const HIGH = 1.42, // of a slip, and the white beside its word, in heights of the letters
-  BESIDE = 1.16,
-  ROW = 60,
-  BAR = 12,
-  EXAMPLES = ['Swearing', 'Government', 'Law'],
-  /* how the others lie: the two sides mixed */
-  MIXED = ['Religion', 'Envy', 'Ridicule', 'Terrorism', 'Pride', 'Hate', 'Leader', 'Negative emotion'];
+export const PULL = 0.14,
+  WIDE = 6, // the pictures of the words
+  ANSWERED = 1239, // so many people were in the collection
+  POSTED = 548,
+  RIGHT = 78; // of 100, by the program
+const BLUE = [0.247, 0.357, 0.753],
+  RED = [0.812, 0.208, 0.09],
+  PALE = [0.73, 0.79, 0.95], // nobody knows yet
+  INK = [0.13, 0.17, 0.36],
+  THREAD = [0.42, 0.49, 0.74],
+  LOW = 62, // so far the camera goes down
+  LEVEL = { Pride: 1, Religion: 2, Terrorism: 3, Leader: 4, Government: 1, Law: 3, Ridicule: 1, 'Negative emotion': 4, Hate: 2, Swearing: 1, Envy: 2 }, // how long the thread is
+  FIRST = 'Religion',
+  FAR = 'Swearing',
+  MORE = ['Law', 'Leader', 'Government'],
+  START = ['Religion', 'Law', 'Swearing']; // what hangs there when the visitor comes
 /* ---------- the times ---------- */
-/* One thing at a time: the camera, or a slip, or words. A sentence comes when all is at rest, and nothing moves for READ seconds from then on. */
+/* One thing at a time: the camera, or things, or words. A sentence comes when all is at rest, and nothing moves for READ seconds from then on. */
 const READ = 1.42,
   after = (t, more = 0) => +(t + READ + more).toFixed(2),
-  PUSH = { stop: 1250, force: 4200 }, // how a slip is slowed, and how a hand or a thread moves it
-  WAIT = 0.25, // so long it stands on the first side
-  DYE = 0.5, // the word takes the colour of its side
-  TRIP = 2.8, // longer than any of the three needs for both ways and the colour
-  FIRST = 2.4, // Who writes more about this?
-  BACK = after(FIRST), // the camera goes back, until both sides are seen
-  GO1 = BACK + 1.75,
-  SAID1 = GO1 + TRIP, // People who post hate.
-  PUT2 = after(SAID1), // the second slip is put down
-  ASK2 = PUT2 + 0.85, // And about this?
-  GO2 = after(ASK2),
-  SAID2 = GO2 + TRIP, // People who answer them.
-  PUT3 = after(SAID2),
-  GO3 = PUT3 + 0.9,
-  SAID3 = GO3 + TRIP, // And about law, too.
-  OUT = after(SAID3), // the camera sees the whole table
-  PUTS = OUT + 1.65, // the eight that are left
-  LAST = PUTS + 1.9, // Both write about everything ...
-  END = +after(LAST, 0.3).toFixed(1);
-export const T = { FIRST, BACK, GO1, SAID1, PUT2, ASK2, GO2, SAID2, PUT3, GO3, SAID3, OUT, PUTS, LAST, END };
-/** Words come and go in a fifth of a second. */
-const word = (t, a, z = Infinity) => clamp(Math.min((t - a) / 0.2, z === Infinity ? 1 : (z - t) / 0.2));
-const MIDDLE = 36; // let go nearer to the middle than that, a slip has no side
+  FLY = 0.95, // so long a word is on its way to the beam
+  SWINGS = swing({ swings: 1.1, loss: 0.62 }),
+  HATE = 2.45, // Someone posts hate.
+  HELP = after(HATE, 0.2), // somebody comes with an answer
+  REPLY = HELP + 0.95,
+  ANSWER = REPLY + 1.0,
+  BACK = after(ANSWER, 0.15),
+  CROWD = BACK + 1.65, // the two crowds
+  IN = after(CROWD, 0.35),
+  COME = IN + 1.45, // somebody new
+  NEW = COME + 1.3,
+  TRY = after(NEW, 0.05), // here the visitor pushes the person to a side; else the film does it, and back
+  BOTH = TRY + 2.35,
+  BEAM = after(BOTH, 0.25),
+  HANG = BEAM + 1.3,
+  LITTLE = HANG + FLY + SWINGS.T,
+  SWEAR = after(LITTLE, 0.15),
+  PULLS = SWEAR + FLY + SWINGS.T,
+  MANY = after(PULLS, 0.2),
+  EACH = 0.34,
+  SIDE = MANY + 2 * EACH + FLY + SWINGS.T,
+  OUT = after(SIDE, 0.1),
+  TOLD = OUT + 1.6,
+  HUNDRED = TOLD + 1.55,
+  WRONG = after(HUNDRED, 0.25),
+  HOME = after(WRONG, 0.15),
+  JOIN = HOME + 1.55,
+  LAST = JOIN + 1.75,
+  END = +after(LAST, 0.9).toFixed(1),
+  RISE = 0.9; // in the end the sentence to keep goes up first, then the camera goes over to the visitor's beam
+export const T = { HATE, HELP, ANSWER, BACK, CROWD, IN, COME, NEW, TRY, BOTH, BEAM, HANG, LITTLE, SWEAR, PULLS, MANY, SIDE, OUT, TOLD, HUNDRED, WRONG, HOME, JOIN, LAST, END };
+const word = (t, a, z = Infinity) => clamp(Math.min((t - a) / 0.2, z === Infinity ? 1 : (z - t) / 0.2)),
+  mix3 = (a, b, u) => a.map((v, i) => mix(v, b[i], u)),
+  b = (s) => `<b>${s}</b>`,
+  PLAIN = { Leader: 'leaders', Swearing: 'swear words', 'Negative emotion': 'bad feelings' };
 
-export class Topics {
+export class Words {
   /** words: [topic, how often those write about it who answer, and those who post]; wide(s): the width of s in letters' heights */
   constructor(words, wide = (s) => 0.53 * s.length) {
-    this.words = [...words].sort((a, b) => b[1] / b[2] - a[1] / a[2]);
+    this.words = words;
     this.n = words.length;
-    this.side = this.words.map(([, a, b]) => Math.log2(b / a)); // below 0: those who answer
-    this.long = this.words.map(([s]) => wide(s));
-    this.ex = EXAMPLES.map((s) => this.words.findIndex(([w]) => w === s));
-    this.cards = new Cards(2 * this.n);
-    this.bars = new Cards(2 * this.n);
-    this.rows = [...EXAMPLES, ...MIXED].map((s) => this.words.findIndex(([w]) => w === s));
-    this.row = this.words.map((_, i) => this.rows.indexOf(i));
-    this.reset();
+    this.arm = words.map(([, a, p]) => Math.log2(p / a)); // below 0: to those who answer
+    this.long = words.map(([s]) => wide(s));
+    this.of = (name) => words.findIndex(([w]) => w === name);
+    this.tags = new Cards(2 * this.n); // each in ink, and once more in the colour of its side
+    this.notes = new Cards(5); // the covered post, and four answers
+    this.facing = Array.from({ length: 2 * this.n }, (_, i) => i);
     this.length = END;
     this.chapters = [
-      { name: 'One topic', at: 0, still: PUT2 - 0.05 },
-      { name: 'Two more', at: PUT2, still: OUT - 0.05 },
-      { name: 'Eight are left', at: OUT, still: END - 0.3 },
+      { name: 'A post', at: 0, still: BACK - 0.05 },
+      { name: 'Two groups', at: BACK, still: BEAM - 0.05 },
+      { name: 'The beam', at: BEAM, still: OUT - 0.05 },
+      { name: '100 people', at: OUT, still: HOME - 0.05 },
+      { name: 'Answers', at: HOME, still: END - 0.3 },
       { name: 'Your turn', at: END },
     ];
     this.lines = [
-      [FIRST, BACK + 0.6, 'Who writes more about this topic?'],
-      [SAID1, PUT2 + 0.6, 'People who post hate do.'],
-      [ASK2, GO2 + 0.6, 'And about this one?'],
-      [SAID2, PUT3 + 0.6, 'Here it is the people who answer them.'],
-      [SAID3, OUT + 0.6, 'They also write more about law.'],
-      [LAST, END, 'Both groups write about all 11 topics,<br>but not equally often.'],
+      [HATE, HELP + 0.4, 'Someone posts hate about others.<br>We keep the words covered.'],
+      [ANSWER, BACK + 0.5, 'The network can delete it.<br>Or somebody can answer.'],
+      [CROWD, IN + 0.5, `Blue: ${b('1,239')} people who answered hate.<br>Red: ${b(POSTED)} people who posted it.`],
+      [NEW, TRY + 0.01, 'Somebody new writes about religion.'],
+      [BOTH, BEAM + 0.5, 'Blue writes about religion<br>a little more often than red.'],
+      [LITTLE, SWEAR + 0.4, 'So we hang the word near the middle.<br>It pulls to blue, but only a little.'],
+      [PULLS, MANY + 0.4, `Red swears ${this.times(this.of(FAR))} times as often.<br>This word hangs far out and pulls to red.`],
+      [SIDE, OUT + 0.5, 'No word decides alone.<br>All together, they show a side.'],
+      [HUNDRED, WRONG - 0.2, `A program looks at words and activity.<br>It is right about ${b(RIGHT)} of 100 people.`],
+      [WRONG, HOME + 0.15, 'It is wrong about the pale ones.<br>So it gives a hint, never a verdict.'],
+      [LAST, END, 'It could help to find people who may answer.<br>That was not tested yet.'],
     ];
+    this.tries = [{ at: TRY, done: () => this.me.side && this.me.stood > 3.4 }];
+    this.me = { x: 0, v: 0, side: 0, stood: 0, held: null }; // whom the visitor pushes
+    this.left = 0; // where the visitor has left the person
+    // whom the program tells rightly: 78 of the 100, spread evenly
+    this.luck = Array.from({ length: 100 }, (_, i) => i).sort((p, q) => chance(p, 4) - chance(q, 4));
+    this.good = new Set(this.luck.slice(0, RIGHT));
     this.frame(1440, 900);
-  }
-  frame(w, h) {
-    const tall = (this.tall = w < 0.8 * h),
-      free = (this.free = freePart(w, h)),
-      last = turnPart(w, h);
-    this.size = 29; // of the letters
-    this.high = HIGH * this.size;
-    this.wide = this.long.map((l) => (l + BESIDE) * this.size);
-    this.half = tall ? 330 : 610;
-    // the scale of the ribbons: every slip stands with its middle at the end of its ribbon, and has room there
-    this.unit = Math.min(...this.words.flatMap(([, a, b], i) => [a, b].map((v) => (this.half - Math.max(this.wide[i] / 2, tall ? 58 : 66)) / v)));
-    const row = tall ? 75 : ROW,
-      top = -((this.n - 1) / 2) * row;
-    this.top = top - (tall ? 68 : 58);
-    this.ends = this.words.map(([, a, b]) => [-a * this.unit, b * this.unit]); // where it stands on each side
-    this.x = this.ends.map((e, i) => e[+(this.side[i] > 0)]);
-    this.at0 = this.row.map((k) => top + k * row);
-    const y0 = this.at0[this.ex[0]],
-      foot = -top + this.high / 2 + BAR,
-      all = settle(last, free, 2 * this.half, foot - this.top + 34, { y: (this.top - 34 + foot) / 2 }),
-      near = { x: 0, y: y0 + 12, zoom: fill(free, tall ? 300 : 400, tall ? 200 : 150), pitch: 40, yaw: 9, blur: 40, focus: [0, y0, 0] },
-      three = { x: 0, y: y0 + (tall ? 60 : 42), zoom: fill(free, tall ? 2 * this.half : 1150, 300), pitch: tall ? 0 : 24, focus: [0, y0 + row, 0], blur: tall ? 0 : 12 };
-    this.shots = [[0, near], [BACK, near], [BACK + 1.55, three], [OUT, three], [OUT + 1.55, all]];
-    this.all = all;
-    this.type = last.two / all.zoom; // the names of the two sides
-    this.names = last.two / three.zoom;
-    this.far = (free[1] + free[3] + 170 - free[1] - free[3] / 2) / three.zoom; // from here the hand brings them
-    return free;
-  }
-  /** A slip's two ways: from x0, where it is let go with the speed v, to the side k; if it is written about more on the other one, it stands for a moment
-   * and is drawn over to that. The other ribbon is drawn out as well, if the slip was not there. { T, x(t), ribbons(t), tone(t) } */
-  way(i, k, x0 = 0, v = 0) {
-    const right = +(this.side[i] > 0),
-      ends = this.ends[i],
-      one = stone({ ...PUSH, x: x0, v, to: ends[k] }),
-      two = k === right ? null : stone({ ...PUSH, x: ends[k], to: ends[right] }),
-      free = k === right ? stone({ ...PUSH, to: Math.abs(ends[1 - right]) }) : null,
-      next = one.T + WAIT,
-      done = next + (two ?? free).T;
-    return {
-      T: done + DYE,
-      stands: two ? done : one.T,
-      x: (t) => (two && t > next ? two.at(t - next) : one.at(t)),
-      ribbons(t) {
-        const out = [0, 0];
-        out[k] = clamp(one.at(t) * (k ? 1 : -1), 0, Math.abs(ends[k]));
-        if (t > next) out[1 - k] = two ? clamp(two.at(t - next) * (k ? -1 : 1), 0, Math.abs(ends[1 - k])) : free.at(t - next);
-        return out;
-      },
-      tone: (t) => develop(t - done, 0, 1, DYE),
-    };
-  }
-  /** When slip i is put down in the film, and when it is sent off. */
-  when(i) {
-    const k = this.ex.indexOf(i);
-    return k < 0 ? [PUTS + [0, 0.17, 0.3, 0.52, 0.64, 0.83, 0.95, 1.13][this.row[i] - 3], Infinity] : [[-9, PUT2, PUT3][k], [GO1, GO2, GO3][k]];
-  }
-  /** Slip i in the film at time t: { x, y, z ... as it lies, ribbons: [left, right], tone }. */
-  film(i, t) {
-    const [come, go] = this.when(i),
-      lies = come < 0 ? { x: 0, y: 0, z: 0, spin: 0.012 } : brought({ w: this.wide[i], h: this.high, seed: i, far: this.far }).at(t - come),
-      o = { ...lies, y: lies.y + this.at0[i], alpha: +(t >= come), ribbons: [0, 0], tone: null };
-    if (t < go) return o;
-    this.trips ??= [];
-    const way = (this.trips[i] ??= Object.assign(this.way(i, 1 - +(this.side[i] > 0)), { of: this.unit }));
-    if (way.of !== this.unit) {
-      this.trips = [];
-      return this.film(i, t);
-    }
-    return this.sent(o, i, way, t - go);
-  }
-  /** It turns a little on its way, as a stone does. */
-  sent(o, i, way, t) {
-    const x = way.x(t),
-      gone = way.x(0) === this.x[i] ? 1 : clamp((x - way.x(0)) / (this.x[i] - way.x(0)), -1, 1);
-    return Object.assign(o, { x, spin: o.spin + ((i % 2 ? 0.016 : -0.02) - o.spin) * Math.abs(gone), ribbons: way.ribbons(t), tone: way.tone(t) });
-  }
-  at(t) {
-    const { cards, bars, hand, tall } = this,
-      out = [],
-      yours = t >= END,
-      rest = [];
-    this.words.forEach(([, ...n], i) => {
-      const p = this.film(i, t),
-        put = yours && this.put.get(i);
-      if (put) {
-        this.sent(p, i, put.way, put.for);
-        const left = put.way.stands ? (1 - clamp(put.for / put.way.stands)) ** 2 : 0;
-        p.y += (put.y - p.y) * left;
-      }
-      if (yours && i === hand.pick) {
-        // in the hand, or drawn back from there to where it lay
-        if (hand.held || hand.home) {
-          Object.assign(p, { x: hand.x, y: hand.y });
-          if (!this.has(i)) p.ribbons = this.ends[i].map((e, k) => clamp(hand.x * (k ? 1 : -1), 0, Math.abs(e)));
-        }
-        p.z = hop(hand.hop);
-      }
-      // the word in ink, and over it the same slip in the colour of its side
-      const tone = p.tone?.ink ?? 0,
-        slip = { x: p.x, y: p.y, w: this.wide[i], h: this.high, spin: p.spin, axis: p.turn ? p.axis : Math.PI / 2, turn: p.turn ?? 0, bend: p.bend ?? 0 };
-      cards.set(i, { ...slip, z: p.z, front: picture(0, i), alpha: p.alpha, shade: 1, ink: 1 });
-      cards.set(i + this.n, { ...slip, z: p.z + 0.01, front: picture(0, i + this.n), alpha: p.alpha * tone, shade: 0, edge: 0 });
-      for (const k of [0, 1]) {
-        const w = p.ribbons[k];
-        bars.set(i + k * this.n, { x: (k ? 1 : -1) * (w / 2), y: this.at0[i] + this.high / 2 + BAR / 2 + 1, z: 0.05, w, h: BAR, front: picture(0, 2 * this.n + k), alpha: +(w > 0.5), shade: 0, edge: 0, ink: k === +(this.side[i] > 0) ? 1 : 1 - 0.6 * tone });
-      }
-      // how much more often: under the longer ribbon, and later over it, beside the slip
-      const one = this.ex.indexOf(i),
-        k = +(this.side[i] > 0),
-        far = (k ? 1 : -1) * n[k] * this.unit,
-        y = this.at0[i] + this.high / 2 + BAR / 2 + 1,
-        size = tall ? 21 : 22,
-        told = one < 0 ? 0 : word(t, [SAID1, SAID2, SAID3][one], [PUT2, PUT3, OUT][one] + 0.2);
-      if (told > 0) out.push({ s: `${this.times(i)} times as often`, x: far, y: y + 34, size: tall ? 28 : 27, align: k, colour: 'ink2', alpha: told });
-      rest.push(put ? word(put.for, put.way.T) : one < 0 ? 0 : word(t, LAST));
-      if (rest[i] > 0) out.push({ s: `${this.times(i)}×`, x: far + (k ? -1 : 1) * (this.wide[i] / 2 + 8), y: this.at0[i] + size * 0.34, size, align: k, colour: 'ink2', alpha: rest[i] });
-    });
-    // whose ribbons they are
-    for (const [size, x, alpha] of [[this.names, tall ? this.half : 555, word(t, BACK + 1.55, OUT + 0.2)], [this.type, this.half, word(t, LAST)]])
-      if (alpha > 0)
-        out.push(
-          { s: tall ? 'They answer hate' : 'People who answer hate', x: -x, y: this.top, size, colour: 'blue', alpha },
-          { s: tall ? 'They post hate' : 'People who post hate', x, y: this.top, size, align: 1, colour: 'red', alpha },
-        );
-    return {
-      cam: shot(this.shots, t), cards: [bars, cards], words: out, floor: 1,
-      middle: [0, this.top - (tall ? -34 : 14), -this.top - (tall ? 30 : 14), 1],
-      say: yours ? { text: this.told(), alpha: 1, key: 'yours' } : saying(this.lines, t),
-    };
+    this.reset();
   }
   /** How many times as often the side that leads writes about topic i. */
   times(i) {
-    return (2 ** Math.abs(this.side[i])).toFixed(1);
+    return (2 ** Math.abs(this.arm[i])).toFixed(1);
+  }
+  /** The angle at which the beam rests under these words; above 0 its right end is lower. */
+  rest(list) {
+    return Math.atan(PULL * list.reduce((a, i) => a + this.arm[i], 0));
   }
 
-  /** Draws the picture of a strip on a canvas: first all words in ink, then all in the colours of their sides; last the two colours. */
-  paint(k, c, w, h) {
-    if (k >= 2 * this.n) {
-      c.fillStyle = k > 2 * this.n ? '#cf3517' : '#3f5bc0';
-      return c.fillRect(0, 0, w, h);
+  /* ---------- where everything is ---------- */
+  frame(w, h) {
+    const tall = (this.tall = w < 0.8 * h),
+      free = (this.free = freePart(w, h)),
+      turn = turnPart(w, h);
+    this.margin = margins(turn, h);
+    this.unit = tall ? 196 : 742; // so long is 1 on the beam
+    this.half = tall ? 142 : 540;
+    this.type = tall ? 13.4 : 30; // of the letters on a word
+    this.high = 1.72 * this.type;
+    this.wide = this.long.map((l) => (l + 1.05) * this.type);
+    this.gap = tall ? 33 : 65; // from one level to the next
+    this.lead = tall ? 16 : 30; // from the beam to the first
+    this.top = tall ? 292 : 425; // how high the beam hangs
+    this.big = tall ? 0.85 : 1.6; // the one person
+    this.reachs = tall ? 118 : 455; // so far to the side the visitor can push
+    // where the words stand that do not hang
+    const most = tall ? 352 : 1010,
+      between = tall ? 7 : 16,
+      rows = [[]];
+    let at = 0;
+    [...this.words.keys()].forEach((i) => {
+      if (at + this.wide[i] > most) {
+        rows.push([]);
+        at = 0;
+      }
+      rows.at(-1).push(i);
+      at += this.wide[i] + between;
+    });
+    this.shelf = [];
+    this.rowY = (k) => (tall ? 84 : 165) + k * (tall ? 64 : 124);
+    rows.forEach((r, k) => {
+      let x = -(r.reduce((a, i) => a + this.wide[i] + between, 0) - between) / 2;
+      for (const i of r) {
+        this.shelf[i] = [x + this.wide[i] / 2, this.rowY(k), this.high / 2];
+        x += this.wide[i] + between;
+      }
+    });
+    this.rows = rows.length;
+    // the crowds: the places nearest to the middle of a long round field
+    const S = tall ? [26, 30] : [36, 42],
+      crowd = (n, side, wideness, deepness) => {
+        const a = wideness,
+          d = deepness,
+          x0 = side * ((tall ? 235 : 655) + a),
+          y0 = tall ? -820 : -300,
+          all = [];
+        for (let j = -80; j <= 80; j++)
+          for (let i = -60; i <= 60; i++) {
+            const k = (i + 60) * 161 + j + 80,
+              x = (i + (j & 1) / 2 + 0.72 * (chance(k, 1) - 0.5)) * S[0],
+              y = (j + 0.6 * (chance(k, 2) - 0.5)) * S[1];
+            all.push([Math.hypot(x / a, y / d) * (1 + 0.07 * chance(k, 3)), x + x0 + side * (tall ? 0.12 : 0.24) * Math.max(0, d - y), y + y0, k]); // farther back they stand wider apart, so that the middle stays free
+          }
+        return all.sort((p, q) => p[0] - q[0]).slice(0, n).map(([, x, y, k]) => [x, y, 0, (tall ? 0.72 : 1) * (0.92 + 0.16 * chance(k, 5)), ...mix3(side < 0 ? BLUE : RED, [1, 1, 1], 0.14 * chance(k, 6)), 1]);
+      };
+    this.crowd = tall ? [...crowd(ANSWERED, -1, 290, 1080), ...crowd(POSTED, 1, 195, 740)] : [...crowd(ANSWERED, -1, 560, 1060), ...crowd(POSTED, 1, 370, 720)];
+    const xs = this.crowd.map((p) => p[0]),
+      ys = this.crowd.map((p) => p[1]);
+    this.edge = Math.max(...ys);
+    // the post lies before them, and before that stand the 100
+    this.Y = tall ? 600 : 700;
+    this.at100 = this.Y + 1050;
+    this.post = tall ? 190 : 200;
+    const cols = tall ? 10 : 20,
+      dx = tall ? 38 : 58,
+      dy = tall ? 62 : 92;
+    this.people = Array.from({ length: 100 }, (_, i) => [((i % cols) - (cols - 1) / 2) * dx + 9 * (chance(i, 7) - 0.5), this.at100 + Math.floor(i / cols) * dy + 12 * (chance(i, 8) - 0.5)]);
+    const box = (x, y, Y, z) => [[-x, y, z], [x, y, z], [-x, Y, 0], [x, Y, 0]],
+      last = this.at100 + (100 / cols - 1) * dy,
+      see = (cam, points, where = [free[0], free[1] + 6, free[2], free[3] - (tall ? 44 : 40)]) => fitting({ blur: 0, yaw: 0, ...cam }, points, where, w, h, free),
+      near = see({ pitch: 50 }, box(tall ? 178 : 250, this.Y - (tall ? 170 : 128), this.Y + (tall ? 190 : 140), tall ? 60 : 78)),
+      far = see({ pitch: 56 }, [[Math.min(...xs) - 20, -500, 0], [Math.max(...xs) + 20, -500, 0], [0, Math.min(...ys), 60], [0, this.Y + 90, 0]]),
+      mine = see({ pitch: LOW }, [[-(tall ? 176 : 620), 0, this.top], [tall ? 176 : 620, 0, this.top], [0, 0, this.top + (tall ? 58 : 172)], [0, this.rowY(this.rows - 1), 0]], turn.box),
+      many = see({ pitch: 54 }, box(((cols - 1) / 2) * dx + 30, this.at100, last + 20, TALL));
+    this.shots = [[0, near], [BACK, near], [BACK + 1.63, far], [IN, far], [IN + 1.6, mine], [OUT, mine], [OUT + 1.6, many], [HOME, many], [HOME + 1.53, near]];
+    this.look = [[0, near], [RISE, near], [RISE + 1.9, mine]];
+    this.mine = mine;
+    this.label = turn.two / mine.zoom;
+    this.under = tall ? 520 : 760; // from here a hand brings something: under the picture
+    return free;
+  }
+  /** The home sheet's card turns into the covered post. */
+  get door() {
+    return { x: 0, y: this.Y, w: this.post };
+  }
+  /** The place on the beam where word i has its thread, at this angle. */
+  hook(i, angle, up = 0) {
+    const d = this.arm[i] * this.unit;
+    return [d * Math.cos(angle), 0, this.top + up - d * Math.sin(angle)];
+  }
+  /** The middle of word i when it hangs. */
+  hung(i, angle, up = 0) {
+    const [x, y, z] = this.hook(i, angle, up);
+    return [x, y, z - (this.lead + (LEVEL[this.words[i][0]] - 1) * this.gap) - this.high / 2];
+  }
+
+  /* ---------- the film ---------- */
+  /** Where the new person stands. */
+  walks(t, trying) {
+    if (trying) return this.me.x;
+    if (t < TRY) return 0;
+    const back = (from, at) => mix(from, 0, reach(t - at, 1, 0));
+    if (this.left) return back(this.left, TRY + 0.1);
+    return t < TRY + 1.25 ? -this.reachs * reach(t - TRY, 1, 0) : back(-this.reachs, TRY + 1.25);
+  }
+  /** When the words of the film hang on the beam. */
+  get story() {
+    return (this.story_ ??= [[this.of(FIRST), HANG], [this.of(FAR), SWEAR], ...MORE.map((s, k) => [this.of(s), MANY + EACH * k])].map(([i, go]) => ({ i, go, on: go + FLY })));
+  }
+  /** The angle of the beam in the film: each word lets it swing to its next rest. */
+  tilt(t) {
+    let angle = 0,
+      was = 0;
+    this.story.forEach(({ on }, k) => {
+      const next = this.rest(this.story.slice(0, k + 1).map((s) => s.i));
+      angle += (next - was) * SWINGS.at(t - on);
+      was = next;
+    });
+    return angle;
+  }
+  at(t, { trying = null } = {}) {
+    const { tall, tags, notes } = this,
+      yours = t >= END,
+      clock = this.hand.clock,
+      all = [],
+      rods = [],
+      words = [];
+    this.trying_ = trying === 0;
+    if (trying === null && t < TRY - 0.01) this.left = 0;
+    this.tags.data.fill(0);
+    /* the post, and those who answer it */
+    const near = !yours || clock < RISE + 2;
+    this.scene(t, near, all);
+    /* the crowds; somebody new between them */
+    const up = yours ? 900 * (1 - reach(clock - RISE - 0.5, 1.5, 0)) : t < BEAM ? null : 900 * (1 - reach(t - BEAM, 1.25, 0));
+    if ((t > COME && t < OUT + 1.6) || (yours && clock > RISE)) {
+      const come = yours ? 1 : reach(t - COME, 1.15, 0),
+        x = yours ? 0 : this.walks(t, trying === 0),
+        y = mix(this.under, this.personY, come);
+      all.push([x, y, 0, this.big, ...PALE, 1]);
+      this.person = [x, y];
     }
-    const i = k % this.n,
-      px = h / HIGH;
-    c.fillStyle = k < this.n ? '#14182b' : this.side[i] < 0 ? '#3f5bc0' : '#cf3517';
-    c.font = `400 ${px}px Fraunces`;
-    c.setTransform(w / ((this.long[i] + BESIDE) * px), 0, 0, 1, 0, 0);
-    c.fillText(this.words[i][0], (BESIDE / 2) * px, h / 2 + 0.33 * px);
-    c.setTransform(1, 0, 0, 1, 0, 0);
+    const angle = yours ? this.hand.angle : this.tilt(t);
+    if (yours) this.board(angle, up, rods, words);
+    else if (t > COME && t < OUT + 1.6) this.film(t, trying === 0, angle, up ?? 0, rods, words);
+    if (up !== null && up < 899 && (yours || t < OUT + 1.6)) this.beam(angle, up, rods);
+    /* a hundred people, and whom the program tells rightly */
+    if (!yours && t > OUT && t < HOME + 1.6)
+      this.people.forEach(([x, y], i) => all.push([x, y, 0, tall ? 0.72 : 1, ...mix3(PALE, INK, this.good.has(i) ? glide(t, TOLD + 0.9 * chance(i, 9), TOLD + 0.45 + 0.9 * chance(i, 9)) : 0), 1]));
+    if (!yours) this.verdicts(t, words);
+    if (trying === 0 && !this.me.side && !this.me.held) this.arrows(rods);
+    const say = trying === 0 ? { text: this.guess(), alpha: 1, key: this.guess() } : yours ? { text: this.tell(), alpha: 1, key: this.aloud(), loud: this.aloud() } : saying(this.lines, t);
+    return {
+      cam: yours ? shot(this.look, clock) : shot(this.shots, t),
+      cards: [notes, tags], words, say,
+      folk: { still: this.crowd, all, rods },
+      live: trying === 0 && !this.me.side,
+      ...(yours ? { white: this.white(clock) } : {}),
+    };
+  }
+  /** White under the sentence to keep and over the words for the hand: it comes while the camera is on its way. */
+  white(clock) {
+    const { top, bottom, soft } = this.margin,
+      u = glide(clock, RISE, RISE + 1.2);
+    return sink({ top: top * u, bottom: this.tall ? 142 : 132, soft: 36 }, bottom, u);
+  }
+  /** Where the one person stands: under the middle of the beam. */
+  get personY() {
+    return this.tall ? 6 : 24;
+  }
+  /** Under one dark figure of the front row and under one pale one: what the colour means. */
+  verdicts(t, words) {
+    const alpha = word(t, HUNDRED - 0.25, HOME + 0.25),
+      n = this.tall ? 10 : 20,
+      row = [...Array(n).keys()].map((k) => 100 - n + k),
+      from = this.tall ? 1 : 4,
+      pale = row.find((i, k) => k >= from + 2 && !this.good.has(i)),
+      dark = row.filter((i) => i < pale - (this.tall ? 1 : 2) && this.good.has(i)).at(-1);
+    if (alpha > 0)
+      for (const [i, s, colour] of [[dark, 'right', 'ink'], [pale, 'wrong', 'blue']])
+        words.push({ s, x: this.people[i][0], y: this.people[i][1] + (this.tall ? 40 : 64), size: this.tall ? 22 : 38, align: 0.5, colour, stand: true, top: true, alpha });
+  }
+  /** The covered post, and four people who answer: one at the beginning, three more in the end. */
+  scene(t, near, all) {
+    const { notes, Y, post: W, tall } = this,
+      s = W / 200,
+      ink = glide(t, 1.35, 2.2);
+    if (!near) return [0, 1, 2, 3, 4].forEach((i) => notes.set(i, { alpha: 0 }));
+    notes.set(0, { x: 0, y: Y, z: 0, w: W, h: 0.75 * W, spin: 0.012, front: picture(1, 0), ink, alpha: 1 });
+    const who = tall ? [[-128, 74, -72, 124], [126, 82, 74, 132], [-138, -92, -72, -104], [136, -98, 74, -108]] : [[-206, 40, -136, 88], [204, 48, 138, 94], [-196, -82, -140, -14], [198, -78, 144, -12]];
+    who.forEach(([px, py, cx, cy], i) => {
+      const go = i ? JOIN + 0.16 * (i - 1) : HELP,
+        put = i ? JOIN + 0.55 + 0.17 * (i - 1) : REPLY;
+      if (t > go) {
+        const u = reach(t - go, 0.95, 0),
+          side = Math.sign(px);
+        all.push([mix(px + side * 420, px, u) * s, Y + mix(py + 60, py, u) * s, 0, (tall ? 0.95 : 1.12) * s, ...BLUE, 1]);
+      }
+      if (t < put) return notes.set(1 + i, { alpha: 0 });
+      const m = brought({ w: 92 * s, h: 58 * s, seed: 31 + i, far: 420 }).at(t - put);
+      notes.set(1 + i, { bend: 0, turn: 0, axis: 0, ...m, x: cx * s + m.x, y: Y + cy * s + m.y, z: m.z + 0.5 + i, spin: m.spin + [0.07, -0.06, 0.1, -0.09][i], w: 92 * s, h: 58 * s, front: picture(1, 1 + i), alpha: 1, ink: 1 });
+    });
+  }
+  /** Word i with its middle at a place, upright and turned to the eye. dyed: how much of the colour of its side it has. */
+  tag(i, [x, y, z], dyed = 0, more = {}) {
+    const o = { x, y, z, w: this.wide[i], h: this.high, axis: Math.PI / 2, turn: (LOW * Math.PI) / 180, bend: 0, spin: 0, ink: 1, shade: 0, edge: 1, back: -1, vw: 1, vh: 1, pw: (this.high * WIDE) / this.wide[i], ph: 1, ...more };
+    this.tags.set(i, { ...o, front: picture(0, i), alpha: 1 });
+    this.tags.set(i + this.n, { ...o, z: z + 0.02, y: y + 0.02, front: picture(0, i + this.n), alpha: dyed, frame: 0 });
+  }
+  thread(rods, a, c, wide = 0.55) {
+    rods.push([...a, ...c, this.tall ? 0.7 * wide : wide, ...THREAD, 1]);
+  }
+  beam(angle, up, rods) {
+    const { half, tall, top } = this,
+      r = tall ? 2.1 : 4.6,
+      z = top + up,
+      end = (d) => [d * Math.cos(angle), 0, z - d * Math.sin(angle)];
+    rods.push([0, 0, z, 0, 0, z + 1500, tall ? 0.7 : 1.1, ...THREAD, 1], [...end(-half), ...end(0), r, ...BLUE, 1], [...end(0), ...end(half), r, ...RED, 1]);
+    for (const [d, k, c] of [[-half, 1.8, BLUE], [half, 1.8, RED], [0, 2.3, INK]]) rods.push([...end(d), ...end(d), k * r, ...c, 1]);
+  }
+  /** The words in the film: the first comes with the person, and all fly to their places on the beam. */
+  film(t, trying, angle, up, rods, words) {
+    const [x, y] = this.person,
+      over = [x, y, this.big * TALL + (this.tall ? 26 : 44) + this.high / 2];
+    this.story.forEach(({ i, go, on }, k) => {
+      const u = clamp(reach(t - go, FLY, 0)),
+        from = k ? [0.5 * this.arm[i] * this.unit, this.under, this.high / 2] : over;
+      if (k && t < go) return;
+      const to = this.hung(i, angle, up),
+        at = from.map((v, q) => mix(v, to[q], u));
+      if (u > 0) this.thread(rods, [at[0], at[1], at[2] + this.high / 2], u < 1 ? [at[0], at[1], at[2] + this.high / 2 + (this.hook(i, angle)[2] - to[2] - this.high / 2) * clamp(1.4 * u)] : this.hook(i, angle));
+      else this.thread(rods, [x, y, this.big * TALL], [x, y, at[2] - this.high / 2]);
+      this.tag(i, at, glide(t, on - 0.35, on + 0.1));
+      const say = word(t, on + 0.5, k ? MANY + 0.2 : SWEAR + 0.2);
+      if (t > on && k < 2) this.mark(i, angle, words, say);
+    });
+    const a = word(t, COME + 1, OUT + 0.3);
+    this.sides(words, a);
+  }
+  /** How many times as often, over the place where the word hangs. */
+  mark(i, angle, words, alpha, named) {
+    if (alpha <= 0) return;
+    const d = this.arm[i],
+      side = Math.sign(d),
+      size = this.label * (this.tall ? 0.92 : 1.05),
+      s = (named ? `${this.words[i][0]}: ` : '') + (named && this.tall ? `${this.times(i)}×` : `${this.times(i)} times as often`),
+      wide = 0.49 * s.length * size,
+      // over the hook, but beside the thread in the middle and not beyond the end of the beam
+      x = side * clamp(Math.abs(d) * this.unit, wide / 2 + 0.6 * size, Math.max(this.half - wide / 2 + size, wide / 2 + 0.6 * size)),
+      high = Math.max(...[-1, 1].map((q) => -(x + (q * wide) / 2) * Math.tan(angle)));
+    words.push({ s, x, y: 0, z: this.top + high + 0.62 * size, size, align: 0.5, colour: side > 0 ? 'red' : 'blue', stand: true, top: true, alpha });
+  }
+  /** Whose side is whose. */
+  sides(words, alpha) {
+    if (alpha <= 0) return;
+    const x = this.tall ? 176 : 600,
+      y = this.tall ? -14 : 16;
+    words.push({ s: 'answer hate', x: -x, y, size: this.label, colour: 'blue', stand: true, top: true, alpha }, { s: 'post hate', x, y, size: this.label, align: 1, colour: 'red', stand: true, top: true, alpha });
+  }
+  /** Two arrows on the floor beside the person: it can be pushed. */
+  arrows(rods) {
+    const [x, y] = this.person,
+      s = this.big,
+      r = 1.5 * s;
+    for (const k of [-1, 1]) {
+      const a = [x + k * 34 * s, y + 4, 2],
+        z = [x + k * (this.tall ? 60 : 74) * s, y + 4, 2];
+      rods.push([...a, ...z, r, ...BLUE, 1], ...[-1, 1].map((q) => [...z, z[0] - k * 13 * s, y + 4 + q * 17 * s, 2, r, ...BLUE, 1]));
+    }
+  }
+  guess() {
+    const { side } = this.me,
+      n = this.times(this.of(FIRST));
+    if (side < 0) return `Perhaps. Blue writes about religion<br>only ${b(n)} times as often as red.`;
+    if (side > 0) return 'Perhaps. But blue writes about religion<br>even a little more often than red.';
+    return 'Would this person answer hate, or post it?<br>Push the person to a side.';
+  }
+  /** After the try the film goes on from there. */
+  drop() {
+    this.left = this.me.x;
+    this.me = { x: 0, v: 0, side: 0, stood: 0, held: null };
+    this.trying_ = false;
   }
 
   /* ---------- your turn ---------- */
   reset() {
-    this.put = new Map(); // the slips that the visitor has sent off: { for: seconds since then, y: from what height, way }
-    this.hand = { pick: -1, x: 0, y: 0, hop: 1 };
-    this.again = false; // a slip was taken after all had their side
+    const start = START.map(this.of);
+    this.hand = {
+      clock: 0, angle: this.rest(start), v: 0, pick: -1, last: -1, held: null, touched: false,
+      items: this.words.map((_, i) => ({ on: start.includes(i), for: 9, from: null })),
+    };
   }
-  /** Has slip i got its side? */
-  has(i) {
-    return this.ex.includes(i) || this.put.has(i);
+  get hanging() {
+    return this.hand.items.flatMap((o, i) => (o.on ? [i] : []));
   }
-  /** It is still on its way. */
-  going(i) {
-    const p = this.put.get(i);
-    return !!p && p.for < p.way.T;
+  /** Where word i is now: { at, thread: how much of it is out }. */
+  place(i, angle, up = 0) {
+    const o = this.hand.items[i],
+      { held } = this.hand;
+    if (held?.i === i && held.at) return { at: held.at, thread: held.thread };
+    const to = o.on ? this.hung(i, angle, up) : this.shelf[i],
+      u = o.from ? clamp(reach(o.for, 0.75, 0)) : 1;
+    return { at: u < 1 ? to.map((v, k) => mix(o.from.at[k], v, u)) : to, thread: u < 1 ? mix(o.from.thread, +o.on, u) : +o.on, there: u >= 1 };
   }
-  /** Which topics those who post write about more often. */
-  get theirs() {
-    return this.words.filter((_, i) => this.side[i] > 0).map(([w]) => w);
+  board(angle, up, rods, words) {
+    const { hand } = this;
+    hand.items.forEach((o, i) => {
+      const { at, thread, there } = this.place(i, angle, up),
+        from = [at[0], at[1], at[2] + this.high / 2],
+        hook = this.hook(i, angle, up),
+        long = this.lead + (LEVEL[this.words[i][0]] - 1) * this.gap;
+      if (thread > 0.01) this.thread(rods, from, o.on && there ? hook : [from[0], from[1], from[2] + long * thread]);
+      this.tag(i, at, clamp(1.6 * thread - 0.6), { frame: +(hand.pick === i) });
+    });
+    const { last } = hand;
+    if (last >= 0 && hand.items[last].on) this.mark(last, angle, words, word(hand.items[last].for, 0.8), true);
+    this.sides(words, word(hand.clock, RISE + 1.6));
   }
-  told() {
-    const { pick } = this.hand,
-      open = this.n - EXAMPLES.length - this.put.size,
-      all = open === 0 && !this.again && ![...this.put.keys()].some((i) => this.going(i));
-    if (all) return `People who post hate write more about <b>${this.theirs.length}</b> topics, all insults or bad feelings.`;
-    if (pick >= 0 && (!this.has(pick) || this.going(pick))) return `${this.words[pick][0]}: who writes more about it?`;
-    if (pick >= 0) return `${this.words[pick][0]}: people who ${this.side[pick] < 0 ? 'answer hate' : 'post hate'} write about it <b>${this.times(pick)}</b> times as often.`;
-    return 'Who writes more about each topic? Push the word to that side.';
+  /** The visitor hangs word i up or takes it down. */
+  turn(i, on = !this.hand.items[i].on, from) {
+    const { hand } = this,
+      p = this.place(i, hand.angle);
+    hand.items[i] = { on, for: 0, from: from ?? { at: p.at, thread: p.thread } };
+    hand.last = i;
+    hand.touched = true;
   }
-  /** Slip i is let go at x, y with the speed v towards a side; it glides there, and if it belongs to the other one it is drawn over. */
-  push(i, x = 0, y = this.at0[i], v = 0) {
-    this.put.set(i, { for: 0, y, way: this.way(i, +(x + 0.15 * v > 0), x, v) });
-    this.hand = { pick: i, x, y, hop: 1 };
-    this.again = false;
+  /** What hangs there, counted together: so many times as typical for one side. */
+  get together() {
+    return this.hanging.reduce((a, i) => a + this.arm[i], 0);
   }
-  find(e, lens) {
-    const [x, y] = lens.touch(e.clientX, e.clientY);
-    return this.words.findIndex((_, i) => Math.abs(x - (this.has(i) ? this.x[i] : 0)) < Math.max(60, this.wide[i] / 2 + 6) && Math.abs(y - this.at0[i]) < this.high / 2 + 8);
+  tell() {
+    const { hand } = this,
+      list = this.hanging,
+      sum = this.together,
+      n = (2 ** Math.abs(sum)).toFixed(1),
+      who = sum < 0 ? 'answer hate' : 'post hate';
+    if (!hand.touched) return 'What does this person write about?<br>Hang up more words, or take some down.';
+    if (!list.length) return 'No word hangs there.<br>So the beam says nothing.';
+    if (Math.abs(sum) < 0.14) return `The words pull equally to both sides.<br>They do not tell who would answer.`;
+    if (list.length === 1) return `People who ${who} write ${b(n)} times as often<br>about ${PLAIN[this.words[list[0]][0]] ?? this.words[list[0]][0].toLowerCase()}. One word is only a weak hint.`;
+    return `Together these ${b(list.length)} words are ${b(n)} times as typical<br>of people who ${who}. A hint, never a verdict.`;
+  }
+  aloud() {
+    const { pick, items } = this.hand,
+      who = pick >= 0 ? `${this.words[pick][0]}: ${items[pick].on ? 'on the beam' : 'not on the beam'}. ` : '';
+    return (who + this.tell()).replace(/<br>/g, ' ').replace(/<\/?b>/g, '');
   }
   tick(dt, t) {
-    const h = this.hand;
+    const { hand, me } = this;
+    if (this.trying_ && !me.held && me.side) {
+      [me.x, me.v] = spring([me.x / 100, me.v / 100], (me.side * this.reachs) / 100, dt, 0.9, 1).map((q) => 100 * q);
+      me.stood += dt;
+      return true;
+    }
     if (t < END) {
-      if (this.put.size || h.pick >= 0) this.reset();
+      if (hand.clock) this.reset();
       return false;
     }
-    let live = false;
-    for (const [i, p] of this.put)
-      if (p.for < p.way.T + 0.25) {
-        const was = this.going(i);
-        p.for += dt;
-        if (was && !this.going(i)) this.speak?.();
-        live = true;
-      }
-    if (h.hop < 1) {
-      h.hop += dt;
-      live = true;
+    let live = hand.clock < RISE + 3;
+    hand.clock += dt;
+    const pulls = hand.items.flatMap((o, i) => ((o.on ? o.for > 0.66 : o.for < 0.12 && o.from?.thread > 0.9) && !(hand.held?.i === i && hand.held.at) ? [i] : [])),
+      to = this.rest(pulls);
+    for (const o of hand.items) {
+      if (o.for < 1.2) live = true;
+      o.for += dt;
     }
-    if (h.home) {
-      // drawn back by its ribbon to where it lay
-      for (const [k, to] of h.home.to.entries()) {
-        const key = 'xy'[k],
-          [q, v] = spring([h[key] / 100, h.home.v[k] / 100], to / 100, dt, 2.6, 0.78);
-        [h[key], h.home.v[k]] = [100 * q, 100 * v];
-      }
-      if (h.x === h.home.to[0] && h.y === h.home.to[1]) h.home = null;
+    if (hand.angle !== to || hand.v) {
+      [hand.angle, hand.v] = spring([hand.angle, hand.v], to, dt, 0.75, 0.34);
       live = true;
     }
     return live;
   }
+
+  /* ---------- the hand ---------- */
+  /** The word under the pointer, or -1. */
+  find(e, lens) {
+    let best = [1, -1];
+    this.words.forEach((_, i) => {
+      const [x, y, k] = lens.see(...this.place(i, this.hand.angle).at),
+        d = Math.max(Math.abs(e.clientX - x) / ((k * this.wide[i]) / 2 + 5), Math.abs(e.clientY - y) / ((k * this.high) / 2 + 5));
+      if (d < best[0]) best = [d, i];
+    });
+    return best[1];
+  }
+  onPerson(e, lens) {
+    const [x, y, k] = lens.see(this.me.x, this.personY, 0.5 * this.big * TALL + 30);
+    return Math.abs(e.clientX - x) < Math.max(70, 60 * k) && Math.abs(e.clientY - y) < Math.max(90, 90 * k);
+  }
   hover(e, lens, t) {
-    return t >= END && this.find(e, lens) >= 0 ? 'grab' : '';
+    if (this.trying_) return this.onPerson(e, lens) ? 'grab' : '';
+    return t >= END && this.hand.clock > RISE + 1.9 && this.find(e, lens) >= 0 ? 'grab' : '';
   }
   down(e, lens, t) {
-    const i = t >= END ? this.find(e, lens) : -1;
-    if (i < 0) return false;
-    if (this.going(i)) this.put.get(i).for = this.put.get(i).way.T;
-    const x = this.has(i) ? this.x[i] : 0,
-      y = this.at0[i],
-      [a, b] = lens.touch(e.clientX, e.clientY);
-    this.hand = { pick: i, held: { dx: x - a, dy: y - b, x, y, way: [[e.timeStamp, x, y]] }, x, y, hop: 1 };
-    this.again = true;
-    this.speak?.();
+    if (this.trying_) {
+      if (!this.onPerson(e, lens)) return false;
+      this.me.held = { from: e.clientX, x: this.me.x, k: lens.see(0, this.personY, 0)[2] };
+      this.me.side = 0;
+      this.me.stood = 0;
+      return true;
+    }
+    if (!this.hover(e, lens, t)) return false;
+    const i = this.find(e, lens),
+      p = this.place(i, this.hand.angle),
+      [x, y, k] = lens.see(...p.at);
+    this.hand.pick = -1;
+    this.hand.held = { i, dx: x - e.clientX, dy: y - e.clientY, X: e.clientX, Y: e.clientY, k, thread: p.thread };
     return true;
   }
   move(e, lens) {
-    const h = this.hand,
-      [a, b] = lens.touch(e.clientX, e.clientY),
-      x = a + h.held.dx,
-      [low, high] = this.ends[h.pick],
-      tight = clamp(x, low, high); // the ribbon is only so long: then it pulls
-    h.x = tight + 0.08 * (x - tight);
-    h.y = h.held.y + 0.4 * clamp(b + h.held.dy - h.held.y, -60, 60);
-    h.held.way.push([e.timeStamp, x, h.y]);
+    const { me } = this,
+      { held } = this.hand;
+    if (me.held) return void (me.x = clamp(me.held.x + (e.clientX - me.held.from) / me.held.k, -this.reachs, this.reachs));
+    if (!held || (!held.at && Math.hypot(e.clientX - held.X, e.clientY - held.Y) < 7)) return;
+    held.at = lens.hold(e.clientX + held.dx, e.clientY + held.dy, held.k);
+    held.high = e.clientY + held.dy < lens.see(0, this.rowY(0), this.high)[1] - 0.6 * this.high * held.k;
   }
-  up(e) {
-    const h = this.hand,
-      { way, x, y } = h.held,
-      now = way.at(-1),
-      old = way.find(([t]) => (e?.timeStamp ?? now[0]) - t < 100),
-      s = old ? ((e?.timeStamp ?? now[0]) - old[0]) / 1000 : 0,
-      v = s > 0.012 ? clamp((now[1] - old[1]) / s, -2600, 2600) : 0,
-      moved = Math.hypot(h.x - x, h.y - y) > 4;
-    h.held = null;
-    if (!this.has(h.pick) && Math.abs(h.x + 0.15 * v) > MIDDLE && moved) this.push(h.pick, h.x, h.y, v);
-    else if (moved) h.home = { to: [x, y], v: [v, 0] };
-    else h.hop = 0; // only touched
-  }
-  tap(e, lens, t) {
-    return t >= END;
-  }
-  /** By keyboard: up and down take a word, left and right push it. */
-  key(e, t) {
-    if (t < END) return false;
-    const { pick } = this.hand,
-      d = { ArrowDown: 1, ArrowUp: -1 }[e.key],
-      s = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (s && pick >= 0 && !this.has(pick)) {
-      this.push(pick, 0, this.at0[pick], 500 * s);
-      return true;
+  up(e, lens) {
+    const { me, hand } = this,
+      { held } = hand;
+    if (me.held) {
+      me.held = null;
+      me.v = 0;
+      if (Math.abs(me.x) > 0.06 * this.reachs) me.side = Math.sign(me.x);
+      else me.x = 0;
+      return;
     }
-    if (!d) return false;
-    this.choose(this.rows[(this.rows.indexOf(pick) + d + this.n) % this.n]);
+    hand.held = null;
+    if (!held) return;
+    if (held.at) this.turn(held.i, held.high, { at: held.at, thread: held.thread });
+    else this.turn(held.i);
+  }
+  /** By keyboard: in the try left and right push; then up and down choose a word, and Enter or the button hangs it up or takes it down. */
+  key(e, t) {
+    if (this.trying_) {
+      const s = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (s) Object.assign(this.me, { side: s, stood: 0 });
+      return !!s;
+    }
+    const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (t < END || !d) return false;
+    this.hand.pick = (this.hand.pick + d + this.n + +(this.hand.pick < 0 && d < 0)) % this.n;
     return true;
   }
-  /** The next word that has no side yet; then all, one after the other. */
-  another() {
-    const open = this.rows.find((i) => !this.has(i) && i !== this.hand.pick) ?? this.rows.find((i) => !this.has(i));
-    this.choose(open ?? (this.hand.pick + 1) % this.n);
+  /** The button: hangs up or takes down the chosen word. */
+  press() {
+    if (this.hand.pick < 0) this.hand.pick = this.hand.items.findIndex((o) => !o.on);
+    this.turn(Math.max(0, this.hand.pick));
   }
-  choose(i) {
-    this.again = true;
-    this.hand = { pick: i, x: 0, y: 0, hop: 0 };
-    this.speak?.();
+
+  /* ---------- pictures ---------- */
+  /** The word is in the middle of a picture WIDE times as wide as high, of which its card shows a part. First all in ink on white, then all on the colour of their side. */
+  paintWord(k, c, w, h) {
+    const i = k % this.n,
+      dyed = k >= this.n,
+      px = h / 1.72;
+    c.fillStyle = dyed ? (this.arm[i] < 0 ? '#4e6bc9' : '#ff3e18') : '#fff';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = dyed ? '#fff' : '#14182b';
+    c.font = `400 ${px}px Fraunces`;
+    c.textAlign = 'center';
+    c.fillText(this.words[i][0], w / 2, h / 2 + 0.31 * px);
+    c.textAlign = 'left';
   }
-  /** The card of the home sheet turns into the first slip. */
-  get door() {
-    return { x: 0, y: this.at0[this.ex[0]], w: this.wide[this.ex[0]] };
+  /** 0: the covered post; 1 to 4: answers. Nothing on them can be read. */
+  paintNote(k, c, w, h) {
+    const bar = (x, y, l, t) => {
+      c.beginPath();
+      c.roundRect(x * w, y * h, l * w, t * h, 0.2 * t * h);
+      c.fill();
+    };
+    c.fillStyle = k ? '#e9eefc' : '#fff';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = k ? '#3f5bc0' : '#cf3517';
+    if (!k) {
+      c.beginPath();
+      c.arc(0.145 * w, 0.2 * h, 0.075 * h * 1.15, 0, 7);
+      c.fill();
+      bar(0.235, 0.165, 0.24, 0.07);
+      for (const [y, ...l] of [[0.4, 0.2, 0.13, 0.27, 0.12], [0.56, 0.11, 0.3, 0.2, 0.11], [0.72, 0.24, 0.16]]) l.reduce((x, v) => (bar(x, y, v, 0.105), x + v + 0.025), 0.08);
+    } else for (const [y, ...l] of [[[0.2, 0.18, 0.3, 0.2], [0.45, 0.32, 0.14, 0.26], [0.7, 0.22, 0.2]], [[0.2, 0.3, 0.12, 0.28], [0.45, 0.14, 0.36], [0.7, 0.3, 0.12]], [[0.2, 0.14, 0.24, 0.3], [0.45, 0.4, 0.18]], [[0.2, 0.26, 0.26, 0.14], [0.45, 0.16, 0.2, 0.3], [0.7, 0.36]]][k - 1]) l.reduce((x, v) => (bar(x, y, v, 0.1), x + v + 0.035), 0.1);
   }
 }
-/** A finger flicks it: up and down again by its weight, and once more, hardly. */
-const hop = (t) => {
-  const fall = (u, v) => Math.max(0, v * u - 4905 * u * u),
-    one = 420 / 4905;
-  return t < one ? fall(t, 420) : fall(t - one, 110);
-};

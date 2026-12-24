@@ -5,8 +5,8 @@ The source of [kumarnavish.github.io](https://kumarnavish.github.io/): current w
 - `modules/content.mjs` holds the words. `npm run build` writes them into `index.html`, which is committed, so everything on the home page can be read without JavaScript.
 - `modules/app.mjs` follows the address (`#memory/1` and further chapters, the same for every work; older addresses are led on by `modules/address.mjs`) and fetches a project's module and data when they are first wanted.
 - One module for each work (`modules/<id>.mjs`): it fetches the data and pictures and starts the work's film. `modules/*-film.mjs` say what is seen at every moment, `film.mjs` plays them, `film-page.mjs` puts them on their page and `stage.mjs` draws them (`README-stage.md`). `home.mjs` is the sheet of cards on the home page, `data/home/` its pictures.
-- `maths.mjs`, `gap.mjs`, `tree.mjs` and `published-maths.mjs`: the mathematics, without anything of the page. `print.mjs` sets the words of the 160 pages, each as large as its share.
-- `data/` holds what the films show, with the credits of all photos. The birds' `grid.bin` has every measured view of every photo; `memory.mjs` says how it is packed. `tests/data/` holds the full scores of one sentence, packed with gzip, to check it against.
+- `maths.mjs`, `gap.mjs` and `published-maths.mjs`: the mathematics, without anything of the page. `strips.mjs` draws strips of paper, whole, lifted at one end, or cut into anything from two pieces to thousands of hairs.
+- `data/` holds what the films show, with the credits of all photos. `memory.mjs` says how the birds are packed. `tests/data/` holds what the pages are checked against, packed with gzip: the full scores of one sentence, and every measured view of the birds on the home page.
 - `assets/works/` holds one tile of the picture of each work, for the sheet of years under Background.
 
 ```bash

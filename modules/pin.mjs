@@ -1,7 +1,8 @@
 // A pin that stands on the floor, a thread that is laid round it in a circle, and threads to photos, in the state of a film:
 // pin: { x, y, z, alpha, big, lean: [x, y] }: big: its size, lean: how far its head stands beside its point, in parts of its length;
 // circle: [x, y, radius, from, to]: from which angle to which it lies there, in radians; hand: [x, y] where a hand holds the end of the thread that draws it;
-// ties: [[x, y, X, Y, slack], ...]: threads on the table; slack: how far each hangs to the side, in parts of its length.
+// ties: [[x, y, X, Y, slack, { colour: 'blue' | 'red' | 'ink' | 'pale', wide, alpha, under }], ...]: threads on the table; slack: how far each hangs to the side, in
+// parts of its length; under: beneath the cards; without the last one: thin and blue; rings: [[x, y, radius, alpha], ...]: small rings on the table.
 import { ROOM } from './stage.mjs';
 
 export const PIN = { high: 104, head: 10.5 }; // the middle of its head above the point, and the head's radius
@@ -31,7 +32,8 @@ void main(){float a;vec3 c=uI.rgb;
  else{float r=dot(q,q);a=exp(-r*1.6);}
  o=vec4(c*a*uI.a,a*uI.a);}`;
 const BLUE = [0.247, 0.357, 0.753],
-  RED = [0.812, 0.208, 0.09];
+  RED = [0.812, 0.208, 0.09],
+  INKS = { blue: BLUE, red: RED, ink: [0.078, 0.094, 0.169], pale: [0.663, 0.714, 0.878] };
 
 /** How to draw one part: a circle (0), a line (1), a head (2) or a soft shadow (3). */
 function brush(stage) {
@@ -54,20 +56,6 @@ function brush(stage) {
   };
   return { start, part };
 }
-/** A thin line on the floor, under the cards. In the state: middle: [x, from y, to y, how much of it is drawn]. */
-export function middle(stage) {
-  const { start, part } = brush(stage);
-  stage.add({
-    order: 'floor',
-    draw(_, lens, { middle: m, come = 1 }) {
-      if (!m?.[3]) return;
-      start(lens);
-      const c = (m[1] + m[2]) / 2,
-        h = ((m[2] - m[1]) / 2) * m[3];
-      part(1, [m[0], c - h, 0, 0.6], [0.663, 0.714, 0.878], come, 1, [m[0], c + h, 0, 0]);
-    },
-  });
-}
 /** The points of a thread that is not quite tight: it lies in one long bend. */
 const thread = ([x, y, X, Y, slack]) =>
   Array.from({ length: Math.abs(slack) > 0.002 ? 11 : 2 }, (_, k, n = Math.abs(slack) > 0.002 ? 10 : 1) => {
@@ -75,17 +63,31 @@ const thread = ([x, y, X, Y, slack]) =>
       off = 4 * u * (1 - u) * slack * (1 + 0.5 * (u - 0.5));
     return [x + (X - x) * u - (Y - y) * off, y + (Y - y) * u + (X - x) * off];
   });
+const laid = (part, t) => {
+  const { colour = 'blue', wide = 1, alpha = 0.9 } = t[5] ?? {};
+  thread(t).forEach((p, k, all) => k && part(1, [...all[k - 1], 1, wide], INKS[colour], alpha, 1, [...p, 1, 0]));
+};
 export function pins(stage) {
   const { start, part: brushed } = brush(stage);
   stage.add({
+    order: 'floor',
+    draw(_, lens, { ties = [], come = 1 }) {
+      const under = ties.filter((t) => t[5]?.under);
+      if (!under.length || come < 0.004) return;
+      start(lens);
+      for (const t of under) laid((kind, at, colour, alpha, ...more) => brushed(kind, at, colour, alpha * come, ...more), t);
+    },
+  });
+  stage.add({
     order: 'top',
-    draw(_, lens, { circle, hand, pin, ties = [], come = 1 }) {
-      if ((!circle && !pin) || come < 0.004) return;
+    draw(_, lens, { circle, hand, pin, ties = [], rings = [], come = 1 }) {
+      if ((!circle && !pin && !ties.length) || come < 0.004) return;
       const part = (kind, at, colour, alpha, ...more) => brushed(kind, at, colour, alpha * come, ...more);
       start(lens);
       if (circle) part(0, [circle[0], circle[1], 0, circle[2]], BLUE, 1, 1.1, [circle[3], circle[4], 0, 0]);
       if (hand) part(1, [pin.x, pin.y, 0, 0.8], BLUE, 1, 1, [hand[0], hand[1], 0, 0]);
-      for (const t of ties) thread(t).forEach((p, k, all) => k && part(1, [...all[k - 1], 1, 1], BLUE, 0.9, 1, [...p, 1, 0]));
+      for (const t of ties) if (!t[5]?.under) laid(part, t);
+      for (const [x, y, r, alpha] of rings) part(0, [x, y, 0, r], BLUE, alpha, 1.6, [0, 7, 0, 0]);
       if (!pin) return;
       const { x, y, z = 0, alpha = 1, big = 1, lean = [0, 0] } = pin,
         h = z + PIN.high,

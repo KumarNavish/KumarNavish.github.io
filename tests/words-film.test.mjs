@@ -1,153 +1,171 @@
-// The film of the words: every strip lies where the read numbers say, and the film is the same forwards and backwards.
+// The film of the words: the beam adds up what the read numbers say, and the film is the same forwards and backwards.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { read } from './files.mjs';
-import { T, Topics } from '../modules/words-film.mjs';
+import { ANSWERED, POSTED, PULL, RIGHT, T, Words } from '../modules/words-film.mjs';
 import { calm } from './calm.mjs';
-import { titled } from './film-checks.mjs';
+import { pure, seen, sentences, titled } from './film-checks.mjs';
 import { motion } from '../scripts/motion.mjs';
 import { lens } from '../modules/stage.mjs';
 const { words } = JSON.parse(read('data/published.json')),
-  film = () => new Topics(words),
-  plain = (s) => s.replace(/<\/?b>/g, '');
+  sizes = [[1440, 900], [1366, 640], [390, 844]],
+  film = (w = 1440, h = 900) => {
+    const f = new Words(words);
+    f.frame(w, h);
+    return f;
+  },
+  plain = (s) => s.replace(/<br>/g, ' ').replace(/<\/?b>/g, ''),
+  wait = (f, s, t = f.length) => {
+    for (let k = 0; k < s * 60; k++) f.tick(1 / 60, t);
+  };
 
-/** All eight words pushed, and everything come to rest. */
-const placed = (w, h) => {
-  const f = film();
-  f.frame(w, h);
-  f.words.forEach((_, i) => !f.has(i) && f.push(i, i % 2 ? 90 : -90, undefined, i % 3 ? 0 : 900)); // wherever they are pushed
-  for (let k = 0; k < 400; k++) f.tick(0.03, f.length);
-  return f;
-};
-
-test('sides, distances and numbers are those of the figure, wherever the visitor pushed the words', () => {
-  for (const [w, h] of [[1440, 900], [390, 844]]) {
-    const f = placed(w, h),
-      { cards: [bars, cards], words: said, say } = f.at(f.length);
-    f.words.forEach(([, a, b], i) => {
-      // a bar for each side, from the middle line, all on one scale
-      for (const [k, v] of [[0, a], [1, b]]) {
-        const W = bars.get(i + k * f.n, 'w'),
-          x = bars.get(i + k * f.n, 'x');
-        assert.ok(Math.abs(W / f.unit - v) < 1e-3);
-        assert.ok(Math.abs(Math.abs(x) - W / 2) < 1e-3 && (k ? x > 0 : x < 0));
-        assert.ok(W < f.half);
-      }
-      // the strip lies on the side of the longer one, with its middle at its end
-      assert.equal(cards.get(i, 'x') > 0, b > a);
-      assert.ok(Math.abs(Math.abs(cards.get(i, 'x')) - Math.max(a, b) * f.unit) < 1e-3);
-      assert.ok(Math.abs(cards.get(i, 'x')) + f.wide[i] / 2 <= f.half + 1e-3);
-      assert.ok(said.some((s) => s.s === `${(Math.max(a, b) / Math.min(a, b)).toFixed(1)}×` && s.alpha > 0.9));
+test('every word hangs where the read numbers say, and the beam rests at the angle of their sum', () => {
+  for (const size of sizes) {
+    const f = film(...size);
+    words.forEach(([w, a, p], i) => {
+      const [x, , z] = f.hook(i, 0);
+      assert.ok(Math.abs(x / f.unit - Math.log2(p / a)) < 1e-12 && z === f.top, w);
+      assert.ok(Math.abs(x) < f.half, 'on the beam');
+      assert.equal(x < 0, a > p);
     });
-    assert.equal(plain(say.text), 'People who post hate write more about 5 topics, all insults or bad feelings.');
-    assert.deepEqual(f.theirs.sort(), ['Envy', 'Hate', 'Negative emotion', 'Ridicule', 'Swearing']);
-  }
-  // in the film a slip draws each ribbon behind it, first the shorter one, and stands exactly at its end; there it turns back or stays
-  const f = film();
-  f.ex.forEach((i, k) => {
-    const go = [T.GO1, T.GO2, T.GO3][k],
-      way = f.way(i, 1 - +(f.side[i] > 0)),
-      long = (t) => [0, 1].map((q) => f.at(t).cards[0].get(i + q * f.n, 'w') / f.unit),
-      side = +(f.side[i] > 0);
-    assert.ok(go + way.T < [T.SAID1, T.SAID2, T.SAID3][k]);
-    let was = [0, 0];
-    for (let t = go; t < go + way.T; t += 0.02) {
-      const now = long(t),
-        x = f.at(t).cards[1].get(i, 'x');
-      now.forEach((v, q) => assert.ok(v >= was[q] - 1e-4 && v <= f.words[i][1 + q] + 1e-3));
-      // while a ribbon gets longer the slip stands at its end
-      now.forEach((v, q) => v > was[q] + 1e-3 && assert.ok(Math.abs(Math.abs(x) - v * f.unit) < 1e-2 && x > 0 === !!q));
-      if (now[side] > 0) assert.ok(Math.abs(now[1 - side] - f.words[i][2 - side]) < 1e-3, 'the shorter one is there first');
-      was = now;
+    // in the film: 1, 2 and 5 words hang there when the sentences come
+    for (const [t, names] of [[T.LITTLE, ['Religion']], [T.PULLS, ['Religion', 'Swearing']], [T.SIDE, ['Religion', 'Swearing', 'Law', 'Leader', 'Government']]]) {
+      const ratio = names.reduce((r, n) => ((o) => (r * o[2]) / o[1])(words.find(([w]) => w === n)), 1);
+      assert.ok(Math.abs(Math.tan(f.tilt(t)) - PULL * Math.log2(ratio)) < 1e-9);
+      assert.equal(f.tilt(t) < 0, ratio < 1);
     }
-  });
-  const at = (t) => f.at(t).words.filter((w) => / times/.test(w.s) && w.alpha > 0.5).map((w) => w.s);
-  assert.deepEqual([at(T.SAID1 + 1), at(T.SAID2 + 1), at(T.SAID3 + 1)], [['1.6 times as often'], ['1.6 times as often'], ['1.5 times as often']]);
-  for (const [a, z, s] of f.lines) assert.ok(s.split('<br>').every((l) => plain(l).split(' ').length <= 9) && z - a > 1.7, s);
-  // the sentence to keep: swearing on the one side, law and government on the other
-  const more = (s) => f.side[f.words.findIndex(([w]) => w === s)] > 0;
-  assert.deepEqual(['Swearing', 'Law', 'Government'].map(more), [true, false, false]);
+  }
+  // what the sentences say
+  const f = film(),
+    times = (n) => f.times(f.of(n));
+  assert.deepEqual([times('Religion'), times('Swearing'), times('Law'), times('Government')], ['1.2', '1.6', '1.5', '1.6']);
+  assert.ok(f.tilt(T.LITTLE) < 0 && f.tilt(T.PULLS) > 0 && f.tilt(T.SIDE) < 0);
 });
 
-test('your turn: eight words lie in the middle; one that is pushed slides to its side and says how much', () => {
-  const f = film(),
-    END = f.length,
-    i = f.words.findIndex(([w]) => w === 'Religion');
-  f.frame(1440, 900);
-  let s = f.at(END);
-  assert.equal(f.words.filter((_, k) => Math.abs(s.cards[1].get(k, 'x')) < 1e-3).length, 8);
-  assert.equal(s.cards[0].get(i, 'w'), 0);
-  f.choose(i);
-  assert.equal(f.told(), 'Religion: who writes more about it?');
-  assert.ok(f.key({ key: 'ArrowRight' }, END));
-  for (let k = 0; k < 120; k++) f.tick(0.03, END);
-  s = f.at(END);
-  assert.ok(s.cards[1].get(i, 'x') < 0);
-  assert.equal(plain(s.say.text), 'Religion: people who answer hate write about it 1.2 times as often.');
-  // back in the film nothing of it is left
-  f.tick(0.01, 3);
-  assert.equal(f.put.size, 0);
-  assert.equal(f.told(), 'Who writes more about each topic? Push the word to that side.');
+test('no two words that hang there touch, at any angle, and all is in the window', () => {
+  for (const size of sizes) {
+    const f = film(...size),
+      { box } = { box: f.margin },
+      l = lens(f.mine, ...size, f.free),
+      all = words.map((_, i) => i);
+    for (const list of [all, all.filter((i) => f.arm[i] < 0), all.filter((i) => f.arm[i] > 0), []]) {
+      const angle = f.rest(list),
+        rect = (at, i) => ((k) => [k[0] - (k[2] * f.wide[i]) / 2, k[0] + (k[2] * f.wide[i]) / 2, k[1] - (k[2] * f.high) / 2, k[1] + (k[2] * f.high) / 2])(l.see(...at)),
+        R = all.map((i) => rect(list.includes(i) ? f.hung(i, angle) : f.shelf[i], i));
+      R.forEach((a, i) => {
+        assert.ok(a[0] > 0 && a[1] < size[0] && a[2] > box.top && a[3] < size[1] - box.bottom + 2, `${size} ${words[i][0]} ${a.map(Math.round)}`);
+        R.slice(i + 1).forEach((c, k) => assert.ok(a[1] < c[0] + 1 || c[1] < a[0] + 1 || a[3] < c[2] + 1 || c[3] < a[2] + 1, `${size}: ${words[i][0]} touches ${words[i + 1 + k][0]}`));
+      });
+      const ends = [-1, 1].map((s) => l.see(s * f.half * Math.cos(angle), 0, f.top - s * f.half * Math.sin(angle)));
+      assert.ok(ends.every(([x, y]) => x > 0 && x < size[0] && y > box.top), 'the ends of the beam');
+    }
+  }
 });
 
-test('your turn: thrown to the wrong side it glides there, stands, and is drawn over; let go in the middle it goes back; held, it goes no further than its ribbon', () => {
+test('the crowds have as many people as the collection, and 78 of 100 are told rightly', () => {
+  for (const size of sizes) {
+    const f = film(...size);
+    assert.equal(f.crowd.filter((p) => p[0] < 0).length, ANSWERED);
+    assert.equal(f.crowd.filter((p) => p[0] > 0).length, POSTED);
+    assert.equal(ANSWERED + POSTED, 1787);
+    assert.equal(f.good.size, RIGHT);
+    assert.equal(f.people.length, 100);
+    const dark = f.at(T.HUNDRED + 0.5).folk.all.filter((p) => p[1] >= f.at100 - 20 && p[4] < 0.2);
+    assert.equal(dark.length, 78);
+    // the two labels stand under a figure of their own kind
+    for (const [s, good] of [['right', true], ['wrong', false]]) {
+      const { x, y } = f.at(T.HUNDRED + 0.5).words.find((w) => w.s === s),
+        i = f.people.map(([X, Y]) => Math.hypot(X - x, Y - y)).reduce((m, d, k, l) => (d < l[m] ? k : m), 0);
+      assert.equal(f.good.has(i), good, s);
+    }
+  }
+});
+
+test('the try: pushed to either side the person stands there, the answer says why nobody can tell, and the film brings the person back', () => {
+  for (const [key, side, says] of [['ArrowLeft', -1, /only 1\.2 times as often as red/], ['ArrowRight', 1, /a little more often than red/]]) {
+    const f = film(),
+      { at, done } = f.tries[0];
+    f.at(at, { trying: 0 });
+    assert.match(plain(f.guess()), /^Would this person answer hate, or post it\? Push/);
+    assert.ok(!done());
+    assert.ok(f.key({ key }, at));
+    wait(f, 4, at);
+    assert.ok(done() && Math.abs(f.me.x - side * f.reachs) < 1);
+    assert.match(plain(f.at(at, { trying: 0 }).say.text), says);
+    f.drop();
+    assert.ok(Math.abs(f.walks(at) - side * f.reachs) < 1);
+    assert.ok(Math.abs(f.walks(T.BOTH)) < 1e-9);
+    f.at(1);
+    assert.equal(f.left, 0);
+  }
+  // with the hand
   const f = film(),
-    END = f.length,
-    free = f.frame(1440, 900),
-    l = lens(f.at(END).cam, 1440, 900, free),
-    i = f.words.findIndex(([w]) => w === 'Religion'),
-    e = (x, timeStamp) => (([clientX, clientY]) => ({ clientX, clientY, timeStamp }))(l.see(x, f.at0[i])),
-    pull = (...xs) => {
-      assert.ok(f.down(e(f.at(END).cards[1].get(i, 'x'), 1000), l, END));
-      xs.forEach((x, k) => f.move(e(x, 1016 + 16 * k), l));
-      f.up(e(xs.at(-1), 1016 + 16 * xs.length));
-    },
-    run = () => {
-      const x = [];
-      for (let k = 0; k < 600 && f.tick(1 / 60, END); k++) x.push(f.at(END).cards[1].get(i, 'x'));
-      return x;
-    };
-  pull(5, 12, 20);
-  assert.ok(!f.has(i) || run().length);
-  const back = film();
-  back.frame(1440, 900);
-  assert.ok(back.down(e(0, 1000), l, END));
-  back.move(e(20, 1300), l);
-  back.up(e(20, 1700));
-  for (let k = 0; k < 600 && back.tick(1 / 60, END); k++);
-  assert.ok(!back.has(i) && Math.abs(back.at(END).cards[1].get(i, 'x')) < 1e-6);
-  f.reset();
-  pull(20, 50, 90, 140);
-  const x = run(),
-    [left, right] = f.ends[i];
-  assert.ok(Math.abs(Math.max(...x) - right) < 0.5, 'to the end of the ribbon');
-  assert.ok(Math.abs(x.at(-1) - left) < 1e-3 && x.length < 270, `${x.at(-1)} ${left} ${x.length}`);
-  assert.ok(f.down(e(left, 1000), l, END));
-  f.move(e(left - 200, 1100), l);
-  assert.ok(f.at(END).cards[1].get(i, 'x') > left - 20);
+    { at } = f.tries[0],
+    s = f.at(at, { trying: 0 }),
+    l = lens(s.cam, 1440, 900, f.free),
+    [x, y] = l.see(0, f.personY, 50),
+    e = (dx) => ({ clientX: x + dx, clientY: y });
+  assert.ok(f.down(e(0), l, at));
+  f.move(e(200), l);
+  f.up(e(200), l);
+  assert.equal(f.me.side, 1);
+});
+
+test('your turn: words are hung up and taken down by a touch, by a pull and by keys; the sentence says the product', () => {
+  for (const size of sizes) {
+    const f = film(...size),
+      END = f.length;
+    f.reset();
+    wait(f, 5);
+    const l = lens(f.at(END).cam, ...size, f.free),
+      e = (i, dy = 0) => ((p) => ({ clientX: p[0], clientY: p[1] + dy }))(l.see(...f.place(i, f.hand.angle).at)),
+      ratio = () => f.hanging.reduce((r, i) => (r * words[i][2]) / words[i][1], 1),
+      level = () => assert.ok(Math.abs(Math.tan(f.hand.angle) - PULL * Math.log2(ratio())) < 1e-6);
+    assert.equal(f.hanging.length, 3);
+    level();
+    const g = f.of('Government');
+    assert.ok(f.down(e(g), l, END));
+    f.up(e(g), l);
+    wait(f, 7);
+    assert.equal(f.hanging.length, 4);
+    level();
+    assert.equal(plain(f.tell()), `Together these 4 words are ${(1 / ratio()).toFixed(1)} times as typical of people who answer hate. A hint, never a verdict.`);
+    // pulled down from the beam
+    const law = f.of('Law'),
+      from = e(law);
+    assert.ok(f.down(from, l, END));
+    f.move({ clientX: from.clientX, clientY: from.clientY + 60 }, l);
+    f.move({ clientX: from.clientX, clientY: size[1] - 200 }, l);
+    f.up({}, l);
+    wait(f, 7);
+    assert.ok(!f.hanging.includes(law));
+    level();
+    for (const i of f.hanging) f.turn(i);
+    wait(f, 7);
+    assert.equal(f.hand.angle, 0);
+    assert.equal(plain(f.tell()), 'No word hangs there. So the beam says nothing.');
+    f.hand.pick = f.of('Swearing');
+    f.press();
+    assert.equal(plain(f.tell()), 'People who post hate write 1.6 times as often about swear words. One word is only a weak hint.');
+    assert.ok(f.key({ key: 'ArrowDown' }, END));
+    assert.match(f.aloud(), /^[A-Z][a-z ]+: (on|not on) the beam\. /);
+    // back in the film nothing of it is left
+    f.tick(0.01, 3);
+    assert.equal(f.hanging.length, 3);
+  }
 });
 
 test('one thing at a time: a sentence comes when all is still, and nothing moves for a second and more', () => {
   for (const [w, h] of [[1440, 900], [390, 844]]) {
     const m = motion(film(), w, h);
-    assert.equal(m.sentences.length, 6);
+    assert.equal(m.sentences.length, 11);
     for (const s of m.sentences) assert.ok(!s.comes.length && s.rest > 1.18, `${w} ${s.at} ${s.comes} ${s.rest}`);
-    assert.ok(m.camera.length === 2 && m.together === 0 && m.still > 0.4, JSON.stringify(m.camera));
+    assert.ok(m.camera.length === 4 && m.still > 0.4, JSON.stringify(m.camera));
   }
 });
-
-test('the same picture at the same time, forwards, backwards and in a new film', () => {
-  const f = film(),
-    times = Array.from({ length: 19 }, (_, i) => i * 0.97),
-    snap = (g, t) => {
-      const s = g.at(t);
-      return JSON.stringify([s.cam, s.cards.map((c) => [...c.data]), s.words, s.middle, s.say]);
-    },
-    there = times.map((t) => snap(f, t));
-  assert.deepEqual([...times].reverse().map((t) => snap(f, t)).reverse(), there);
-  assert.equal(snap(film(), times[10]), there[10]);
+test('short sentences, and the question first', () => {
+  sentences(film());
+  titled(film(), 46);
 });
-
+test('the same picture at the same time, forwards, backwards and in a new film', () => pure(film, (s) => [s.cam, s.cards.map(seen), s.words, s.folk.all, s.folk.rods, s.say]));
 test('the camera is calm', () => calm(film()));
-
-test('the question stands first, alone', () => titled(film()));

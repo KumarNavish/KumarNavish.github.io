@@ -42,7 +42,7 @@ test('every work is a side: 160 cards, pictures that are there, strengths betwee
 });
 
 test('the birds on the home page are as sure as measured: of the learned photos, after the small move, of the learned ones again', () => {
-  const grid = gunzipSync(readFileSync(new URL('data/memory/grid.bin', root))),
+  const grid = gunzipSync(readFileSync(new URL('tests/data/birds.bin', root))),
     corner = viewAt(STEP.s, STEP.row, STEP.col),
     M = moments(side('memory').moments),
     photo = M[0].look,
@@ -50,7 +50,7 @@ test('the birds on the home page are as sure as measured: of the learned photos,
   assert.equal(new Set(photo).size, 158);
   [0, corner, 0].forEach((v, k) => M[k].ink.forEach((p, i) => assert.ok(Math.abs(p - grid[photo[i] * VIEWS + v] / 255) < 6e-4)));
   const words = c.projects.find((p) => p.id === 'memory').caption;
-  assert.equal(words, `This AI knows ${sure(M[0].ink)} of 158 birds, and only ${sure(M[1].ink)} after a small camera move.`);
+  assert.equal(words, `This AI knows ${sure(M[0].ink)} of 158 bird photos, but only ${sure(M[1].ink)} in a moved view.`);
 });
 
 test('pizza: always 60 in full colour', () => {
