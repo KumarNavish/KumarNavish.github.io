@@ -25,10 +25,9 @@ test('index.html is what the build writes, and small', () => {
 });
 
 test('the words are in the page itself', () => {
-  const words = [c.name, c.role, c.group, c.question, c.email, ...c.projects.map((p) => p.question)];
+  const words = [c.name, c.role, c.question, c.email, ...c.projects.flatMap((p) => [p.question, p.field])];
   for (const p of c.papers) words.push(p.ask, ...[p.measured].flat(), p.paper, p.title, p.venue, p.authors.join(', '));
-  for (const p of c.places) words.push(p.name, p.what);
-  for (const [year, , name, field] of c.works) words.push(String(year), name, field);
+  for (const p of c.places) words.push(`${p.from} to ${p.to ?? 'now'}`, p.name, p.what);
   for (const w of words) assert.ok(plain.includes(w), w);
 });
 
@@ -46,11 +45,26 @@ test('the sentence to keep stands on the last picture of the film; then it is yo
   assert.equal(KEEP, 3.4);
 });
 
-test('the home page says how many films there are, and has the sentence of each under its question', () => {
-  const n = c.projects.length + c.papers.length;
-  assert.ok(c.before.startsWith(['Eight', 'Nine', 'Ten'][n - 8] + ' short films') && plain.includes(c.before));
-  const home = index.split('id="room"')[0];
-  for (const p of [...c.projects, ...c.papers]) assert.ok(home.includes(`${p.question ?? p.ask}</a><p class="keep">${p.keep}</p>`), p.id);
+const HOME = index.split('id="room"')[0],
+  roomOf = (id) => HOME.split(`<li class="room" data-id="${id}">`)[1].split('</li>')[0];
+test('every work has its room: question, hook, one link, a loop with its still', () => {
+  assert.equal(HOME.split('class="room"').length - 1, c.projects.length + c.papers.length);
+  for (const p of [...c.projects, ...c.papers]) {
+    const room = roomOf(p.id);
+    assert.ok(room.includes(`href="#${p.id}">${p.question ?? p.ask}</a>`) && room.includes(`<p class="hook">${p.hook}</p>`), p.id);
+    assert.equal(room.split('href="#').length, 2, p.id);
+    const video = room.match(/<video [^>]*>/)[0];
+    for (const s of [`src="data/loops/${p.id}.mp4"`, ' muted', ' loop', ' playsinline', 'preload="none"']) assert.ok(video.includes(s), `${p.id} ${s}`);
+    assert.ok(room.match(/<img [^>]*>/)[0].includes(`src="data/loops/${p.id}.webp"`) && room.includes('class="pic" aria-hidden="true"'), p.id);
+  }
+});
+
+test('a hook is short and does not tell what the film finds; the sentence to keep is hidden until the film has been seen', () => {
+  for (const p of [...c.projects, ...c.papers]) {
+    assert.ok(p.hook.split(' ').length <= 16 && /[.?]$/.test(p.hook) && !/[\u2013\u2014]/.test(p.hook), p.id);
+    assert.ok(!p.hook.includes(p.keep) && roomOf(p.id).includes(`<p class="keep">${p.keep}</p>`), p.id);
+  }
+  assert.match(read('site.css'), /#home \.room:not\(\.known\) \.keep,[^{}]*\{\s*visibility: hidden/);
 });
 
 test('what was seen is known, once new, on this computer; and also where nothing may be kept', () => {
@@ -147,13 +161,8 @@ test('what machines read: title, description, picture, person', () => {
   assert.ok(read('sitemap.xml').includes(c.site) && read('robots.txt').includes('sitemap.xml'));
 });
 
-test('the years: every work once, in its year, with a picture that exists', () => {
-  const ids = [...c.projects, ...c.papers].map((p) => p.id);
-  assert.deepEqual(c.works.map(([, id]) => id).sort(), ids.sort());
-  for (const [year, id] of c.works) {
-    const p = c.papers.find((p) => p.id === id);
-    if (p) assert.ok(p.venue.includes(year), id);
-  }
+test('the places follow each other without a gap, the newest first, and every picture exists', () => {
+  c.places.forEach((p, k) => assert.equal(p.to, c.places[k - 1]?.from, p.name));
   for (const [, src] of index.matchAll(/ src="([^"]+webp)"/g)) assert.ok(existsSync(new URL(src, root)), src);
 });
 
@@ -193,7 +202,8 @@ test('nothing lies around that the site does not use', () => {
     read('scripts/build.mjs');
   for (const f of readdirSync(new URL('modules/', root)).filter((f) => f !== 'README-stage.md')) assert.ok(sources.includes(f) || [...c.projects, ...c.papers].some((p) => f === p.id + '.mjs'), f);
   for (const f of readdirSync(new URL('assets/', root))) assert.ok(sources.includes(f), f);
-  for (const f of readdirSync(new URL('assets/works/', root))) assert.ok(index.includes(f), f);
+  for (const f of readdirSync(new URL('data/loops/', root))) assert.ok(index.includes(`data/loops/${f}`), f);
+  assert.deepEqual(readdirSync(new URL('data/home/', root)).sort(), ['memory.json', 'memory.webp']);
   for (const f of readdirSync(new URL('data/', root))) assert.ok(c.projects.some((p) => p.data === f) || sources.includes(f), f);
 });
 

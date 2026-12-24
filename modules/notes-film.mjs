@@ -1,12 +1,14 @@
-/* The film of the note, as a pure function of time. A row of paper strips is all that a large AI can say next: every word has one strip, exactly as long
- * as its chance, and all together are always equally long. Four words are kept; all the others together are one red strip with one number.
- * What a careful setting makes of the red strip depends on how many words share it, and that the number does not tell. Two rows show the two ends
- * of what is possible (the sharp bounds of maths.mjs); a second number, taken at careful, tells them apart.
- * Setting: daring is where the note is taken, careful is where every chance is multiplied by itself (a = 2), and then all are shrunk to one row again. */
+/* The film of the note, as a pure function of time. A row of paper strips is all that a large chatbot can say next: every word has one strip, exactly as long
+ * as its chance, and all together are always equally long. The chatbot picks a word as a stone falls on the row. Four words are kept; all the others together,
+ * the rest, are one red strip with one number. What a careful setting makes of the rest depends on how many words share it, and that the number does not tell.
+ * Two rows show the two ends of what is possible (the sharp bounds of maths.mjs). On the phone a blue zone shows what the small chatbot must guess then; a second
+ * number, taken at careful, closes it. The 160 real sentences at the end are the same zones, side by side.
+ * Setting: daring is where the note is taken. Careful multiplies every chance by itself (a = 2), and then all are shrunk to one row again. This is the same as
+ * picking twice, and speaking only if both picks are the same word. */
 import { mix } from './stage.mjs';
 import { chance, freePart, glide, saying, shot } from './film.mjs';
 import { settle, turnPart } from './turn.mjs';
-import { coast, dolly, drawn, pushed, reach, spring, stone } from './nature.mjs';
+import { coast, dice, dolly, drawn, G, pushed, reach, spring, stone } from './nature.mjs';
 import { K, shareBounds } from './maths.mjs';
 import { V } from './gap.mjs';
 
@@ -105,48 +107,63 @@ export class Note {
     return (a + z) / 2;
   }
 }
-/** Ten other words that the first AI could have in mind: an example. */
+/** Ten other words that the first chatbot could have in mind: an example. */
 const OTHERS = ['weekend', 'Saturday', 'Friday', 'evening', 'morning', 'night', 'Monday', 'Thursday', 'summer', 'year'];
 
 /* ---------- the times ---------- */
 /* One thing at a time: the camera, or things, or words. A sentence comes when all is at rest, and nothing moves for READ seconds from then on. */
-const READ = 1.42,
+const READ = 1.4,
   after = (t, more = 0) => +(t + READ + more).toFixed(2),
-  LAID = 1.35, // the strips are laid, and a phone comes
-  COPY = LAID + 2.1, // the words are written on it
-  WORD = COPY + 0.6, // A small AI learns from a large one: ...
-  NEAR = after(WORD), // the camera goes to where they are thin as hairs
-  MANY = NEAR + 1.75, // There are 150,000 words. ...
+  TYPED = 1.3, // the chatbot goes on writing its sentence
+  WRITES = 2.4, // A chatbot writes one word after another.
+  LAID = after(WRITES), // the strips are laid
+  WORD = LAID + 1.68, // Every word gets a chance.
+  PICK = after(WORD), // a stone falls on one, and this word is written
+  NEAR = PICK + 1.09, // the camera goes to where the strips are thin as hairs
+  MANY = NEAR + 1.58, // 150,000 words. ...
   BACK = after(MANY),
-  SWEEP = BACK + 1.45, // all but four are taken away,
-  COVER = SWEEP + 0.5, // one red strip is laid down for them
-  GETS = COVER + 1.3, // So it gets a note: ...
-  TWO = after(GETS), // a second note
-  SAME = TWO + 1.15, // Two large AIs can leave the same note.
-  OPEN = after(SAME), // both red strips are peeled off
-  SHARED = OPEN + 1.55, // over them stands how many words share the red strip
-  DIAL = SHARED + 0.75,
-  MODES = DIAL + 1, // An AI can be daring. ...
-  TRY = after(MODES, 0.1), // the visitor's hand,
+  PHONE = BACK + 0.65, // a phone comes
+  SMALL = PHONE + 0.86, // Large chatbots do not fit on a phone.
+  SWEEP = after(SMALL), // all but four are taken away,
+  COVER = SWEEP + 0.42, // one red strip is laid down for them, and all is copied to the phone
+  GETS = COVER + 1.3, // The note: four words, one number for the rest. The question.
+  TWO = after(GETS), // a second chatbot, and the same note
+  OPEN = TWO + 1.6, // both red strips are peeled off
+  SAME = OPEN + 1.55, // These two leave the same note. But ...
+  DIAL = after(SAME),
+  MODES = DIAL + 0.88, // Every chatbot has a dial. ...
+  TRY = after(MODES), // the visitor's hand,
   PULL = TRY + 0.05, // or the film's own: to careful
-  PULLED = PULL + 1.6,
-  WHICH = PULLED + 0.1, // The small AI cannot know which.
-  HOME = after(WHICH, 0.2), // back to daring
-  SQUARE = HOME + 1.05, // every strip becomes as high as it is long
-  LASTS = SQUARE + 1.95, // Careful helps large pieces. ...
-  STRIPS = after(LASTS, 0.1), // they are strips again,
-  LID = STRIPS + 1.05, // and under their covers, with a second number
-  SECOND = LID + 1.65, // One more number on the note tells the two apart.
-  AI = after(SECOND, 0.1), // the camera goes to the AI itself
-  RANGE = AI + 1.75, // for a real AI, one number leaves the red strip open
-  SHUT = RANGE + 1.3, // the second number: the open field closes
-  KNOWN = SHUT + 1.35, // The second number tells it: 17 in 100.
-  FIELD = after(KNOWN), // the camera goes to the 160
-  OPENS = FIELD + 1.8, // Between the two settings, some guessing remains. ...
-  ZIP = after(OPENS, 0.1),
-  CLOSED = ZIP + 2.35, // The guess shrinks from 69 to 15 in 100. ...
-  END = +(CLOSED + 1.9).toFixed(1);
-export const T = { LAID, COPY, WORD, NEAR, MANY, BACK, SWEEP, COVER, GETS, TWO, SAME, OPEN, SHARED, DIAL, MODES, TRY, PULL, PULLED, WHICH, HOME, SQUARE, LASTS, STRIPS, LID, SECOND, AI, RANGE, SHUT, KNOWN, FIELD, OPENS, ZIP, CLOSED, END };
+  PULLED = PULL + 1.1,
+  WHICH = PULLED + 0.08, // Same note, but ...
+  HOME = after(WHICH), // back to daring
+  ZOOM = HOME + 0.42, // to the rest alone
+  LIKE = ZOOM + 1.32, // Careful is like picking twice. ...
+  FIRST = after(LIKE), // the first pick falls on a piece, and on a crumb
+  AGAIN = FIRST + 0.74, // We picked a word. Now we pick again, 40 times.
+  RAIN = after(AGAIN), // second picks fall
+  CRUMB = RAIN + 1.79, // A crumb vanishes, because ...
+  LEAVE = after(CRUMB), // to the phone of the small chatbot
+  ZONE = LEAVE + 1.6, // the blue zone grows as far as the note allows
+  GUESS = ZONE + 0.95, // The small chatbot misses ... So it must guess.
+  NOTE = after(GUESS), // a second number is written on the note, and the zone closes on it
+  SECOND = NOTE + 1.75, // So we note a second number.
+  FIELD = after(SECOND), // the phone goes, the zone finds its place among those of the 160 sentences
+  ZIP = FIELD + 2.45, // and with the second number all of them close
+  CLOSED = ZIP + 1.7, // What must be guessed shrinks from 69 to 15 in 100.
+  END = +(CLOSED + 1.82).toFixed(1);
+export const T = { TYPED, WRITES, LAID, WORD, PICK, NEAR, MANY, BACK, PHONE, SMALL, SWEEP, COVER, GETS, TWO, OPEN, SAME, DIAL, MODES, TRY, PULL, PULLED, WHICH, HOME, ZOOM, LIKE, FIRST, AGAIN, RAIN, CRUMB, LEAVE, ZONE, GUESS, NOTE, SECOND, FIELD, ZIP, CLOSED, END };
+/* The picks. A pick is a place on the row; the longer a strip, the more often it is hit. The first one lies on the fifth of the ten large pieces. The second ones,
+ * 40 of them, are spread over the whole row by chance: the same places for both chatbots. */
+export const PICKS = 40;
+const HIT = 4,
+  FALL = 420; // from so high
+const throws = (() => {
+  const roll = dice(142);
+  return Array.from({ length: PICKS }, (_, i) => ({ s: (i + roll()) / PICKS, c: roll.between(-0.36, 0.36), at: roll.between(0, 1.08) }));
+})();
+/** How high a stone is that falls down since t. */
+const falling = (t) => Math.max(0, FALL - (G / 3) * t * t);
 const REAL = 1.2, // the setting of the 160
   BETWEEN = 1.5, // that of your turn, half way between daring and careful
   THERE = 2.1; // your turn: the camera is there
@@ -221,39 +238,43 @@ export class Notes {
     Object.assign(this, { gaps, first });
     this.all = p; // 48 words and what is left
     this.note = new Note(p.slice(0, K), g.rest(DARING));
-    this.ends = [this.note.h, this.note.least]; // the two AIs: as few words as the note allows, and all of them
-    this.real = this.note.where(g.rest(CAREFUL)); // the AI itself
-    // the 160, by what is true, and what one number and two leave open
+    this.ends = [this.note.h, this.note.least]; // the two chatbots: as few words as the note allows, and all of them
+    this.real = this.note.where(g.rest(CAREFUL)); // the chatbot itself
+    // the 160, by how much one number and two leave open; from the smallest rest to the largest
     this.lines160 = gaps
-      .map((g) => ({ true: g.rest(REAL), one: g.allows(REAL, false), two: g.allows(REAL, true) }))
+      .map((g, i) => ({ own: i === first, true: g.rest(REAL), one: g.allows(REAL, false), two: g.allows(REAL, true) }))
       .sort((a, z) => a.true - z.true);
+    this.mine160 = this.lines160.findIndex((o) => o.own);
+    this.zones = [this.note.allows(CAREFUL), g.rest(CAREFUL)]; // the sentence of the film when careful: what one number leaves open, and the second number
     const mean = (k) => this.lines160.reduce((s, o) => s + o[k][1] - o[k][0], 0) / gaps.length;
     this.open = [mean('one'), mean('two')];
-    // what one number leaves open for the AI itself, and what is true, at careful
-    this.may = this.note.allows(CAREFUL);
-    this.span = this.may.map((v) => (v < 0.005 ? '0' : hundred(v)));
     this.length = END;
+    this.asked = TWO;
     this.chapters = [
-      { name: 'A note', at: 0, still: TWO - 0.05 },
-      { name: 'Two large AIs', at: TWO, still: HOME - 0.05 },
-      { name: 'Why', at: HOME, still: STRIPS - 0.05 },
-      { name: 'Two numbers', at: STRIPS, still: FIELD - 0.05 },
-      { name: '160 sentences', at: FIELD, still: END - 0.35 },
+      { name: 'What it does', at: 0, still: BACK - 0.05 },
+      { name: 'The problem', at: BACK, still: TWO - 0.05 },
+      { name: 'Try it', at: TWO, still: HOME - 0.05 },
+      { name: 'Why', at: HOME, still: LEAVE - 0.05 },
+      { name: 'The idea', at: LEAVE, still: FIELD - 0.05 },
+      { name: 'The test', at: FIELD, still: END - 0.35 },
       { name: 'Your turn', at: END },
     ];
     this.tries = [{ at: TRY, done: () => this.pulled > 0.7 }];
     this.lines = [
-      [WORD, NEAR + 0.6, `A small AI learns from a large one:<br>“week” comes next ${b(hundred(p[0]))} times in 100.`],
-      [MANY, BACK + 0.6, 'There are 150,000 words.<br>Storing all their chances costs too much.'],
-      [GETS, TWO + 0.6, 'So it gets a note: four words,<br>and one number for all others.'],
-      [SAME, OPEN + 0.5, 'Two large AIs can leave the same note.'],
-      [MODES, TRY + 0.4, 'You can set an AI to daring or careful.<br>Careful means: it mostly says the likely words.'],
-      [WHICH, HOME + 0.6, `${b(61)} times in 100, or almost never?<br>The small AI cannot know.`],
-      [LASTS, STRIPS + 0.6, 'Careful helps large pieces.<br>Tiny ones almost vanish.'],
-      [SECOND, AI + 0.6, 'One more number on the note<br>tells the two apart.'],
-      [KNOWN, FIELD + 0.6, `For a real AI, the second number tells it:<br>${b(hundred(g.rest(CAREFUL)))} in 100.`],
-      [OPENS, ZIP + 0.6, 'Between the two settings, some guessing remains.<br>A longer line means more guessing.'],
-      [CLOSED, END, `The guess shrinks from ${b(hundred(this.open[0]))} to ${b(hundred(this.open[1]))} in 100.<br>The small AI then copies the large one better.`],
+      [WRITES, LAID + 0.42, 'A chatbot writes one word after another.'],
+      [WORD, PICK + 0.42, `Every word gets a chance to come next.<br>“week” comes ${b(hundred(p[0]))} times in 100.`],
+      [MANY, BACK + 0.42, '150,000 words get a chance, most a tiny one.<br>Storing them all would be too much.'],
+      [SMALL, SWEEP + 0.42, 'Large chatbots do not fit on a phone.<br>So a small one learns from a note.'],
+      [GETS, TWO + 0.42, 'This note keeps four words, and one number<br>for the rest. Is that enough to learn from?'],
+      [SAME, DIAL + 0.42, 'These two large chatbots leave the same note.<br>But one rest is ten pieces, one is crumbs.'],
+      [MODES, TRY + 0.42, 'Every chatbot has a dial. Careful means:<br>the likeliest word gets even likelier.'],
+      [WHICH, HOME + 0.42, `Same note, but now they speak differently:<br>the rest is ${b(61)} in 100, or almost nothing.`],
+      [LIKE, FIRST + 0.42, 'Careful is like picking twice, and speaking<br>only if both picks are the same word.'],
+      [AGAIN, RAIN + 0.42, 'We picked one word, and one crumb.<br>Now we pick again, 40 times.'],
+      [CRUMB, LEAVE + 0.42, 'A crumb vanishes, because two picks<br>almost never hit the same one.'],
+      [GUESS, NOTE + 0.42, `The small chatbot misses how many words share<br>the rest. So it must guess: 0 to ${b(hundred(this.zones[0][1]))}.`],
+      [SECOND, FIELD + 0.42, `So we note a second number: the rest<br>when careful. Now it knows: ${b(hundred(this.zones[1]))}.`],
+      [CLOSED, END, `In 160 real sentences, what must be guessed<br>shrinks from ${b(hundred(this.open[0]))} to ${b(hundred(this.open[1]))} in 100.`],
     ];
     this.shift = 0;
     this.rest();
@@ -268,7 +289,7 @@ export class Notes {
       spare = tall ? 38 : 0, // on a phone a sentence may take four lines
       fh = free[3] - spare;
     // everything in pixels first; a row is as long as the window allows. On a phone the rows stand upright, side by side
-    const label = tall ? 30 : 48,
+    const label = tall ? 38 : 48,
       foot = tall ? 40 : 0,
       dial = tall ? 62 : 88,
       long = tall ? Math.min(fh - label - foot - dial, 520) : fw,
@@ -285,30 +306,42 @@ export class Notes {
       bottom = tall ? long / 2 + foot + dial : two / 2 + wide / 2 + dial,
       pair = { x: 0, y: ((top + bottom + spare) / 2) * k, zoom: z };
     this.dial = tall ? { x: 0, y: (long / 2 + foot + 34) * k, long: 190 * k } : { x: 0, y: (two / 2 + wide / 2 + 56) * k, long: 440 * k };
-    // the sentence on its card, over the first row (on a phone beside it)
-    const ch = tall ? 112 : clamp(fh - wide - 110, 130, 216),
-      cw = (ch * 4) / 3;
-    this.card = tall ? { x: (two / 2) * k, y: (-long / 2 + ch / 2) * k, w: cw * k, h: ch * k } : { x: (-long / 2 + cw / 2) * k, y: this.rows[0] - (wide / 2 + 44 + ch / 2) * k, w: cw * k, h: ch * k };
-    // the phone, at the other side (on a phone under the sentence)
-    const ph = tall ? 178 : ch,
-      pw = tall ? 110 : 0.66 * ph;
-    this.phone = tall ? { x: (two / 2 - pw / 2) * k, y: (-long / 2 + ch + 40 + ph / 2) * k, w: pw * k, h: ph * k } : { x: (long / 2 - pw) * k, y: this.card.y, w: pw * k, h: ph * k };
-    const seen = tall ? { ...pair } : { x: 0, y: (this.card.y - this.card.h / 2 + this.rows[0] + this.H / 2) / 2, zoom: z * 0.93, pitch: 15, yaw: 0, blur: 0 };
+    // the sentence on its paper, over the first row (on a phone beside it), and the phone under the row (on a phone under the sentence)
+    const top0 = -two / 2 - wide / 2,
+      sh = tall ? 132 : clamp(0.19 * fh, 66, 104),
+      size = tall ? 21 : Math.min(0.5 * sh, fw / 18),
+      sw = tall ? 150 : 17.6 * size,
+      room = fh - sh - wide - 60 - 26,
+      ph = tall ? 216 : Math.min(room, 300),
+      lying = !tall && ph < 190, // in a low window it lies on its side
+      pw = tall ? 126 : (lying ? 2.35 : 0.6) * ph;
+    this.lying = lying;
+    this.card = tall ? { x: (two / 2 + 4) * k, y: (-long / 2 + sh / 2) * k, w: sw * k, h: sh * k, size: size * k } : { x: 0, y: (top0 - 28 - sh / 2) * k, w: sw * k, h: sh * k, size: size * k };
+    this.phone = tall ? { x: (two / 2 - pw / 2 + 4) * k, y: (-long / 2 + sh + 44 + ph / 2) * k, w: pw * k, h: ph * k } : { x: (-pw / 2) * k, y: (top0 + wide + 32 + ph / 2) * k, w: pw * k, h: ph * k };
+    const first = tall ? 0 : top0 - 28 - sh,
+      seen = tall ? { ...pair } : { x: 0, y: ((first + top0 + wide + 32 + ph) / 2 + 13) * k, zoom: z, pitch: 0, yaw: 0, blur: 0 };
+    // the rest of both rows, as large as it gets
+    const near2 = tall ? 1 : Math.min(1.4, (fh - 26) / (2 * wide + 2 * label + 26));
+    this.close = tall ? pair : { x: L / 2 - (fw * k) / near2 / 2, y: (-label / 2 + 8 + 13 / near2) * k, zoom: z * near2 };
+    this.nearer = near2;
     // where the pieces become too thin to be told apart
     const thin = this.point(0, 0.5 * L),
-      near = tall ? { x: thin[0] + 10 * k, y: thin[1] - 30 * k, zoom: z * 2.2, pitch: 26, yaw: 0, blur: 12 } : { x: thin[0] + 30, y: thin[1] - 10, zoom: z * 2.5, pitch: 40, yaw: -9, blur: 26 };
+      near = tall ? { x: thin[0] + 10 * k, y: thin[1] + 20 * k, zoom: z * 1.5, pitch: 26, yaw: 0, blur: 12 } : { x: thin[0] + 30, y: thin[1] + 37 * k, zoom: z * 3.2, pitch: 40, yaw: 0, blur: 26 };
     // the 160
     const lines = tall ? 2 : 1,
       n = this.gaps.length / lines,
-      fall = tall ? (fh - 52 - 40) / 2 : fh - 76;
-    this.field = { x: 0, y: pair.y + 2.5 * h * k, lines, n, step: (fw * k) / n, high: fall * k, gap: 40 * k, wide: fw * k };
+      fall = tall ? (fh - 70 - 40) / 2 : fh - 96;
+    this.field = { x: 0, y: pair.y + 2.1 * h * k, lines, n, step: (fw * k) / n, high: fall * k, gap: 40 * k, wide: fw * k };
     const F = this.field;
     F.tops = Array.from({ length: lines }, (_, r) => F.y + (r - lines / 2) * (F.high + F.gap) + F.gap / 2);
-    const field = { x: 0, y: F.y + ((spare - (tall ? 22 : 0)) / 2) * k, zoom: z };
-    // the AI itself, one row alone
-    this.one = { y: pair.y + 1.25 * h * k, H: this.H * (tall ? 1.15 : 1.3) };
-    const alone = { x: 0, y: this.one.y + (tall ? (label - foot + spare) / -2 + spare : -label / 4) * k, zoom: z };
-    this.shots = [[0, seen], [NEAR, seen], [NEAR + 1.7, near], [BACK, near], [BACK + 1.45, pair], [AI, pair], [AI + 1.7, alone], [FIELD, alone], [FIELD + 1.75, field]];
+    const field = { x: 0, y: F.y + ((spare - (tall ? 38 : 0)) / 2) * k, zoom: z };
+    // the phone of the small chatbot stands there first, as large as it can
+    const S = Math.min(fh - 34, 620, (fw - 4) / 0.72) * k,
+      W = 0.72 * S;
+    this.large = { x: 0, y: field.y - (spare / 2) * k, w: W, h: S, gauge: { x: 0.155 * S, y: field.y - (spare / 2) * k + 0.44 * S, high: 0.58 * S, wid: 0.13 * S } };
+    // first the sentence alone
+    const alone = { ...seen, x: this.card.x, y: this.card.y, zoom: z * (tall ? 1.9 : 1.18) };
+    this.shots = [[0, alone], [LAID, alone], [LAID + 1.2, seen], [NEAR, seen], [NEAR + 1.5, near], [BACK, near], [BACK + 1.3, seen], [TWO, seen], [TWO + 1.1, pair], [ZOOM, pair], [ZOOM + 1.3, this.close], [LEAVE, this.close], [LEAVE + 1.5, field]];
     // your turn
     const turn = (this.turn = turnPart(w, h)),
       [, , bw, bh] = turn.box,
@@ -375,10 +408,10 @@ export class Notes {
 
   /* ---------- the setting ---------- */
   /** Where the dial stands, 0 daring to 1 careful. */
-  asked(t) {
+  turned(t) {
     if (t < PULL) return this.hand.try.x;
     if (t < HOME) return Math.max(dolly((t - PULL) / (PULLED - PULL)), this.hand.try.x);
-    return 1 - dolly((t - HOME) / 1.05);
+    return 1 - dolly((t - HOME) / 0.7);
   }
   static setting(u) {
     return mix(DARING, CAREFUL, u);
@@ -392,13 +425,19 @@ export class Notes {
     if (yours) {
       if (since < THERE) this.all160(strips, END);
       this.instrument(strips);
-    } else if (t < FIELD + 1.75) {
-      if (t < NEAR + 1.7) this.sentence(strips, t);
+    } else if (t < LEAVE + 1.5) {
       if (t < COVER) this.whole(strips, t);
-      if (t >= COVER && t < AI + 1.7) this.pair(strips, t);
-      if (t > AI && t < FIELD + 1.7) this.itself(strips, t);
+      if (t >= COVER) this.pair(strips, t);
+      if (t < TWO + 0.6) {
+        this.sentence(strips, t);
+        this.mobile(strips, t);
+      }
+      if (t > FIRST) this.picks(strips, t);
+      if (t > LEAVE) this.small(strips, t);
+    } else {
+      this.small(strips, t);
       if (t > FIELD) this.all160(strips, t);
-    } else this.all160(strips, t);
+    }
     return {
       cam: shot(yours ? this.back : this.shots, yours ? Math.min(since, 99) : t),
       strips,
@@ -407,33 +446,79 @@ export class Notes {
       live: yours && since < THERE + 0.3,
     };
   }
-  /** The sentence without its last word, on a card. */
+  /** The sentence, as the chatbot writes it. The last word comes from the strip that was picked. */
   sentence(out, t) {
-    const { x, y, w, h } = this.card,
-      size = Math.min(0.19 * h, w / 6.4),
-      rows = ['She called', 'her mother', 'every …'];
-    out.push({ s: [{ x: x - w / 2, y, len: w, wid: h }], w: rows.map((s, i) => ({ s, x: x - w / 2 + 0.6 * size, y: y + (i - 0.68) * 1.24 * size, size })) });
-    this.mobile(out, t);
+    const { tall, k } = this,
+      { x, y, w, h, size } = this.card,
+      off = t > TWO ? drawn(tall ? [500 * k, 0] : [0, -420 * k], 0.42).at(t - TWO) : { x: 0, y: 0 },
+      rows = tall ? [['She', 'called'], ['her', 'mother'], ['every', this.gap.w[0]]] : [['She', 'called', 'her', 'mother', 'every', this.gap.w[0]]],
+      gap = 0.27 * size,
+      wide = (row) => row.reduce((s, v) => s + this.wide(v) * size + gap, -gap),
+      words = [];
+    let n = 0,
+      last;
+    rows.forEach((row, i) => {
+      let at = tall ? x - w / 2 + 0.75 * size : x - wide(row) / 2;
+      const Y = y + ((i - (rows.length - 1) / 2) * 1.5 + 0.31) * size;
+      for (const v of row) {
+        last = { s: v, x: at + off.x, y: Y + off.y, size, alpha: n < 2 ? 1 : +(t > TYPED + 0.24 * (n - 2)) };
+        words.push(last);
+        at += this.wide(v) * size + gap;
+        n++;
+      }
+    });
+    words.pop();
+    const line = { x: last.x, y: last.y + 0.2 * size, len: this.wide(last.s) * size, wid: 2.4 * k, colour: 'blue', thick: 0, shade: 0, alpha: 1 - word(t, PICK + 0.95) };
+    // close to the strips the sentence would hang behind the page's header, so it is away then
+    const here = 1 - clamp((t - NEAR) / 0.3) + clamp((t - BACK - 0.95) / 0.35);
+    out.push({ s: [{ x: x - w / 2 + off.x, y: y + off.y, len: w, wid: h, alpha: here, shade: clamp(3 * here - 2) }, line], w: words.map((v) => ({ ...v, alpha: v.alpha * here })) });
+    if (t < PICK) return;
+    // the stone, and the word that it has hit
+    const e = glide(t, PICK + 0.42, PICK + 1.15),
+      len = this.all[0] * L,
+      [sx, sy] = this.point(0, len / 2),
+      from = tall ? sx - this.H * 0.42 : sx - (this.wide(last.s) * this.type) / 2,
+      group = { s: [], w: [{ ...last, x: mix(from, last.x, e), y: mix(sy + 0.04 * this.type, last.y, e), z: 60 * Math.sin(Math.PI * e), size: mix(this.type, size, e), alpha: +(e > 0) * here, colour: 'blue' }] };
+    if (t < NEAR + 1.45) {
+      const [px, py] = this.point(0, len * (tall ? 0.7 : 0.5), tall ? 0 : 0.33 * this.H);
+      group.s.push(this.stone(px, py, falling(t - PICK), 20 * k));
+    }
+    out.push(group);
   }
-  /** The phone with the small AI in it, that writes down what the large one says. */
+  /** A stone: one pick. */
+  stone(x, y, z, d, colour = 'ink') {
+    return { x: x - d / 2, y, z, len: d, wid: d, colour, ends: 1, thick: 0.22 * d, shade: clamp(1 - z / 160) };
+  }
+  /** The phone with the small chatbot in it. The note is copied to it from the strips. */
   mobile(out, t) {
-    if (t < LAID) return;
-    const { x, y, w, h } = this.phone,
-      far = 420 * (this.tall ? this.k : 1),
-      go = once(`phone${(far * this.z).toFixed(1)}`, () => pushed({ to: [-far * this.z, 0] })).at(t - LAID),
-      X = x + far + go.x * this.k,
-      size = 0.088 * h,
-      rim = 0.035 * h,
-      copied = word(t, COPY + 0.1, NEAR + 1.7);
+    if (t < PHONE) return;
+    const { k, tall, note } = this,
+      { x, y, w, h } = this.phone,
+      far = (tall ? 320 : 900) * k,
+      go = once(`phone${(far * this.z).toFixed(1)}`, () => pushed({ to: [-far * this.z, 0] })).at(t - PHONE),
+      X = x + far + go.x * k + (t > TWO ? drawn([1100 * k, 0], 0.45).at(t - TWO).x : 0),
+      lying = this.lying,
+      size = (lying ? 0.125 : 0.083) * h,
+      rim = (lying ? 0.05 : 0.032) * h,
+      list = [...this.gap.w.slice(0, K).map((s, i) => [s, hundred(note.p[i])]), ['the rest', hundred(note.m)]],
+      words = [];
+    let at = 0;
+    list.forEach(([s, v], i) => {
+      const len = i < K ? note.p[i] * L : L - at,
+        [sx, sy] = this.point(0, at + (i < K ? len / 2 : 60)),
+        e = glide(t, COVER + (i < K ? 0.1 + 0.09 * i : 0.72), COVER + (i < K ? 0.65 + 0.09 * i : 1.25)),
+        Y = y + (lying ? 0.06 + 0.25 * Math.floor(i / 3) : 0.135 * i - 0.13) * h,
+        [A, Z] = lying ? [X + (0.08 + 0.3 * (i % 3)) * w, X + (0.08 + 0.3 * (i % 3) + (i < K ? 0.235 : 0.29)) * w] : [X + 2.7 * rim, X + w - 2.7 * rim];
+      at += len;
+      if (e <= 0) return;
+      for (const q of [0, 1]) words.push({ s: q ? v : s, x: mix(sx, q ? Z : A, e), y: mix(sy, Y, e), z: 5 + 40 * Math.sin(Math.PI * e), size: size * mix(1.3, 1, e), align: q, colour: i < K ? 'ink' : 'red' });
+    });
     out.push({
-      s: [{ x: X, y, len: w, wid: h, colour: 'ink', ends: 0.2, thick: 5 }, { x: X + rim, y, z: 5, len: w - 2 * rim, wid: h - 2 * rim, ends: 0.12, thick: 0, shade: 0 }],
-      w: [
-        { s: 'small AI', x: X + w / 2, y: y - 0.32 * h, size, align: 0.5, colour: 'blue', z: 5 },
-        ...this.gap.w.slice(0, 4).flatMap((s, i) => [0, 1].map((k) => ({ s: k ? hundred(this.all[i]) : s, x: X + (k ? w - 2.6 * rim : 2.6 * rim), y: y + (0.17 * i - 0.12) * h, size, align: k, z: 5, alpha: copied }))),
-      ],
+      s: [{ x: X, y, len: w, wid: h, colour: 'ink', ends: 0.2, thick: 5 }, { x: X + rim, y, z: 5, len: w - 2 * rim, wid: h - 2 * rim, ends: 0.13, thick: 0, shade: 0 }],
+      w: [{ s: 'small chatbot', x: X + w / 2, y: y - (lying ? 0.2 : 0.32) * h, size: 0.95 * size, align: 0.5, colour: 'blue', z: 5 }, ...words],
     });
   }
-  /** All that a large AI can say next: 48 strips, each as long as its chance, and all others, thin as hairs. */
+  /** All that a large chatbot can say next: 48 strips, each as long as its chance, and all others, thin as hairs. */
   whole(out, t) {
     const { all, tall, H } = this,
       s = [],
@@ -445,23 +530,22 @@ export class Notes {
       const len = p * L,
         rest = i === all.length - 1,
         // laid down one after the other, the small ones by the handful
-        start = LAID + (i < 4 ? 0.17 * i : 0.6 + 0.018 * (i - 4) + 0.05 * chance(i)),
+        start = LAID + (i < 4 ? 0.17 * i : 0.55 + 0.008 * (i - 4) + 0.05 * chance(i)),
         go = once(`push${(far * this.z).toFixed(1)}`, () => pushed({ to: [0, far * this.z] })),
         u = t - start,
+        hit = !i && t > PICK + 0.36 && t < NEAR + 1.45, // the stone has hit it
         away = SWEEP + (i < 4 ? 99 : 0.16 * chance(i, 3) + 0.0018 * (all.length - i)),
         // the strips come from the visitor's side; the silk in one piece
         off = far - go.at(u).y * this.k + (t > away ? drawn([0, far * 1.2], 0.34).at(t - away).y : 0),
         turn = 0.05 * (chance(i, 5) - 0.5) * clamp(off / 200) + 0.006 * (chance(i, 2) - 0.5) * +(i < 9);
       if (u > 0 && off < far * 1.15) {
         const crack = Math.min(2.2, 0.1 * len);
-        s.push(this.strip(0, at + crack / 2, len - crack, H, { off: off * side, turn, ...(rest ? { cut: len / (HIDDEN - 44) } : {}) }));
-        if (i < 16) w.push(...this.label(0, at, len, H, this.gap.w[i], { off: off * side, number: i < 7 ? hundred(p) : undefined, least: 0.4 }));
+        s.push(this.strip(0, at + crack / 2, len - crack, H, { off: off * side, turn, ...(rest ? { cut: len / (HIDDEN - 44) } : {}), ...(hit ? { colour: 'blue' } : {}) }));
+        if (i < 16) w.push(...this.label(0, at, len, H, this.gap.w[i], { off: off * side, number: i < 7 ? hundred(p) : undefined, least: 0.4, ...(hit ? { colour: 'white' } : {}) }));
       }
       at += len;
     });
     out.push({ s, w });
-    if (t < NEAR + 1.7) this.title(out, 0, 'The large AI', word(t, LAID + 0.4));
-    if (t > BACK) this.title(out, 0, 'She called her mother every …', word(t, BACK + 0.9));
   }
   /** What stands over a row: who it is, and at its end in red what the others are worth now. */
   title(out, r, text, alpha, number, strong = 1, big = this.tall ? 19 : 32) {
@@ -478,55 +562,46 @@ export class Notes {
   /** Both rows. */
   pair(out, t) {
     const { note, H, k, tall } = this,
-      T = Notes.setting(this.asked(t)),
-      sq = glide(t, SQUARE + 0.35, SQUARE + 1.65) * (1 - glide(t, STRIPS, STRIPS + 1)), // so far every strip is as high as it is long
-      high = (len) => mix(H, len, sq),
+      T = Notes.setting(this.turned(t)),
       far = (tall ? 300 : 620) * (tall ? k : 1);
     for (const r of [0, 1]) {
-      if (r && t < TWO) break;
+      if (r && t < TWO + 0.35) break;
       const o = note.at(T, this.ends[r]),
         s = [],
         w = [],
-        come = (i) => (r ? far - once(`push${(far * this.z).toFixed(1)}`, () => pushed({ to: [0, far * this.z] })).at(t - TWO - 0.09 * i).y * k : 0) * (tall && r ? -1 : 1);
+        come = (i) => (r ? far - once(`push${(far * this.z).toFixed(1)}`, () => pushed({ to: [0, far * this.z] })).at(t - TWO - 0.35 - 0.07 * i).y * k : 0) * (tall && r ? -1 : 1);
       let at = 0;
       o.four.forEach((p, i) => {
         const len = p * L,
           off = come(i);
-        s.push(this.strip(r, at + 1, len - 2, high(len), { off, turn: 0.006 * (chance(i, 2 + r) - 0.5) }));
-        w.push(...this.label(r, at, len, high(len), this.gap.w[i], { off, number: hundred(p) }));
+        s.push(this.strip(r, at + 1, len - 2, H, { off, turn: 0.006 * (chance(i, 2 + r) - 0.5) }));
+        w.push(...this.label(r, at, len, H, this.gap.w[i], { off, number: hundred(p) }));
         at += len;
       });
       const start = at,
         len = L - at;
       // what is under the red strip
-      if (t > OPEN && t < LID + 0.35 * r + 1.15) {
+      if (t > OPEN && t < LEAVE + 1.5) {
         const piece = o.piece * L,
-          many = o.n * piece,
-          wid = r ? Math.max(high(piece), 1.1 * k) : high(piece);
-        s.push(this.strip(r, at, many, wid, { colour: 'red', cut: piece, thick: r && sq > 0.9 ? 0 : 1.8 }));
+          many = o.n * piece;
+        s.push(this.strip(r, at, many, H, { colour: 'red', cut: piece }));
         const crack = Math.min(3, 0.085 * piece);
-        if (o.last) s.push(this.strip(r, at + many + crack / 2, o.last * L - crack / 2, high(o.last * L), { colour: 'red' }));
-        if (!r) for (let i = 0; i < o.n; i++) w.push(...this.label(r, at + i * piece, piece, high(piece), OTHERS[i], { colour: 'white', type: Math.min(this.less * 0.86, (tall ? (0.8 * H) / this.widest : (0.84 * piece) / this.widest)), least: 0.4 }));
+        if (o.last) s.push(this.strip(r, at + many + crack / 2, o.last * L - crack / 2, H, { colour: 'red' }));
+        if (!r) for (let i = 0; i < o.n; i++) w.push(...this.label(r, at + i * piece, piece, H, OTHERS[i], { colour: 'white', type: Math.min(this.less * 0.86, (tall ? (0.8 * H) / this.widest : (0.84 * piece) / this.widest)), least: 0.4 }));
       }
       out.push({ s, w });
       this.cover(out, r, start, len, t, come(4));
-      const now = `${tall ? '' : 'other words: '}${hundred(o.red)} in 100`;
-      const clear = note.p[0] * L > H + 6 * k ? 1 - clamp(6 * sq) : 1, // room beside the first square
-        who = ['One large AI', tall ? 'Another AI' : 'Another large AI'][r],
-        many = r ? '150,000 words' : 'ten more words';
-      if (t < TWO + 0.25) this.title(out, r, 'She called her mother every …', word(t, 0, TWO + 0.2));
-      else {
-        this.title(out, r, who, Math.max(word(t, TWO + 0.5, SHARED + 0.2), word(t, LID + 0.2)) * clear);
-        this.title(out, r, tall ? many : `${who}: ${many} share the red strip`, word(t, SHARED + 0.25, LID + 0.15) * clear);
+      const who = ['One large chatbot', tall ? 'Another' : 'Another large chatbot'][r],
+        many = ['ten big pieces', '150,000 crumbs'][r];
+      if (t > TWO) {
+        this.title(out, r, who, word(t, TWO + 1.05, SAME - 0.25));
+        this.title(out, r, tall ? many : `${who}: the rest is ${many}`, word(t, SAME - 0.22, tall ? Infinity : ZOOM + 0.15));
+        this.title(out, r, '', 0, `${tall ? '' : 'the rest: '}${hundred(o.red)} in 100`, word(t, OPEN + 1.2, ZOOM + 0.15));
       }
-      this.title(out, r, '', 0, now, word(t, OPEN + 1.2, SQUARE + 0.2));
-      // the two numbers say among how many words the rest is shared
-      if (t > LID) this.title(out, r, '', 0, tall ? ['10 words', '150,000 words'][r] : ['shared by about 10 words', 'shared by about 150,000 words'][r], word(t, LID + 1.4), tall ? 17 : 27);
-      this.times(out, r, start, o, t);
     }
     this.knob(out, t);
   }
-  /** The red strip with its number: laid down from one end to the other, peeled off again, and laid once more with the second number. */
+  /** The red strip with its number: laid down from one end to the other, and peeled off again. */
   cover(out, r, s, len, t, off) {
     const { H, k, tall, note } = this,
       late = 0.35 * r,
@@ -537,16 +612,12 @@ export class Notes {
         const c = dolly((u - 0.3) / 0.85);
         return { off: way * (1 - reach(u, 0.5, 0)) * (tall && r ? -1 : 1), touch: mix(0.04, 1, c) * len, up: 0.42 * (1 - c * c), round: 420 };
       };
-    let o,
-      two = false;
+    let o;
     if (t < OPEN + late) o = r ? { off } : lay(COVER);
     else if (t < OPEN + late + 1.15) {
       const u = (t - OPEN - late) / 1.1,
         c = u * u * (1.6 - 0.6 * u);
       o = { peel: c, off: 0 };
-    } else if (t > LID + late) {
-      o = lay(LID + late);
-      two = true;
     }
     if (!o) return;
     const g = { s: [], w: [] };
@@ -564,28 +635,56 @@ export class Notes {
         if (tall) g.w.push({ s: v, x, y: y + 0.3 * size, size, align: 0.5, colour: 'white', alpha: shown }, { s: name, x, y: y + 0.3 * size + 1.3 * small, size: small, align: 0.5, colour: 'white', alpha: shown });
         else g.w.push({ s: v, x, y: y + 0.31 * size, size, colour: 'white', alpha: shown }, { s: name, x: x + (this.wide(v) + 0.22) * size, y: y + 0.31 * size, size: small, colour: 'white', alpha: shown });
       };
-    if (two) {
-      text(hundred(note.m), 'when daring', tall ? len * 0.2 : 26 * k);
-      text(exact(note.at(CAREFUL, this.ends[r]).red), 'when careful', tall ? len * 0.46 : 26 * k + len * 0.34);
-    } else text(hundred(note.m), 'all other words', tall ? len * 0.2 : 26 * k);
+    text(hundred(note.m), 'the rest', tall ? len * 0.2 : 26 * k);
     out.push(g);
   }
-  /** Chance times itself, on the thing it is said of. */
-  times(out, r, s, o, t) {
-    const { k, H, tall } = this,
-      alpha = word(t, SQUARE + 1.7, STRIPS + 0.2);
-    if (!alpha) return;
-    const piece = o.piece * L,
-      [x, y] = this.point(r, s + 4, H / 2 - piece - (tall ? 10 : 14) * k);
-    if (!r) out.push({ s: [], w: [{ s: 'chance × chance', x, y: y + (tall ? 6 * k : 0), size: tall ? 14 * k : this.less, colour: 'red', alpha }] });
+  /** Picking twice. The first pick marks a piece above and a crumb below, at the same place; then second picks fall, at the same places in both rows. */
+  picks(out, t) {
+    const { k, H, tall, note, ends, nearer } = this,
+      o = note.at(DARING, ends[0]),
+      from = (1 - o.red) * L,
+      piece = o.piece * L,
+      mark = from + (HIT + 0.5) * piece,
+      d = ((tall ? 11 : 17) * k) / nearer,
+      down = t > FIRST + 0.36;
+    for (const r of [0, 1]) {
+      const s = [],
+        w = [];
+      if (down) {
+        s.push(...(r ? [[6, 'white'], [3, 'blue']].map(([v, colour], i) => this.strip(1, mark - (v / 2) * k, v * k, H * 1.08, { z: 1 + 0.2 * i, off: 0.04 * H, colour, thick: 0, shade: 0 })) : [ this.strip(0, mark - piece / 2 + 1.5, piece - 3, H, { z: 0.6, colour: 'blue' })]));
+        if (!r) w.push(...this.label(0, mark - piece / 2, piece, H, OTHERS[HIT], { colour: 'white', type: Math.min(this.less * 0.86, (tall ? 0.8 * H : 0.84 * piece) / this.widest), least: 0.4 }));
+      }
+      let met = 0;
+      const marks = [];
+      for (const q of throws) {
+        const at = t - RAIN - q.at,
+          hit = !r && Math.abs(q.s * L - mark) < piece / 2;
+        met += +hit;
+        if (at <= 0) continue;
+        const [x, y] = this.point(r, q.s * L, q.c * H);
+        marks.push(this.stone(x, y, 1 + falling(at), d, hit && at > 0.36 ? 'white' : 'ink'));
+      }
+      const [x, y] = this.point(r, mark, tall ? -0.3 * H : 0.3 * H),
+        first = this.stone(x, y, 1.5 + falling(t - FIRST), 1.5 * d, 'white');
+      out.push({ s, w }, { s: [first, ...marks] });
+      const a = word(t, ZOOM + 1.1),
+        [X, Y] = this.point(r, from, -H / 2),
+        [Z, V] = this.point(r, L, tall ? 0 : -H / 2),
+        size = (tall ? 15 * k : this.less * 0.98),
+        over = 13 * k;
+      out.push({ s: [], w: [
+        { s: ['ten big pieces', '150,000 crumbs'][r], x: X, y: Y - over, size, alpha: tall ? 0 : a },
+        { s: r ? 'none hits it again' : `${met} of ${PICKS} hit it again`, x: Z, y: tall ? V + 26 * k : V - over, size: tall ? 13 * k : size, align: tall ? 0.5 : 1, colour: 'blue', alpha: word(t, RAIN + 1.38) },
+      ] });
+    }
   }
   /** The line with the knob: daring at one end, careful at the other. */
   knob(out, t) {
-    if (t < DIAL || t > FIELD + 1.7) return;
+    if (t < DIAL || t > ZOOM + 0.6) return;
     const { dial, k } = this,
-      go = once(`dial${(900 * k).toFixed(2)}`, () => stone({ x: 900 * k, to: 0, stop: 2600 * k, force: 7000 * k })).at(t - DIAL),
-      gone = drawn([1000 * k, 0], 0.45).at(t - SQUARE).x;
-    if (gone < 990 * k) this.track(out, { ...dial, x: dial.x + go + gone }, this.asked(t), ['daring', 'careful'], this.less, k, 1);
+      go = once(`dial${(900 * k).toFixed(2)}`, () => stone({ x: 900 * k, to: 0, stop: 3600 * k, force: 9000 * k })).at(t - DIAL),
+      gone = drawn([1000 * k, 0], 0.45).at(t - ZOOM).x;
+    if (gone < 990 * k) this.track(out, { ...dial, x: dial.x + go + gone }, this.turned(t), ['daring', 'careful'], this.less, k, 1);
   }
   track(out, { x, y, long }, u, [a, z], size, k, alpha, give = 0, below = false) {
     const D = (this.tall ? 34 : 36) * k,
@@ -597,84 +696,102 @@ export class Notes {
         : [{ s: a, x: from - 28 * k, y: y + 0.3 * size, size, align: 1, alpha }, { s: z, x: from + long + 28 * k, y: y + 0.3 * size, size, alpha }],
     });
   }
-  /** The AI itself, when careful. Its red strip ends somewhere in the open field; with the second number it is known where. */
-  itself(out, t) {
-    const { one, tall, k, gap } = this,
-      was = [this.rows, this.H],
-      true_ = gap.rest(CAREFUL),
-      e = reach(t - SHUT, 0.85, 0.02),
-      hi = mix(this.may[1], true_, e),
-      lo = mix(this.may[0], true_, e),
-      p = gap.shares(CAREFUL),
-      s = [],
-      w = [];
-    Object.assign(this, { rows: [tall ? 0 : one.y], H: one.H, shift: tall ? one.y : 0 });
-    let at = 0;
-    for (let i = 0; i < K; i++) {
-      const len = ((p[i] * (1 - hi)) / (1 - true_)) * L;
-      s.push(this.strip(0, at + 1, len - 2, one.H));
-      w.push(...this.label(0, at, len, one.H, gap.w[i], { number: t > SHUT + 0.85 ? hundred(p[i]) : undefined, least: 0.3 }));
-      at += len;
-    }
-    if (hi - lo > 0.002) s.push(this.strip(0, at, (hi - lo) * L, one.H, { colour: 'open', thick: 0, shade: 0 }));
-    // what the open field means
-    const says = tall ? ['Red may', 'fill all this,', 'or none.'] : ['Red may fill all of this, or none.'],
-      [X, Y] = this.point(0, L * (1 - this.span[1] / 200), 0),
-      size = (tall ? 17 : 27) * k;
-    w.push(...says.map((s, i) => ({ s, x: X, y: Y + ((i - (says.length - 1) / 2) * 1.3 + 0.31) * size, size, align: 0.5, colour: 'red', alpha: word(t, 0, SHUT + 0.25) })));
-    // the red strip is pushed in from the side
-    const from = SHUT + 0.35,
-      far = (tall ? 300 : 700) * (tall ? k : 1);
-    if (t > from) {
-      const off = far - once(`push${(far * this.z).toFixed(1)}`, () => pushed({ to: [0, far * this.z] })).at(t - from).y * k;
-      s.push(this.strip(0, (1 - true_) * L + 1, true_ * L - 1, one.H, { off, colour: 'red' }));
-    }
-    out.push({ s, w });
-    this.title(out, 0, tall ? 'A real AI, when careful' : 'A real AI, for this sentence, when careful', 1, `other words: ${t < SHUT + 0.85 ? `${this.span.join(' to ')}` : hundred(true_)} in 100`, t < SHUT + 0.85 ? word(t, 0, SHUT + 0.2) : word(t, SHUT + 1), tall ? 19 : 27);
-    [this.rows, this.H] = was;
-    this.shift = 0;
+  /** What must be guessed, as a zone on a scale from 0 to 100: from lo to hi, and the rest itself as a red mark, if it is known. g: where the scale stands. */
+  zone(s, { x, y, high, wid }, [lo, hi], rest, more = {}) {
+    const { k } = this,
+      len = Math.max((hi - lo) * high, 0);
+    if (len > 0.5 * k) s.push({ x, y: y - lo * high, spin: -Math.PI / 2, len, wid, colour: 'blue', thick: 1, ...more });
+    if (rest !== undefined) s.push({ x, y: y - rest * high + 2 * k, z: 1.4, spin: -Math.PI / 2, len: 4 * k, wid: wid * 1.12, colour: 'red', thick: 0, shade: 0, ...more });
   }
-  /** The 160 sentences: each red line is what the note leaves open, from the least to the most, the dark mark is what is true. */
+  /** Where the scale of sentence i of the 160 stands. */
+  scale160(i) {
+    const F = this.field;
+    return { x: -F.wide / 2 + ((i % F.n) + 0.5) * F.step, y: F.tops[Math.floor(i / F.n)] + F.high, high: F.high, wid: F.step * (this.tall ? 0.7 : 0.66) };
+  }
+  /** The phone of the small chatbot, large: the note, and beside it what must be guessed from it. Then the phone goes, and the zone takes its place among the 160. */
+  small(out, t) {
+    const { large: P, note, tall, k } = this,
+      [[lo, hi], known] = this.zones,
+      S = P.h,
+      go = t > FIELD ? once(`gone${(900 * k).toFixed(2)}`, () => drawn([-1300 * k, 0], 0.5)).at(t - FIELD).x : 0,
+      g = P.gauge,
+      rim = 0.03 * S,
+      size = 0.043 * S,
+      left = P.x + go - P.w / 2 + 2.3 * rim,
+      right = left + 0.33 * S,
+      top = P.y - S / 2,
+      list = [...this.gap.w.slice(0, K).map((s, i) => [s, hundred(note.p[i])]), ['the rest', hundred(note.m)]],
+      w = [
+        { s: 'small chatbot', x: P.x + go, y: top + 0.105 * S, size, align: 0.5, colour: 'blue', z: 5 },
+        { s: 'She called her mother every …', x: P.x + go, y: top + 0.175 * S, size: 0.9 * size, align: 0.5, z: 5 },
+        { s: 'the note', x: left, y: top + 0.285 * S, size: 0.85 * size, colour: 'blue', z: 5 },
+        ...['the rest,', 'when careful'].map((s, i) => ({ s, x: g.x + go, y: top + (0.262 + 0.04 * i) * S, size: 0.85 * size, align: 0.5, colour: 'blue', z: 5 })),
+      ],
+      row = (i) => top + (0.375 + 0.08 * i) * S;
+    list.forEach(([s, v], i) => [0, 1].forEach((q) => w.push({ s: q ? v : s, x: q ? right : left, y: row(i), size, align: q, colour: i < K ? 'ink' : 'red', z: 5 })));
+    // the second number comes to the note
+    if (t > NOTE) {
+      const e = reach(t - NOTE, 0.6, 0.01),
+        x = mix(-(this.free[2] / 2) * k - 0.4 * S, 0, e);
+      w.push({ s: 'the rest,', x: left + x, y: row(5.35), size, colour: 'red', z: 6 }, { s: 'when careful', x: left + x, y: row(5.35) + 1.15 * size, size, colour: 'red', z: 6 }, { s: hundred(known), x: right + x, y: row(5.35) + 1.15 * size, size, align: 1, colour: 'red', z: 6 });
+    }
+    if (go > -1290 * k)
+      out.push({
+        s: [{ x: P.x + go - P.w / 2, y: P.y, len: P.w, wid: S, colour: 'ink', ends: 0.14, thick: 5 }, { x: P.x + go - P.w / 2 + rim, y: P.y, z: 5, len: P.w - 2 * rim, wid: S - 2 * rim, ends: 0.1, thick: 0, shade: 0 }, { x: g.x + go, y: g.y, z: 5.2, spin: -Math.PI / 2, len: g.high, wid: g.wid, colour: 'line', thick: 0, shade: 0 }],
+        w,
+      });
+    // the zone: it opens, closes on the second number, and goes to its place
+    const open = reach(t - ZONE, 0.75, 0.01),
+      shut = reach(t - NOTE - 0.7, 0.75, 0.01),
+      e = reach(t - FIELD - 0.25, 0.9, 0.01),
+      to = this.scale160(this.mine160),
+      o = this.lines160[this.mine160],
+      at = Object.fromEntries(['x', 'y', 'high', 'wid'].map((q) => [q, mix(g[q], to[q], e)])),
+      [a, z] = [mix(mix(lo, known, shut), o.one[0], e), mix(mix(mix(lo, hi, open), known, shut), o.one[1], e)],
+      s = [],
+      n = [];
+    if (t < ZONE || t > FIELD + 1.2) return;
+    this.zone(s, at, [a, z], shut > 0.98 ? mix(known, o.true, e) : undefined, { z: 6 });
+    const X = g.x + g.wid / 2 + 0.022 * S,
+      gone = 1 - word(t, FIELD);
+    if (shut < 0.98) n.push({ s: hundred(z).replace('under 1', '0'), x: X, y: g.y - z * g.high + 0.35 * size, size: 1.3 * size, colour: 'blue', z: 6 }, { s: hundred(a).replace('under 1', '0'), x: X, y: g.y - a * g.high + 0.35 * size, size: 1.3 * size, colour: 'blue', z: 6, alpha: 1 - clamp(8 * shut) });
+    else n.push({ s: hundred(known), x: X, y: g.y - known * g.high + 0.45 * size, size: 1.6 * size, colour: 'red', z: 6, alpha: gone });
+    out.push({ s, w: n });
+  }
+  /** The 160 sentences: for each the zone that the note leaves open for the rest, and in red what the large chatbot really says. */
   all160(out, t) {
     const F = this.field,
       { k, tall } = this,
-      s = [],
-      marks = [];
+      s = [];
+    let sum = 0;
     this.lines160.forEach((o, i) => {
-      const row = Math.floor(i / F.n),
-        x = -F.wide / 2 + ((i % F.n) + 0.5) * F.step,
-        y = F.tops[row] + F.high,
-        u = reach(t - ZIP - (0.0105 * i + 0.06 * chance(i)), 0.62, 0.03),
-        lo = mix(o.one[0], o.two[0], u),
-        hi = mix(o.one[1], o.two[1], u),
-        wid = F.step * (tall ? 0.66 : 0.62);
-      s.push({ x, y: y - lo * F.high, spin: -Math.PI / 2 + 0.004 * (chance(i, 4) - 0.5), len: (hi - lo) * F.high, wid, colour: 'red', thick: 1 });
-      const m = Math.max(2.2 * k, 2);
-      marks.push({ x: x - F.step * 0.42, y: y - o.true * F.high, len: F.step * 0.84, wid: m, colour: 'ink', thick: 0, shade: 0 });
+      const u = reach(t - ZIP - (0.0062 * i + 0.06 * chance(i)), 0.6, 0.02),
+        ends = [0, 1].map((q) => mix(o.one[q], o.two[q], u)),
+        g = this.scale160(i),
+        late = FIELD + 0.45 + 0.004 * Math.abs(i - this.mine160) + 0.1 * chance(i, 2),
+        far = 1.3 * F.high,
+        go = o.own ? 0 : far + once(`zone${far.toFixed(1)}`, () => pushed({ to: [0, -far * this.z] })).at(t - late).y * k;
+      sum += (ends[1] - ends[0]) / this.gaps.length;
+      if (o.own ? t > FIELD + 1.2 : t > late) this.zone(s, { ...g, y: g.y + go }, ends, o.true);
     });
-    out.push({ s }, { s: marks });
-    const size = this.less;
-    const y = F.tops[0] - 14 * k;
-    // one of the lines is named, until they all grow short
-    const i = tall ? 3 : 4,
-      top = F.tops[0] + F.high * (1 - this.lines160[i].one[1]),
-      x = -F.wide / 2 + (i + 0.5) * F.step,
-      from = F.tops[0] + (tall ? 26 : 44) * k,
-      alpha = word(t, FIELD + 1.45, ZIP + 0.1);
-    if (alpha) out.push({ s: [{ x, y: from, spin: Math.PI / 2, len: top - from - 5 * k, wid: 2 * k, colour: 'ink', thick: 0, shade: 0, alpha }], w: [{ s: 'one real sentence', x: -F.wide / 2, y: from - 9 * k, size, alpha }] });
-    // where the lines were, there is room to say what the two numbers are
-    out.push({ s: [], w: [{ s: '69 and 15 are averages.', x: F.wide / 2, y: F.tops.at(-1) + F.high - 6 * k, size, align: 1, alpha: word(t, CLOSED - 0.25) }] });
+    out.push({ s });
+    const alpha = word(t, FIELD + 1.8),
+      size = (tall ? 15 : 24) * k,
+      y = F.tops[0] - (tall ? 30 : 20) * k,
+      two = t > ZIP + 0.8;
     out.push({ s: [], w: [
-      { s: 'Higher means: other words come more often.', x: -F.wide / 2, y: y - (tall ? 1.35 * size : 0), size },
-      { s: 'Dark is what the large AI really says.', x: tall ? -F.wide / 2 : F.wide / 2, y, size, align: tall ? 0 : 1 },
+      { s: tall ? 'with two numbers'.replace('two numbers', two ? 'two numbers' : 'one number') : `160 real sentences, a note with ${two ? 'two numbers' : 'one number'}`, x: -F.wide / 2, y, size, colour: 'ink', alpha },
+      { s: `${tall ? '' : 'on average '}${hundred(sum)} in 100 to guess`, x: F.wide / 2, y, size: size * (tall ? 1.1 : 1.25), align: 1, colour: 'blue', alpha },
+      { s: 'red: what the large chatbot says', x: tall ? -F.wide / 2 : F.wide / 2, y: tall ? y + 19 * k : F.tops[0] + F.high + 28 * k, size: (tall ? 12.5 : 20) * k, align: tall ? 0 : 1, colour: 'red', alpha },
+      { s: tall ? 'dial near careful' : 'the dial a little below careful', x: tall ? F.wide / 2 : -F.wide / 2, y: tall ? y + 19 * k : F.tops[0] + F.high + 28 * k, size: (tall ? 12.5 : 20) * k, align: tall ? 1 : 0, colour: 'ink', alpha },
     ] });
   }
 
   /* ---------- the try ---------- */
   asks() {
-    if (!this.moved) return 'Pull the blue knob: make both AIs careful.<br>How often do other words come then?';
+    if (!this.moved) return 'Turn the blue dial to careful.<br>How large is the rest then?';
     const [a, z] = this.ends.map((s) => hundred(this.note.at(Notes.setting(this.hand.try.x), s).red));
-    return `Other words now: ${b(a)} in 100 ${this.tall ? 'on the left' : 'above'},<br>and ${b(z)} in 100 ${this.tall ? 'on the right' : 'below'}.`;
+    return `Now the rest is ${b(a)} in 100 ${this.tall ? 'on the left' : 'above'},<br>and ${b(z)} in 100 ${this.tall ? 'on the right' : 'below'}.`;
   }
   drop() {
     const { try: q } = this.hand;
@@ -726,7 +843,7 @@ export class Notes {
           tall
             ? w.push({ s: v, x, y, size: 26 * k, align: 0.5, colour: 'white' }, { s: name, x, y: y + 18 * k, size: 13 * k, align: 0.5, colour: 'white' })
             : w.push({ s: v, x, y: y + 9 * k, size: 28 * k, colour: 'white' }, { s: name, x: x + (this.wide(v) + 0.3) * 28 * k, y: y + 9 * k, size: 18 * k, colour: 'white' });
-      put(hundred(note.m), tall ? 'when daring' : 'other words, when daring', x, y);
+      put(hundred(note.m), tall ? 'when daring' : 'the rest, when daring', x, y);
       if (hand.two) put(exact(hand.second), 'when careful', x2, y2);
       // a blue slip on the note: there the second number is written, or taken away
       const size = tall ? 14 * k : (hand.two ? 17 : 20) * k,
@@ -755,8 +872,8 @@ export class Notes {
       top = (r) => (tall ? mid - (Y.long / 2 + 12) * k : Y.rows[r] - Y.H[r] / 2 - 14 * k),
       left = (r) => (tall ? Y.rows[r] - Y.H[r] / 2 : -L / 2);
     w.push({ s: tall ? 'The note' : 'The note', x: left(0), y: top(0), size: two });
-    w.push({ s: tall ? 'A bit more careful' : 'The large AI, a bit more careful', x: left(1), y: top(1), size: two });
-    const big = `other words: ${hundred(now.red)} in 100`;
+    w.push({ s: tall ? 'A bit more careful' : 'The large chatbot, a bit more careful', x: left(1), y: top(1), size: two });
+    const big = `the rest: ${hundred(now.red)} in 100`;
     w.push(tall ? { s: big, x: Y.rows[1], y: mid + (Y.long / 2 + 26) * k, size: 17 * k, align: 0.5, colour: 'red' } : { s: big, x: L / 2, y: top(1), size: 30 * k, align: 1, colour: 'red' });
     out.push({ s: [], w });
     // how far the end of the red strip could lie, and the note would be the same
@@ -780,7 +897,7 @@ export class Notes {
     // which way it has gone since the hand took it
     const gone = hand.many.x - hand.start;
     if (Math.abs(gone) > 0.004) return `${gone > 0 ? 'More words share the red strip, so it shrinks' : 'Fewer words share the red strip, so it grows'}<br>to ${b(hundred(this.now.red))} in 100. The note is the same.`;
-    return `With this note, other words may come<br>${lo} to ${hi} times in 100.`;
+    return `With this note, the rest may be<br>${lo} to ${hi} in 100.`;
   }
   tell() {
     const { red, words } = this.now;

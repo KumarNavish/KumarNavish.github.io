@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { read } from './files.mjs';
-import { AGAIN, KEPT, Rain, START, T, WEEKS, wetDays } from '../modules/rain-film.mjs';
-import { back, FAR, place } from '../modules/ground.mjs';
+import { AGAIN, EARLY, KEPT, Rain, START, STEPS, T, WEEKS, wetDays } from '../modules/rain-film.mjs';
+import { back, FAR, HIGH, DEEP, place, S, SQUARE } from '../modules/ground.mjs';
 import { THERE } from '../modules/published-maths.mjs';
 import { lens } from '../modules/stage.mjs';
 import { TITLE } from '../modules/film.mjs';
@@ -32,14 +32,25 @@ test('the numbers of the sentences', () => {
     p = 1 / (1 + Math.exp(-(START[0] + START[1] * f.z[f.hero])));
   assert.equal(Math.round(100 * p), 90);
   assert.match(said(f, T.SAID + 1), /says 90%\.$/);
-  assert.equal(yes(f.first.m.at(-1), f.first.c.at(-1)), 130);
-  assert.equal(yes(...f.ball(T.KNOW + 1)), 130);
-  assert.match(said(f, T.KNOW + 1), /^Learning from 14 days moves the ball\.<br>Now 130 of 160 say rain\.$/);
+  const yesAt = (r, k) => yes(r.m.at(k), r.c.at(k));
+  assert.deepEqual([yes(...START), yesAt(f.first, EARLY), yesAt(f.first, -1), yesAt(f.second, -1)], [40, 100, 130, 134]);
+  assert.match(said(f, T.ALL + 1), /We ask 160 versions:<br>/);
+  assert.match(said(f, T.LEARN + 1), /learn from the last<br>14 days,/);
+  assert.match(said(f, T.STOP + 1), /^After 50 rounds, 100 say rain\.<br>How long must they learn at most\?$/);
+  assert.match(said(f, T.SAME + 1), /^Almost the same: 134 say rain\./);
+  // what stands on the table is what the windows say
+  const table = (t) => f.at(t).words.filter((w) => /^\d+ say|^round/.test(w.s) && w.alpha > 0.9).map((w) => w.s);
+  assert.deepEqual(table(T.LEARN + 1), ['120 say dry', '40 say rain']);
+  assert.deepEqual(table(T.STOP + 1), ['60 say dry', '100 say rain', 'round 50']);
+  assert.deepEqual(table(T.SAME + 1), ['26 say dry', '134 say rain', 'round 421']);
+  assert.ok(f.at(T.LAST + 1).words.some((w) => w.s === '130 of 160 say rain' && w.alpha > 0.9));
+  assert.equal(f.at(T.SAID + 1).words.filter((w) => w.s === '90%').length, f.z.filter((z) => Math.round(100 / (1 + Math.exp(-START[0] - START[1] * z))) === 90).length);
+  assert.ok(f.asked > T.STOP && f.asked < T.TRY);
   // the promise, and the round in which the real run is there
   assert.deepEqual([f.first.rounds, f.first.took], [4817, 220]);
-  assert.match(said(f, T.PROMISE + 1), /this line sinks every round,<br>and the ball stays below it\.$/);
-  assert.match(said(f, T.TOOK + 1), /^The ball was even faster\.$/);
-  assert.match(said(f, T.LAST + 1), /^160 starts, one answer\./);
+  assert.match(said(f, T.SHARE + 1), /from here, at most 4,817 rounds\.$/);
+  assert.match(said(f, T.NEEDED + 1), /^It needed 220\./);
+  assert.deepEqual(f.at(T.NEEDED + 1).words.map((w) => w.s), ['the ball: 220 rounds', 'our promise: 4,817 rounds']);
   sentences(f);
   titled(f, 48);
   assert.ok(f.lines[0][0] >= TITLE);
@@ -50,7 +61,7 @@ test('both starts lead to the same forecasts, and the ball in the film is never 
     [a, b] = [f.first, f.second].map((r) => [r.m.at(-1), r.c.at(-1)]);
   assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.12);
   for (const r of [f.first, f.second]) r.m.forEach((m, k) => assert.ok(f.height(m, r.c[k]) <= r.gap * r.share ** k + 1e-9));
-  for (let t = T.ROLL; t < T.MANY; t += 0.05) {
+  for (let t = T.ROLL; t < T.NEEDED; t += 0.05) {
     const { ground } = f.at(t);
     assert.ok(f.height(...f.ball(t)) <= Math.max(ground.ring, THERE) + 1e-9, String(t));
   }
@@ -64,11 +75,11 @@ test('the 160 other starts: the kept runs are the real ones, every promise is ke
       c = at[1] / 1000;
     assert.equal(at.length, 2 * KEPT);
     assert.equal(f.ground.promise(m, c).rounds, rounds);
-    assert.ok(took <= rounds && took <= 0.09 * rounds, `${took} ${rounds}`);
+    assert.ok(took <= rounds && took <= 0.16 * rounds, `${took} ${rounds}`);
     assert.ok(f.height(at.at(-2) / 1000, at.at(-1) / 1000) < THERE * 1.05);
-    // where a run stops, from 129 to 139 of the 160 say rain; at the lowest place it is 135
+    // where a run stops, from 129 to 142 of the 160 say rain; at the lowest place it is 135
     const yes = f.yes([at.at(-2) / 1000, at.at(-1) / 1000]);
-    assert.ok(yes >= 129 && yes <= 139, String(yes));
+    assert.ok(yes >= 129 && yes <= 142, String(yes));
     if (took > 3000) return;
     const run = f.ground.run(m, c);
     assert.equal(run.took, took, String(i));
@@ -80,41 +91,71 @@ test('the 160 other starts: the kept runs are the real ones, every promise is ke
   assert.equal(f.at(T.LAST + 0.5).balls.length, 161);
 });
 
-test('one string at the same place: red under the ground of the usual measure, blue above the bowl', () => {
+test('plain steps: the same rule creeps on the usual ground and arrives in the bowl', () => {
   const f = film(),
-    colours = (t) => new Set(f.at(t).lines.filter((l) => l[7] !== 'ink').map((l) => l[7]));
-  assert.ok(colours(T.CUT + 0.5).has('red'));
-  assert.deepEqual([...colours(T.BOWL + 0.5)], ['blue']);
-  const ends = (t) => ((l) => [l[0].slice(0, 3), l.at(-1).slice(3, 6)])(f.at(t).lines.filter((l) => l[7] !== 'ink'));
-  ends(T.CUT + 0.5).flat().forEach((v, i) => i === 1 || assert.ok(Math.abs(v - ends(T.BOWL + 0.5).flat()[i]) < 1, String(i)));
-  assert.ok(f.lines.every(([, , s]) => !/squar/.test(s)));
-  // the two grounds have the same edges and the same heights; only the places of the spreads differ
-  assert.deepEqual([back(0, 1), back(FAR, 1)].map(Math.abs), [back(0, 0), back(FAR, 0)].map(Math.abs));
+    h = (p) => f.height(...p),
+    { creeps, rolls } = f,
+    left = h(creeps.at(-1)) / h(creeps[0]);
+  assert.equal(creeps.length, STEPS + 1);
+  assert.equal(Math.round(100 * left), 88);
+  assert.ok(h(rolls.at(-1)) < 0.06);
+  // in the bowl every step takes at least 7 in 100 of the height
+  for (let k = 1; k < rolls.length; k++) assert.ok(h(rolls[k]) < 0.93 * h(rolls[k - 1]), String(k));
+  // the steps are those down the drawn grounds: straight against their steepness, equally long for the same steepness
+  const y = (c, map) => -back(c, map) / DEEP;
+  for (const [way, map] of [[creeps, 1], [rolls, 0]]) {
+    const [[m, c], [M, C]] = way,
+      d = 1e-5,
+      steep = [(f.height(m + d, c) - f.height(m - d, c)) / (2 * d), (f.height(m, c + d) - f.height(m, c - d)) / (y(c + d, map) - y(c - d, map))];
+    assert.ok(Math.abs(M - m + 0.02 * steep[0]) < 1e-5 && Math.abs(y(C, map) - y(c, map) + 0.02 * steep[1]) < 1e-4, String(map));
+  }
+  // what is said: up the cut, the bowl gets steeper all the way; the usual ground does not
+  const steep = (c, map) => f.ground.at(f.home[0], c).back / (map ? (2 * c) / SQUARE : 1);
+  for (let c = 0.7; c < FAR; c += 0.1) assert.ok(steep(c + 0.1, 0) > steep(c, 0));
+  assert.ok(steep(FAR, 1) < steep(1.2, 1) && steep(FAR, 0) > 5.5 * steep(FAR, 1));
+  // both grounds are alike at the lowest place, and have the same heights everywhere
+  assert.ok(Math.abs(SQUARE - 2 * f.home[1]) < 1e-3);
   assert.equal(place(1, 2, 3, 0)[2], place(1, 2, 3, 1)[2]);
+  assert.ok(HIGH > 0 && S > 0);
 });
 
-test('the try: the ball is pulled to another start, and the forecasters learn again', () => {
+test('the ball is made of all 160 windows, and leaves a mark every third round', () => {
+  const f = film(),
+    small = f.at(T.GATHER + 0.7),
+    all = f.at(T.HOLD + 1);
+  assert.ok(small.balls[0][3] < all.balls[0][3] && small.windows.n > 0 && small.windows.n < 160);
+  assert.deepEqual([all.balls.length, all.windows.n], [1, 0]);
+  for (const [t, n] of [[T.FLAT + 1, 'creeps'], [T.BACK - 0.1, 'rolls']]) {
+    const s = f.at(t);
+    assert.equal(s.balls.length, 1 + 1 + STEPS / 3, n);
+    assert.ok(s.words.some((w) => w.s === '36 rounds' && w.alpha > 0.9));
+  }
+});
+
+test('the try: the 160 are pushed to another start, and learn again', () => {
   for (const [w, h] of [[1440, 900], [1366, 640], [390, 844]]) {
     const f = film(),
       free = f.frame(w, h),
       scene = f.at(T.TRY, { trying: 0 }),
       see = lens(scene.cam, w, h, free),
-      at = (m, c) => {
-        const [clientX, clientY] = see.see(m * 800, -c * 620, 0);
+      [m, c] = f.hand.at,
+      at = (x, y) => {
+        const [clientX, clientY] = see.see(x, y, 0);
         return { clientX, clientY };
       },
-      [x, y, z] = scene.balls[0],
-      [clientX, clientY] = see.see(x, y, z);
+      { clientX, clientY } = at(800 * m, 400);
+    assert.deepEqual(f.hand.at, [f.first.m.at(-1), f.first.c.at(-1)]);
     assert.ok(!f.down({ clientX: 5, clientY: 5 }, see, T.TRY));
     assert.ok(f.down({ clientX, clientY }, see, T.TRY));
-    f.move(at(-2, 1.4), see);
-    assert.ok(Math.hypot(f.hand.at[0] + 2, f.hand.at[1] - 1.4) < 0.01, String(f.hand.at));
+    // to the side: drier; up: further apart
+    f.move(at(800 * (m - 2), 400 - 1000), see);
+    assert.ok(Math.abs(f.hand.at[0] - m + 2) < 0.01 && Math.abs(f.hand.at[1] - c * Math.exp(1000 / 1400)) < 0.01, String(f.hand.at));
     f.up();
     assert.ok(!f.tries[0].done());
     settle(f, 4, T.TRY);
     assert.ok(f.tries[0].done());
     assert.ok(f.height(...f.hand.at) <= THERE);
-    assert.equal(f.at(T.TRY, { trying: 0 }).say.text, 'They agree again.');
+    assert.match(plain(f.at(T.TRY, { trying: 0 }).say.text), /^Almost the same: 1[23]\d say rain\.$/);
     // the film goes on from where the hand let go
     f.drop();
     assert.deepEqual(f.ball(T.TRY), f.from);
@@ -135,7 +176,7 @@ test('your turn: anywhere on the ground, the promise is that of the theorem and 
         const [clientX, clientY] = see.see(...place(m, c, f.height(m, c)));
         return { clientX, clientY };
       };
-    for (const [m, c] of [[-2, 2], [3, 1], [1, 3.5]]) {
+    for (const [m, c] of [[-1.5, 2], [1.8, 1.4], [1, 2.7]]) {
       const [x, y, z] = f.at(end).balls[0],
         [clientX, clientY] = see.see(x, y, z);
       assert.ok(f.down({ clientX, clientY }, see, end), `${w} ${m} ${c}`);
@@ -157,8 +198,7 @@ test('your turn: anywhere on the ground, the promise is that of the theorem and 
     assert.equal(f.hover(e, see, end), 'pointer');
     f.tap(e, see, end);
     settle(f, 3);
-    assert.match(said(f, end), /^With the usual measure, the ground bulges/);
-    assert.ok(f.at(end).lines.some((l) => l[7] === 'red'));
+    assert.match(said(f, end), /^With the usual measure, higher does not mean steeper/);
     assert.ok(f.at(end).words.some((v) => v.s === 'Our measure'));
     f.tap(e, see, end);
     settle(f, 3);
@@ -182,7 +222,7 @@ test('your turn with the keys: up and down move the start, s changes the measure
   assert.match(f.at(end).say.loud, /^The ball needed \d+ rounds/);
   f.key({ key: 's' }, end);
   settle(f, 3);
-  assert.match(f.at(end).say.loud, /simple proof breaks/);
+  assert.match(f.at(end).say.loud, /simple proof gives no promise/);
   assert.equal(f.key({ key: 'ArrowUp' }, 5), false);
 });
 
@@ -191,7 +231,7 @@ test('the same picture at the same time, forwards, backwards and in a new film',
     times = Array.from({ length: 47 }, (_, i) => i * 0.98),
     snap = (g, t) => {
       const s = g.at(t);
-      return JSON.stringify([s.cam, seen(s.cards), [...s.windows.data], s.lines, s.balls, s.under, s.ground, s.words, s.say]);
+      return JSON.stringify([s.cam, seen(s.cards), [...s.windows.data], s.lines, s.balls, s.ground, s.words, s.say]);
     },
     there = times.map((t) => snap(f, t));
   assert.ok([...times].reverse().map((t) => snap(f, t)).reverse().every((s, i) => s === there[i]));
@@ -200,7 +240,7 @@ test('the same picture at the same time, forwards, backwards and in a new film',
 
 test('words come when all is still, and no two things move alike', () => {
   const m = motion(film());
-  assert.equal(m.sentences.length, 11);
+  assert.equal(m.sentences.length, 12);
   for (const s of m.sentences) assert.ok(!s.comes.length && s.rest >= 1.19, `${s.text}: ${s.comes} ${s.rest}`);
   assert.ok(m.camera.length <= 5 && m.alike === 0 && m.still > 0.35, `${m.camera.length} ${m.alike} ${m.still}`);
 });

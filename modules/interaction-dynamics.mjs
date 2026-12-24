@@ -9,11 +9,12 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'interaction-dynamics',
   key: 'w',
   stills: [
-    'Someone posts hate about others. We keep the words covered. The network can delete the post. Or somebody can answer.',
-    'We compared 1,239 people who answered hate, in blue, with 548 people who posted it, in red. Somebody new writes about religion. Those who answer do so a little more often: 1.2 times as often as the others.',
-    'Words hang on a beam. The more one group writes about a topic, the further out the word hangs on its side. Swearing pulls to those who post hate. Religion, leader, law and government pull to those who answer. No word decides alone. All together, they show a side.',
-    'A program looks at words and activity. It is right about 78 of 100 people, and wrong about the pale ones. So it gives a hint, never a verdict.',
-    'It could help to find people who may answer hate. That was not tested yet.',
+    'Someone posts hate about other people. We keep the words covered. The network can delete the post. Or people can answer it.',
+    'On Twitter we found 1,239 people who answered, and 548 who posted hate. Here is somebody new. Can their writing tell which side this person is on?',
+    'This person writes about religion. Nobody can know from this: both sides write about religion, those who answer only 1.2 times as often.',
+    'We hang it on a beam. It hardly pulls, because both sides write about it. But a person writes about many topics, and many small pulls add up.',
+    'All together, they lean to one side. So a program weighs all the words that a person has written.',
+    'Of 100 new people, half from each side, it told the right side for 78. A coin would get 50 right. So it gives a hint, never a verdict. It could help to find people who may answer, and to support them. That was not tested yet.',
   ],
   async load(stage) {
     const { words } = await loadJSON('published.json'),

@@ -12,23 +12,26 @@
 import { $, load, loadJSON } from './frame.mjs';
 import { filmPage } from './film-page.mjs';
 import { pins } from './pin.mjs';
+import { Phone } from './phone.mjs';
 import { Pizza } from './drift-film.mjs';
 
 export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'drift',
   key: 'r',
   stills: [
-    'An AI has seen 30 photos of pizza. Similar photos lie close together, and the pin marks the middle of the pizzas: all it remembers.',
-    'Then it learns 20 new dishes. They change how it sees every photo, but the pin stays at the old place. Of the 60 photos closest to it, 16 are pizza. Before, it was 22.',
-    'Moved like all other photos, the pin finds only 11 pizzas. Pizza moved its own way.',
-    'Five old pizza photos were kept. They hint where the pizzas went, and the pin goes most of the way towards them. Now 26 of the 60 are pizza. The pin that stayed found 16.',
-    'Now 100 dishes. The AI sees a photo and must name the dish. If the pins stay, 14 of 100 are right. With one old photo per dish, 32 are right if each dish is on its own, and 35 if it borrows from the others. With five, it is 37 and 40. All old photos give 41, so five are almost as good.',
+    'You type pizza, and the app finds your pizza photos. It keeps similar photos close together and remembers one place for pizza, the red pin. Of the 60 photos closest to the pin, 22 are pizza. By luck it would be two or three.',
+    'An update teaches the app 20 new dishes. Now it sees every photo a little differently, and every photo moves. But the remembered place stays. Now only 16 of the 60 closest photos are pizza.',
+    'Moved like all other photos, the pin finds only 11 pizzas. So pizza did not move like the rest.',
+    'Most old photos are deleted, but a few pizza photos were kept. Each shows where it went. One alone can mislead, because each photo also moves its own way.',
+    'So we trust one photo a little, and five photos much more. With five old photos, the search finds 26 pizzas instead of 16.',
+    'A test with 100 dishes. Left alone, 14 in 100 answers are right. Moved like all others, 29. With five old photos of each dish, 40. So a few old photos are enough to find the places again.',
   ],
   async load(stage) {
     const image = async (f) => createImageBitmap(new Blob([await load(`drift/${f}.webp`)], { type: 'image/webp' })),
       [D, photos, large, saved] = await Promise.all([loadJSON('drift/drift.json'), image('photos'), image('large'), image('saved')]),
       film = new Pizza(D),
       part = (img, s, k, row) => (c, w, h) => c.drawImage(img, (k % row) * s, Math.floor(k / row) * s, s, s, 0, 0, w, h);
+    new Phone(stage);
     pins(stage);
     const small = stage.pictures(0, { width: 160, count: D.kind.length }),
       big = stage.pictures(1, { width: 512, count: 6 }),

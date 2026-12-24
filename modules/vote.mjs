@@ -1,8 +1,8 @@
-/* The counting behind the film of the cups. A board has n children (columns) and three AIs (rows). A cup is RIGHT or holds one of three wrong amounts,
+/* The counting behind the film of the cups. A board has n children (columns) and three chatbots (rows). A cup is RIGHT or holds one of three wrong amounts,
  * 0, 1 or 2. What two of three cups say is given; if no two say the same, a doctor is asked. A mistake may be moved along its row to any other
- * child: how often each AI is wrong, and by which amounts, stays the same.
+ * child: how often each chatbot is wrong, and by which amounts, stays the same.
  *
- * A child who gets the right amount has at most one wrong cup; any other child has at most three. So if `want` of n children should get it, and AI j is
+ * A child who gets the right amount has at most one wrong cup; any other child has at most three. So if `want` of n children should get it, and chatbot j is
  * wrong w[j] times, at most n - want of its mistakes find a place at the others, and of all that are left only one for each of the `want`. */
 export const RIGHT = -1;
 export const NOBODY = -2;
@@ -19,7 +19,7 @@ export function most(w, n) {
   while (r > 0 && least(w, n, r) > 0) r--;
   return r;
 }
-/** The amounts of AI j's mistakes, in a fixed order: the first cups of three AIs always differ. */
+/** The amounts of chatbot j's mistakes, in a fixed order: the first cups of three chatbots always differ. */
 export const amount = (j, c) => (c + j) % 3;
 /** The best way to lay the mistakes for `want` children: { rows: [3][n] of RIGHT or an amount, must: [3][n], true for a cup that has to be corrected }.
  * From the left the children who get the right amount, then the others. */
@@ -61,7 +61,7 @@ export function lay(w, n, want) {
       }
     }
   }
-  // all others have one place each: the second AI's first, then the third's, then the first's, as in the film
+  // all others have one place each: the second chatbot's first, then the third's, then the first's, as in the film
   let c = 0;
   for (const j of [1, 2, 0]) while (left[j].length) rows[j][c++] = left[j].shift();
   return { rows, must, goal };

@@ -2,7 +2,7 @@
 // node scripts/pizza-table.mjs
 // Given, and exact: who is among the 60 closest to the pin, before (`before`) and afterwards at each of the three places where the pin stands to be counted
 // (`stay`, `others`, `five`); and these places, from the measured ways (see places). Free: where in or outside the circles a photo lies. It is
-// chosen so that none covers another, and so that pizzas go the measured mean way of the pizzas and all other photos that of the others, as far as
+// chosen so that similar photos lie close together, none covers another, and pizzas go the measured mean way of the pizzas, all others theirs, as far as
 // the circles let them.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { places, spot } from '../modules/drift-film.mjs';
@@ -20,6 +20,13 @@ const file = new URL('../data/drift/drift.json', import.meta.url),
   GAP = 57,
   BOX = [[-520, 440, -345, 385], [-375, 585, -300, 430]],
   discs = [[[[0, 0], new Set(D.found.before)]], [[[0, 0], new Set(D.found.stay)], [others, new Set(D.found.others)], [five, new Set(D.found.five)]]];
+// every kind has its own part of the table: the pizzas round the place of the pin, the others round them; the new dishes move them as they were measured
+const kinds = [...new Set(D.kind.slice(0, N))].filter((k) => D.names[k] !== 'Pizza'),
+  home = (i, s) => {
+    if (pizza(i)) return s ? own.map((v) => 2.2 * v) : [-40, 70];
+    const a = (2 * Math.PI * kinds.indexOf(D.kind[i])) / kinds.length;
+    return [400 * Math.cos(a) + s * others[0], 300 * Math.sin(a) + s * others[1]];
+  };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 /** Into the parts of the table that are its own. */
 function hold(p, i, s) {
@@ -69,7 +76,7 @@ const spots = [1, 0].reduce((all, s) => {
 const group = (i, s) => discs[s].map(([, set]) => +set.has(i)).join(''),
   cost = (i, a, z) => {
     const [x, y] = pizza(i) ? own : others;
-    return (z[0] - a[0] - x) ** 2 + (z[1] - a[1] - y) ** 2;
+    return (z[0] - a[0] - x) ** 2 + (z[1] - a[1] - y) ** 2 + (pizza(i) ? 1 : 0.5) * (Math.hypot(a[0] - home(i, 0)[0], a[1] - home(i, 0)[1]) ** 2 + Math.hypot(z[0] - home(i, 1)[0], z[1] - home(i, 1)[1]) ** 2);
   };
 for (let any = true, turn = 0; any && turn < 60; turn++) {
   any = false;

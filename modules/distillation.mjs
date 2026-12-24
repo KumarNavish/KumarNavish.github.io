@@ -10,11 +10,12 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'distillation',
   key: 'd',
   stills: [
-    'A small AI learns from a large one. Storing how likely all 150,000 words are costs too much. So it gets a note: four words, and one number for all others.',
-    'Two large AIs can leave the same note. You can set an AI to daring or careful. Careful means: it mostly says the likely words. Other words then come 61 times in 100 in one of the two, and almost never in the other. The small AI cannot know which.',
-    'Careful helps large pieces. Tiny ones almost vanish.',
-    'One more number tells them apart. For a real AI, one number allows 0 to 61 times in 100 for other words when careful. The second number tells it: 17.',
-    'Between the two settings, some guessing remains. In 160 real sentences, a second number shrinks it from 69 to 15 in 100, on average. The small AI then copies the large one better.',
+    'A chatbot writes one word after another. Every word gets a chance to come next: “week” comes 12 times in 100. 150,000 words get a chance, most a tiny one. Storing them all would be too much.',
+    'Large chatbots do not fit on a phone. So a small one learns from a note. This note keeps four words, and one number for the rest. Is that enough to learn from?',
+    'Two large chatbots leave the same note. But one rest is ten pieces, one is 150,000 crumbs. Set to careful, the rest is 61 in 100, or almost nothing.',
+    'Careful is like picking twice, and speaking only if both picks are the same word. A crumb vanishes, because two picks almost never hit the same one.',
+    'The small chatbot misses how many words share the rest. So it must guess: 0 to 61. So we note a second number: the rest when careful. Now it knows: 17.',
+    'In 160 real sentences, what must be guessed shrinks from 69 to 15 in 100.',
   ],
   async load(stage) {
     const gaps = (await loadJSON('distillation.json')).map((d) => new Gap(d)),

@@ -4,6 +4,7 @@ import { filmPage } from './film-page.mjs';
 import { calls, others, seven } from './clocks.mjs';
 import { Leave } from './leave-film.mjs';
 import { Raised } from './raised.mjs';
+import { folk } from './folk.mjs';
 
 /** A slip with the hours that somebody said. */
 const slip = (text) => (c, w, h) => {
@@ -29,17 +30,18 @@ export const { start, enter, leave, pass, isOpen } = filmPage({
   id: 'spectral-bounds',
   key: 'l',
   stills: [
-    'A ring is gone, and a detective asks who came when. Ben came two hours after Anna, and Carla one hour after Ben. But Carla says: “I came six hours after Anna.” Someone must be wrong.',
-    'Seven guests. When four are out, the rest agree. Were fewer enough? With 60 guests there are over a billion billion choices.',
-    'One number says how much they disagree: 2.06. The more they disagree, the higher the table stands. At 0, all agree.',
-    'Each guest who leaves lowers it by one step at most. After two steps it is still up. So at least three are wrong.',
-    'Luis, Mei and Carla leave: the table is down. Fewer is impossible.',
-    '160 other parties. Blue: the fewest who must leave, found by trying every choice. Red, our number, never says too many. So fewer is impossible.',
+    'At a party, a ring is gone. A detective asks seven guests when they came. Anna says: “Ben came two hours after me.” Ben says: “Carla came one hour after me.”',
+    'But Carla says: “I came six hours after Anna.” Two and one make three, not six. So someone is wrong, and all seven talk. At least how many of them are wrong?',
+    'When four are out, the rest agree. Would fewer have been enough? We cannot try it all: with 60 guests there are a billion billion ways.',
+    'So we lift the table. Its height shows how much they disagree, per guest. Between Mei and each guest is one line, and it adds one step for that guest at most. So without Mei, the height per guest sinks by one step at most.',
+    'Two are out, and it still stands. So at least three guests must be wrong. Without Mei, Luis and Carla the table is down, and the rest agree.',
+    'For 40 other parties we tried every way. No table stands higher than its blocks, which show how many had to leave. The height is quickly calculated, even for thousands. So we often know when to stop searching.',
   ],
   async load(stage) {
     const film = new Leave();
     film.layer = new Raised(stage);
     stage.add(film.layer);
+    folk(stage, { of: 'guests', behind: true });
     film.onstage = () => {
       const all = [seven(), ...Array.from({ length: others }, (_, k) => calls(k))].flatMap((n) => n.city.map((c) => c.n)),
         cards = stage.pictures(0, { width: 312, height: 160, count: all.length }),

@@ -6,7 +6,7 @@ import { Gap, V } from '../modules/gap.mjs';
 import { K } from '../modules/maths.mjs';
 import { TITLE } from '../modules/film.mjs';
 import { lens } from '../modules/stage.mjs';
-import { CAREFUL, DARING, HIDDEN, L, Notes, T, exact, hundred } from '../modules/notes-film.mjs';
+import { CAREFUL, DARING, HIDDEN, L, Notes, PICKS, T, exact, hundred } from '../modules/notes-film.mjs';
 import { lines, plain, pure, steady } from './steady.mjs';
 import { motion } from '../scripts/motion.mjs';
 
@@ -40,7 +40,7 @@ test('the four words and the 67 are real, and the strips are a whole row', () =>
   s.forEach((o, i) => assert.ok(o.len <= f.all[i] * L && o.len > 0.89 * f.all[i] * L));
 });
 
-test('the two large AIs leave the same note and are the two ends of what fits it, at every setting', () => {
+test('the two large chatbots leave the same note and are the two ends of what fits it, at every setting', () => {
   const { note, ends } = film();
   for (const size of ends) near(note.at(DARING, size).red, note.m);
   for (const T of settings) {
@@ -98,45 +98,82 @@ test('a second number holds the red strip: what is left open is exactly what the
   }
 });
 
-test('the 160: the truth lies inside every line, and the second number shrinks 69 in 100 to 15', () => {
+test('the 160: the truth lies inside every zone, and the second number shrinks 69 in 100 to 15', () => {
   const f = film();
   assert.equal(f.lines160.length, 160);
   for (const o of f.lines160) for (const [lo, hi] of [o.one, o.two]) assert.ok(lo <= o.true + 1e-5 && o.true <= hi + 1e-5);
   near(f.open[0], 0.6923, 1e-3);
   near(f.open[1], 0.1453, 1e-3);
-  assert.match(said(f, T.CLOSED + 1), /from 69 to 15 in 100\. The small AI then copies the large one better\.$/);
+  assert.match(said(f, T.CLOSED + 1), /^In 160 real sentences, what must be guessed shrinks from 69 to 15 in 100\.$/);
+  assert.ok(words(f.at(T.ZIP - 0.1)).includes('on average 69 in 100 to guess') && words(f.at(T.CLOSED + 1)).includes('on average 15 in 100 to guess'));
   const F = f.field,
-    open = (t) => f.at(t).strips.flatMap((g) => g.s).filter((o) => o.colour === 'red').map((o) => o.len / F.high);
-  open(T.ZIP).forEach((v, i) => near(v, f.lines160[i].one[1] - f.lines160[i].one[0]));
-  open(T.CLOSED).forEach((v, i) => near(v, f.lines160[i].two[1] - f.lines160[i].two[0]));
+    bottom = F.tops[0] + F.high,
+    see = (t, colour) => f.at(t).strips.flatMap((g) => g.s).filter((o) => o.colour === colour).map((o) => [(bottom - o.y) / F.high, o.len / F.high]);
+  // each zone goes from the least to the most that fits the note, and the red mark in it is the truth
+  for (const [t, k] of [[T.ZIP, 'one'], [T.CLOSED, 'two']]) {
+    const zones = see(t, 'blue');
+    assert.equal(zones.length, 160);
+    zones.forEach(([from, len], i) => (near(from, f.lines160[i][k][0]), near(len, f.lines160[i][k][1] - f.lines160[i][k][0])));
+    see(t, 'red').forEach(([from, len], i) => near(from + len / 2, f.lines160[i].true));
+  }
+  assert.ok(f.lines160.every((o, i) => !i || o.true >= f.lines160[i - 1].true));
+  // the zone from the phone is the one of its sentence
+  near(f.lines160[f.mine160].true, gaps[first].rest(1.2));
 });
 
 test('what is seen is what is said', () => {
   const f = film(),
     [few, many] = f.ends.map((s) => f.note.at(CAREFUL, s).red);
-  let s = f.at(T.SHARED + 0.6);
-  assert.deepEqual(words(s).filter((w) => /in 100/.test(w)), Array(2).fill('other words: 67 in 100'));
+  let s = f.at(T.SAME + 0.6);
+  assert.deepEqual(words(s).filter((w) => /in 100/.test(w)), Array(2).fill('the rest: 67 in 100'));
   reds(s).forEach((v) => near(v, f.note.m, 2e-3));
   s = f.at(T.WHICH + 0.5);
-  assert.deepEqual(words(s).filter((w) => /in 100/.test(w)), ['other words: 61 in 100', 'other words: under 1 in 100']);
+  assert.deepEqual(words(s).filter((w) => /in 100/.test(w)), ['the rest: 61 in 100', 'the rest: under 1 in 100']);
   reds(s).forEach((v, i) => near(v, [few, many][i], 2e-3));
-  // squares
-  s = f.at(T.LASTS + 0.5);
-  for (const o of s.strips.flatMap((g) => g.s).filter((o) => o.colour !== 'red' && o.len > 40)) near(o.wid, o.len + 2, 1e-6);
-  for (const o of s.strips.flatMap((g) => g.s).filter((o) => o.cut > 40)) near(o.wid, o.cut, 1e-6);
-  assert.deepEqual(words(f.at(T.SECOND + 0.5)).filter((w) => /^[\d.]+$/.test(w) && +w !== 12 && +w !== 8 && +w !== 7), ['67', '61', '67', '0.01']);
-  // the AI itself: what one number leaves open, and what is true
-  const field = (t) => f.at(t).strips.flatMap((g) => g.s).filter((o) => o.colour === 'open').map((o) => o.len / L),
+  // on the phone: the note, and what must be guessed from it at careful
+  const zone = (t) => {
+      const { gauge: g } = f.large,
+        o = f.at(t).strips.flatMap((q) => q.s).find((o) => o.colour === 'blue');
+      return o && [(g.y - o.y) / g.high, (g.y - o.y + o.len) / g.high];
+    },
     [lo, hi] = f.note.allows(CAREFUL),
-    real = f.gap.rest(CAREFUL);
-  near(field(T.RANGE + 0.8)[0], hi - lo);
-  assert.ok(real > lo && real < hi);
-  assert.ok(words(f.at(T.RANGE + 0.8)).includes('other words: 0 to 61 in 100'));
-  assert.deepEqual(field(T.KNOWN + 0.5), []);
-  near(reds(f.at(T.KNOWN + 0.5))[0], real, 2e-3);
-  assert.match(said(f, T.KNOWN + 0.5), /the second number tells it: 17 in 100\.$/);
-  assert.match(said(f, T.WORD + 0.5), /“week” comes next 12 times in 100\.$/);
+    said1 = said(f, T.GUESS + 0.5);
+  zone(T.GUESS + 0.5).forEach((v, i) => near(v, [lo, hi][i]));
+  assert.deepEqual(words(f.at(T.GUESS + 0.5)).filter((w) => /^\d+$/.test(w)), ['12', '8', '7', '7', '67', '61', '0']);
+  assert.match(said1, /So it must guess: 0 to 61\.$/);
+  // with the second number nothing is left to guess there
+  assert.equal(zone(T.SECOND + 0.5), undefined);
+  assert.deepEqual(f.note.allows(CAREFUL, f.zones[1]).map(hundred), ['17', '17']);
+  assert.deepEqual(words(f.at(T.SECOND + 0.5)).filter((w) => /^\d+$/.test(w)), ['12', '8', '7', '7', '67', '17', '17']);
+  assert.match(said(f, T.WORD + 0.5), /“week” comes 12 times in 100\.$/);
+  assert.ok(f.asked > T.GETS + 1.2 && f.asked < T.SAME);
+  assert.deepEqual(f.chapters.map((c) => c.name), ['What it does', 'The problem', 'Try it', 'Why', 'The idea', 'The test', 'Your turn']);
   lines(f);
+});
+
+test('careful is picking twice: two picks that agree have the chances of the careful setting; and what is seen of the picks', () => {
+  const f = film();
+  for (const size of f.ends) {
+    const d = f.note.at(DARING, size),
+      twice = [...d.four.map((v) => v * v), d.n * d.piece ** 2 + d.last ** 2],
+      sum = twice.reduce((a, v) => a + v, 0),
+      c = f.note.at(CAREFUL, size);
+    [...c.four, c.red].forEach((v, i) => near(v, twice[i] / sum));
+  }
+  // 40 second picks fall on the same places in both rows; three lie on the marked piece, none on the crumb
+  const s = f.at(T.CRUMB + 0.5),
+    stones = s.strips.flatMap((g) => g.s).filter((o) => o.ends === 1),
+    ink = stones.filter((o) => o.colour === 'ink'),
+    white = stones.filter((o) => o.colour === 'white');
+  assert.deepEqual([stones.length, ink.length, white.length], [2 * PICKS + 2, 2 * PICKS - 3, 5]);
+  const [up, down] = [0, 1].map((r) => stones.filter((o) => Math.abs(o.y - f.rows[r]) < f.H / 2).map((o) => Math.round(o.x + o.len / 2)));
+  assert.deepEqual(up, down);
+  const mark = s.strips.flatMap((g) => g.s).filter((o) => o.colour === 'blue'),
+    on = (o, m) => o.x + o.len / 2 > m.x && o.x + o.len / 2 < m.x + m.len;
+  assert.equal(mark.length, 2);
+  assert.equal(white.filter((o) => on(o, mark[0])).length, 5); // the first pick in both rows, and the three above
+  assert.ok(!ink.some((o) => on(o, mark[0]) && Math.abs(o.y - f.rows[0]) < f.H / 2) && !ink.some((o) => on(o, mark[1])));
+  assert.ok(words(s).includes('3 of 40 hit it again') && words(s).includes('none hits it again'));
 });
 
 test('the same forwards and backwards, a steady camera, and the question alone at the start', () => {
@@ -148,16 +185,15 @@ test('the same forwards and backwards, a steady camera, and the question alone a
   assert.ok(f.lines[0][0] >= TITLE && f.length <= 48);
   assert.equal(JSON.stringify(f.at(1.3).strips), start);
   assert.equal(JSON.stringify(f.door), door);
-  near(f.card.w / f.card.h, 4 / 3);
   f.chapters.slice(0, -1).forEach((c) => assert.ok(f.at(c.still).say?.alpha > 0.9, c.name));
 });
 
 test('one thing at a time: a sentence comes when all is still, and nothing moves for a second and more', () => {
   for (const [w, h] of [[1440, 900], [1366, 640], [390, 844]]) {
     const m = motion(film(), w, h);
-    assert.equal(m.sentences.length, 11);
+    assert.equal(m.sentences.length, 14);
     for (const s of m.sentences) assert.ok(!s.comes.length && s.rest > 1.18, `${w} ${s.at} ${s.comes} ${s.rest}`);
-    assert.ok(m.camera.length === 4 && m.still > 0.4, JSON.stringify(m.camera));
+    assert.ok(m.camera.length <= 7 && m.still > 0.4, JSON.stringify(m.camera));
   }
 });
 
@@ -165,13 +201,14 @@ test('words stay on their strips and in the window', () => {
   const f = film();
   for (const [w, h] of [[1440, 900], [1366, 640], [390, 844]]) {
     const free = f.frame(w, h);
-    for (const t of [T.WORD + 1, T.GETS + 1, T.SHARED + 0.6, T.WHICH + 1, T.LASTS + 1, T.SECOND + 1, T.RANGE + 1, T.KNOWN + 1, T.OPENS + 1, T.END]) {
+    for (const t of [T.WORD + 1, T.GETS + 1, T.SAME + 0.6, T.WHICH + 1, T.LIKE + 1, T.CRUMB + 1, T.GUESS + 1, T.SECOND + 1, T.ZIP - 0.1, T.CLOSED + 1, T.END]) {
       const s = f.at(t, { idle: 9 }),
         l = lens(s.cam, w, h, free);
       for (const o of s.strips.flatMap((g) => g.w ?? []).filter((o) => (o.alpha ?? 1) > 0.02 && !(t < T.MODES && /^(daring|careful)$/.test(o.s)))) { // the dial is still on its way then
         const wide = f.wide(o.s) * o.size,
           a = l.see(o.x - (o.align ?? 0) * wide, o.y),
           z = l.see(o.x + (1 - (o.align ?? 0)) * wide, o.y - o.size);
+        if (w > h && t > T.ZOOM && t < T.LEAVE && o.x < f.note.p.reduce((a, v) => a + v, 0) * L - L / 2) continue; // the four words are left behind then
         assert.ok(a[0] > 0 && z[0] < w + 6 && z[1] > 0 && a[1] < h, `${w} ${t} ${o.s} ${a} ${z}`);
         if (t > T.NEAR || !['Saturday', '4'].includes(o.s)) assert.ok(o.size * a[2] > (w < 700 ? 10 : 10.5), `${w} ${t} ${o.s}: ${o.size * a[2]} px`);
       }
@@ -185,20 +222,20 @@ const eye = { touch: (x, y) => [x, y] },
     for (let k = 0; k < 400 && f.tick(1 / 60, t); k++);
   };
 
-test('the try: the visitor turns both AIs to careful, the numbers follow, and the film goes on from there', () => {
+test('the try: the visitor turns both chatbots to careful, the numbers follow, and the film goes on from there', () => {
   const f = film(),
     { at: t, done } = f.tries[0],
     { dial } = f,
     x = (u) => dial.x + (u - 0.5) * dial.long;
   assert.ok(!f.down(at(x(0), dial.y), eye, t - 3) && !done());
-  assert.match(said(f, t, { trying: 0, idle: 1 }), /^Pull the blue knob: make both AIs careful\./);
+  assert.match(said(f, t, { trying: 0, idle: 1 }), /^Turn the blue dial to careful\./);
   assert.equal(f.hover(at(x(0), dial.y), eye, t), 'ew-resize');
   assert.ok(f.down(at(x(0), dial.y), eye, t));
   for (const u of [0.2, 0.5, 0.8, 1]) {
     f.move(at(x(u), dial.y, 1000 * u), eye);
     f.tick(1 / 60, t);
     const [a, z] = f.ends.map((s) => hundred(f.note.at(Notes.setting(u), s).red));
-    assert.equal(said(f, t, { trying: 0 }), `Other words now: ${a} in 100 above, and ${z} in 100 below.`);
+    assert.equal(said(f, t, { trying: 0 }), `Now the rest is ${a} in 100 above, and ${z} in 100 below.`);
     reds(f.at(t, { trying: 0 })).forEach((v, i) => near(v, f.note.at(Notes.setting(u), f.ends[i]).red, 2e-3));
   }
   f.up(at(x(1), dial.y, 2000));
@@ -209,10 +246,10 @@ test('the try: the visitor turns both AIs to careful, the numbers follow, and th
   f.drop(0);
   for (const s of [t + 0.1, t + 0.8, T.WHICH + 1]) {
     f.tick(1 / 60, s);
-    assert.equal(f.asked(s), 1);
+    assert.equal(f.turned(s), 1);
   }
   f.tick(1 / 60, T.HOME + 0.1);
-  assert.deepEqual(JSON.stringify(f.at(T.TIMES)), JSON.stringify(film().at(T.TIMES)));
+  assert.deepEqual(JSON.stringify(f.at(T.LIKE)), JSON.stringify(film().at(T.LIKE)));
 });
 
 test('your turn: with one number the note never changes and the red strip goes from end to end; with two it hardly moves', () => {

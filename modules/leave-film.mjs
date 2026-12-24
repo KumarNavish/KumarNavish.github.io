@@ -1,69 +1,81 @@
-/* At least how many of these guests are wrong? A ring is gone, and any two guests say how many hours the one came after the other: a thread from card to card.
- * Some of it does not fit. The visitor sends guests out until the rest agree, and cannot know if fewer would have been enough. Then one number is worked
- * out from the threads, and the table is lifted so high. If all agree it stands on the floor, and
+/* At least how many of these guests are wrong? A ring is gone after a party, and any two guests say how many hours the one came after the other: a thread from
+ * card to card. Some of it does not fit. The visitor sends guests out until the rest agree, and cannot know if fewer would have been enough. Then one number is
+ * worked out from the threads, and the table is lifted so high. If all agree it stands on the floor, and
  *
  *     a guest who leaves lowers it by 1 at most.
  *
  * Why: let L be the matrix, x (of length 1) the numbers of the others for which x*Lx is smallest without guest v. With 0 for v, x*Lx grows only by the threads
  * to v, each by |x_u|^2, and all |x_u|^2 together are 1. So least(all) <= least(without v) + 1, for every guest and every order.
  *
- * So a table that is 2.06 high needs at least three. That is the stair: each of its steps is exactly 1 high, and the table never stands lower than the step of the
- * guest who left last. In the end 160 other parties, and one for the reader. A pure function of time: what lies on the table is told by events, each with its moment. */
+ * So a table that is 2.06 high needs at least three: after two it still stands. That is the stair: each of its steps is exactly 1 high, and the table never stands
+ * lower than the step of the guest who left last. The film shows the reason: a bar of one step stands beside every other guest, and goes with the guest who leaves.
+ * In the end 40 other parties, and one for the reader. A pure function of time: what lies on the table is told
+ * by events, each with its moment. */
 import { Cards, clamp, mix, picture } from './stage.mjs';
 import { chance, freePart, glide, saying, shot } from './film.mjs';
 import { fitting, turnPart } from './turn.mjs';
 import { brought, drawn, reach, stone, swing } from './nature.mjs';
 import { BLUE, PALE, RED, large } from './round.mjs';
+import { TALL } from './folk.mjs';
 import { calls, fitted, others, parties, seven, without } from './clocks.mjs';
 import { cyclesOf } from './published-maths.mjs';
 
-const SEAT = [0, 3, 2, 1, 4, 5, 6], // where each guest sits, round the table; the first at the front
+const SEAT = [0, 2, 3, 1, 4, 5, 6], // where each guest sits, round the table; the first at the front
   THICK = 9, // the plate of the table
   COLUMN = 58,
   DEEP = 74, // half as deep is the stair
-  HOURS = [58, 36], // a slip with the hours that somebody has said
+  HOURS = [76, 47], // a slip with the hours that somebody has said
   LOW = 58, // so far the camera goes down to see how high something is
   LEAN = 0.66, // so far the cards are raised then, to be read
-  FLAT = 25; // and here it looks at the table from above
+  FLAT = 25, // seen from here or higher they lie flat
+  OPEN = 46, // and so the table is seen first
+  GUEST = 1.45, // how large a guest is
+  WOOD = [0.42, 0.52, 0.86],
+  GOLD = [0.88, 0.64, 0.2];
 /* ---------- the times ---------- */
 /* One thing at a time: the camera, or things, or words. A sentence comes when all is at rest, and nothing moves for READ seconds from then on. */
 const READ = 1.42,
   after = (t, more = 0) => +(t + READ + more).toFixed(2),
   LONG = 0.15, // more for a sentence of two lines
   DYE = 0.7, // so long a thread takes a colour
+  TAKEN = 1.75, // somebody takes the ring
   RING = 2.45, // A ring is gone.
-  LEGS = [after(RING), after(RING) + 0.5],
-  TWO = LEGS[1] + 1.46, // what Anna and Ben say
-  THIRD = after(TWO, LONG),
-  RED_ = THIRD + 0.95, // the three threads turn red
-  NOT = RED_ + 0.95, // But 2 plus 1 is not 6.
-  ALL = after(NOT, LONG), // the slips are taken away, the others come, each with threads to all who are there
-  EACH = 0.15,
-  SEVEN = ALL + 2.95,
-  TRY = after(SEVEN, LONG), // here the visitor sends guests out, or the film does it:
+  TWO = after(RING, 0.12), // what Anna and Ben say, and their threads
+  LEGS = [after(TWO), after(TWO) + 0.7],
+  NOT = LEGS[1] + 1.46, // But Carla says something else.
+  THIRD = after(NOT),
+  RED_ = THIRD + 1, // the three threads turn red
+  ASK = RED_ + 0.95,
+  ALL = after(ASK, 0.05), // the slips are taken away, and all others get their threads
+  SEVEN = ALL + 2.5,
+  TRY = SEVEN + 0.1, // here the visitor sends guests out, or the film does it:
   SENT = 0.42,
   FOUR = TRY + 4 * SENT + 1.05, // the rest agree, but were fewer enough?
   WAYS = after(FOUR, LONG) + 0.22,
-  BACK = after(WAYS, LONG), // they come back
-  DOWN = BACK + 1.7, // the camera goes down
-  LIFT = DOWN + 1.4, // the table is lifted
-  NUMBER = LIFT + 1.3,
-  STAIR = after(NUMBER, LONG), // the stair is pushed beside it
-  STEP = STAIR + 1.35,
-  NEAR = after(STEP, LONG), // the camera goes to its last step
-  AIR = NEAR + 1.5,
-  FAR = after(AIR, LONG),
-  GO = [0, 1, 2].map((k) => FAR + 1.45 + 0.77 * k), // three leave
-  LANDS = GO[2] + 1.4,
-  WIDE = after(LANDS, LONG), // the camera goes back
-  FIELD = WIDE + 1.45,
-  MANY = FIELD + 1.5,
-  NEVER = after(MANY, LONG) + 0.3,
-  AWAY = after(NEVER, LONG),
-  HOME = AWAY + 0.75,
-  END = +(HOME + 1.45).toFixed(1),
-  RISE = 0.9; // in the end the sentence to keep goes up first, then the next party comes
-export const T = { RING, LEGS, TWO, THIRD, RED: RED_, NOT, ALL, SEVEN, TRY, FOUR, WAYS, BACK, DOWN, LIFT, NUMBER, STAIR, STEP, NEAR, AIR, FAR, GO, LANDS, WIDE, FIELD, MANY, NEVER, AWAY, HOME, END };
+  BACK = after(WAYS), // they come back
+  DOWN = BACK + 1.6, // the camera goes down
+  WHY = DOWN + 1.45,
+  LIFT = after(WHY), // the table is lifted
+  STAIR = LIFT + 0.25, // the stair is pushed beside it
+  NUMBER = LIFT + 1.4,
+  BARS = NUMBER + 0.2, // one guest alone: a line to each other guest, and what it can add there
+  ONE = BARS + 1.5,
+  GO = [after(ONE)], // this guest leaves
+  SINKS = GO[0] + 1.4;
+GO.push(after(SINKS)); // and another, and it still stands: that is seen in silence
+const THREE = GO[1] + 2.5;
+GO.push(after(THREE, 0.05));
+const LANDS = GO[2] + 1.35,
+  WIDE = after(LANDS), // the camera goes to other parties
+  FIELD = WIDE + 1.6,
+  MANY = FIELD + 0.12,
+  BACKS = after(MANY, 0.05), // and back, and more of them come
+  NEVER = BACKS + 1.65,
+  QUICK = after(NEVER, 0.05),
+  END = +after(QUICK, 0.1).toFixed(1),
+  OVER = [0.4, 1.85], // in the end the sentence to keep goes up, then the camera goes to the visitor's table,
+  RISE = 1.75; // and the next party comes
+export const T = { RING, LEGS, TWO, THIRD, RED: RED_, NOT, ASK, ALL, SEVEN, TRY, FOUR, WAYS, BACK, DOWN, WHY, LIFT, NUMBER, STAIR, BARS, ONE, GO, SINKS, THREE, LANDS, WIDE, FIELD, MANY, BACKS, NEVER, QUICK, END };
 const ROSE = [0.95, 0.72, 0.66],
   b = (s) => `<b>${s}</b>`,
   WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'],
@@ -110,11 +122,17 @@ export class Leave {
     this.rounds = cyclesOf(7, links).filter((c) => c.length === 3);
     this.trip = [0, 2, 4]; // Anna, Ben and Carla
     this.first = [4, 2, 3, 5]; // whom the film sends out, one after the other, until the rest agree
-    this.who = [5, 3, 4]; // the three who are enough
+    this.who = [3, 5, 4]; // the three who are enough
     this.which = 0;
     this.known = new Map();
-    this.many = parties();
-    this.exact = this.many.filter((p) => Math.ceil(p.least - 1e-9) === p.fewest).length;
+    // every fourth of the 160 parties of the test; three stand in front, for one, two and three guests
+    this.many = parties().filter((_, i) => i % 4 === 3);
+    for (const n of [3, 2, 1]) {
+      const some = this.many.filter((p) => p.fewest === n),
+        [one] = some.sort((a, c) => Math.abs(a.least - n + 0.35) - Math.abs(c.least - n + 0.35));
+      this.many.splice(this.many.indexOf(one), 1);
+      this.many.unshift(one);
+    }
     this.number = this.state(N, 0).least;
     this.must = this.state(N, 0).must;
     this.cards = new Cards(17); // seven guests, seven more while one party goes and the next comes, three slips
@@ -127,28 +145,31 @@ export class Leave {
       [x, y, z] = [N.step(p, q), N.step(q, r), N.step(p, r)];
     this.sum = [x, y, z];
     this.chapters = [
-      { name: 'A ring is gone', at: 0, still: ALL - 0.05 },
-      { name: 'Your guess', at: ALL, still: BACK - 0.05 },
-      { name: 'One number', at: BACK, still: STAIR - 0.05 },
-      { name: 'Three steps', at: STAIR, still: NEAR - 0.05 },
-      { name: 'Three leave', at: FAR, still: WIDE - 0.05 },
-      { name: '160 parties', at: WIDE, still: AWAY - 0.05 },
+      { name: 'What it does', at: 0, still: NOT - 0.35 },
+      { name: 'The problem', at: NOT, still: TRY - 0.35 },
+      { name: 'Try it', at: TRY, still: BACK - 0.05 },
+      { name: 'Why', at: BACK, still: GO[0] - 0.05 },
+      { name: 'The idea', at: THREE, still: WIDE - 0.05 },
+      { name: 'The test', at: WIDE, still: END - 0.3 },
       { name: 'Your turn', at: END },
     ];
+    this.asked = ALL + 0.5;
     this.tries = [{ at: TRY, done: () => this.trial.now.bad === 0 && this.trial.clock > this.trial.until + 1.3 }];
     this.lines = [
-      [RING, LEGS[0] + 0.5, 'A ring is gone. A detective asks<br>who came when.'],
-      [TWO, THIRD + 0.5, `${city[p].n}: “${city[q].n} came ${hours(x)} after me.”<br>${city[q].n}: “${city[r].n} came ${hours(y)} after me.”`],
-      [NOT, ALL + 0.5, `${city[r].n}: “I came ${hours(z)} after ${city[p].n}.”<br>Someone must be wrong.`],
-      [SEVEN, TRY + 0.01, 'Seven guests. The redder a line,<br>the worse it fits.'],
-      [FOUR, WAYS - 0.22, () => `${WORDS[this.out]} ${this.out === 1 ? 'is' : 'are'} out, and the rest agree.<br>Were fewer enough?`],
-      [WAYS, BACK + 0.5, 'With 60 guests there are over<br>a billion billion choices.'],
-      [NUMBER, STAIR + 0.5, 'The more they disagree, the higher the table stands.<br>At 0, all agree.'],
-      [STEP, NEAR + 0.5, 'Each guest who leaves lowers it<br>by one step at most.'],
-      [AIR, FAR + 0.5, 'After two steps it is still up.<br>So at least three are wrong.'],
-      [LANDS, WIDE + 0.5, `${names(this.who.map((v) => city[v].n))} leave: the table is down.<br>Fewer is impossible.`],
-      [MANY, NEVER - 0.3, `${b(160)} other parties. Blue: the fewest who must leave,<br>found by trying every choice.`],
-      [NEVER, AWAY + 0.4, 'Red, our number, never says too many.<br>So fewer is impossible.'],
+      [RING, TWO - 0.1, 'At a party, a ring is gone.<br>A detective asks seven guests when they came.'],
+      [TWO, NOT - 0.1, `${city[p].n} says: “${city[q].n} came ${hours(x)} after me.”<br>${city[q].n} says: “${city[r].n} came ${hours(y)} after me.”`],
+      [NOT, ASK - 0.1, `But ${city[r].n} says: “I came ${hours(z)} after ${city[p].n}.”<br>${WORDS[x]} and ${WORDS[y].toLowerCase()} make ${WORDS[x + y].toLowerCase()}, not ${WORDS[Math.abs(z)].toLowerCase()}.`],
+      [ASK, TRY + 0.01, 'So someone is wrong. All seven say such things.<br>At least how many of them are wrong?'],
+      [FOUR, WAYS - 0.22, () => `${WORDS[this.out]} ${this.out === 1 ? 'is' : 'are'} out, and the rest agree.<br>Would fewer have been enough?`],
+      [WAYS, BACK + 0.9, 'We cannot try it all. With 60 guests<br>there are a billion billion ways.'],
+      [WHY, NUMBER - 0.4, 'So we lift the table. Its height shows<br>how much they disagree, per guest.'],
+      [ONE, GO[0] + 0.5, `Between ${city[this.who[0]].n} and each guest is one line.<br>It adds one step for that guest at most.`],
+      [SINKS, THREE - 1.2, `So without ${city[this.who[0]].n}, the height per guest<br>sinks by one step at most.`],
+      [THREE, LANDS - 0.1, 'Two are out, and it still stands.<br>So at least three guests must be wrong.'],
+      [LANDS, WIDE + 0.5, `Without ${names(this.who.map((v) => city[v].n))}<br>the table is down, and the rest agree.`],
+      [MANY, BACKS + 0.2, 'For three other parties we tried every way.<br>The blue blocks show how many had to leave.'],
+      [NEVER, QUICK - 0.1, `In ${b(this.many.length)} parties, no table stands higher than<br>its blocks. So it never asks for too many.`],
+      [QUICK, END, 'It is quickly calculated, even for thousands.<br>So we often know when to stop searching.'],
     ];
     this.frame(1440, 900);
   }
@@ -171,7 +192,7 @@ export class Leave {
       free = (this.free = freePart(w, h)),
       turn = turnPart(w, h),
       { box } = turn;
-    this.card = tall ? [130, 66] : [140, 70];
+    this.card = tall ? [130, 62] : [128, 60];
     this.R = tall ? 236 : 262; // the table,
     this.sits = this.R - 52; // its guests,
     this.outside = this.R + 58; // and those who were sent out, as long as it stands on the floor
@@ -182,29 +203,32 @@ export class Leave {
       right = x + land + 3 * W,
       { H, R } = this,
       ring = (r, z) => Array.from({ length: 12 }, (_, i) => [r * Math.cos(i * 0.5236), r * Math.sin(i * 0.5236), z]),
-      from = { pitch: FLAT, yaw: 0, blur: 0 },
+      from = { pitch: OPEN, yaw: 0, blur: 0 },
       low = { pitch: LOW, yaw: 0, blur: 0 },
       // the table as high as it ever is, with its guests; the floor under it; the stair
-      all = [...ring(R, 2.4 * H), [0, -this.sits, 2.4 * H + 76], ...ring(R, 0), [right, DEEP + 150, 0]],
-      top = fitting(from, [...ring(this.outside + 34, 0)], free, w, h, free),
-      end = fitting(low, all, tall ? [box[0], box[1] + 12, box[2], box[3] - 44] : box, w, h, free),
-      gap = [x + land + 1.72 * W, DEEP, 0.12 * H];
-    // the many other parties lie behind the table
-    const cols = tall ? 10 : 20,
-      rows = 160 / cols,
-      dx = tall ? 330 : 345,
-      dy = tall ? 470 : 640,
-      Y = -900;
-    this.places = this.many.map((_, i) => {
-      const c = Math.floor(i / rows),
-        r = i % rows;
-      return [(c - (cols - 1) / 2) * dx + 260 + 24 * (chance(i, 2) - 0.5), Y - (rows - 1 - r) * dy + 24 * (chance(i, 3) - 0.5)];
-    });
-    const xs = this.places.map((p) => p[0]),
-      ys = this.places.map((p) => p[1]),
-      wide = fitting({ ...low, pitch: 50 }, [[Math.min(...xs) - 60, Y, 0], [Math.max(...xs) + 260, Y, 0], [0, Math.min(...ys), 3.4 * H], [0, 460, 0]], free, w, h, free);
+      all = [...ring(R, 2.4 * H), [0, -this.sits, 2.4 * H + 76], [seatOf(2)[0] * this.sits, seatOf(2)[1] * this.sits, 3.1 * H], ...ring(R, 0), [right, DEEP + 150, 0]],
+      top = fitting(from, [...ring(this.outside + (tall ? 65 : 20), 0), [0, -this.outside, 90]], free, w, h, free),
+      end = fitting(low, all, tall ? [box[0], box[1] + 12, box[2], box[3] - 44] : [box[0], box[1], box[2], box[3] - 14], w, h, free);
+    // the other parties lie far behind the table: three in front, the more the farther
+    const rows = tall ? [3, 5, 7, 8, 8, 9] : [3, 6, 9, 11, 11],
+      dx = tall ? 372 : 400,
+      dy = tall ? 560 : 640,
+      Y = -2600,
+      place = this.many.map((_, i) => {
+        let row = 0,
+          k = i;
+        while (k >= rows[row]) k -= rows[row++];
+        return [(k - (rows[row] - 1) / 2) * dx - 60 + (row ? 40 * (chance(i, 2) - 0.5) : 0), Y - row * dy + (row ? 40 * (chance(i, 3) - 0.5) : 0)];
+      });
+    this.places = place;
+    const xs = place.map((p) => p[0]),
+      ys = place.map((p) => p[1]),
+      three = fitting(low, [[place[0][0] - 120, Y, 0], [place[2][0] + 260, Y, 0], [0, Y, 3.2 * H], [0, Y + 150, 0]], [free[0], free[1] + 10, free[2], free[3] - 34], w, h, free),
+      wide = fitting({ ...low, pitch: tall ? 50 : 55 }, [[Math.min(...xs) - 90, Math.min(...ys), 0], [Math.max(...xs) + 240, Math.min(...ys), 0], [0, Math.min(...ys), 4.1 * H], [0, Y + (tall ? 260 : 170), 0]], [free[0], free[1] + 10, free[2], free[3] - 10], w, h, free);
     this.side = 0.62 * (Math.max(...xs) - Math.min(...xs)) + 1500; // so far to the side one of them is not seen
-    this.shots = [[0, top], [DOWN, top], [LIFT - 0.02, end], [NEAR, end], [NEAR + 1.45, { ...low, x: gap[0], y: gap[1], z: gap[2], zoom: (tall ? 2.5 : 3) * end.zoom, blur: 0 }], [FAR, { ...low, x: gap[0], y: gap[1], z: gap[2], zoom: (tall ? 2.5 : 3) * end.zoom, blur: 0 }], [FAR + 1.4, end], [WIDE, end], [FIELD - 0.02, wide], [HOME, wide], [HOME + 1.43, end]];
+    this.shots = [[0, top], [DOWN, top], [DOWN + 1.43, end], [WIDE, end], [FIELD - 0.02, three], [BACKS, three], [BACKS + 1.55, wide]];
+    this.look = [[0, wide], [OVER[0], wide], [OVER[1], end]];
+    this.three_ = 1 / three.zoom;
     this.end = end;
     this.below = h / top.zoom; // so far below its middle the picture of the table has ended
     this.far = w / end.zoom; // and so far to the side the last one
@@ -346,7 +370,7 @@ export class Leave {
       blue = { colour: BLUE, width: 3.8 },
       red = { colour: RED, width: 3.8 },
       here = new Set(trip);
-    trip.forEach((v) => this.rests(s, v, 'in', v));
+    N.city.forEach((_, v) => this.rests(s, v, 'in', v));
     // what the three say: Anna of Ben, Ben of Carla, and Carla of Anna
     trip.forEach((p, k) => {
       const i = this.link(N, p, trip[(k + 1) % 3]),
@@ -354,18 +378,14 @@ export class Leave {
       s.threads[i].moves.push({ at, first: N.links[i].s === p });
       s.threads[i].dyes.push({ at, ...blue }, { at: RED_ + [0, 0.13, 0.05][k], ...red });
     });
-    // the others come, each with threads to all who are there
-    N.city.map((_, v) => v).filter((v) => !here.has(v)).sort((p, q) => SEAT[p] - SEAT[q]).forEach((v, k) => {
-      const e = this.puts(s, v, ALL + 0.12 + EACH * k + 0.08 * chance(v), v, this.below);
-      [...here].forEach((w, j) => {
-        const i = this.link(N, v, w);
-        s.threads[i].moves.push({ at: e.ends + 0.03 * j + 0.05 * chance(i, 4), first: N.links[i].s === v });
-        s.threads[i].dyes.push({ at: 0, ...pale });
-      });
-      here.add(v);
+    // then every guest says it about every other
+    N.links.forEach((l, i) => {
+      if (here.has(l.s) && here.has(l.t)) return;
+      s.threads[i].moves.push({ at: ALL + 0.35 + 0.85 * chance(i, 4), first: chance(i, 8) < 0.5 });
+      s.threads[i].dyes.push({ at: 0, ...pale });
     });
     const first = this.state(N, 0);
-    s.threads.forEach((l, i) => l.dyes.push({ at: SEVEN - 1.05 + 0.2 * chance(i, 6), ...this.dye(first, i) }));
+    s.threads.forEach((l, i) => l.dyes.push({ at: SEVEN - 0.95 + 0.2 * chance(i, 6), ...this.dye(first, i) }));
     // until the rest agree: the film goes on from what the visitor has done
     const mine = this.mine.reduce((g, v) => g | (1 << v), 0);
     for (const v of this.mine) {
@@ -400,7 +420,7 @@ export class Leave {
     s.levels.push({ at: LIFT, from: this.number, to: this.number });
     this.who.forEach((v, k) => this.send(s, v, GO[k]));
     this.slide = stone({ to: this.far, stop: 2400, force: 9000 });
-    this.come = this.many.map((_, i) => ({ side: i % 2 ? 1 : -1, at: 0.45 * chance(i, 7), move: stone({ to: this.side, stop: 0.0011 * this.side * 6000, force: 0.0011 * this.side * 26000 }) }));
+    this.come = this.many.map((_, i) => ({ side: i % 2 ? 1 : -1, at: i < 3 ? 0 : BACKS + 0.25 + 0.75 * chance(i, 7), move: stone({ to: this.side, stop: 0.0011 * this.side * 6000, force: 0.0011 * this.side * 26000 }) }));
   }
   /** How things stand at time t of a story. */
   now(s, t) {
@@ -420,20 +440,20 @@ export class Leave {
         { s: a, t: c } = N.links[i];
       if (!e || !place[a] || !place[c]) return;
       const go = thread(e, ...[a, c].map((v) => [place[v].x, place[v].y, place[v].under + 1.5]), t - e.at, i);
-      if (go) this.draw(lines, go, dyes, t, e.first);
+      if (go) this.draw(lines, go, dyes, t, i);
     });
     const e = last(s.tops, t),
       next = s.tops[s.tops.indexOf(e) + 1];
     return { place, lines, top, level, number: e.to, stands: word(t, e.at + 0.95, next?.at) };
   }
-  /** Adds a thread to the lines: bent while it hangs, and in two colours while the new one soaks along it. */
-  draw(out, [p, q, hang], dyes, t, first) {
+  /** Adds a thread to the lines, bent while it hangs. */
+  draw(out, [p, q, hang], dyes, t, i) {
     const k = dyes.findLastIndex((d) => t >= d.at),
       now = dyes[Math.max(0, k)],
       was = dyes[k - 1],
       u = was ? clamp((t - now.at) / DYE) : 1,
-      wet = u < 1,
-      n = Math.abs(hang) > 0.15 ? 16 : wet ? 12 : 1,
+      s = soft(u),
+      n = Math.abs(hang) > 0.15 ? 16 : 1,
       long = Math.hypot(q[0] - p[0], q[1] - p[1]);
     if (long < 1) return;
     const point = (a) => {
@@ -442,17 +462,15 @@ export class Leave {
     };
     let from = p;
     for (let j = 0; j < n; j++) {
-      const to = j === n - 1 ? q : point((j + 1) / n),
-        way = first ? (j + 0.5) / n : 1 - (j + 0.5) / n,
-        s = wet ? soft(clamp((1.45 * u - way) / 0.45)) : 1;
-      out.push({ x: from[0], y: from[1], z: from[2], X: to[0], Y: to[1], Z: to[2], colour: s < 1 ? mix3(was.colour, now.colour, s) : now.colour, width: s < 1 ? mix(was.width, now.width, s) : now.width, alpha: 1 });
+      const to = j === n - 1 ? q : point((j + 1) / n);
+      out.push({ x: from[0], y: from[1], z: from[2], X: to[0], Y: to[1], Z: to[2], colour: s < 1 ? mix3(was.colour, now.colour, s) : now.colour, width: s < 1 ? mix(was.width, now.width, s) : now.width, alpha: 1, i });
       from = to;
     }
   }
   at(t, { trying = null } = {}) {
     const { trip, hand, cards, H } = this,
       yours = t >= END,
-      cam = shot(this.shots, t),
+      cam = yours ? shot(this.look, hand.clock) : shot(this.shots, t),
       words = [];
     this.trying_ = trying === 0;
     if (trying === null && t < TRY - 0.01 && this.mine.length) {
@@ -465,7 +483,9 @@ export class Leave {
       { place, lines, top, level, number, stands } = this.now(s, clock),
       old = yours && s.old ? s.old(clock) : [],
       // the cards lean towards the eye when it is low
-      lean = LEAN * clamp((cam.pitch - FLAT) / (LOW - FLAT)),
+      lean = (this.lean = LEAN * clamp((cam.pitch - FLAT) / (LOW - FLAT))),
+      all = [],
+      rods = [],
       [w, h] = this.card,
       marks = [],
       chosen = yours || trying === 0 ? this.pick : -1;
@@ -473,6 +493,8 @@ export class Leave {
       if (!o) return cards.set(k, { alpha: 0 });
       const flat = Math.abs(o.turn) + Math.abs(o.bend) > 0.02 && lean < 0.02; // it is just being put down
       cards.set(k, { x: o.x, y: o.y, z: o.z + (h / 2) * Math.sin(lean), spin: o.spin, bend: flat ? o.bend : 0, w, h, ink: 1, back: -1, alpha: 1, shade: 0, axis: flat ? o.axis : Math.PI / 2, turn: flat ? o.turn : lean, front: picture(0, o.front), frame: chosen === k ? 1 : 0 });
+      // the guest stands behind the card
+      all.push([o.x, o.y - 22, o.z - (o.on ? 0 : 1), GUEST, ...WOOD, 1]);
       const up = Math.max(0, o.z - o.under);
       marks.push([o.x + 4 + 0.3 * up, o.y + 5 + 0.4 * up, o.under + 0.6, 0.66 * w + 0.4 * up, 0.72 * h * Math.cos(0.6 * lean) + 0.4 * up, 0.42 * Math.exp(-up / 60)]);
     });
@@ -483,28 +505,78 @@ export class Leave {
       if (yours || t < at || t > off + 0.4) return cards.set(14 + k, { alpha: 0 });
       const [p, q] = [this.lies(trip[k], 'in'), this.lies(trip[(k + 1) % 3], 'in')],
         x = mix(p.x, q.x, 0.5),
-        y = mix(p.y, q.y, 0.5),
+        y = mix(p.y, q.y, 0.5) + (k === 1 ? 46 : 0), // between Ben and Carla there is no room for it
         o = t < off ? brought({ w: HOURS[0], h: HOURS[1], seed: 20 + k, far: this.below - y }).at(t - at) : drawn([40 - 30 * k, this.below + 60 - y], 0.4, 0.1).at(t - off);
       cards.set(14 + k, { bend: 0, turn: 0, axis: 0, ...o, x: x + o.x, y: y + o.y, z: o.z + THICK + 2, w: HOURS[0], h: HOURS[1], alpha: 1, ink: 1, shade: 0, front: picture(1, k), back: -1 });
     });
     const raised = {
-      table: { x: 0, y: 0, r: this.R, z: top * H, thick: THICK, column: COLUMN },
+      table: { x: 0, y: 0, r: this.R, z: top * H, thick: THICK, column: COLUMN, seams: [level - 1, level - 2].map((v) => v * H) },
       stair: yours || t > STAIR ? this.stair(level, yours ? 0 : this.far - this.slide.at(t - STAIR), words) : null,
       marks,
-      many: !yours && t > FIELD && t < HOME ? this.others(t) : null,
+      many: yours ? (hand.clock < OVER[1] ? this.others(END) : null) : t > WIDE + 0.25 ? this.others(t) : null,
     };
-    const gap = word(t, AIR - 0.3, FAR + 0.4);
-    if (gap > 0) words.push({ s: `still ${(this.number - 2).toFixed(2)} high`, x: this.steps.x + this.steps.land + 2.08 * this.steps.w, y: 0, z: 0.2 * H, size: this.tall ? 24 : 26, colour: 'red', stand: true, alpha: gap });
+    if (!yours && t < TAKEN + 0.6) this.ring(t, rods, marks);
+    if (!yours && t > NUMBER && t < GO[0] + 1.6) this.alone(t, lines, place, rods, words);
+    if (!yours && t > MANY - 0.4 && t < BACKS + 0.4) this.counts(word(t, MANY - 0.35, BACKS + 0.3), words);
     if (yours) words.push({ s: 'Another party', x: this.link_[0], y: this.link_[1], size: this.type * 1.05, align: 0.5, colour: 'blue', stand: true, alpha: this.ready });
-    const shown = yours || t >= LIFT ? stands * (yours ? 1 : 1 - word(t, NEAR) + word(t, FAR + 1.4) - word(t, WIDE) + word(t, HOME + 1.2)) : 0;
+    const shown = yours || t >= LIFT ? stands * (yours ? word(hand.clock, OVER[1] - 0.3) : word(t, NUMBER - 0.25) - word(t, WIDE)) : 0;
     if (shown > 0) {
       const at = [];
       large(at, number < 0.005 ? '0' : number.toFixed(2), this.steps.x + this.steps.land + (this.tall ? 1.8 : 2.12) * this.steps.w, 0, this.tall ? 128 : 172, { alpha: shown, colour: number < 0.005 ? 'blue' : 'red' });
       words.push(...at.map((o) => ({ ...o, z: (this.tall ? 2.05 : 1.72) * H, stand: true })));
+      const middle = at.reduce((a, o) => a + o.x, 0) / at.length;
+      (this.tall ? ['disagreement', 'per guest'] : ['disagreement per guest']).forEach((s, k) => words.push({ s, x: middle, y: 0, z: (this.tall ? 1.74 - 0.21 * k : 1.42) * H, size: this.type * (this.tall ? 0.78 : 1), align: 0.5, colour: number < 0.005 ? 'blue' : 'red', stand: true, alpha: shown }));
     }
     const tell = trying === 0 ? this.guess() : null,
       say = tell ? { text: tell, alpha: 1, key: this.aloud(tell), loud: this.aloud(tell) } : yours ? ((x) => ({ text: x, alpha: this.ready, key: this.aloud(x), loud: this.aloud(x) }))(this.tell()) : saying(this.lines, t);
-    return { cam, cards, words, lines, raised, say, layer: this.layer };
+    return { cam, cards, words, lines, raised, guests: { all, rods }, say, layer: this.layer };
+  }
+  /** Only the lines of the first guest who will leave are strong, and beside each other guest stands a bar: one step, more it cannot add there. They go with this guest. */
+  alone(t, lines, place, rods, words) {
+    const { N, H } = this,
+      v = this.who[0],
+      u = glide(t, BARS, BARS + 0.4) * (1 - glide(t, GO[0] + 0.8, GO[0] + 1.3));
+    for (const l of lines) {
+      const mine = N.links[l.i].s === v || N.links[l.i].t === v;
+      l.colour = mix3(l.colour, mine ? RED : [0.9, 0.92, 0.98], u);
+      l.width = mix(l.width, mine ? 4.2 : 1.4, u);
+    }
+    lines.sort((a, c) => +(N.links[a.i].s === v || N.links[a.i].t === v) - +(N.links[c.i].s === v || N.links[c.i].t === v));
+    let k = 0;
+    place.forEach((o, w) => {
+      if (w === v) return;
+      const high = H * reach(t - BARS - 0.25 - 0.07 * k++, 0.75, 0) * (1 - reach(t - GO[0] - 0.15, 1, 0)),
+        x = o.x + (this.tall ? 50 : 48),
+        z = o.under + 1;
+      if (high > 0.5) rods.push([x, o.y - 24, z, x, o.y - 24, z + high, 3.6, ...RED, 1], [x, o.y - 24, z + high, x, o.y - 24, z + high, 9, ...RED, 1]);
+    });
+    const e = place[0], // over the bar of the first guest, who sits in front
+      alpha = word(t, ONE - 0.2, GO[0] + 0.1);
+    if (alpha > 0) words.push({ s: 'one step', x: e.x + 48, y: e.y - 20, z: e.under + 1.14 * H, size: (this.tall ? 0.7 : 0.95) * this.type, align: 0.5, colour: 'red', stand: true, top: true, alpha });
+  }
+  /** What stands under the three parties in front. */
+  counts(alpha, words) {
+    const size = (this.tall ? 14 : 24) * this.three_;
+    this.places.slice(0, 3).forEach(([x, y], i) => {
+      const { least, fewest } = this.many[i];
+      for (const [much, name, at, colour] of [[least.toFixed(2), 'height', x - 10, 'red'], [fewest, fewest > 1 ? 'guests' : 'guest', x + 172, 'blue']])
+        (this.tall ? [much, name] : [colour === 'red' ? `${name} ${much}` : `${much} ${name}`]).forEach((s, k) => words.push({ s: String(s), x: at, y: y + 120 + 2.1 * k * size, size, align: 0.5, colour, stand: true, top: true, alpha }));
+    });
+  }
+  /** The ring with its stone, in the middle of the table; then somebody takes it. */
+  ring(t, rods, marks) {
+    const r = 34,
+      n = 40,
+      u = t < TAKEN ? 0 : reach(t - TAKEN, 0.6, 0) ** 1.6,
+      x = 620 * u,
+      y = 40 * u - 10,
+      z = THICK + 4 + 240 * u,
+      at = (i) => [x + r * Math.cos((2 * Math.PI * i) / n), y, z + r + r * Math.sin((2 * Math.PI * i) / n)];
+    for (let i = 0; i < n; i++) rods.push([...at(i), ...at(i + 1), 4.2, ...GOLD, 1]);
+    const [X, Y, Z] = at(n / 4);
+    for (const d of [-1, 1]) rods.push([X + 5 * d, Y, Z, X + 9 * d, Y, Z + 11, 2, ...GOLD, 1]);
+    rods.push([X, Y, Z + 11, X, Y, Z + 11, 10, 0.5, 0.68, 1, 1]);
+    marks.push([x + 12 + 0.2 * z, y + 8 + 0.2 * z, THICK + 0.6, 62, 22, 0.6 * (1 - u)]);
   }
   /** The stair: its first block is as high as the table was, and each step is 1 lower, down to the floor. off: so far to the side it still is. */
   stair(level, off, words) {
@@ -513,19 +585,15 @@ export class Leave {
     [0, 1, 2, 3].forEach((k) => words.push({ s: `${k} out`, x: (k ? x + land + (k - 0.5) * w : x + land / 2) + off, y: DEEP + (this.tall ? 40 : 34), z: 0, size: 27, align: 0.5, colour: 'blue', stand: true, alpha: 1 }));
     return { x: x + off, deep: DEEP, step: H, blocks: [[land, level * H], ...[1, 2, 3].map((k) => [w, Math.max(0, level - k) * H])] };
   }
-  /** The other parties: pushed in from both sides, and drawn away again. */
+  /** The other parties: three lie there, the others are pushed in from both sides. */
   others(t) {
     const all = [];
     this.many.forEach((p, i) => {
       const [x, y] = this.places[i],
-        { side, at, move } = this.come[i],
-        a = t - FIELD - at,
-        z = t - AWAY - 0.5 * at;
-      if (a <= 0 || z > 0.5) return;
-      const off = side * (this.side - move.at(a) + (z > 0 ? this.side * (z / 0.5) ** 2 : 0));
-      all.push([x + off, y, 0, p.least, p.fewest]);
+        { side, at, move } = this.come[i];
+      if (t > at) all.push([x + side * (this.side - move.at(t - at)), y, 0, p.least, p.fewest]);
     });
-    return { r: COLUMN, step: this.H, all };
+    return { r: 64, step: this.H, all };
   }
 
   /* ---------- the hand: in the try, and in your turn ---------- */
@@ -667,7 +735,7 @@ export class Leave {
   /** Whose card is under the pointer: 0 to 6, 7 for another party, or -1. */
   find(e, l) {
     const s = this.trying_ ? this.trial : this.hand,
-      lean = this.trying_ ? 0 : LEAN,
+      lean = this.lean,
       [w, h] = this.card,
       { place } = this.now(s, Math.max(s.clock, s.open)),
       near = place.map((o, v) => {

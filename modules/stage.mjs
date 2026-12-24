@@ -207,7 +207,7 @@ function mesh() {
   return { v: new Float32Array(v), ix: new Uint16Array(ix), shadow };
 }
 const FILM = 4, // sets of pictures for a film,
-  SETS = FILM + 9; // and one for every work on the home page
+  SETS = FILM + 1; // and one for the birds of the home page
 const LIGHT = '-.34,-.46'; // where the light comes from, for every unit of height
 const CARD_V = `#version 300 es
 precision highp float;${ROOM}

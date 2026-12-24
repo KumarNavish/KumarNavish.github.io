@@ -78,8 +78,6 @@ a:hover {
 button {
   font: inherit;
   color: inherit;
-}
-button {
   background: none;
   border: 0;
   padding: 0;
@@ -112,7 +110,7 @@ h1:focus {
 }
 /* back from a film: first the film goes, then the words come */
 .returning #home:not(.off) {
-  transition: opacity 0.6s 0.55s;
+  transition: opacity 0.6s 0.4s;
 }
 #home.off {
   opacity: 0;
@@ -138,116 +136,270 @@ h1:focus {
   padding: 0 var(--left);
   scroll-margin-top: 48px;
 }
+/* the page has one axis: the words in the left column, the picture to its right, up to the edge of the window */
 #first {
   position: relative;
-  min-height: max(calc(100svh - 62px), 660px);
-  padding-top: 26px !important;
-  padding-bottom: 34px !important;
+  height: calc(88svh - 62px);
+  min-height: 470px;
   display: flex;
   flex-direction: column;
+  justify-content: center;
 }
-#first > * {
-  max-width: min(37%, 492px);
+#first > :not(#table) {
+  position: relative;
+  z-index: 2;
+  max-width: 26em;
 }
 #first h1 {
-  font-size: 64px;
+  font-size: clamp(50px, 5.3vw, 84px);
   line-height: 1;
   letter-spacing: -0.035em;
   margin-left: -0.04em;
   white-space: nowrap;
 }
 .role {
-  margin-top: 18px;
+  margin-top: 22px;
   font-size: 19px;
 }
-.small {
-  margin-top: 8px;
-  font-size: 16px;
-  color: var(--ink2);
-  text-wrap: pretty;
+#home #first .question {
+  max-width: 16.5em;
 }
-.question {
-  font: 400 28px/1.2 var(--disp);
+#home .question {
+  margin-top: clamp(24px, 5svh, 48px);
+  font: 400 clamp(24px, 2.05vw, 32px)/1.22 var(--disp);
   letter-spacing: -0.014em;
-  margin-top: clamp(26px, 5vh, 48px);
   text-wrap: balance;
 }
-#home #first h2 {
-  font: 400 16px/1.4 var(--txt);
-  letter-spacing: 0;
-  color: var(--ink2);
-  margin: auto 0 0;
-  padding-top: 26px;
-}
-#work {
-  margin-bottom: -8px;
-}
-.ask {
-  display: block;
-  width: 100%;
-  padding: 8px 0;
-  text-align: left;
-  text-decoration: none;
-  font: 400 19px/1.28 var(--txt);
-  color: var(--blue);
-  text-wrap: pretty;
-  transition: color 0.2s;
-}
-.before {
-  margin-top: 14px;
-  color: var(--ink2);
-  text-wrap: balance;
-}
-/* what was found, under its question: small at first, and in the voice of the film once that has been seen */
-#home .keep,
-.keep.flying {
-  padding: 0 0 6px;
-  font: 400 18px/1.26 var(--disp);
-  letter-spacing: -0.006em;
-  text-wrap: balance;
-}
-.js #home li:not(.known) > .keep {
-  padding-bottom: 12px;
-  font: 400 15px/1.35 var(--txt);
-  letter-spacing: 0;
-  color: var(--ink2);
-}
-#home .ask:has(+ .keep) {
-  padding-bottom: 2px;
-}
-.keep.flying {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 4;
-  padding: 0;
-  transform-origin: 0 0;
+/* the canvas draws the prints into this place, and lets them fade towards the words, the names above and the next part of the page */
+#table {
+  position: absolute;
+  left: calc(var(--left) + 31%);
+  right: 0;
+  top: -62px;
+  height: 100svh;
   pointer-events: none;
 }
-.on > .ask {
-  color: var(--ink);
+#table img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+  -webkit-mask: linear-gradient(to right, transparent, #000 40%);
+  mask: linear-gradient(to right, transparent, #000 40%);
 }
 .stage {
   position: absolute;
   left: 0;
   top: 0;
   pointer-events: none;
-  z-index: 2;
+  z-index: 1;
   transition: opacity 0.3s 0.08s;
 }
 .stage.away {
   opacity: 0;
   transition: opacity 0.16s;
 }
+
+/* a room for each question */
+.lead {
+  max-width: 35em;
+  font-size: 18px;
+  color: var(--ink2);
+  text-wrap: pretty;
+}
+.room {
+  position: relative;
+  display: grid;
+  align-items: center;
+}
+#work .room {
+  --words: 410px;
+  --shows: min(100vw - var(--left) - var(--words) - 20px, 111svh);
+  grid-template-columns: var(--words) minmax(0, var(--shows));
+  justify-content: space-between;
+  margin-right: calc(-1 * var(--left));
+  margin-top: 13svh;
+}
+#work .room:first-child {
+  margin-top: 5svh;
+}
+.field {
+  margin-bottom: 12px;
+  font-size: 16px;
+  color: var(--blue);
+}
+.ask {
+  color: var(--ink);
+  text-decoration: none;
+  transition: color 0.25s;
+}
+.ask::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.room:hover .ask {
+  color: var(--blue);
+}
+#work .ask {
+  display: block;
+  font-size: clamp(29px, 2.72vw, 44px);
+  line-height: 1.12;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+/* the hook, and in its place what was found, once the film has been seen */
+.under {
+  display: grid;
+  margin-top: 18px;
+  max-width: 23em;
+}
+.under > * {
+  grid-area: 1 / 1;
+}
+:is(.hook, .keep) {
+  font-size: 18px;
+  line-height: 1.42;
+  color: var(--ink2);
+  text-wrap: pretty;
+}
+#home .keep {
+  color: var(--ink);
+}
+#home .room:not(.known) .keep,
+.known .hook,
+.room:not(.known) .go span + span,
+.known .go span:first-child {
+  visibility: hidden;
+}
+.go {
+  display: grid;
+  justify-items: start;
+  margin-top: 20px;
+  color: var(--blue);
+}
+.go span {
+  grid-area: 1 / 1;
+  text-decoration: underline 1px var(--rule);
+  text-underline-offset: 6px;
+  transition: text-decoration-color 0.25s;
+}
+.room:hover .go span {
+  text-decoration-color: currentColor;
+}
+.keep.flying {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  font-family: var(--disp);
+  letter-spacing: -0.006em;
+  color: var(--ink);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+/* the picture lies on the page itself, its edges dissolve */
+.pic {
+  position: relative;
+}
+.pic,
+.grows {
+  --x: 20%;
+  --y: 13%;
+  -webkit-mask: linear-gradient(to right, transparent, #000 var(--x), #000 calc(100% - var(--x)), transparent), linear-gradient(transparent, #000 var(--y), #000 calc(100% - var(--y)), transparent);
+  -webkit-mask-composite: source-in;
+  mask: linear-gradient(to right, transparent, #000 var(--x), #000 calc(100% - var(--x)), transparent) intersect, linear-gradient(transparent, #000 var(--y), #000 calc(100% - var(--y)), transparent);
+}
+.pic img,
+.pic video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+}
+#papers :is(.pic img, .pic video) {
+  aspect-ratio: 5 / 3;
+}
+.pic video {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+.pic.alive video {
+  opacity: 1;
+}
+/* on its way to the whole window */
+.grows {
+  position: fixed;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* the papers: calm rows */
+#papers {
+  margin-top: 40px;
+}
+#papers .room {
+  grid-template-columns: 96px 300px minmax(0, 1fr) 316px;
+  gap: 0 40px;
+  padding: 26px 0;
+  border-top: 1px solid var(--rule);
+}
+#papers .room:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+#papers .pic {
+  --x: 9%;
+  --y: 10%;
+}
+.when {
+  font: 400 26px/1.2 var(--disp);
+  letter-spacing: -0.012em;
+}
+#papers .ask {
+  display: block;
+  font-size: 26px;
+  line-height: 1.18;
+  letter-spacing: -0.016em;
+  text-wrap: balance;
+}
+#papers .under {
+  margin-top: 10px;
+}
+#papers :is(.hook, .keep, .go) {
+  font-size: 16px;
+}
+#papers .go {
+  margin-top: 10px;
+}
+.what {
+  font-size: 15px;
+  line-height: 1.42;
+  text-wrap: pretty;
+}
+.what .in {
+  margin-top: 4px;
+  color: var(--ink2);
+}
+.what .links {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  margin-top: 6px;
+}
 #home h2 {
   font-size: clamp(34px, 3.05vw, 44px);
   letter-spacing: -0.024em;
   line-height: 1.1;
-  margin: 0 0 32px;
+  margin: 0 0 14px;
 }
-#published,
-#contact {
-  margin-top: 112px;
+#home :is(#current, #published, #background, #contact) {
+  margin-top: 18svh;
+  scroll-margin-top: 40px;
+}
+#home #current {
+  margin-top: 0;
 }
 #contact {
   padding-bottom: 128px !important;
@@ -285,98 +437,6 @@ h1:focus {
 .paper:hover {
   text-decoration-color: currentColor;
 }
-@media (min-width: 700px) and (max-width: 1199px) {
-  #first h1 {
-    font-size: 46px;
-  }
-  .question {
-    font-size: 25px;
-  }
-  .ask {
-    font-size: 17px;
-  }
-}
-/* a low window: the four questions stay in the first screen, also with their answers */
-@media (min-width: 700px) and (max-height: 760px) {
-  #first {
-    min-height: calc(100svh - 62px) !important;
-    padding-top: 0 !important;
-    padding-bottom: 20px !important;
-  }
-  #first h1 {
-    margin-top: -36px;
-    font-size: 46px;
-  }
-  .role {
-    margin-top: 10px;
-    font-size: 17px;
-  }
-  .small {
-    margin-top: 3px;
-    font-size: 14.5px;
-    line-height: 1.36;
-  }
-  #home .question {
-    margin-top: 18px;
-    font-size: 24px;
-  }
-  .before {
-    margin-top: 7px;
-    font-size: 15px;
-  }
-  #home #first h2 {
-    padding-top: 10px;
-    font-size: 15px;
-  }
-  #work {
-    margin-bottom: 0;
-  }
-  #home #work .ask {
-    padding: 5px 0;
-    font-size: 17px;
-  }
-  #home #work .ask:has(+ .keep) {
-    padding: 6px 0 0;
-  }
-  #home #work li > .keep {
-    padding-bottom: 7px;
-    font-size: 15px;
-  }
-}
-@media (min-width: 700px) and (max-height: 760px) {
-  #published {
-    min-height: max(100svh, 600px) !important;
-    padding-top: 40px !important;
-  }
-  #published .slot {
-    height: 100% !important;
-  }
-  #home #published h2 {
-    font-size: 34px;
-    margin-bottom: 14px;
-  }
-  #home #sheet2 .sent {
-    top: 48px;
-  }
-  #published .ask {
-    padding: 5px 0;
-    font-size: 17px;
-  }
-  #home #published .ask:has(+ .keep) {
-    padding: 6px 0 0;
-  }
-  #home #published li > .keep {
-    padding-bottom: 7px;
-    font-size: 15px;
-  }
-  #home #published {
-    padding-bottom: 196px !important;
-  }
-  #sheet2 .p {
-    font-size: 15px;
-    bottom: 24px !important;
-  }
-}
 @media (max-width: 1199px) {
   :root {
     --left: 40px;
@@ -397,22 +457,72 @@ h1:focus {
   .top {
     padding-top: 16px;
   }
+  /* the picture above, its words below */
   #first {
-    min-height: 0;
-    padding-top: 18px !important;
+    justify-content: flex-start;
+    height: auto;
+    padding-top: 26px !important;
   }
-  #first > * {
-    max-width: none;
-  }
-  #first h1 {
-    font-size: 46px;
-  }
-  .question {
+  #home .question {
     font-size: 26px;
-    margin-top: 24px;
+    margin-top: 22px;
   }
-  #home #first h2 {
-    margin-top: 26px;
+  .role {
+    margin-top: 14px;
+    font-size: 18px;
+    text-wrap: balance;
+  }
+  #table {
+    position: static;
+    height: calc(88svh - 330px);
+    min-height: 270px;
+    margin: 0 -24px;
+  }
+  .lead {
+    font-size: 17px;
+  }
+  #work .room {
+    margin: 0 -24px;
+    padding: 0 24px;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    margin-top: 64px;
+  }
+  #work .room:first-child {
+    margin-top: 28px;
+  }
+  #home .pic {
+    --x: 5%;
+    --y: 10%;
+    margin: 0 -24px 10px;
+  }
+  #work .ask {
+    font-size: 30px;
+  }
+  .under {
+    margin-top: 12px;
+  }
+  .go {
+    margin-top: 14px;
+  }
+  #papers .room {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0;
+    padding: 22px 0 30px;
+  }
+  #papers .pic {
+    order: -1;
+  }
+  .when {
+    margin-bottom: 4px;
+    font-size: 20px;
+    color: var(--ink2);
+  }
+  .what {
+    margin-top: 16px;
   }
 
   .project h1 {
@@ -437,155 +547,14 @@ h1:focus {
   clip-path: inset(50%);
 }
 
-
-/* the text of these projects waits until the sheet from the home page has passed over its place */
+/* the text of these projects waits until the picture from the home page has passed over its place */
 .project {
   transition: opacity 0.35s 0.8s;
 }
 
-/* the sheet of cards beside the questions: the canvas draws it into .slot, which reaches to the edges of the window. Above it, in the
- * white, stand the words of the work that is up. */
-.about {
-  display: none;
-}
-.sent {
-  font: 400 clamp(14px, 1.45vw, 21px)/1.25 var(--disp);
-  text-wrap: balance;
-}
-.p {
-  color: var(--ink2);
-  font-size: 16px;
-  text-wrap: pretty;
-}
-.p .t {
-  color: var(--ink);
-}
-.slot {
-  cursor: pointer;
-}
-.panel :is(.sent, .p) {
-  transition: opacity 0.7s;
-}
-html:not(.risen, .flat) #sheet1 :is(.sent, .p) {
-  opacity: 0;
-}
-.flat .slot img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: left top;
-}
 #home .top {
   position: relative;
-  z-index: 2;
-}
-@media (min-width: 700px) {
-  :is(#first, #published) {
-    --from: calc(var(--left) + min(37%, 492px) + 22px);
-  }
-  .panel .slot {
-    position: absolute;
-    left: var(--from);
-    right: 0;
-    top: 0;
-    height: max(100svh, 720px);
-  }
-  #sheet1 .slot {
-    top: -62px;
-  }
-  .flat .panel .slot {
-    padding-top: 160px;
-  }
-  .panel :is(.sent, .p) {
-    position: absolute;
-    left: calc(var(--from) + 5vw);
-    right: var(--left);
-    z-index: 1;
-  }
-  .panel .sent {
-    top: 26px;
-    margin-top: 0;
-  }
-  .panel .p {
-    top: calc(32px + 1.25 * clamp(14px, 1.45vw, 21px));
-  }
-  #sheet2 .sent {
-    top: 64px;
-  }
-  /* what the paper is stands under the questions; its lines have this room */
-  #home #published {
-    padding-bottom: 250px !important;
-  }
-  #sheet2 .p {
-    left: var(--left);
-    right: auto;
-    width: min(37%, 492px);
-    top: auto;
-    bottom: 34px;
-  }
-}
-#room {
-  z-index: 1;
-  transition: none;
-}
-
-/* published: the same arrangement as the first screen */
-#published {
-  position: relative;
-  min-height: max(100svh, 720px);
-  padding-top: 56px !important;
-  padding-bottom: 40px !important;
-  display: flex;
-  flex-direction: column;
-}
-#home #published {
-  margin-top: 64px;
-  scroll-margin-top: 0;
-}
-#published > * {
-  max-width: min(37%, 492px);
-}
-#home #published h2 {
-  margin-bottom: 22px;
-}
-#published .ask {
-  padding: 9px 0;
-}
-@media (max-width: 699px) {
-  /* a band over the whole width, and its words under it */
-  .panel {
-    display: flex;
-    flex-direction: column;
-  }
-  .panel .slot {
-    order: -1;
-    margin: 6px -24px 0;
-    height: 46svh;
-  }
-  .panel .sent {
-    font-size: 19px;
-    margin-top: 4px;
-    min-height: 2.5em;
-  }
-  #sheet1 .p {
-    min-height: 3em;
-  }
-  #sheet2 .p {
-    min-height: 13em;
-  }
-  #published {
-    min-height: 0;
-    padding-top: 24px !important;
-  }
-  .panel .p {
-    margin-top: 8px;
-  }
-  .links a + a {
-    margin-left: 14px;
-  }
-  #published > * {
-    max-width: none;
-  }
+  z-index: 3;
 }
 
 /* an address that opens a work shows its page before any module has come (the rest of this is in the head of index.html) */
@@ -597,241 +566,43 @@ html:not(.risen, .flat) #sheet1 :is(.sent, .p) {
   margin-top: 32px;
 }
 
-/* background: the years as one sheet, every work a tile in its column */
-#background {
-  padding-top: 56px !important;
+/* background: the same rows as the papers, in words only */
+#places {
+  margin-top: 40px;
 }
-#home #background {
-  margin-top: 64px;
-  scroll-margin-top: 0;
-}
-.life {
-  --tile: calc((min(100vw - 2 * var(--left), 1296px) - 30px) / 11);
+#places li {
   display: grid;
-  grid-template-columns: repeat(11, minmax(0, 1fr));
-  gap: 0 3px;
-  margin-top: 26px;
+  grid-template-columns: 176px 300px minmax(0, 1fr);
+  gap: 0 40px;
+  align-items: baseline;
+  padding: 26px 0;
+  border-top: 1px solid var(--rule);
 }
-.life ol {
-  display: contents;
+#places li:last-child {
+  border-bottom: 1px solid var(--rule);
 }
-.year {
-  grid-area: 1 / var(--n);
-}
-.year:last-child {
-  grid-column-end: span 2;
-}
-.year ul {
-  display: grid;
-  gap: 0 3px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.year:last-child ul {
-  grid-template-columns: 1fr 1fr;
-}
-.year h3 {
-  font-size: 21px;
+#places h3 {
+  font: 400 26px/1.2 var(--disp);
   letter-spacing: -0.012em;
-  font-variant-numeric: tabular-nums;
 }
-.year {
-  display: flex;
-  flex-direction: column-reverse;
-}
-.tile {
-  display: block;
-  position: relative;
-  aspect-ratio: 1;
-  font-style: normal;
-}
-.tile img {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-/* they turn over once, one after the other through the years, when they are first seen */
-@media (prefers-reduced-motion: no-preference) {
-  .js .life .tile[style] {
-    perspective: 900px;
+@media (max-width: 899px) {
+  #places li {
+    display: block;
   }
-  .js .life .tile img {
-    opacity: 0;
-  }
-  .js .life.seen .tile img {
-    opacity: 1;
-    animation: over 1.1s calc(var(--k) * 0.11s) cubic-bezier(0.45, 0, 0.2, 1) backwards;
-  }
-}
-@keyframes over {
-  0% {
-    transform: rotateY(-180deg);
-    filter: brightness(0) invert(1);
-    box-shadow: 0 0 0 1px #cdd5ef;
-  }
-  49.9% {
-    filter: brightness(0) invert(1);
-  }
-  50% {
-    transform: rotateY(-90deg) scale(1.08);
-    filter: none;
-  }
-  100% {
-    transform: none;
-  }
-}
-.year li a {
-  display: block;
-  text-decoration: none;
-}
-.year li.free,
-.year li a {
-  height: calc(var(--tile) + 98px);
-}
-.year li b {
-  display: block;
-  padding: 5px 4px 0 0;
-  font-weight: 400;
-  font-size: 14px;
-  line-height: 1.3;
-  text-wrap: balance;
-}
-.year li small {
-  display: block;
-  padding: 2px 12px 0 0;
-  font-size: 14px;
-  line-height: 1.25;
-  color: var(--ink2);
-}
-.year a:hover b {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
-}
-.year a:hover .tile {
-  outline: 1.5px solid var(--ink);
-  outline-offset: 1.5px;
-}
-.place {
-  grid-area: 2 / var(--from) / auto / var(--to);
-  color: var(--ink2);
-}
-.place i {
-  display: block;
-  height: 3px;
-  background: var(--blue);
-  margin-top: 12px;
-}
-.place.p1 i {
-  margin-top: 21px;
-  background: var(--ink);
-}
-.place.p1 p {
-  margin-top: 11px;
-}
-.place p {
-  margin-top: 20px;
-}
-.place b {
-  display: block;
-  font: 400 21px/1.25 var(--disp);
-  letter-spacing: -0.01em;
-  color: var(--ink);
-  margin-bottom: 3px;
-}
-@media (min-width: 700px) and (max-width: 899px) {
-  /* here the sentence takes two lines */
-  .panel .p {
-    top: calc(32px + 2.5 * 14px);
-  }
-}
-@media (min-width: 700px) and (max-height: 820px) {
-  #background {
-    padding-top: 36px !important;
-  }
-  .life {
-    margin-top: 18px;
-  }
-}
-@media (max-width: 699px) {
-  /* the years run downwards, the places beside them as two lines */
-  #background {
-    padding-top: 24px !important;
-  }
-  .life {
-    --tile: calc((100vw - 48px - 82px - 6px) / 3);
-    grid-template: repeat(10, auto) / 3px 3px 58px minmax(0, 1fr);
-    gap: 0 6px;
-  }
-  .year {
-    grid-area: var(--n) / 3 / auto / 5 !important;
-    display: grid;
-    grid-template-columns: 58px minmax(0, 1fr);
-    gap: 6px;
-    min-height: 46px;
-    padding-top: 10px;
-  }
-  .year h3 {
-    font-size: 19px;
-    line-height: 1.2;
-  }
-  .year ul,
-  .year:last-child ul {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .year li b {
-    font-size: 14px;
-  }
-  .year li small {
-    padding-right: 0;
-    font-size: 13px;
-  }
-  .year .free {
-    display: none;
-  }
-  .year li a {
-    height: auto;
-    min-height: calc(var(--tile) + 78px);
-  }
-  .place {
-    display: contents;
-  }
-  .place i {
-    grid-area: var(--from) / 1 / var(--to) / 2;
-    width: 3px;
-    height: auto;
-    margin: 12px 0 0 !important;
-  }
-  .place.p1 i {
-    grid-column: 2 / 3;
-  }
-  .place p {
-    grid-area: 1 / 4 / span 3 / 5;
-    margin: 8px 0 0 !important;
-    z-index: 1;
-    padding-left: 6px;
-  }
-  .place.p1 p {
-    grid-row: 7 / span 2;
+  #places h3 {
+    margin: 4px 0 6px;
   }
 }
 /* links in small type stay easy to touch */
-:is(.links, .credits, .p) a {
+:is(.links, .credits) a {
   padding: 5px 0;
   white-space: nowrap;
 }
 /* all links are of one family: blue, and underlined under the pointer */
-:is(.links, .credits, .p, .mail) a {
+:is(.links, .credits, .mail) a {
   color: var(--blue);
   text-decoration-color: transparent;
 }
-:is(.links, .credits, .p, .mail) a:hover {
+:is(.links, .credits, .mail) a:hover {
   text-decoration-color: currentColor;
-}
-.p .t {
-  margin-bottom: 3px;
-}
-.p .links {
-  margin-top: 6px;
 }
