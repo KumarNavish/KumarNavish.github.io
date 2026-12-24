@@ -473,7 +473,7 @@ export class Vote {
       glass: { cups: this.cups, rails: this.rails },
       words: this.words(t, yours),
       say: yours
-        ? { text: this.say(), alpha: part(since, THERE, THERE + 0.3), key: this.touched ? this.say() : 'yours', loud: this.say().replace(/<[^>]+>/g, '') }
+        ? { text: this.say(), alpha: part(since, THERE, THERE + 0.3), key: this.touched ? this.say() : 'yours', loud: this.say().replace(/<br>/g, ' ').replace(/ <button.*/, '') }
         : trying === 0
           ? { text: this.trial(s, u), alpha: 1, key: `try ${s.right} ${+(u > 0.985)}` }
           : saying(this.lines, t),

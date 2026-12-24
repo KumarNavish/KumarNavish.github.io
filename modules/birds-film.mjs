@@ -37,7 +37,7 @@ const box = ({ z, x, y }) => [x * (1 - z), y * (1 - z), z, z];
 // the small move of the camera that all photos make in the film: 6 parts in 100 nearer, into the lower right corner
 export const STEP = { s: 2, row: 8, col: 8 },
   MOVED = { z: SIZES[STEP.s], x: 1, y: 1 };
-const plain = (s) => s.replace(/<br>/g, ' ').replace(/<[^>]+>/g, '');
+const plain = (s) => s.replace(/<br>/g, ' ').replace(/<\/?b>/g, '');
 /** The part of a white card that a photo covers: it keeps its proportions. */
 const fits = (r) => {
   const w = W - 2 * BORDER,
