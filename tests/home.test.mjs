@@ -61,8 +61,9 @@ test('only the picture nearest to the middle plays, and only if a good part of i
 /** What the page does for this visitor: which of its pictures play. */
 async function played({ reduced = false, saveData = false }) {
   const calls = [],
+    fetched = [],
     pic = () => {
-      const li = { addEventListener() {} },
+      const li = { addEventListener() {}, dataset: { id: 'memory' } },
         v = { play: () => (calls.push('play'), Promise.resolve()), pause() {} };
       return { querySelector: () => v, closest: () => li, classList: { add() {}, remove() {} }, getBoundingClientRect: () => ({ top: 100, height: 600 }) };
     },
@@ -72,9 +73,10 @@ async function played({ reduced = false, saveData = false }) {
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { connection: { saveData } } });
   // `still` is read once, so the module is asked for anew
   const code = read('modules/rooms.mjs').replace("import { $, still } from './frame.mjs';", 'const $ = (s) => document.querySelector(s), still = matchMedia();').replace("import * as table from './home.mjs';", '');
-  (await import('data:text/javascript,' + encodeURIComponent(code + `//${reduced}${saveData}`))).start();
+  (await import('data:text/javascript,' + encodeURIComponent(code + `//${reduced}${saveData}`))).start((id) => fetched.push(id));
+  await new Promise((done) => setTimeout(done, 800));
   [globalThis.document, globalThis.matchMedia] = was;
-  return calls.length;
+  return [calls.length, ...fetched];
 }
 test('a click on the picture reaches the question, whose link lies under it', () => {
   assert.match(read('site.css'), /\n\.pic \{[^}]*pointer-events: none/);
@@ -84,10 +86,10 @@ test('a picture is fetched one and a half windows before it is seen', () => {
   assert.match(read('modules/rooms.mjs'), /loading = 'eager'[\s\S]*rootMargin: '150% 0px'/);
 });
 
-test('with reduced motion, or where data is to be saved, no picture plays', async () => {
-  assert.equal(await played({}), 1);
-  assert.equal(await played({ reduced: true }), 0);
-  assert.equal(await played({ saveData: true }), 0);
+test('a work is fetched while its picture plays; with reduced motion, or where data is to be saved, neither happens', async () => {
+  assert.deepEqual(await played({}), [1, 'memory']);
+  assert.deepEqual(await played({ reduced: true }), [0]);
+  assert.deepEqual(await played({ saveData: true }), [0]);
 });
 
 test('the first screen is light: under 450 KB before anything is chosen', () => {

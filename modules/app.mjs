@@ -171,6 +171,6 @@ addEventListener('popstate', again);
 addEventListener('hashchange', again);
 {
   table.start(!!place(hash(), films, films).project);
-  rooms.start();
+  rooms.start((id) => quietly(wanted(id)));
   route(false);
 }
