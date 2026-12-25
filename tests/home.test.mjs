@@ -1,43 +1,34 @@
-// The home page: the table of birds, with real numbers, and the moving pictures beside the questions.
+// The home page: the photograph with the four works, and the moving pictures beside the questions.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { gzipSync } from 'node:zlib';
 import { read, root } from './files.mjs';
-import { STEP, viewAt, VIEWS } from '../modules/birds-film.mjs';
 import * as c from '../modules/content.mjs';
 globalThis.matchMedia ??= () => ({ matches: false });
 globalThis.document ??= { title: '', querySelector: () => null, querySelectorAll: () => [] };
-const { which, strength, LASTS, N } = await import('../modules/home.mjs');
+const { PIECES, THINGS } = await import('../modules/pieces.mjs');
 const { nearest } = await import('../modules/rooms.mjs');
 const ids = [...c.projects, ...c.papers].map((p) => p.id),
   file = (name) => new URL(name, root),
-  weight = (name) => statSync(file(name)).size,
-  { look, ink } = JSON.parse(read('data/home/memory.json'));
+  weight = (name) => statSync(file(name)).size;
 
-test('the birds on the table are as sure as measured: of the learned photos, and after the small move', () => {
-  const grid = gunzipSync(readFileSync(file('tests/data/birds.bin'))),
-    corner = viewAt(STEP.s, STEP.row, STEP.col),
-    sure = (l) => new Set(look.filter((_, k) => l[k] >= 0.9)).size;
-  assert.ok(look.length === N && ink.length === 2 && ink.every((l) => l.length === N));
-  assert.equal(new Set(look).size, 158);
-  [0, corner].forEach((v, k) => ink[k].forEach((p, i) => assert.ok(Math.abs(p - grid[look[i] * VIEWS + v] / 255) < 6e-4)));
-  assert.deepEqual(ink.map(sure), [155, 41]);
-});
-
-test('every round lays each print once; it bleaches from the one strength to the other, without a jump, and then rests', () => {
-  for (const round of [0, 1, 7]) assert.equal(new Set(Array.from({ length: N }, (_, i) => which(i, round))).size, N);
-  for (const i of [0, 55, 159]) {
-    assert.deepEqual(strength(0.97, 0.1, i, 0), { ink: 0.97, rough: 0 });
-    let was = 0.97;
-    for (let t = 0; t < LASTS + 0.5; t += 1 / 60) {
-      const s = strength(0.97, 0.1, i, t).ink;
-      assert.ok(Math.abs(s - was) < 0.08, `${i} ${t}`);
-      was = s;
-    }
-    const end = strength(0.97, 0.1, i, LASTS);
-    assert.ok(Math.abs(end.ink - 0.1) < 1e-6 && end.rough < 1e-6);
+test('each of the four works lies on the photograph: it can be pressed, says its question, and has a short film that fits its place', () => {
+  const index = read('index.html'),
+    all = [...index.matchAll(/<a class="thing" href="#([\w-]+)"[\s\S]*?<\/a>/g)];
+  assert.deepEqual(all.map((m) => m[1]), c.projects.map((p) => p.id));
+  let sum = 0;
+  for (const [k, { id, question }] of c.projects.entries()) {
+    assert.ok(all[k][0].includes(`>${question}</span>`) && all[k][0].includes(`src="data/home/${id}.mp4"`) && all[k][0].includes('preload="none"'), id);
+    for (const corners of [THINGS[id].wide, THINGS[id].tall]) assert.ok(corners.split(' ').length >= 8 && corners.split(' ').every((v) => v >= 0 && v <= 100), id);
+    const [x, y, w, h] = PIECES[id],
+      b = readFileSync(file(`data/home/${id}.mp4`)),
+      f = film(b);
+    assert.ok(x + w <= 100 && y + h <= 100 && Math.abs(f.w / f.h - (w / h) * 1.6) < 0.03, id);
+    assert.ok(f.long > 1 && f.long < 2.5 && b.indexOf('moov') < b.indexOf('mdat'), id);
+    sum += b.length;
   }
+  assert.ok(sum < 300e3, String(sum));
 });
 
 /** The size of the picture in an mp4, and its length in seconds. */
@@ -51,7 +42,7 @@ test('every work has a loop and a still: small, 4 to 7 seconds, in the shape of 
   for (const id of ids) {
     const b = readFileSync(file(`data/loops/${id}.mp4`)),
       { w, h, long } = film(b),
-      shape = c.projects.some((p) => p.id === id) ? 3 / 2 : 5 / 3;
+      shape = 3 / 2;
     assert.ok(b.length < 450e3 && weight(`data/loops/${id}.webp`) < 90e3, id);
     assert.ok(long >= 4 && long <= 7, `${id} ${long}`);
     assert.ok(Math.abs(w / h - shape) < 0.01, `${id} ${w} ${h}`);
@@ -76,7 +67,7 @@ async function played({ reduced = false, saveData = false }) {
       return { querySelector: () => v, closest: () => li, classList: { add() {}, remove() {} }, getBoundingClientRect: () => ({ top: 100, height: 600 }) };
     },
     was = [globalThis.document, globalThis.matchMedia],
-    now = { document: { title: '', hidden: false, addEventListener() {}, querySelector: () => ({ hidden: false, classList: { contains: () => false } }), querySelectorAll: () => [pic()] }, matchMedia: () => ({ matches: reduced }), addEventListener() {}, innerHeight: 900, requestAnimationFrame: (f) => (f(), 1) };
+    now = { document: { title: '', hidden: false, addEventListener() {}, querySelector: () => ({ hidden: false, classList: { contains: () => false } }), querySelectorAll: () => [pic()] }, matchMedia: () => ({ matches: reduced }), addEventListener() {}, innerHeight: 900, IntersectionObserver: class { observe() {} }, requestAnimationFrame: (f) => (f(), 1) };
   Object.assign(globalThis, now);
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { connection: { saveData } } });
   // `still` is read once, so the module is asked for anew
@@ -89,6 +80,10 @@ test('a click on the picture reaches the question, whose link lies under it', ()
   assert.match(read('site.css'), /\n\.pic \{[^}]*pointer-events: none/);
 });
 
+test('a picture is fetched one and a half windows before it is seen', () => {
+  assert.match(read('modules/rooms.mjs'), /loading = 'eager'[\s\S]*rootMargin: '150% 0px'/);
+});
+
 test('with reduced motion, or where data is to be saved, no picture plays', async () => {
   assert.equal(await played({}), 1);
   assert.equal(await played({ reduced: true }), 0);
@@ -96,13 +91,13 @@ test('with reduced motion, or where data is to be saved, no picture plays', asyn
 });
 
 test('the first screen is light: under 450 KB before anything is chosen', () => {
-  const files = ['index.html', 'site.css', 'film.css', 'assets/fraunces.woff2', 'assets/dm-sans.woff2', 'data/home/memory.webp', 'data/home/memory.json', ...['app', 'frame', 'address', 'home', 'rooms', 'stage', 'film', 'nature', 'known'].map((m) => `modules/${m}.mjs`)];
+  const files = ['index.html', 'site.css', 'film.css', 'assets/fraunces.woff2', 'assets/dm-sans.woff2', 'data/home/table.webp', ...['app', 'frame', 'address', 'home', 'rooms', 'stage', 'film', 'nature', 'known'].map((m) => `modules/${m}.mjs`)];
   const sum = (list, f) => list.reduce((a, name) => a + f(name), 0),
     text = (f) => /\.(html|css|mjs|json)$/.test(f);
   for (const f of files) assert.ok(existsSync(file(f)), f);
   assert.ok(sum(files, weight) < 450e3, String(sum(files, weight)));
-  // as it is sent, text packed: then also with the stills that a browser fetches early because they are near
-  const stills = c.projects.map(({ id }) => `data/loops/${id}.webp`),
+  // as it is sent, text packed: then also with the first stills below, which a browser fetches early because they are near
+  const stills = c.projects.slice(0, 2).map(({ id }) => `data/loops/${id}.webp`),
     sent = sum([...files, ...stills], (f) => (text(f) ? gzipSync(readFileSync(file(f))).length : weight(f)));
   assert.ok(sent < 450e3, String(sent));
 });

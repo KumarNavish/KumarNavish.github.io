@@ -25,7 +25,7 @@ test('index.html is what the build writes, and small', () => {
 });
 
 test('the words are in the page itself', () => {
-  const words = [c.name, c.role, c.question, c.email, ...c.projects.flatMap((p) => [p.question, p.field])];
+  const words = [c.name, c.role, c.question, c.email, ...c.projects.map((p) => p.question)];
   for (const p of c.papers) words.push(p.ask, ...[p.measured].flat(), p.paper, p.title, p.venue, p.authors.join(', '));
   for (const p of c.places) words.push(`${p.from} to ${p.to ?? 'now'}`, p.name, p.what);
   for (const w of words) assert.ok(plain.includes(w), w);
@@ -127,14 +127,15 @@ test('addresses, new and old', () => {
   const open = ['distillation', 'majority'];
   const cases = {
     '': {},
-    '#distillation': { project: 'distillation', step: 0 },
+    '#distillation': { project: 'distillation', step: -1 },
+    '#distillation/1': { project: 'distillation', step: 0 },
     '#distillation/3': { project: 'distillation', step: 2 },
     '#majority/9': { project: 'majority', step: 3 },
     '#memory/2': { section: 'current' },
     '#published': { section: 'published', native: true },
     '#papers': { section: 'published' },
     '#read/natural-gradient': { section: 'published' },
-    '#read/majority': { project: 'majority', step: 0 },
+    '#read/majority': { project: 'majority', step: -1 },
     '#built': { section: 'background' },
     '#applied': { section: 'background' },
     '#work/anything': { section: 'background' },
@@ -203,13 +204,16 @@ test('nothing lies around that the site does not use', () => {
   for (const f of readdirSync(new URL('modules/', root)).filter((f) => f !== 'README-stage.md')) assert.ok(sources.includes(f) || [...c.projects, ...c.papers].some((p) => f === p.id + '.mjs'), f);
   for (const f of readdirSync(new URL('assets/', root))) assert.ok(sources.includes(f), f);
   for (const f of readdirSync(new URL('data/loops/', root))) assert.ok(index.includes(`data/loops/${f}`), f);
-  assert.deepEqual(readdirSync(new URL('data/home/', root)).sort(), ['memory.json', 'memory.webp']);
+  assert.deepEqual(readdirSync(new URL('data/home/', root)).sort(), ['phone.webp', 'table.webp', ...c.projects.map((p) => p.id + '.mp4')].sort());
   for (const f of readdirSync(new URL('data/', root))) assert.ok(c.projects.some((p) => p.data === f) || sources.includes(f), f);
 });
 
-test('without the room every film has a picture and a sentence for each chapter', () => {
+test('without the room every film has a picture and a sentence for each chapter', async () => {
   for (const { id } of [...c.projects, ...c.papers]) {
-    const list = read(`modules/${id}.mjs`).match(/stills: \[\n([\s\S]*?)\n  \]/)[1].trim().split('\n');
+    const text = read(`modules/${id}.mjs`),
+      // a film on the table keeps its sentences in its own module
+      from = text.match(/town: true/) && text.match(/import {[^}]*\bbeats\b[^}]*} from '\.\/([\w-]+)\.mjs'/)?.[1],
+      list = from ? (await import(`../modules/${from}.mjs`)).beats : text.match(/stills: \[\n([\s\S]*?)\n  \]/)[1].trim().split('\n');
     assert.ok(list.length > 2, id);
     list.forEach((_, i) => assert.ok(existsSync(new URL(`data/${id}/still-${i + 1}.webp`, root)), `${id} ${i + 1}`));
   }

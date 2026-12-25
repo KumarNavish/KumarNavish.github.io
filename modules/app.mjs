@@ -47,16 +47,17 @@ function leaveBare() {
 }
 
 /** The question flies from where it was chosen to its place in the film. */
-let chosen = null;
-/** el: the picture that grows, if it is not the one of the room. */
+let chosen = null,
+  picked = null; // the thing on the photograph that was pressed
 const choose = (a, id) => {
+  picked = a.closest('.thing')?.querySelector('.hold');
   const r = document.createRange();
   r.selectNode(a.lastChild);
   const { left, top } = r.getBoundingClientRect();
   chosen = { left, top, size: parseFloat(getComputedStyle(a).fontSize) };
-  setHash(`#${id}/1`);
+  setHash(`#${id}`);
   route();
-  chosen = null;
+  chosen = picked = null;
 };
 
 /** A film that was chosen and is still on its way: { id, from }. */
@@ -104,10 +105,10 @@ async function route(animate = true) {
   if (m?.isOpen()) return m.enter(to.step);
   // The picture itself answers at once; the film takes over as soon as it is there.
   const again = going, // the same address once more
-    from = again?.from ?? before ?? (animate && !still.matches && !$('#home').hidden ? rooms.begin(id) : null);
+    from = again?.from ?? before ?? (animate && !still.matches && !$('#home').hidden ? rooms.begin(id, picked) : null);
   if (from && !again) {
     going = { id, from };
-    if (!to.step) title.fly(pageOf(id).querySelector('h1').textContent, chosen);
+    if (to.step < 0) title.fly(pageOf(id).querySelector('h1').textContent, chosen);
     from.titled = true;
     toProject(pageOf(id), !before, () => going?.id === id || started[id]?.isOpen());
   } else if (!from && !m) showBare(id);
@@ -132,7 +133,7 @@ async function route(animate = true) {
 }
 
 // every way from the home page into a film: the rooms
-for (const a of document.querySelectorAll('.ask')) {
+for (const a of document.querySelectorAll('.ask, .thing')) {
   const id = a.hash.slice(1).split('/')[0],
     room = a.closest('.room');
   (room ?? a).addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && quietly(wanted(id)));

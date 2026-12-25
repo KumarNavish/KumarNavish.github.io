@@ -1,5 +1,6 @@
 /** Turns the words of content.mjs into the markup of index.html. */
 import * as c from './content.mjs';
+import { PIECES, THINGS } from './pieces.mjs';
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const links = (list) => `<p class="links">${list.map(([text, url]) => `<a href="${esc(url)}">${text}</a>`).join('')}</p>`;
@@ -10,11 +11,19 @@ const pic = (id, w, h) =>
   `<div class="pic" aria-hidden="true"><img src="data/loops/${id}.webp" width="${w}" height="${h}" loading="lazy" alt=""><video src="data/loops/${id}.mp4" width="${w}" height="${h}" muted loop playsinline disablepictureinpicture preload="none" tabindex="-1"></video></div>`;
 /** The question is the one link of a room; it reaches over all of it. Under it the hook, or what was found, once the film has been seen. */
 const ask = (p) =>
-  `<h3><a class="ask" href="#${p.id}">${p.question ?? p.ask}</a></h3><div class="under"><p class="hook">${p.hook}</p><p class="keep">${p.keep}</p></div><p class="go" aria-hidden="true"><span>Watch the film</span><span>Watch it again</span></p>`;
+  `<h3><a class="ask" href="#${p.id}">${p.question ?? p.ask}</a></h3><div class="under"><p class="hook">${p.hook}</p><p class="keep">${p.keep}</p></div><p class="go" aria-hidden="true">Open</p>`;
 const current = (p) => `
-   <li class="room" data-id="${p.id}"><div class="words"><p class="field">${p.field}</p>${ask(p)}</div>${pic(p.id, 1440, 960)}</li>`;
+   <li class="room" data-id="${p.id}"><div class="words">${ask(p)}</div>${pic(p.id, 1440, 960)}</li>`;
 const paper = (p) => `
-   <li class="room" data-id="${p.id}"><p class="when">${p.venue.match(/20\d\d$/)[0]}</p>${pic(p.id, 960, 576)}<div class="words">${ask(p)}</div><div class="what"><p>${esc(p.title)}</p><p class="in">${p.venue}</p>${links(p.links)}</div></li>`;
+   <li class="room" data-id="${p.id}">${pic(p.id, 1200, 800)}<div class="words">${ask(p)}<div class="what"><p>${esc(p.title)}</p><p class="in">${p.venue}</p>${links(p.links)}</div></div></li>`;
+/** One of the four things on the photograph: its place in it, the light on it, its short film, its question. */
+const thing = (p) => {
+  const { wide, tall, light, says } = THINGS[p.id],
+    corners = (s) => s.replace(/(\S+) (\S+) ?/g, '$1% $2%,').slice(0, -1),
+    [x, y, w, h] = PIECES[p.id];
+  return `
+   <a class="thing" href="#${p.id}" data-id="${p.id}" style="--wide:polygon(${corners(wide)});--tall:polygon(${corners(tall)});--light:${light[2]}% ${light[3]}% at ${light[0]}% ${light[1]}%"><i class="hold"></i><i class="light"></i><span class="piece" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"><video src="data/home/${p.id}.mp4" muted playsinline disablepictureinpicture preload="none" tabindex="-1"></video></span><span class="asks" style="left:${says[0]}%;top:${says[1]}%">${p.question}</span></a>`;
+};
 
 /** Where, from when to when: rows on the same lines as the papers. */
 const place = (p) => `
@@ -27,9 +36,10 @@ export const home = () => `<div id="home">
   <h1>${c.name}</h1>
   <p class="role">${c.role}</p>
   <p class="question">${c.question}</p>
-  <div id="table" aria-hidden="true"><noscript><img src="data/home/memory.webp" alt=""></noscript></div>
+  <div id="table"><picture><source media="(max-width: 899px), (max-aspect-ratio: 4/5)" srcset="data/home/phone.webp" width="1200" height="1540"><img src="data/home/table.webp" width="2400" height="1500" fetchpriority="high" alt="A white table with four small models: photos of birds on blocks of wood, wooden words, trays with glass marbles, and a town of food photos with a red pin"></picture>${c.projects.map(thing).join('')}
+  </div>
  </section>
- <section id="current"><h2>Current work</h2><p class="lead">Four questions I am working on now. The papers are in preparation. Each question opens a film of about one minute.</p>
+ <section id="current"><h2>Current work</h2><p class="lead">Four questions I am working on now. The papers are in preparation. Each one is a small model that you can move.</p>
   <ol id="work">${c.projects.map(current).join('')}
   </ol>
  </section>
@@ -67,7 +77,7 @@ const filmed = (p) => `
  <header class="top"><a href="#" id="${p.key}-back">${c.name}</a><h1 tabindex="-1">${p.question ?? p.ask}</h1><p class="keep">${p.keep}</p>${p.paper ? `<a class="paper" href="${esc(p.links[0][1])}">Read the paper</a>` : `<a class="paper" href="${mail(p.question)}">Ask me for the paper</a>`}</header>
  <main>
   <div class="foot"><p id="${p.key}-say" class="say text"></p><button type="button" class="on" id="${p.key}-on">Go on</button><button type="button" class="open" id="${p.key}-open" aria-haspopup="dialog">About this work</button>
-  <a class="next" href="#${next(p).id}/1"><small>Next</small> ${next(p).question ?? next(p).ask}</a></div>${p.turn ?? ''}
+  <a class="next" href="#${next(p).id}"><small>Next</small> ${next(p).question ?? next(p).ask}</a></div>${p.turn ?? ''}
   <div id="${p.key}-bar" class="bar" role="group" aria-label="The film"></div><p id="${p.key}-live" class="unseen" aria-live="polite"></p>
   ${colophon(p)}
  </main>

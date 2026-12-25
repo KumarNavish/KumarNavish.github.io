@@ -26,7 +26,7 @@ test('120 practised photos of 20 kinds of birds, beside each another photo of th
 test('every photo is there and has author, link and licence', () => {
   assert.equal(size('data/memory/photos.bin'), sum(D.bytes));
   assert.equal(size('data/memory/fresh.bin'), sum(D.fresh.bytes));
-  for (const i of D.lab.keys()) assert.ok(existsSync(new URL(`data/memory/large/${i}.webp`, root)), String(i));
+  for (const i of [D.example, ...D.meet.map(([i]) => i)]) assert.ok(existsSync(new URL(`data/memory/large/${i}.webp`, root)), String(i));
   const rows = [
     ...read('data/memory/credits.html').matchAll(
       /<li><a href="https:\/\/www\.inaturalist\.org\/observations\/\d+">[^<]+<\/a> by [^<]+, <a href="https:\/\/creativecommons\.org\/[^"]+">(CC BY 4\.0|CC0 1\.0)<\/a><\/li>/g,

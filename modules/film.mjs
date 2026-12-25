@@ -55,23 +55,6 @@ export const settled = (free, tall, W, H, { x = 0, y = 0, ...o }) => {
     zoom = fill([free[0], free[1], free[2], free[3] - more], W, H);
   return { x, y: y + more / 2 / zoom, zoom, ...o };
 };
-/** The camera that looks this way (pitch, yaw) and has all the points [[x, y, z], ...] in a box of the screen, as large as they fit there.
- * ground: its middle stays on the floor. */
-export function framed(way, points, [bx, by, bw, bh], w, h, free, ground) {
-  const cam = { x: 0, y: 0, z: 0, zoom: 0.3, blur: 0, ...way };
-  for (let n = 0; n < 14; n++) {
-    const l = lens(cam, w, h, free),
-      all = points.map((p) => l.see(...p)),
-      [x0, x1, y0, y1] = [0, 1].flatMap((k) => [Math.min(...all.map((p) => p[k])), Math.max(...all.map((p) => p[k]))]),
-      dx = ((x0 + x1) / 2 - bx - bw / 2) / cam.zoom,
-      dy = ((y0 + y1) / 2 - by - bh / 2) / cam.zoom;
-    cam.x += l.R[0] * dx + l.N[0] * dy;
-    cam.y += l.R[1] * dx + l.N[1] * dy;
-    if (!ground) cam.z += l.R[2] * dx + l.N[2] * dy;
-    cam.zoom *= Math.min(bw / (x1 - x0), bh / (y1 - y0));
-  }
-  return cam;
-}
 /** That strip: white, and over `soft` pixels above it the scene fades. */
 const FOOT = { bottom: 132, soft: 36 }, // and once more words stand there
   LAST = { bottom: 160, soft: 10 },
@@ -250,7 +233,7 @@ export class Player {
   start(n = 0, from = null, ms = from?.film ? 2600 : 1900) {
     this.open = true;
     this.resize();
-    this.from = still.matches ? null : from && { ...from, ms, at: performance.now() };
+    this.from = still.matches || !from?.cam ? null : { ...from, ms, at: performance.now() };
     if (n === 0 && !from?.titled) title.fly(this.h1.textContent);
     this.go(n, true);
     // the time starts on the way: the question is read meanwhile
@@ -268,7 +251,7 @@ export class Player {
   resize() {
     const w = document.documentElement.clientWidth,
       h = innerHeight;
-    stage().size(w, h);
+    this.size(w, h);
     this.free = this.film.frame(w, h) ?? [0, 0, w, h];
     this.host.el.style.setProperty('--last', (this.host.el.querySelector('.foot')?.offsetHeight ?? 120) + 'px');
     this.wake(true);
@@ -308,8 +291,23 @@ export class Player {
     this.marks();
   }
   fade() {
-    const c = stage().canvas;
-    c.animate?.([{ opacity: 0.0 }, { opacity: 1 }], { duration: 350, easing: 'ease' });
+    this.picture().animate?.([{ opacity: 0.0 }, { opacity: 1 }], { duration: 350, easing: 'ease' });
+  }
+  /* What the picture is made of: here the stage. A film of pictures (reel.mjs) has its own. */
+  size(w, h) {
+    stage().size(w, h);
+  }
+  picture() {
+    return stage().canvas;
+  }
+  /** Tells how long the last picture took, or (null) that nothing moves. True: draw it once more, finer. */
+  steady(s) {
+    return keepUp(s);
+  }
+  /** Puts it on the screen. last: how far the end has come, 0 to 1. */
+  show(state, free, last) {
+    const { w, h } = stage();
+    return stage().show({ ...state, white: [state.white === undefined ? strip(...(w < 0.8 * h ? [FOOT_TALL, LAST_TALL] : [FOOT, LAST]), last) : state.white] }, free);
   }
   wake(must) {
     this.must ||= must;
@@ -320,7 +318,7 @@ export class Player {
     this.raf = 0;
     if (!this.open || document.hidden) return;
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
-    keepUp(this.last ? (now - this.last) / 1000 : 0);
+    this.steady(this.last ? (now - this.last) / 1000 : 0);
     this.last = now;
     let live = false;
     const r = this.run_;
@@ -367,7 +365,7 @@ export class Player {
     else {
       this.last = 0;
       clearTimeout(this.sharp);
-      this.sharp = setTimeout(() => !this.raf && this.open && keepUp(null) && this.draw(), 300);
+      this.sharp = setTimeout(() => !this.raf && this.open && this.steady(null) && this.draw(), 300);
       // nothing moves now; the film may say when something will
       if (this.later) this.next = setTimeout(() => this.wake(), this.later * 1000);
     }
@@ -396,21 +394,21 @@ export class Player {
       live = true;
       if (come >= 1) this.from = null;
     }
-    const { w, h } = stage();
     this.state = { ...state, cam };
     const last = glide(this.t, this.end - 0.6, this.end);
-    this.seen = stage().show({ ...state, white: [state.white === undefined ? strip(...(w < 0.8 * h ? [FOOT_TALL, LAST_TALL] : [FOOT, LAST]), last) : state.white], cam }, free);
+    this.seen = this.show({ ...state, cam }, free, last);
     // its question first, then its words, then the sentence to keep, which goes up to the top
-    const named = this.t < TITLE && !this.run_ && !still.matches,
+    const first = this.named ?? TITLE, // so long the question stands at the start
+      named = this.t < first && !this.run_ && (!still.matches || first !== TITLE),
       kept = this.t >= this.film.length && this.t < this.end,
       over = this.t >= this.end;
-    if (title.way && !over) title.land();
+    if (title.way && !over && title.to !== this.h1) title.land();
     if (kept && !this.run_) {
       title.put(this.keep.textContent);
       title.show(still.matches ? 1 : glide(this.t, this.film.length + 0.1, this.film.length + 0.6));
-    } else if (named || (f && this.t < TITLE)) {
+    } else if (named || (f && this.t < first)) {
       if (!f) title.put(this.h1.textContent);
-      title.show(1 - part(this.t, TITLE - 0.45, TITLE - 0.05));
+      title.show(1 - part(this.t, first - 0.45, first - 0.05));
     } else if (!title.way) title.show(0);
     this.say(this.run_ || named ? null : kept ? { text: '', alpha: 1, key: 'keep', loud: this.keep.textContent } : state.say);
     if (over && !this.ended) this.host.onend?.();

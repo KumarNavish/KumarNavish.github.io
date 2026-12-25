@@ -243,13 +243,6 @@ export function letGo({ w = 88, h = 66, z = 24, v = [0, 0, 0], lean = [0, 0], wh
   };
 }
 
-/** The same movement, seen in a mirror or turned round by a few degrees: `by` turns its way, not the card. */
-export function facing(take, by) {
-  const c = Math.cos(by),
-    s = Math.sin(by);
-  return { ...take, at: (t) => ((o) => ({ ...o, x: c * o.x - s * o.y, y: s * o.x + c * o.y }))(take.at(t)) };
-}
-
 /* ---------- a print slides over the table ---------- */
 /** Pushed with the speed v [x, y] and a little turning, it loses the same speed in every moment and stops dead, the turning with it. It starts at 0, 0;
  * `to`: instead of v, where it shall stop. */
@@ -378,18 +371,6 @@ export function reach(t, T = 0.9, over = 0.05) {
     u = t / T;
   return (1 + over) * bell(u / 0.66) - over * bell((u - 0.62) / 0.38);
 }
-/** Let go with the speed v at x, it goes on and is slowed by friction (`stop`, in units a second a second). Between a and b it stops at the end.
- * near(x): the nearest place at which it may come to rest; the friction is made to fit. Returns { T, to, at(t) }. */
-export function coast({ x, v, stop, a = -Infinity, b = Infinity, near = (q) => q }) {
-  const free = x + (v * Math.abs(v)) / (2 * stop),
-    to = near(clamp(free, a, b)),
-    way = to - x;
-  if (Math.abs(v) < 1e-9 || way * v <= 1e-12) return { T: 0, to, at: () => to, back: true };
-  const wall = free < a || free > b,
-    slow = wall ? stop : (v * v) / (2 * Math.abs(way)),
-    T = (Math.abs(v) - Math.sqrt(Math.max(0, v * v - 2 * slow * Math.abs(way)))) / slow;
-  return { T, to, at: (t) => (t >= T ? to : x + v * t - (Math.sign(v) * slow * t * t) / 2) };
-}
 /** One step of a spring that pulls [place, speed] to `to`, with one small overshoot. */
 export function spring([x, v], to, dt, swings = 4, loss = 0.72) {
   const w = 2 * Math.PI * swings;
@@ -443,98 +424,6 @@ export const laid = (i) =>
     return letGo({ z: roll.between(26, 46), lean: [Math.cos(a) * lean, Math.sin(a) * lean], v: [roll.between(-170, 170), roll.between(-300, 60), roll.between(-150, 0)], whirl: [roll.between(-1.4, 1.4), roll.between(-1.4, 1.4), roll.between(-0.7, 0.7)], rest: roll.between(-0.024, 0.024) });
   });
 
-const FASTER = 1.11,
-  SPEEDS = 15;
-/** A print thrown low over the table so that it comes to lie `way` [x, y] from the hand: it flies a little, touches down, slides and stands. Take i. */
-export function dealt(way, i = 0) {
-  const far = Math.hypot(...way),
-    take = (j) =>
-      once(`dealt${j}.${i % 3}`, () => {
-        const roll = dice(300 + 3 * j + (i % 3));
-        const t = letGo({
-          z: roll.between(30, 55), v: [roll.between(-40, 40), -900 * FASTER ** j, roll.between(180, 620)], lean: [roll.between(-0.1, 0.1), roll.between(-0.09, 0.09)],
-          whirl: [roll.between(-1, 1), roll.between(-1, 1), roll.between(-0.5, 0.5)],
-        });
-        return Object.assign(t, { far: Math.hypot(t.at(0).x, t.at(0).y), by: Math.atan2(-t.at(0).y, -t.at(0).x) });
-      });
-  let j = 0;
-  while (j < SPEEDS - 1 && take(j).far < far) j++;
-  if (j && far / take(j - 1).far < take(j).far / far) j--;
-  const t = take(j),
-    k = far / t.far, // no two prints have quite the same friction
-    move = facing(t, Math.atan2(way[1], way[0]) - t.by);
-  return { T: t.T, lies: t.lies, at: (s) => ((o) => ((o.x *= k), (o.y *= k), o))(move.at(s)) };
-}
-/** Many prints are laid out on the table: handful after handful, the far ones first, from one hand and the other in turn. Those of a handful leave it nearly
- * together, and as each has its own way to go, they come apart on it. places: [[x, y], ...]; hands: where they are, [[x, y], ...]; every: seconds from
- * one handful to the next; about `size` in each. Gives for every print { start, T, at(t) } with t in seconds since the first one, and the place added. */
-export function layOut(places, { hands, every = 0.2, size = 12, seed = 1, start = 0 }) {
-  const roll = dice(seed),
-    left = new Set(places.keys()),
-    out = [];
-  for (let h = 0; left.size; h++) {
-    const hand = hands[h % hands.length],
-      own = [...left].filter((i) => hands.every((o) => Math.abs(places[i][0] - hand[0]) <= Math.abs(places[i][0] - o[0]) + 1e-6)),
-      from = own.length ? own : [...left],
-      // the farthest that is left, and those that lie beside it
-      first = from.reduce((a, i) => (places[i][1] < places[a][1] - 1 || (Math.abs(places[i][1] - places[a][1]) <= 1 && roll() < 0.3) ? i : a)),
-      near = (i) => Math.hypot(places[i][0] - places[first][0], 1.35 * (places[i][1] - places[first][1])),
-      some = from.sort((a, b) => near(a) - near(b)).slice(0, Math.round(size * roll.between(0.75, 1.25))),
-      at = start + h * every + roll.between(-0.03, 0.03),
-      here = [hand[0] + roll.between(-60, 60), hand[1] + roll.between(-20, 40)];
-    some.sort(() => roll() - 0.5).forEach((i, k) => {
-      left.delete(i);
-      const [x, y] = places[i],
-        move = dealt([x - here[0], y - here[1]], Math.floor(roll() * 3)),
-        go = at + roll.between(0, 0.07);
-      // in the hand they lie on each other, and still do so for the first part of the way
-      out[i] = { start: go, T: go + move.T, at: (t) => ((o) => ((o.z += 1.1 * (k + 1) * clamp(Math.hypot(o.x, o.y) / 160)), (o.x += x), (o.y += y), o))(move.at(t >= go + move.T ? move.T : t - go)) };
-    });
-  }
-  return out;
-}
-/** A hand draws a print away over the table, faster and faster. way: [x, y]. */
-export function drawn(way, seconds = 0.4, turn = 0) {
-  return { T: seconds, at: (t) => ((s) => ({ x: way[0] * s, y: way[1] * s, z: 0, spin: turn * s, axis: 0, turn: 0, bend: 0, curl: 0 }))(clamp(t / seconds) ** 2) };
-}
-
-/* ---------- small flat pieces, pushed ---------- */
-/** A hand pushes a flat piece over the table and lets it go on the way: it gets faster as long as it is pushed (`push` times as strongly as friction),
- * then loses the same speed in every moment and stops dead at `to` [x, y], turned by `turn`. spin: how it lies in the end. */
-export function shove({ to, turn = 0, spin = 0, push = 4 }) {
-  const far = Math.hypot(...to),
-    top = Math.sqrt((2 * far * STOP * push) / (1 + push)), // its greatest speed
-    a = top / (push * STOP || 1),
-    T = a + top / STOP;
-  return {
-    T,
-    at(t) {
-      const u = clamp(t, 0, T),
-        s = !far ? 1 : u < a ? (push * STOP * u * u) / 2 / far : 1 - (STOP * (T - u) ** 2) / 2 / far;
-      return { x: to[0] * s, y: to[1] * s, spin: spin - turn * (1 - s), done: s };
-    },
-  };
-}
-
-/* ---------- the hands of a watch, set with its crown ---------- */
-/** From 0 to `by`, notch after notch: at every notch a quick run, a tiny bit too far, a tick. every: the seconds from one notch to the next. */
-export function crown(by, every = 0.075) {
-  const n = Math.max(1, Math.ceil(Math.abs(by) - 1e-9)),
-    W = 60,
-    L = 0.6, // of its swing is lost: it goes a tenth of a notch too far
-    F = W * Math.sqrt(1 - L * L),
-    REST = 0.2,
-    notch = (t) => (t <= 0 ? 0 : t >= REST ? 1 : 1 - Math.exp(-L * W * t) * (Math.cos(F * t) + ((L * W) / F) * Math.sin(F * t)) * clamp((REST - t) / 0.05));
-  return {
-    T: by ? (n - 1) * every + REST : 0,
-    at(t) {
-      let s = 0;
-      for (let k = 0; k < n; k++) s += notch(t - k * every);
-      return t >= (n - 1) * every + REST ? by : (by * s) / n + 0;
-    },
-  };
-}
-
 /* ---------- a pin, an arm, a thread ---------- */
 /** What was hit trembles: 0 at first, as far as 1 at its first swing, less every time, and then still. */
 export function tremble({ swings = 9, T = 0.55 } = {}) {
@@ -542,28 +431,6 @@ export function tremble({ swings = 9, T = 0.55 } = {}) {
   return { T, at: (t) => (t <= 0 || t >= T ? 0 : Math.sin(w * t) * Math.exp((-4.2 * t) / T) * (1 - t / T) * 1.35) };
 }
 
-/* ---------- a heavy thing is sent over the table ---------- */
-/** Like a curling stone: a hand (or a thread) moves it faster and faster, `force`, lets go, and it is slowed by friction, `stop`, until it stands exactly at
- * `to`. It starts at x with the speed v: what the visitor lets go goes on as it was held; one that is already fast enough is only slowed. */
-export function stone({ x = 0, v = 0, to, stop = 1000, force = 3600 }) {
-  const side = Math.sign(to - x) || 1,
-    far = Math.abs(to - x),
-    v0 = v * side,
-    free = v0 > 0 && (v0 * v0) / (2 * stop) >= far, // fast enough to get there: the friction is made to fit
-    slow = free ? (v0 * v0) / (2 * far || 1) : stop,
-    top = free ? v0 : Math.sqrt((far + (v0 * v0) / (2 * force)) / (0.5 / force + 0.5 / slow)),
-    push = (top - v0) / force, // so long it is moved
-    T = far || v ? push + top / slow : 0;
-  return {
-    T,
-    let: push,
-    at(t) {
-      if (t >= T) return to;
-      if (t <= 0) return x;
-      return t < push ? x + side * (v0 * t + (force * t * t) / 2) : to - side * (slow * (T - t) ** 2) / 2;
-    },
-  };
-}
 /** One card is brought from `far` below the picture and put down: the hand comes quickly and low, slows, and lets it go close over the table. It comes to
  * rest at 0, 0 (add its place), nearly straight. Before t = 0 it is not seen yet. */
 export function brought({ w = 88, h = 66, seed = 0, far = 500 }) {
