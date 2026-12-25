@@ -11,7 +11,8 @@ const pics = [...document.querySelectorAll('.pic')],
 
 /* ---------- playing ---------- */
 let hovered = null,
-  asked = 0;
+  asked = 0,
+  want = () => {}; // fetches a work
 /** The picture whose middle is nearest to the middle of the window, if a good part of it is seen. boxes: [{ top, height }] */
 export function nearest(boxes, high) {
   let best = -1,
@@ -35,6 +36,9 @@ function play(p, on) {
   if (on === !!p.on) return;
   p.on = on;
   clearTimeout(p.ends);
+  clearTimeout(p.wants);
+  // who stays with a picture may open it: its work is fetched meanwhile
+  if (on) p.wants = setTimeout(() => want(p.closest('.room').dataset.id), 700);
   if (on) return void v.play().then(() => p.on && p.classList.add('alive'), () => {});
   p.classList.remove('alive'); // the still comes back over it, then it stops
   p.ends = setTimeout(() => v.pause(), 500);
@@ -133,7 +137,8 @@ export function back(id, shown) {
   go.finished.then(() => room.classList.contains('leaves') && over());
 }
 
-export function start() {
+export function start(fetches = want) {
+  want = fetches;
   // a picture is fetched when it is still one and a half windows away: who scrolls there finds it
   const soon = new IntersectionObserver(
     (list) => {
