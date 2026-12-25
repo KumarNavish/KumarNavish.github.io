@@ -15,7 +15,8 @@ import {
   thinned,
   streets,
 } from '../modules/published-maths.mjs';
-import { CITIES, eight as eightCities, seven as sevenCities } from '../modules/clocks.mjs';
+import { basel, calls, CITIES, eight as eightCities, face, fitted, least, others, parties, seven as sevenCities, tripsOf, without } from '../modules/clocks.mjs';
+import { dice } from '../modules/nature.mjs';
 import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { read, root } from './files.mjs';
@@ -337,4 +338,172 @@ test('Boston: every piece has streets, and lines go on in the next piece', () =>
   }
   assert.ok(seen > 500 && met / seen > 0.9, `${met} of ${seen}`);
   assert.equal(boston.p.filter((p) => p > 0.5).length, 123);
+});
+
+/* ---------- clocks: any notes, any clocks, any network ---------- */
+const sum = (l) => l.reduce((a, v) => a + v, 0),
+  ones = (g) => [...g.toString(2)].filter((c) => c === '1').length;
+
+test('the time is that of Basel, wherever the reader is', () => {
+  assert.equal(basel(new Date('2026-12-23T15:20:00Z')), 16 + 20 / 60);
+  assert.equal(basel(new Date('2026-07-01T22:05:00Z')), 5 / 60);
+});
+
+test('along a round trip all that does not fit, with its sign, is what the watch is wrong, however the clocks are set', () => {
+  const N = eightCities(),
+    trips = tripsOf(N);
+  assert.equal(trips.length, 160);
+  for (let n = 0; n < 200; n++) {
+    const turn = N.city.map((_, i) => 5 * Math.sin(12.9 * n + 78.2 * i)),
+      h = N.old.map((v, k) => v + 3 * Math.sin(3.7 * n + 5.1 * k)),
+      trip = trips[(7 * n) % 160],
+      all = trip.map((v, i) => {
+        const w = trip[(i + 1) % trip.length];
+        return N.step(v, w, h) - (N.city[w].h + turn[w] - N.city[v].h - turn[v]);
+      });
+    near(face(sum(all) - N.wrong(trip, h)), 0, 1e-9);
+  }
+});
+
+test('any network, any angle: the number is 0 exactly when every round trip fits, and it lies between 0 and 2', () => {
+  const roll = dice(5);
+  let fit = 0;
+  for (let n = 0; n < 160; n++) {
+    const N = 3 + Math.floor(5 * roll()),
+      own = Array.from({ length: N }, () => 360 * roll()),
+      links = [];
+    for (let v = 1; v < N; v++) links.push([Math.floor(v * roll()), v]);
+    for (let s = 0; s < N; s++) for (let t = s + 1; t < N; t++) if (roll() < 0.5 && !links.some(([a, b]) => a === s && b === t)) links.push([s, t]);
+    const l = links.map(([s, t]) => [s, t, own[t] - own[s]]);
+    if (roll() < 0.5) l[Math.floor(l.length * roll())][2] += 5 + 350 * roll();
+    const all = spectrum(N, l, true),
+      wrong = cyclesOf(N, l).some((c) => {
+        const a = sum(c.map((v, i) => ((w) => ((e) => (e[0] === v ? e[2] : -e[2]))(l.find(([s, t]) => (s === v && t === w) || (s === w && t === v))))(c[(i + 1) % c.length])));
+        return Math.abs(Math.sin((a * Math.PI) / 360)) > 1e-6;
+      });
+    assert.equal(all[0] > 1e-9, wrong);
+    assert.ok(all[0] > -1e-9 && all.at(-1) < 2 + 1e-9);
+    fit += +!wrong;
+  }
+  assert.ok(fit > 50 && fit < 130, String(fit));
+});
+
+test('the number is what still does not fit when all clocks are set as well as they can be', () => {
+  const N = eightCities(),
+    of = (h) => fitted(N, h),
+    lead = N.links.map((_, k) => k).sort((a, b) => Math.abs(of(N.old).rest[b]) - Math.abs(of(N.old).rest[a]))[0];
+  near(of(N.old).left, least(N, N.old));
+  // most of it on the older of the two notes
+  assert.deepEqual([N.links[lead].s, N.links[lead].t], [0, 7]);
+  // no other setting does better: the clocks as they really are, or a little off the best
+  const right = of(N.right);
+  assert.ok(right.left < 1e-20 && right.turn.every((v) => v === 0) && right.rest.every((v) => v === 0));
+  for (let k = 0; k < N.links.length; k++) for (const d of [-3, 2, 6]) {
+    const h = [...N.old];
+    h[k] += d;
+    near(of(h).left, least(N, h), 1e-6);
+  }
+  // three clocks, one hour: 1 - cos 10 degrees
+  near(spectrum(3, [[0, 1, 0], [1, 2, 0], [2, 0, 30]], true)[0], 1 - Math.cos(Math.PI / 18));
+});
+
+test('one note an hour wrong: wrong are exactly the round trips that use it; both notes of a city alike, and all fit again', () => {
+  const N = eightCities(),
+    trips = tripsOf(N),
+    bad = (h) => trips.filter((c) => N.wrong(c, h)).length;
+  N.links.forEach(({ s, t }, k) => {
+    const h = [...N.right];
+    h[k] += 1;
+    const uses = trips.filter((c) => c.some((v, i) => ((w) => (v === s && w === t) || (v === t && w === s))(c[(i + 1) % c.length])));
+    assert.ok(uses.every((c) => N.wrong(c, h)) && bad(h) === uses.length);
+    assert.ok(least(N, h) > 1e-6);
+    h[k] -= 1;
+    assert.ok(least(N, h) < 5e-10 && bad(h) === 0);
+  });
+  // the two notes of Tokyo, which only has these
+  const of = (s, t) => N.links.findIndex((l) => l.s === s && l.t === t),
+    h = [...N.right];
+  assert.equal(N.links.filter((l) => l.s === 6 || l.t === 6).length, 2);
+  h[of(0, 6)] += 1;
+  assert.equal(bad(h), 41);
+  h[of(6, 7)] -= 1;
+  assert.equal(bad(h), 0);
+  assert.ok(least(N, h) < 5e-10);
+});
+
+/* ---------- guests: any party ---------- */
+/** The smallest number of the matrix without the guests in gone. */
+const left_ = (n, links, gone = 0) => {
+    const kept = [...Array(n).keys()].filter((v) => !((gone >> v) & 1));
+    return spectrum(kept.length, links.filter(([s, t]) => kept.includes(s) && kept.includes(t)).map(([s, t, a]) => [kept.indexOf(s), kept.indexOf(t), a]))[0];
+  },
+  leastOf = (N, gone) => ((n) => spectrum(n.kept.length, n.angles())[0])(without(N, gone));
+
+test('one guest less lowers the number by 1 at most: random parties of any size, any angles, any lines, every guest, every order', () => {
+  const roll = dice(41);
+  let most = 0,
+    checked = 0;
+  for (let k = 0; k < 400; k++) {
+    const n = 3 + Math.floor(6 * roll()),
+      dense = 0.4 + 0.6 * roll(),
+      links = [];
+    for (let s = 0; s < n; s++) for (let t = s + 1; t < n; t++) if (roll() < dense) links.push([s, t, 360 * roll()]);
+    let gone = 0,
+      now = left_(n, links);
+    for (const v of [...Array(n).keys()].sort(() => roll() - 0.5).slice(0, n - 1)) {
+      const next = left_(n, links, (gone |= 1 << v));
+      assert.ok(now <= next + 1 + 1e-9, `${now} ${next}`);
+      most = Math.max(most, now - next);
+      now = next;
+      checked++;
+    }
+  }
+  assert.ok(checked > 1500 && most > 0.8 && most <= 1 + 1e-9, `${checked} ${most}`);
+  // it can be exactly 1: three guests, one line turned half round, one of them leaves
+  near(left_(3, [[0, 1, 0], [1, 2, 0], [0, 2, 180]]), 1);
+});
+
+test('the same for the parties of the page, whoever has left already', () => {
+  for (const N of [sevenCities(), ...Array.from({ length: others }, (_, k) => calls(k))])
+    for (let gone = 0; gone < 128; gone++)
+      for (let v = 0; v < 7; v++) {
+        const more = gone | (1 << v);
+        if (more === gone || ones(more) > 6) continue;
+        assert.ok(leastOf(N, gone) <= leastOf(N, more) + 1 + 1e-9);
+      }
+});
+
+test('160 parties: the number is never higher than the fewest who must leave, and rounded up it is exactly that in 102', () => {
+  const all = parties();
+  assert.equal(all.length, 160);
+  for (const p of all) {
+    assert.ok(p.least <= p.fewest + 1e-9);
+    near(p.least, left_(7, p.links));
+    assert.equal(p.fewest, Math.min(...Array.from({ length: 128 }, (_, g) => (balanced(7, p.links, g) ? ones(g) : 9))));
+  }
+  assert.equal(all.filter((p) => Math.ceil(p.least - 1e-9) === p.fewest).length, 102);
+});
+
+test('the party of the film: who is wrong is one of the three; no other two bring the number lower; four sent out one by one', () => {
+  const N = sevenCities(),
+    of = (n) => N.city.findIndex((c) => c.n === n),
+    three = ['Mei', 'Carla', 'Luis'].map(of),
+    wrong = N.links.filter((l, k) => N.old[k] !== N.right[k]);
+  assert.equal(new Set(N.city.map((c) => c.h)).size, 7);
+  assert.equal(N.wrong(['Anna', 'Ben', 'Carla'].map(of)), -3);
+  assert.ok(wrong.length === 8 && wrong.every((l) => three.includes(l.s) || three.includes(l.t)));
+  for (let p = 0; p < 7; p++) for (let q = 0; q < p; q++) assert.ok(leastOf(N, (1 << p) | (1 << q)) > 0.62);
+  assert.equal(leastOf(N, (1 << of('Mei')) | (1 << of('Luis'))).toFixed(2), '0.63');
+});
+
+test('the other parties of the page: in each exactly one smallest group of guests spoils everything, and the number says how large it is', () => {
+  const sizes = new Set();
+  for (let k = 0; k < others; k++) {
+    const { ways, must } = thinned(7, calls(k).angles()),
+      fits = ways.filter((w) => w.fits),
+      best = fits.filter((w) => w.out === fits[0].out);
+    assert.ok(best.length === 1 && best[0].out === must && fits.every((w) => w.out >= must));
+    sizes.add(must);
+  }
+  assert.deepEqual([...sizes].sort(), [2, 3]);
 });

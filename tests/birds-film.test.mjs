@@ -1,313 +1,253 @@
-// The film of the birds: what it says is what was measured, what is shown is what was measured, and it is the same forwards and backwards.
+// The film of the birds: what it says is counted from the data, every block at rest is as high as measured, and it is the same forwards and backwards.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { read, root } from './files.mjs';
-import { pure, seen, sentences, smooth, titled } from './film-checks.mjs';
-import { Birds, HEART, judged, LINE, N, nearest, percent, SIZES, T, viewAt, VIEWS } from '../modules/birds-film.mjs';
-import { TOLD } from '../modules/learn.mjs';
+import { read } from './files.mjs';
 import { flip, lens, travel, camera } from '../modules/stage.mjs';
 import { flight, FAR } from '../modules/film.mjs';
-import { motion } from '../scripts/motion.mjs';
+globalThis.matchMedia ??= () => ({ matches: false });
+let ink = []; // what is printed on the table
+globalThis.document = {
+  title: '',
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  createElement: () => ({ getContext: () => ({ fillRect: () => (ink = []), fillText: (s) => ink.push(s) }) }),
+};
+const { BirdsFilm, cutAt, FULL, goes, judged, LINE, middle, N, named, PRINT, spot } = await import('../modules/birds-film.mjs'),
+  { angle, NUMBERS, pencil } = await import('../modules/town-birds.mjs');
 const D = JSON.parse(read('data/memory/memory.json')),
-  lesson = new Uint8Array(readFileSync(new URL('data/memory/lesson.bin', root))),
   W = JSON.parse(read('data/memory/trainings.json')),
-  film = () => new Birds(D, lesson, W),
-  DESK = 2 * N + 4, // where the photo and its two prints lie in the list of cards
-  plain = (s) => s.replace(/<br>/g, ' '),
-  close = (a, b, e = 1e-6) => Math.abs(a - b) < e,
-  right = (s) => [...s.right].filter((c) => c === '1').length,
-  said = (f, t) => plain(f.at(t).say.text),
-  count = (f, t) => f.at(t).words.filter((w) => /right$/.test(w.s) && w.alpha > 0.9).map((w) => w.s),
-  settle = (f) => {
-    for (let k = 0; k < 600 && f.tick(1 / 60, f.length); k++);
+  close = (a, b, e = 1e-5) => Math.abs(a - b) < e,
+  plain = (s) => s.replace(/<br>/g, ' ');
+/** The film on a table that only takes notes. */
+function film(w = 1440, h = 900) {
+  const f = new BirdsFilm(D, W);
+  f.town = {
+    cards: new Float32Array(NUMBERS * 264),
+    cases: [],
+    gl: { deleteVertexArray() {} },
+    mesh: (data) => ({ v: 0, n: data.length / 10 }),
+    ink: () => [...ink],
+    blocks: ({ at, size, look, near }) => ({ at, size, look, lift: new Float32Array(4 * near) }),
+  };
+  f.frame(w, h);
+  f.mode = 'film';
+  return f;
+}
+const rest = (f, k) => f.moves[k][1] + 0.4, // movement k is over
+  height = (f, i) => (f.town.cards[NUMBERS * i + 6] - PRINT) / FULL,
+  row = (f, i) => [...f.town.cards.slice(NUMBERS * i, NUMBERS * (i + 1))],
+  run = (f, s) => {
+    let n = 0;
+    while (n < s * 60 && f.step(1 / 60)) n++;
+    return n / 60;
   };
 
 test('the numbers in the sentences are counted from the data', () => {
+  assert.deepEqual(named(D), { little: 33, often: 20, early: 26, views: 35 });
   const f = film(),
-    [first, last, often, views, hurt] = [D.once[0], D.once.at(-1), D.often, D.oftenViews, D.onceViews].map(right);
-  assert.deepEqual([first, last, often, views, hurt], [66, 33, 20, 35, 26]);
-  assert.deepEqual([D.birds[0], D.birds.at(-1)], [20, 200]);
-  for (const [t, n, words] of [
-    [T.RUN, first, 'It cannot store every old photo. It keeps a few and practises them.'],
-    [T.RAIL, last, 'New birds change the same memory. Why does it forget birds it still practises?'],
-    [T.DOWN, often, 'Now the kept photos are perfect. But other photos of these birds got even worse.'],
-    [T.LESS, views, `With a new cut each time, ${views} others are right instead of ${often}.`],
-    [T.RULE, hurt, 'But too early, new cuts only confuse it.'],
-    [T.FAR, often, 'The gap between the two sheets tells us: small, leave the photo; wide, cut it differently.'],
-  ]) {
-    assert.equal(said(f, t - 0.01), words);
-    assert.deepEqual(count(f, t - 0.01), [`${n} of ${N} right`]);
-  }
-  assert.equal(said(f, T.RIGHT + 1), 'In 226 of 266 trainings, the gap told us rightly if new cuts help.');
-  // what the counts are compared with
-  const beside = (t) => f.at(t).words.filter((w) => /names|same photos/.test(w.s) && w.alpha > 0.9).map((w) => w.s);
-  assert.deepEqual([T.RUN, T.RAIL, T.LESS, T.RULE].map((t) => beside(t - 0.01)[0]), ['20 names to choose from', '200 names to choose from', `${often} with the same photos`, `${last} with the same photos`]);
-  // "perfect", "by heart", "it makes mistakes again", "the gap" before and past the line
-  assert.ok(D.often.old.filter((p) => p >= HEART).length > 0.85 * N && D.often.old[N - 1] > 0.995 && D.moved[N - 1] < 0.01);
+    said = (k) => plain(f.at(rest(f, k)).say.text);
+  assert.match(said(2), /Of 120 others it names only 20\./);
+  assert.match(said(6), / 35 of the others/);
+  assert.match(said(7), /26 instead of 33/);
+  assert.match(said(10), /226 of 266/);
+  // by heart, full, unsure after a new crop
+  assert.ok(D.often.old.filter((p) => p > 0.9).length > 0.95 * N && D.often.old[N - 1] > 0.99 && D.moved[N - 1] < 0.01 && D.oftenViews.old[N - 1] > 0.99);
+  // the cliff of the two states, before and past the line
   assert.ok(D.gap[0] < LINE && D.gap[1] > LINE);
-  // the wrong name: before its first lesson the bird is not known, at the end of it it is
-  assert.ok(D.first[0] < 0.01 && D.first[3] > 0.9);
-  sentences(f);
 });
 
-test('the names on the phone: right, then wrong and red, then right again after the photo was learned', () => {
-  const f = film(),
-    names = (t) => f.at(t).words.filter((w) => /Swallow$/.test(w.s) && w.alpha > 0.9).map((w) => [w.s, w.colour ?? 'ink']);
-  assert.deepEqual(names(T.NEXT - 0.2), [['Tree Swallow', 'ink']]);
-  assert.deepEqual(names(T.LEARN), [['Cliff Swallow', 'red']]);
-  assert.deepEqual(names(T.GONE - 0.2), [['Tree Swallow', 'ink']]);
-  const ink = (t) => f.at(t).cards.get(N - 1, 'ink');
-  assert.ok(close(ink(T.NEXT), 1) && close(ink(T.GONE - 0.01), D.first[3], 1e-3) && ink(T.LEARN) < 0.1);
-});
-
-test('one thing at a time: a sentence comes when all is still, and nothing moves for a second and more', () => {
-  for (const [w, h] of [[1440, 900], [390, 844]]) {
-    const m = motion(film(), w, h);
-    assert.equal(m.sentences.length, 12);
-    for (const s of m.sentences) assert.ok(!s.comes.length && s.rest > 1.18, `${w} ${s.at} ${s.comes} ${s.rest}`);
-    assert.ok(m.camera.length <= 5 && m.together < 0.1, `${JSON.stringify(m.camera)} ${m.together}`);
-  }
-});
-
-test('print strength at rest is exactly the measured sureness, and red exactly what is missing', () => {
+test('it is short, its sentences too, and each stands long enough on a table at rest', () => {
   const f = film();
-  for (const [t, s] of [[T.RUN, D.once[0]], [T.RAIL, D.once.at(-1)], [T.DOWN, D.often], [T.LESS, D.oftenViews], [T.RULE, D.onceViews], [T.FAR, D.often]]) {
-    const { cards } = f.at(t - 0.01);
-    for (let k = 0; k < N; k++) {
-      assert.ok(close(cards.get(k, 'ink'), s.old[k]) && close(cards.get(N + k, 'ink'), s.new[k]), `${t} ${k}`);
-      assert.equal(cards.get(k, 'rough') + cards.get(N + k, 'rough') + cards.get(k, 'cut'), 0);
-      assert.equal(cards.get(N + k, 'red'), 0); // what is never practised teaches nothing
-      assert.equal(cards.get(k, 'red'), 1);
-    }
+  assert.ok(f.length <= 70, String(f.length));
+  for (const [a, z, text] of f.lines) {
+    const lines = text.split('<br>');
+    assert.ok(lines.length <= 2 && lines.every((l) => l.split(' ').length <= 9) && !/[\u2013\u2014]/.test(text), text);
+    assert.ok(z - a > 0.5 + 0.27 * plain(text).split(' ').length, text);
+    // nothing moves while it is read
+    const see = (t) => JSON.stringify([f.scene(t), [...f.town.cards.slice(0, NUMBERS * f.town.count)], f.town.cases]);
+    assert.equal(see(a + 0.01), see(z - 0.01), text);
   }
+  assert.equal(f.chapters.length, 7);
+  f.chapters.slice(0, -1).forEach((c, k) => assert.ok(c.still > c.at && c.still < f.chapters[k + 1].at && f.at(c.still).say?.alpha > 0.9, c.name));
 });
 
-test('three prints alone: the kept photo is known by heart until it is cut differently, the other photo of its bird goes and comes back as measured', () => {
-  const KEPT = 2 * N + 10,
-    [had, lost, won] = [D.once[0], D.often, D.oftenViews].map((o) => o.new[N - 2]),
-    f = film();
+test('at rest every block is as high as measured, and the number on the paper is the one of this state', () => {
   for (const size of [[1440, 900], [390, 844]]) {
-    f.frame(...size);
-    const see = (t) => ((c) => [KEPT, KEPT + 1, 2 * N].map((i) => c.get(i, 'ink')))(f.at(t).cards),
-      sure = (t) => f.at(t).words.filter((w) => /sure$/.test(w.s) && w.alpha > 0.9).map((w) => w.s);
-    let [kept, other, met] = see(T.PUSH - 0.01);
-    assert.ok(close(kept, D.often.old[N - 1]) && close(other, had) && close(met, D.meet[0][1]) && met < 0.01);
-    assert.deepEqual(sure(T.PUSH - 0.2), ['over 99% sure', `${percent(had)} sure`, 'under 1% sure']);
-    [kept, other] = see(T.ASK);
-    assert.ok(close(kept, D.often.old[N - 1]) && close(other, lost, 0.02) && lost < 0.01);
-    [kept, other] = see(T.UP - 0.01);
-    assert.ok(close(kept, D.moved[N - 1]) && close(other, won, 1e-3));
-    assert.deepEqual(sure(T.UP - 0.2), ['under 1% sure', `${percent(won)} sure`, 'under 1% sure']);
-    // no print and no word leaves the picture
-    const s = f.at(T.UP - 0.01),
-      l = lens(s.cam, ...size, f.free);
-    for (const w of s.words) {
-      const [x] = l.see(w.x, w.y),
-        wide = 0.26 * w.s.length * w.size * s.cam.zoom;
-      assert.ok(x - wide > 0 && x + wide < size[0], w.s);
-    }
-  }
-});
-
-test('the sheets lie as far apart as the gap, and the ruler reaches from one to the other', () => {
-  for (const size of [[1440, 900], [390, 844]]) {
-    const f = film();
-    f.frame(...size);
-    const far = (t) => {
-        const { cards } = f.at(t),
-          a = f.tall ? 'y' : 'x';
-        return cards.get(N, a) - cards.get(0, a) - (f.tall ? f.sh : f.sw);
-      },
-      wide = far(T.DOWN - 0.01),
-      small = far(T.WIDE - 0.01),
-      own = f.spot(1, 0, 0)[+f.tall] - f.spot(0, 0, 0)[+f.tall] - (f.tall ? f.sh : f.sw); // no card lies exactly in its row
-    assert.ok(close((wide - own) / (small - own), D.gap[1] / D.gap[0], 1e-3));
-    const s = f.at(T.FAR - 0.01),
-      [line] = s.strips.at(-1).s;
-    // its ends are 7 pixels from the sheets
-    assert.ok(close((line.len + 14 / f.z) / f.unit, D.gap[1], 1e-6));
-    assert.ok(s.words.some((w) => w.s === 'wide gap' && w.alpha > 0.9));
-  }
-});
-
-test('before it is asked, every print is the photo itself', () => {
-  const { cards } = film().at(T.ASKED - 0.05);
-  assert.ok(Array.from({ length: 2 * N }, (_, i) => i).every((i) => !cards.get(i, 'alpha') || i === N - 1 || cards.get(i, 'ink') === 1));
-});
-
-test('266 other trainings: two sheets each, as far apart as the gap, red where it was wrong, all in the picture', () => {
-  assert.deepEqual([W.gap.length, W.gain.length], [266, 266]);
-  const helped = (past) => W.gain.filter((v, i) => W.gap[i] > LINE === past && v >= 0).length,
-    far = W.gap.filter((g) => g > LINE).length;
-  assert.deepEqual([far, helped(true), 266 - far, 266 - far - helped(false)], [201, 177, 65, 49]);
-  assert.equal(judged(W).filter(Boolean).length, 226);
-  assert.equal(W.gain.filter((v) => v >= 0).length, 193); // always changing the view: 73 in 100
-  const gaps = [...W.gap].sort((a, b) => a - b);
-  for (const [w, h] of [[1440, 900], [1366, 640], [390, 844]]) {
-    const f = film(),
-      free = f.frame(w, h),
-      s = f.at(T.END - 0.01),
-      l = lens(s.cam, w, h, free),
-      all = Array.from({ length: 266 }, (_, i) => [0, 1].map((k) => s.cards.read(2 * N + 12 + 2 * i + k)));
-    assert.equal(all.filter(([a, b]) => !a.wash && !b.wash).length, 226);
-    all.forEach(([a, b], i) => {
-      assert.ok(close((f.tall ? b.y - a.y - a.h : b.x - a.x - a.w) / f.unit, gaps[i], 0.02));
-      for (const o of [a, b]) {
-        const [X, Y] = l.see(o.x - o.w / 2, o.y - o.h / 2),
-          [X1, Y1] = l.see(o.x + o.w / 2, o.y + o.h / 2);
-        assert.ok(o.alpha === 1 && X > free[0] - 1 && X1 < free[0] + free[2] + 1 && Y > free[1] && Y1 < free[1] + free[3], `${w} ${X} ${Y}`);
+    const f = film(...size);
+    for (const [k, s, n] of [[0, D.often, 20], [1, D.once.at(-1), 33], [2, D.often, 20], [4, D.often, 20], [6, D.oftenViews, 35], [7, D.onceViews, 26], [8, D.once.at(-1), 33], [9, D.often, 20]]) {
+      const { print } = f.scene(rest(f, k));
+      for (let i = 0; i < N; i++) {
+        assert.ok(close(height(f, i), s.old[i]) && close(height(f, N + i), s.new[i]), `${k} ${i}`);
+        assert.deepEqual([f.town.cards[NUMBERS * i + 12], f.town.cards[NUMBERS * (N + i) + 12]], [i, N + i]); // its own photo
       }
-      const next = all[i + 1]?.[0]; // no two lie on each other
-      if (next) assert.ok(next.x - next.w / 2 > b.x + b.w / 2 || next.y - next.h / 2 > b.y + b.h / 2);
-    });
-    for (const [text, colour] of [['the gap was right: 226', 'ink'], ['wrong: 40', 'red']]) assert.ok(s.words.some((o) => o.s === text && (o.colour ?? 'ink') === colour && o.alpha === 1), text);
-    // no word leaves the window
-    for (const o of s.words) {
-      const [a, y] = l.see(o.x, o.y),
-        wide = 0.52 * o.s.length * o.size * s.cam.zoom;
-      assert.ok(a - wide * (o.align ?? 0) > 0 && a + wide * (1 - (o.align ?? 0)) < w && y > 60, `${w} ${o.s}`);
+      assert.ok(print.includes(`${n} of ${N} named right`), `${k} ${print}`);
     }
   }
 });
 
-test('the same picture at the same time, forwards, backwards and in a new film', () => pure(film, (s) => [s.cam, seen(s.cards), s.words, s.strips, s.say, s.phone, s.ripples]));
-
-test('the try: the hand pulls, the prints are the measured ones at both ends, and the film goes on from there', () => {
-  for (const size of [[1440, 900], [390, 844]]) {
-    const f = film(),
-      free = f.frame(...size),
-      now = { trying: 0 },
-      l = lens(f.at(T.TRY, now).cam, ...size, free),
-      e = (u) => {
-        const [clientX, clientY] = l.see(f.rail.a + u * (f.rail.b - f.rail.a), f.rail.y);
-        return { clientX, clientY };
-      };
-    assert.match(f.at(T.TRY, now).say.text, /Pull the blue handle/);
-    assert.ok(!f.down({ ...e(0), clientY: e(0).clientY + 60 }, l, T.TRY));
-    const [a, b] = [e(0), e(1)];
-    assert.ok(f.down(a, l, T.TRY));
-    f.move({ ...a, clientX: a.clientX + 0.6 * (b.clientX - a.clientX) }, l);
-    f.at(T.TRY, now);
-    f.up();
-    for (let k = 0; k < 400 && !f.tries[0].done(); k++) f.tick(1 / 60, T.TRY);
-    assert.ok(f.tries[0].done() && f.u === 1);
-    const s = f.at(T.TRY, now);
-    for (let k = 0; k < N; k++) assert.ok(close(s.cards.get(k, 'ink'), D.often.old[k]) && close(s.cards.get(N + k, 'ink'), D.often.new[k]));
-    assert.match(s.say.text, /perfect now/);
-    const look = [...s.cards.data];
-    f.drop();
-    assert.ok([...f.at(T.TRY).cards.data].every((v, i) => close(v, look[i], 1e-4)));
-    // and without a hand the film pulls by itself
-    assert.ok(f.key({ key: 'ArrowRight' }, T.TRY) !== true);
+test('while blocks move no number is told, and a push ends where it should', () => {
+  const f = film(),
+    [a, b] = f.moves[2];
+  assert.ok(!f.scene(mix(a, b)).print.some((s) => /named right/.test(s)));
+  for (let i = 0; i < 2 * N; i++) {
+    assert.equal(goes(i, 0.2, 0.9, 0), 0.2);
+    assert.equal(goes(i, 0.2, 0.9, 1), 0.9);
+    for (let u = 0; u <= 1; u += 0.02) for (const [p, q] of [[0.1, 0.9], [0.9, 0]]) assert.ok(goes(i, p, q, u) > -0.001 && goes(i, p, q, u) < 0.94);
   }
+  // neighbours do not move as one
+  assert.ok(new Set(Array.from({ length: N }, (_, i) => goes(i, 0, 1, 0.5).toFixed(3))).size > 90);
+});
+const mix = (a, b) => (a + b) / 2;
+
+test('the full block falls when its photo is cut, and is learned again', () => {
+  const f = film(),
+    [a, b] = f.moves[5],
+    way = Array.from({ length: 101 }, (_, i) => (f.scene(a + ((b - a) * i) / 100), height(f, N - 1)));
+  assert.ok(way[0] > 0.99 && Math.min(...way) < 0.01 && way.at(-1) > 0.99);
+  // the glass around it is as high as a block that is entirely sure
+  f.scene(rest(f, 3));
+  const [one, two] = f.town.cases;
+  assert.ok(close(one.half[2], two.half[2]) && 2 * one.half[2] > FULL + PRINT && 2 * one.half[2] < FULL + PRINT + 0.1);
+  // the new bird has nearly no idea before its lesson
+  assert.ok(D.meet.every(([, p]) => p < 0.01));
+  f.scene(rest(f, 5));
+  assert.equal(f.town.cases.length, 0);
 });
 
-test('your turn: every measured view of the frame after every number of looks, and nothing in between', () => {
-  const f = film(),
-    at = (n, v) => lesson[n * VIEWS + v] / 255;
-  assert.equal(lesson.length, TOLD.length * VIEWS);
-  assert.deepEqual(nearest({ z: 0.925, x: 0.49, y: 0.95 }), { s: 2, row: 8, col: 4 });
-  f.at(f.length);
-  const heard = new Set();
-  for (const n of [0, 3, 7, TOLD.length - 1])
-    SIZES.forEach((z, s) => {
-      for (const [row, col] of [[0, 0], [4, 4], [2, 7]]) {
-        f.hand.at = n;
-        f.place({ z: z + 0.004, x: (col + 0.3) / 8, y: (row - 0.3) / 8 });
-        settle(f);
-        const { cards, words, say } = f.at(f.length),
-          p = [at(n, 0), at(n, viewAt(s, row, col))];
-        assert.equal(f.hand.z, z);
-        assert.equal(cards.get(DESK, 'ink'), 1);
-        p.forEach((v, k) => assert.ok(close(cards.get(DESK + 1 + k, 'ink'), v) && cards.get(DESK + 1 + k, 'red') === 1 && !cards.get(DESK + 1 + k, 'rough'), `${n} ${z} ${row} ${col}`));
-        assert.deepEqual(words.map((w) => w.s).filter((w) => /sure$/.test(w)), p.map((v) => `${percent(v)} sure`));
-        const m = say.text;
-        heard.add(m);
-        assert.equal(/never seen/.test(m), !TOLD[n]);
-        assert.equal(/photo itself still teaches/.test(m), TOLD[n] > 0 && p[0] < HEART);
-        assert.equal(/teaches almost nothing/.test(m), TOLD[n] > 0 && p[0] >= HEART && p[1] >= HEART);
-        assert.ok(m.split('<br>').every((l) => l.split(' ').length <= 9) && f.tell().startsWith(plain(m)));
+test('two blocks for 16 looks are as high as what was better: 0.9 and 5.1', () => {
+  const f = film();
+  f.scene(rest(f, 8));
+  const [a, b] = [2, 1].map((k) => row(f, f.town.count - k)[6] - PRINT);
+  assert.ok(close(b / a, 5.1 / 0.9, 1e-3));
+});
+
+test('the same picture at the same time, forwards, backwards and in a new film', () => {
+  const see = (f, t) => {
+      const { print, ...s } = f.scene(t);
+      return JSON.stringify([s, [...f.town.cards.slice(0, NUMBERS * f.town.count)], f.town.cases, f.at(t).say, print.length]);
+    },
+    f = film(),
+    ts = Array.from({ length: 60 }, (_, i) => (i * f.length) / 60),
+    there = ts.map((t) => see(f, t));
+  for (let i = 59; i >= 0; i--) assert.equal(see(f, ts[i]), there[i]);
+  const g = film();
+  for (const i of [30, 3, 55, 17]) assert.equal(see(g, ts[i]), there[i]);
+});
+
+test('the camera has no jump and no corner, and the light always knows where the blocks are', () => {
+  for (const size of [[1440, 900], [390, 844]]) {
+    const f = film(...size),
+      C = [];
+    for (let t = 0; t <= f.length; t += 1 / 60) {
+      const { cam } = f.scene(t);
+      C.push([...cam.at.map((v) => (20 * v) / cam.far), 20 * Math.log(cam.far), cam.yaw / 3, cam.pitch / 3]);
+      if (Math.round(t * 60) % 20) continue;
+      const [x0, x1, y0, y1, z1] = f.town.box;
+      for (let i = 0; i < f.town.count; i++) {
+        const [x, y, , z, , , h] = row(f, i),
+          far = x < 40 !== x0 < 20; // seen from the other end of the table nobody sees them
+        if (!far && x < x1) assert.ok(x > x0 && y > y0 - 2 && y < y1 && z + h < z1 + 3, `${t} ${i} ${x} ${y}`);
       }
-    });
-  assert.ok(heard.size >= 5, [...heard].join('|'));
-});
-
-test('the desk: nothing of it is seen from the tests, and its words come with it', () => {
-  for (const [w, h] of [[1440, 900], [390, 844], [1366, 640], [2560, 1080]]) {
-    const f = film(),
-      free = f.frame(w, h);
-    assert.ok(f.at(f.length, { idle: 0 }).words.every((o) => !o.alpha));
-    const l = lens(f.at(f.length, { idle: 0 }).cam, w, h, free),
-      d = f.desk();
-    assert.ok(l.see(d.photo.x, d.photo.y - d.photo.h / 2)[1] > h - 130, `${w}`);
-    assert.match(f.at(f.length).say.text, /^Move the frame/);
-  }
-});
-
-test('the frame follows the hand: moved inside, pulled at a corner, never out of the photo; the handle too', () => {
-  const f = film(),
-    l = lens(f.at(f.length).cam, 1440, 900, f.frame(1440, 900)),
-    d = f.desk(),
-    p = d.photo,
-    pt = (x, y) => (([clientX, clientY]) => ({ clientX, clientY }))(l.see(x, y)),
-    at = (u, v) => pt(p.x + (u - 0.5) * p.w * p.pw, p.y + (v - 0.5) * p.h * p.ph),
-    drag = (a, b) => {
-      assert.ok(f.down(a, l, f.length));
-      f.move(b, l);
-      f.up();
-    };
-  drag(at(0.5, 0.5), at(0.1, 0.1));
-  assert.deepEqual([f.hand.x, f.hand.y, f.hand.now], [0, 0, { s: 3, row: 0, col: 0 }]);
-  drag(at(0.9, 0.9), at(0.7, 0.7));
-  assert.equal(f.hand.now.s, 6);
-  drag(at(0.7, 0.7), at(0.2, 0.2));
-  assert.equal(f.hand.z, SIZES.at(-1));
-  drag(at(0.6, 0.6), at(1.3, 1.3));
-  assert.equal(f.hand.now.s, 0);
-  drag(pt(d.rail.b, d.rail.y), pt(d.rail.a - 50, d.rail.y));
-  assert.equal(f.looks, 0);
-});
-
-test('thrown, the frame goes on, is slowed by friction and stops on a measured place inside the photo', () => {
-  const f = film(),
-    l = lens(f.at(f.length).cam, 1440, 900, f.frame(1440, 900)),
-    p = f.desk().photo,
-    e = (u, v, timeStamp) => (([clientX, clientY]) => ({ clientX, clientY, timeStamp }))(l.see(p.x + (u - 0.5) * p.w * p.pw, p.y + (v - 0.5) * p.h * p.ph));
-  f.place({ z: SIZES[5], x: 0.1, y: 0.5 });
-  settle(f);
-  f.down(e(0.5, 0.5, 1000), l, f.length);
-  for (let k = 1; k <= 5; k++) f.move(e(0.5 + 0.012 * k, 0.5, 1000 + 16 * k), l);
-  const x = f.hand.x,
-    way = [];
-  f.up(e(0.56, 0.5, 1080));
-  for (let k = 0; k < 300 && f.tick(1 / 60, f.length); k++) way.push(f.hand.x);
-  assert.ok(way.length < 120 && way.at(-1) > x + 0.05 && way.at(-1) <= 1);
-  assert.ok(Math.abs(way.at(-1) * 8 - Math.round(way.at(-1) * 8)) < 1e-9);
-  const step = way.map((v, i) => v - (i ? way[i - 1] : x));
-  assert.ok(step[0] > step[Math.floor(step.length / 2)]);
-});
-
-test('the camera has no corner in its speed, also on the way to the desk', () => {
-  for (const size of [[1440, 900], [390, 844]]) {
-    const f = film();
-    smooth({ frame: (...a) => f.frame(...a), length: f.length + 3, at: (t) => f.at(t, { idle: t - f.length }) }, size);
-  }
-});
-
-test('no jump: between two frames nothing goes further than it can', () => {
-  for (const [w, h] of [[1440, 900], [390, 844]]) {
-    const f = film(),
-      free = f.frame(w, h);
-    let old = null;
-    for (let t = 0; t <= f.length + 3; t += 1 / 30) {
-      const c = f.at(t, { idle: t - f.length }).cam;
-      if (old) assert.ok(Math.abs(Math.log(c.zoom / old.zoom)) < 0.09 && Math.abs(c.yaw - old.yaw) < 1.5, `${w} ${t}`);
-      const [x, y] = lens(c, w, h, free).see(c.x, c.y, c.z);
-      assert.ok(Math.abs(x - free[0] - free[2] / 2) < 1e-6 && Math.abs(y - free[1] - free[3] / 2) < 1e-6);
-      old = c;
+    }
+    for (let i = 2; i < C.length; i++) {
+      const bend = Math.hypot(...C[i].map((v, k) => v - 2 * C[i - 1][k] + C[i - 2][k])),
+        go = Math.hypot(...C[i].map((v, k) => v - C[i - 1][k]));
+      assert.ok(bend < 0.12 && go < 1.2, `${size} ${(i / 60).toFixed(2)} ${bend} ${go}`);
     }
   }
+});
+
+test('before the film: both things are pulled, the blocks go to the measured heights, and what lies between is not counted', () => {
+  const f = film();
+  f.mode = 'open';
+  f.scene(0);
+  const eye = [f.ball[0], f.ball[1] - 20, 30],
+    ray = (x, y, z) => ((d) => ({ eye, d: d.map((v) => v / Math.hypot(...d)) }))([x - eye[0], y - eye[1], z - eye[2]]);
+  // the marble, to the other end
+  assert.equal(f.over(ray(...f.ball)), 'grab');
+  assert.ok(f.take(ray(...f.ball)));
+  f.pull(ray(f.ball[0] - 2, f.ball[1], f.ball[2]));
+  run(f, 0.5);
+  assert.ok(!f.rests() && !f.scene(0).print.some((s) => /named right/.test(s)));
+  f.pull(ray(f.set.line[0] + 0.6, f.ball[1], f.ball[2]));
+  run(f, 0.5);
+  f.drop();
+  assert.ok(run(f, 8) < 7);
+  const all = (s, n) => {
+    const { print } = f.scene(0);
+    for (let i = 0; i < N; i++) assert.ok(close(height(f, i), s.old[i]) && close(height(f, N + i), s.new[i]), String(i));
+    assert.ok(print.includes(`${n} of ${N} named right`));
+    assert.match(f.told(), new RegExp(` ${n} of 120`));
+  };
+  all(D.once.at(-1), 33);
+  // the brass angles by a click, then the marble by a key
+  const at = [f.set.print[0] + 1.9, f.set.print[1], 0.1];
+  assert.ok(f.take(ray(...at)));
+  f.drop();
+  run(f, 8);
+  all(D.onceViews, 26);
+  f.key({ key: 'p' });
+  run(f, 8);
+  all(D.oftenViews, 35);
+  // a hand on a block hears its bird; elsewhere nothing
+  f.over(ray(f.spots[N][0], f.spots[N][1], 0.1));
+  assert.match(f.label().html, /<b>[A-Z][\w' -]+<\/b> (no idea|\d+ in 100 sure|over 99 in 100 sure)/);
+  // the film begins: all goes home, and it is the film
+  f.over(null);
+  f.mode = 'film';
+  assert.ok(run(f, 5) < 4);
+  all(D.often, 20);
+});
+
+test('your turn: 266 trainings from the lowest cliff to the highest; first what the cliff says, then what was, and the count', () => {
+  const t = judged(W),
+    helped = (past) => t.filter((o) => o.gap > LINE === past && o.gain >= 0).length,
+    far = t.filter((o) => o.gap > LINE).length;
+  assert.deepEqual([t.length, far, helped(true), 266 - far - helped(false)], [266, 201, 177, 49]);
+  assert.equal(t.filter((o) => o.right).length, 226);
+  assert.equal(t.filter((o) => o.gain >= 0).length, 193); // always changing the photo: 73 in 100
+  for (const size of [[1440, 900], [390, 844]]) {
+    const f = film(...size);
+    f.mode = 'turn';
+    f.step(0.02);
+    assert.match(f.tell(), /^Roll the marble/);
+    const { size: high, look } = f.group;
+    t.forEach((o, i) => assert.ok(close(high[4 * i + 3], o.gap * 0.56) && look[4 * i + 3] === (o.right ? 1 : 3)));
+    let right = 0;
+    for (const [i, o] of t.entries()) {
+      right += o.right;
+      if (i % 9 && i !== 265) continue;
+      f.visit(i);
+      f.step(0.02);
+      assert.equal(f.chosen(), i);
+      const says = o.gap > LINE ? 'High cliff: crop the photo differently.' : 'Low cliff: leave the photo.';
+      if (i) assert.equal(plain(f.tell()), `${says} Was it right?`);
+      run(f, 6);
+      assert.equal(plain(f.tell()), `${says} ${o.right ? 'Right' : 'Wrong'}: new crops ${o.gain >= 0 ? 'helped' : 'harmed'}, by ${Math.abs(o.gain).toFixed(1)} in 100.`);
+      assert.equal(f.label().html, `<b>${right} of ${i + 1}</b> right so far`);
+      // the step between the two large blocks is the cliff
+      f.scene(f.length);
+      const [a, b] = [2, 1].map((k) => row(f, f.town.count - k)[6]);
+      assert.ok(close((a - b) / 0.56, Math.min(o.gap, (3.35 - PRINT) / 0.56), 0.01), `${i} ${(a - b) / 0.56} ${o.gap}`);
+    }
+    assert.equal(right, 226);
+    f.key({ key: 'ArrowLeft' });
+    f.step(0.02);
+    assert.equal(f.chosen(), 264);
+  }
+});
+
+test('no two photos stand on each other, and every photo keeps its proportions', () => {
+  for (const cols of [6, 10]) {
+    const all = Array.from({ length: 2 * N }, (_, i) => spot(i, cols));
+    all.forEach(([x, y], i) => all.slice(0, i).forEach(([a, b]) => assert.ok(Math.abs(a - x) > 1.02 || Math.abs(b - y) > 0.8)));
+  }
+  for (const r of [0.66, 1, 1.5, 1.78]) {
+    const [x, y, w, h] = middle(r);
+    assert.ok(close((r * w) / h, 0.9 / 0.68) && x >= 0 && y >= 0 && x + w <= 1.0001 && y + h <= 1.0001);
+  }
+  for (let x = 0; x <= 3; x += 0.1) assert.ok(cutAt(x).every((v) => v > -0.01 && v < 1.01) && cutAt(x)[2] - cutAt(x)[0] > 0.5);
+  for (const m of [angle(1, [2, 1]), angle(-1, [2, 1]), pencil()]) assert.ok(m.length % 30 === 0 && m.every(Number.isFinite));
 });
 
 test('the room: straight from above one unit is one pixel, touch undoes see, and a turned card stays above the floor', () => {
@@ -320,8 +260,6 @@ test('the room: straight from above one unit is one pixel, touch undoes see, and
   for (let u = 0; u <= 1; u += 0.05) assert.ok(flip(u, 88).z + 1e-9 >= 44 * Math.abs(Math.sin(flip(u, 88).turn)));
   assert.equal(travel(camera({ zoom: 1 }), camera({ zoom: 4 }), 0.5).zoom, 2);
 });
-
-test('the question stands first: the words of the film come after it, and nothing moves while the camera arrives', () => titled(film(), 48));
 
 test('from one film to the next: one steady way over the empty floor', () => {
   const a = { x: 40, y: -90, zoom: 0.8, blur: 30 },

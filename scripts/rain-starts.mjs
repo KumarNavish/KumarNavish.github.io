@@ -2,7 +2,7 @@
 // Each: [the promised rounds, the rounds it took, then m and c in thousandths at KEPT moments of the run: after took * (k / (KEPT - 1)) ^ 2 rounds].
 import { writeFileSync } from 'node:fs';
 import { Ground } from '../modules/published-maths.mjs';
-import { KEPT, WEEKS, wetDays } from '../modules/rain-film.mjs';
+import { KEPT, WEEKS, wetDays } from '../modules/rain-days.mjs';
 import { readFileSync } from 'node:fs';
 
 const file = (f) => new URL('../data/' + f, import.meta.url),

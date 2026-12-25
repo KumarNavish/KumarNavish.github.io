@@ -56,16 +56,25 @@ const within = (r) => {
 };
 const seen = (r) => r.width && r.top + r.height / 2 > 0 && r.top + r.height / 2 < innerHeight;
 
+/** Where a picture stands in the window. Of a thing on the photograph: the box round its corners. */
+const box = (el) => {
+  const r = el.getBoundingClientRect(),
+    n = el.classList.contains('hold') && getComputedStyle(el).clipPath.match(/[\d.]+(?=%)/g)?.map((v) => v / 100);
+  if (!n) return r;
+  const [x, X, y, Y] = [0, 1].flatMap((k) => [Math.min, Math.max].map((f) => f(...n.filter((_, i) => i % 2 === k))));
+  return new DOMRect(r.left + x * r.width, r.top + y * r.height, (X - x) * r.width, (Y - y) * r.height);
+};
+
 let from = null; // { id, el }: what was pressed
 /** A question was chosen: its picture grows to the whole window, the film comes in its place. Answers at once; the film may still be on its way. */
-export function begin(id) {
-  const el = $(`.room[data-id="${id}"] .pic`);
+export function begin(id, piece) {
+  const el = piece ?? $(`.room[data-id="${id}"] .pic`);
   from = { id, el };
-  const r = el.getBoundingClientRect(),
+  const r = box(el),
     v = el.querySelector('video');
   if (still.matches || !seen(r)) return null;
   // the moment of the loop that is seen just now, or its still
-  const live = el.classList.contains('alive') && v.readyState > 1,
+  const live = !piece && el.classList.contains('alive') && v.readyState > 1,
     copy = live ? document.createElement('canvas') : (el.querySelector('img') ?? el).cloneNode();
   if (live) {
     [copy.width, copy.height] = [v.videoWidth, v.videoHeight];
@@ -73,6 +82,13 @@ export function begin(id) {
   }
   copy.className = 'grows';
   copy.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+  if (piece) {
+    const all = $('#table img'),
+      o = all.getBoundingClientRect();
+    copy.replaceChildren();
+    copy.style.background = `url(${all.currentSrc}) ${o.left - r.left}px ${o.top - r.top}px / ${o.width}px ${o.height}px`;
+    copy.style.webkitMask = copy.style.mask = 'radial-gradient(62% 62%, #000 80%, transparent)';
+  }
   document.body.append(copy);
   copy.animate([{ transform: 'none' }, { transform: filling(r) }], { duration: IN, easing: EASE, fill: 'forwards' });
   // while the film is not there it stays as a pale ground for the question
@@ -99,8 +115,8 @@ export function back(id, shown) {
     room = $('#room');
   from = null;
   // from a film that was not opened here: to its own room. The browser puts the page back to where it was a moment later
-  if (!seen(own.getBoundingClientRect())) {
-    const there = () => seen(own.getBoundingClientRect()) || own.scrollIntoView({ block: 'center', behavior: 'instant' });
+  if (!seen(box(own))) {
+    const there = () => seen(box(own)) || own.scrollIntoView({ block: 'center', behavior: 'instant' });
     there();
     addEventListener('scroll', there);
     setTimeout(() => removeEventListener('scroll', there), 200);
@@ -112,13 +128,21 @@ export function back(id, shown) {
   look();
   if (!shown || still.matches) return over();
   room.className = 'stage film leaves';
-  const go = room.animate([{ transform: 'none', opacity: 1 }, { opacity: 0.9, offset: 0.3 }, { transform: within(own.getBoundingClientRect()), opacity: 0 }], { duration: OUT, easing: EASE });
+  const go = room.animate([{ transform: 'none', opacity: 1 }, { opacity: 0.9, offset: 0.3 }, { transform: within(box(own)), opacity: 0 }], { duration: OUT, easing: EASE });
   // somebody opened another film meanwhile: then the canvas is that film's
   go.finished.then(() => room.classList.contains('leaves') && over());
 }
 
 export function start() {
+  // a picture is fetched when it is still one and a half windows away: who scrolls there finds it
+  const soon = new IntersectionObserver(
+    (list) => {
+      for (const { isIntersecting, target } of list) if (isIntersecting) ((target.querySelector('img').loading = 'eager'), soon.unobserve(target));
+    },
+    { rootMargin: '150% 0px' },
+  );
   for (const p of pics) {
+    soon.observe(p);
     const li = p.closest('.room');
     li.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && ((hovered = p), look()));
     li.addEventListener('pointerleave', () => hovered === p && ((hovered = null), look()));
