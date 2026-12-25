@@ -3,7 +3,7 @@
 // at zoom 1, one unit is one CSS pixel. README-stage.md says how a film uses it.
 
 import { SHADE as SHADOWS } from './nature.mjs';
-export const LENS = 26; // degrees, over the height of the window
+const LENS = 26; // degrees, over the height of the window
 const TAN = Math.tan((LENS * Math.PI) / 360);
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const mix = (a, b, u) => a + (b - a) * u;
@@ -331,7 +331,7 @@ const EM = 84,
   REACH = 14,
   SHEET = 2048,
   FAR = 1e9;
-export function sweep(g, at, step, n, f, v, z) {
+function sweep(g, at, step, n, f, v, z) {
   let k = 0;
   v[0] = 0;
   z[0] = -FAR;

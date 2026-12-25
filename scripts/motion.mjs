@@ -1,10 +1,12 @@
 // Reads a film, 60 pictures a second, and says how it moves: node scripts/motion.mjs birds (or all).
 // For every sentence: does the camera stand, do the things lie still while it comes, and for how long after; then the moves of the camera,
-// how many cards move at once, and how many of their movements are one and the same.
+// how many cards move at once, and how many of their movements are one and the same. A film on the table (town-film.mjs) has no cards: there it is
+// said whether the camera or the things move, and how many of its movements have a sentence after them.
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { points } from '../modules/nature.mjs';
 import { lens } from '../modules/stage.mjs';
+import { saying } from '../modules/film.mjs';
 
 const DT = 1 / 60,
   STILL = 0.06, // pixels from one picture to the next: less is not seen
@@ -20,6 +22,54 @@ function numbers(v, out = [], deep = 0) {
 const KNOWN = ['cam', 'cards', 'words', 'say', 'live', 'later', 'white', 'floor'],
   corners = (l, o) => points(o).filter((_, i) => [0, 2, 12, 14].includes(i)).map((p) => l.see(...p));
 
+/** A film on the table of town.mjs, whose thing is drawn from told_(t) or moves in its movements only. */
+export function tableMotion(film, w = 1440, h = 900) {
+  if (film.told_) {
+    // a table that draws nothing
+    const thing = () => ({ set() {} });
+    film.build({ thing, loose: thing, picture: thing, ink: thing });
+  }
+  film.frame(w, h);
+  film.mode = 'film';
+  const frames = [],
+    [table, deep] = [Math.tan((12 * Math.PI) / 180), Math.PI / 180];
+  let old = null;
+  for (let k = 0; k * DT < film.length; k++) {
+    const t = k * DT,
+      cam = film.camera(t),
+      px = h / (2 * table * cam.far), // of one unit of the table, about
+      c = [...cam.at.map((v) => v * px), Math.log(cam.far) * h, (cam.yaw ?? 0) * deep * h, (cam.pitch ?? 0) * deep * h],
+      state = film.told_ ? numbers(film.told_(t)) : [],
+      say = saying(film.lines, t);
+    frames.push({
+      t, say: say?.text ? say : null,
+      camera: old ? Math.max(...c.map((v, i) => Math.abs(v - old.c[i]))) : 0,
+      other: +(film.told_ ? !!old && (state.length !== old.state.length || state.some((v, i) => Math.abs(v - old.state[i]) > 1e-3 * (1 + Math.abs(v)))) : film.moves.some(([a, b]) => t - DT > a && t < b)),
+    }); // prettier-ignore
+    old = { c, state };
+  }
+  const busy = (q) => (q.camera > STILL ? 'camera' : q.other ? 'things' : '');
+  return { ...told(frames, busy, 1), moves: film.moves.length }; // the first picture of a sentence still shows the last step of the movement before it
+}
+/** The sentences, whether they come alone, how long all rests after them; the moves of the camera, and for how much of the time all is still. */
+function told(frames, busy, skip = 0) {
+  const said = [],
+    camera = [];
+  frames.forEach((f, k) => {
+    if (f.camera > STILL) {
+      if (camera.length && f.t - camera.at(-1)[1] < 0.1) camera.at(-1)[1] = f.t;
+      else camera.push([f.t, f.t]);
+    }
+    const key = f.say?.key;
+    if (key === undefined || said.at(-1)?.key === key) return;
+    let full = k;
+    while (frames[full + 1]?.say?.key === key && frames[full].say.alpha < 0.99) full++;
+    let end = full;
+    while (frames[end + 1] && !busy(frames[end + 1])) end++;
+    said.push({ key, at: +f.t.toFixed(2), text: f.say.text.replace(/<[^>]+>/g, ' ').trim(), comes: [...new Set(frames.slice(k + skip, full + 1).map(busy).filter(Boolean))], rest: +((end - full) * DT).toFixed(2), next: frames[end + 1] ? busy(frames[end + 1]) : '' });
+  });
+  return { sentences: said, camera: camera.map((c) => c.map((v) => +v.toFixed(2))).filter(([a, z]) => z - a > 0.05), still: +(frames.filter((f) => !busy(f)).length / frames.length).toFixed(2) };
+}
 export function motion(film, w = 1440, h = 900) {
   const free = film.frame(w, h) ?? [0, 0, w, h],
     frames = [],
@@ -67,27 +117,8 @@ export function motion(film, w = 1440, h = 900) {
     old = { cards, other, l };
     frames.push(now);
   }
-  // the sentences
-  const said = [];
-  frames.forEach((f, k) => {
-    const key = f.say?.key;
-    if (key === undefined || said.at(-1)?.key === key) return;
-    let full = k;
-    while (frames[full + 1]?.say?.key === key && frames[full].say.alpha < 0.99) full++;
-    const busy = (q) => (q.camera > STILL ? 'camera' : q.moving ? 'cards' : q.inks ? 'prints' : q.other ? 'other things' : '');
-    let end = full;
-    while (frames[end + 1] && !busy(frames[end + 1])) end++;
-    said.push({ key, at: +f.t.toFixed(2), text: f.say.text.replace(/<[^>]+>/g, ' ').trim(), comes: [...new Set(frames.slice(k, full + 1).map(busy).filter(Boolean))], rest: +((end - full) * DT).toFixed(2), next: frames[end + 1] ? busy(frames[end + 1]) : '' });
-  });
-  // moves of the camera, by themselves or with something else
-  const camera = [];
-  let both = 0;
-  for (const f of frames) {
-    if (f.camera <= STILL) continue;
-    if (camera.length && f.t - camera.at(-1)[1] < 0.1) camera.at(-1)[1] = f.t;
-    else camera.push([f.t, f.t]);
-    both += +(f.moving + f.inks > 0);
-  }
+  const busy = (q) => (q.camera > STILL ? 'camera' : q.moving ? 'cards' : q.inks ? 'prints' : q.other ? 'other things' : ''),
+    both = frames.filter((f) => f.camera > STILL && f.moving + f.inks > 0).length;
   // two movements are the same if each picture of one is like the one of the other
   const long = paths.filter((p) => p.length > 5),
     shape = (p) => Array.from({ length: 9 }, (_, i) => p[Math.round((i / 8) * (p.length - 1))]).map((c) => [c.x - p[0].x, c.y - p[0].y, c.z - p[0].z, 40 * (Math.cos(c.turn) - Math.cos(p[0].turn)), 40 * (c.spin - p[0].spin)]),
@@ -95,9 +126,8 @@ export function motion(film, w = 1440, h = 900) {
     like = (a, b) => a.every((v, i) => v.every((q, j) => Math.abs(q - b[i][j]) < 1.5)),
     alike = S.filter((a, i) => S.some((b, j) => j !== i && long[i].length === long[j].length && like(a, b))).length;
   return {
-    sentences: said, camera: camera.map((c) => c.map((v) => +v.toFixed(2))).filter(([a, z]) => z - a > 0.05), together: +(both * DT).toFixed(2),
+    ...told(frames, busy), together: +(both * DT).toFixed(2),
     most: Math.max(...frames.map((f) => f.moving)), mostPrints: Math.max(...frames.map((f) => f.inks)), movements: long.length, alike,
-    still: +(frames.filter((f) => f.camera <= STILL && !f.moving && !f.inks && !f.other).length / frames.length).toFixed(2),
   };
 }
 
@@ -106,30 +136,28 @@ const root = new URL('../', import.meta.url),
   json = (p) => JSON.parse(readFileSync(new URL('data/' + p, root), 'utf8')),
   unzip = (p) => new Uint8Array(gunzipSync(readFileSync(new URL('data/' + p, root)))),
   use = (name) => import(`../modules/${name}.mjs`);
+/** The table asks the browser for a few things as soon as it is loaded. */
+const table = (name) => {
+  globalThis.matchMedia ??= () => ({ matches: false });
+  const paint = new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 500 }) : () => {}), set: () => true });
+  globalThis.document ??= { title: '', querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ getContext: () => paint }) };
+  return use(name);
+};
 export const films = {
-  birds: async () => new (await use('birds-film')).Birds(json('memory/memory.json'), new Uint8Array(readFileSync(new URL('data/memory/lesson.bin', root))), json('memory/trainings.json')),
-  pizza: async () => new (await use('drift-film')).Pizza(json('drift/drift.json')),
-  cups: async () => new (await use('cups-film')).Vote(json('majority.json')),
-  note: async () => {
-    const { Gap } = await use('gap'),
-      gaps = json('distillation.json').map((d) => new Gap(d));
-    return new (await use('notes-film')).Notes(gaps, gaps.findIndex((g) => g.s === 'She called her mother every'));
-  },
-  rain: async () => new (await use('rain-film')).Rain(json('weather.json'), json('natural-gradient/starts.json')),
-  boston: async () => {
-    const f = new (await use('city-film')).Deliveries(json('published.json').boston);
-    f.onstreets((await use('published-maths')).streets(unzip('streets.bin').buffer));
-    return f;
-  },
-  clocks: async () => new (await use('trips-film')).Trips(),
-  party: async () => new (await use('leave-film')).Leave(),
-  words: async () => new (await use('words-film')).Words(json('published.json').words),
+  birds: async () => new (await table('birds-film')).BirdsFilm(json('memory/memory.json'), json('memory/trainings.json')),
+  rain: async () => new (await table('town-rain-film')).RainFilm(json('weather.json'), json('natural-gradient/starts.json')),
+  boston: async () => new (await table('town-city-film')).CityFilm(json('published.json').boston, (await use('published-maths')).streets(unzip('streets.bin').buffer)),
+  clocks: async () => new (await table('town-clocks')).Clocks(json('world.json'), 10),
+  party: async () => new (await table('town-guests')).Guests(),
+  hate: async () => new (await table('town-beam')).Beam(json('published.json').words),
 };
 if (import.meta.url === `file://${process.argv[1]}`) {
   const want = process.argv[2] ?? 'birds';
   for (const name of want === 'all' ? Object.keys(films) : [want]) {
-    const m = motion(await films[name]());
-    console.log(`\n${name}: ${m.camera.length} camera moves ${m.camera.map(([a, z]) => `${a}-${z}`).join(', ')}; ${m.together} s of them with something else. At most ${m.most} cards and ${m.mostPrints} prints at once. ${m.alike} of ${m.movements} movements alike. Still for ${Math.round(100 * m.still)}% of the time.`);
+    const film = await films[name](),
+      m = film.moves ? tableMotion(film) : motion(film),
+      moves = `${m.camera.length} camera moves ${m.camera.map(([a, z]) => `${a}-${z}`).join(', ')}`;
+    console.log(`\n${name}: ${film.moves ? `${film.length.toFixed(1)} s, ${m.moves} movements, ${moves}` : `${moves}; ${m.together} s of them with something else. At most ${m.most} cards and ${m.mostPrints} prints at once. ${m.alike} of ${m.movements} movements alike`}. Still for ${Math.round(100 * m.still)}% of the time.`);
     for (const s of m.sentences) console.log(`${String(s.at).padStart(6)}  ${s.comes.length ? 'NOT ALONE: ' + s.comes.join(', ') : s.rest < 1.19 ? 'too short a rest' : 'ok'}  rest ${s.rest}${s.next ? ', then ' + s.next : ''}  ${s.text}`);
   }
 }

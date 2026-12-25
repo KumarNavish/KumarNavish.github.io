@@ -72,7 +72,9 @@ export const T = { HATE, HELP, ANSWER, BACK, CROWD, IN, COME, NEW, TOPIC, TRY, B
 const word = (t, a, z = Infinity) => clamp(Math.min((t - a) / 0.2, z === Infinity ? 1 : (z - t) / 0.2)),
   mix3 = (a, b, u) => a.map((v, i) => mix(v, b[i], u)),
   b = (s) => `<b>${s}</b>`,
-  PLAIN = { Leader: 'leaders', Swearing: 'swear words', 'Negative emotion': 'bad feelings' };
+  PLAIN = { Leader: 'leaders', Swearing: 'swear words', 'Negative emotion': 'bad feelings' },
+  /** A topic as it is written on its label. */
+  called = (w) => (w === 'Negative emotion' ? 'Bad feelings' : w);
 
 export class Words {
   /** words: [topic, how often those write about it who answer, and those who post]; wide(s): the width of s in letters' heights */
@@ -404,7 +406,7 @@ export class Words {
     const d = this.arm[i],
       side = Math.sign(d),
       size = this.label * (this.tall ? 0.92 : 1.05),
-      s = (named ? `${this.words[i][0]}: ` : '') + (named && this.tall ? `${this.times(i)}×` : `${this.times(i)} times as often`),
+      s = (named ? `${called(this.words[i][0])}: ` : '') + (named && this.tall ? `${this.times(i)}×` : `${this.times(i)} times as often`),
       wide = 0.49 * s.length * size,
       // over the hook, but beside the thread in the middle and not beyond the end of the beam
       x = side * clamp(Math.abs(d) * this.unit, wide / 2 + 0.6 * size, Math.max(this.half - wide / 2 + size, wide / 2 + 0.6 * size)),
@@ -503,7 +505,7 @@ export class Words {
   }
   aloud() {
     const { pick, items } = this.hand,
-      who = pick >= 0 ? `${this.words[pick][0]}: ${items[pick].on ? 'on the beam' : 'not on the beam'}. ` : '';
+      who = pick >= 0 ? `${called(this.words[pick][0])}: ${items[pick].on ? 'on the beam' : 'not on the beam'}. ` : '';
     return (who + this.tell()).replace(/<br>/g, ' ').replace(/<\/?b>/g, '');
   }
   tick(dt, t) {
@@ -619,7 +621,7 @@ export class Words {
     c.fillStyle = dyed ? '#fff' : '#14182b';
     c.font = `400 ${px}px Fraunces`;
     c.textAlign = 'center';
-    c.fillText(this.words[i][0], w / 2, h / 2 + 0.31 * px);
+    c.fillText(called(this.words[i][0]), w / 2, h / 2 + 0.31 * px);
     c.textAlign = 'left';
   }
   /** 0: the covered post; 1 to 4: answers. Nothing on them can be read. */

@@ -20,11 +20,6 @@ export const basel = (now = new Date()) => {
   return +h + +m / 60;
 };
 export const face = (h) => ((((h + 6) % 12) + 12) % 12) - 6; // hours as a clock shows them: -6 to 6
-export const time = (h) => {
-  const m = ((Math.round(h * 60) % 1440) + 1440) % 1440;
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-};
-export const hours = (h) => `${Math.abs(h) % 1 ? Math.floor(Math.abs(h)) + '½' : Math.abs(h)} hour${Math.abs(h) === 1 ? '' : 's'}`;
 
 /** names: the cities, or guests { n, h } who came at the hour h; links: [from, to, by how many hours the note is wrong today] */
 export class Notes {

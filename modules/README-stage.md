@@ -1,6 +1,6 @@
 # Writing a film with the stage
 
-`stage.mjs` is one room: a white dotted floor (z = 0, x right, y down the page, z up), cards, words on the floor, one camera with a real depth of field. `film.mjs` runs a film. `film-page.mjs` puts it on a page and takes over from the picture on the home page. `birds-film.mjs` is the full example.
+`stage.mjs` is one room: a white dotted floor (z = 0, x right, y down the page, z up), cards, words on the floor, one camera with a real depth of field. `film.mjs` runs a film. `film-page.mjs` puts it on a page and takes over from the picture on the home page. No page plays such a film any more; `words-film.mjs` is a full example that its tests still run. (The films on the table of `town.mjs`, such as `birds-film.mjs`, use none of this.)
 
 **A film is a pure function of time.** `at(t)` returns the whole picture. Nothing is remembered between two calls, so it can be scrubbed, tested in Node and photographed.
 
@@ -39,7 +39,7 @@ export class Little {
 The project's module is then only its data:
 
 ```js
-export const { start, enter, leave, isOpen } = filmPage({ id: 'majority', key: 'm',
+export const { start, enter, leave, isOpen } = filmPage({ id: 'drift', key: 'p',
   async load(stage) { const set = stage.pictures(0, { width: 128, count: 160 }); /* set.set(i, image or (c, w, h) => draw) */ set.ready(); return new Little(); } });
 ```
 
@@ -49,7 +49,7 @@ A published paper is the same: in `content.mjs` it has `key` (a letter of its ow
 
 **The end** says little. At the top one line: the name, the sentence to keep, the paper. Then the thing, large. Under it one sentence for the hand (`say` of your state), then one quiet row: "About this work" and the next question; then the line of time, whose names show only while the pointer moves. Everything else stands in the card that "About this work" opens: `about` (what the work asks and why, in a few plain sentences), title, authors, venue and links (or the research question), what the paper says in technical terms, and behind one line `measured` (how the page was made, what is read off and what is only an example; a sentence or a list of them) and `line` (whose photos, whose map).
 
-`turn.mjs` keeps all of these pages alike: `const turn = turnPart(w, h)` gives `box`, the free piece for the thing, and the two sizes of letters, `two` and `less`, in pixels (`turn.two / zoom` on the floor); `settle(turn, free, W, H, { x, y })` is the camera from above that shows W x H in that box; `margins` and `sink` give the white over and under it. A label must say something that neither the sentence nor the thing says. What can be pressed is blue.
+`turn.mjs` keeps all of these pages alike: `const turn = turnPart(w, h)` gives `box`, the free piece for the thing, and the two sizes of letters, `two` and `less`, in pixels (`turn.two / zoom` on the floor); `margins` and `sink` give the white over and under it. A label must say something that neither the sentence nor the thing says. What can be pressed is blue.
 
 ## How things move
 
@@ -66,11 +66,6 @@ A unit of the table is a millimetre, a card is a photo print of heavy paper. `na
 const o = laid(i).at(t - start); cards.set(i, { ...o, x: x + o.x, y: y + o.y });
 // your own: how high, how fast, how it is held; slows: the hand slows down before; ahead(400): so long before it was still 400 mm away
 letGo({ z: 28, v: [40, -500, -100], lean: [0.05, 0.08], slows: 5000 });
-// many, handful after handful, from the visitor's edge of the table (birds-film: lay). Places are added already, `start` is counted from the first one
-const all = layOut(places, { hands: [[380, 760], [-380, 760]], every: 0.17, size: 12, seed: 5 });
-if (t > all[i].start) cards.set(i, { alpha: 1, ...all[i].at(t) }); else cards.set(i, { alpha: 0 });
-// one thrown over the table, to lie 200 right and 600 up from the hand
-dealt([200, -600], i);
 // pushed over the table: with a speed, or to a place; against a neighbour
 slide({ to: [90, 0], turn: 0.02 });  const [own, other] = nudge([500, 0], [1, 0]);
 // pushed by a hand that stays on it for `push` mm: faster and faster, then friction alone
@@ -78,25 +73,19 @@ pushed({ to: [420, 90], turn: 0.02 });
 // turned over by a hand; `from` and `rest`: how crooked it lies before and after. Change `ink` or `front` while its back is up
 turnOver({ seed: 11, seconds: 0.46, from: 0.01, rest: -0.01 });          // about 0.75 s in all, .let is when the fingers let go
 turnOver({ seed: 4, to: 1, from: -0.01, rest: 0.01, back: true });       // and back to its front
-// a small flat piece: pushed, let go on the way, stopped by friction at its place (city-film, trips-film; a heavy globe turns the same way)
-shove({ to: [300, -80], turn: 0.4, spin: 0.02, push: 3 });
-// the hands of a watch, set with the crown: notch after notch, each a tiny bit too far and back
-const hour = 10 + crown(-6).at(t - start);
-// taken away, faster and faster, to the edge of the table
-drawn([0, 400], 0.36);
 // a pin, a thread, a scale, a needle: from 0 to 1 and a little too far, less every time
 const angle = mix(a, b, swing({ swings: 2.4, loss: 0.22 }).at(t - start));
 // a hand moves something: most of the way in one go, then a small correction
 const x = mix(a, b, reach(t - start, 0.8, 0.06));
 // a print develops or bleaches; the mean strength is exactly `ink` at every moment, `own` makes every print come in its own way
 cards.set(i, { ...develop(t - start, before, after, 1.1), own: 1.7 * i });
-// let go by the visitor: it keeps its speed, is stopped by friction, at `near` places only; what is left is drawn there by a spring
-coast({ x, v, stop: 4, a: 0, b: 1, near: (q) => Math.round(q * 8) / 8 });  [x, v] = spring([x, v], to, dt);
+// let go by the visitor: it is drawn to its place by a spring
+[x, v] = spring([x, v], to, dt);
 ```
 
 The camera needs nothing: `shot` is a heavy thing on wheels, slow to start, late to stop. Give a move 1.4 seconds or more, and two equal shots to stand between. A card has `curl` and `len` for paper lifted at one edge, `rough` and `own` for the developing; `film: 1` shows the pale blue film instead of white where the picture has not come yet; its shadow closes where an edge touches the table. Things pushed in a pile want a `z` of about a millimetre each while they move, so that they throw shadows on each other.
 
-`node scripts/motion.mjs birds` (or another film, or `all`) reads a film and says for every sentence whether it comes alone and how long all rests after it, how often the camera moves, how many cards are on their way at once and how many of their movements are one and the same. Put the numbers you reach into your film's test, as in `tests/birds-film.test.mjs`. Then look: strips of a picture every 0.05 s for one movement, every 0.4 s for the film.
+`node scripts/motion.mjs birds` (or rain, boston, clocks, party, hate, `all`) reads a film and says for every sentence whether it comes alone and how long all rests after it, and how often the camera moves; `motion(film)` in it also counts, for a film made of cards, how many are on their way at once and how many of their movements are one and the same (`tests/words-film.test.mjs`). Then look: strips of a picture every 0.05 s for one movement, every 0.4 s for the film.
 
 ## The home page: a loop for every film
 
@@ -104,7 +93,7 @@ Beside each question on the home page runs a short loop without sound, `data/loo
 
 On a click the loop grows to the whole window and dissolves into the film, whose camera comes down to its `door = { x, y, w }` (or a getter, if it depends on the window): place and width of the first thing of the film, at t = 0. Your own layers find `state.come` (0 to 1) and should be invisible at 0 and there at 1; cards and words are faded for you.
 
-`home.mjs` is the table of bird photos at the top. `data/home/memory.json` has the picture on each of its 160 places and how sure the AI is of it, first as it was learned, then after the small move.
+`home.mjs` is the photograph at the top: a table with the four current works, made by `scripts/desk-shot.mjs`. It is a picture; the short films over it are pieces of the same picture.
 
 ## The stage in more detail
 
@@ -118,3 +107,5 @@ On a click the loop grows to the whole window and dissolves into the film, whose
 - **What the hand sets going** (a thing that glides on after it is let go) moves in `tick(dt, t)`; return true while it moves.
 - **Alive at rest**: return `live: true` while something moves, or `later: seconds` until it will. Otherwise nothing is drawn.
 - **Look**: open the page, then `document.querySelector('#memory-page').player.seek(12.5)` shows any moment.
+
+Films on the table of blocks and paper (`town.mjs`) are another kind: `town-film.mjs` says how to write one, `town-words.mjs` is the example.

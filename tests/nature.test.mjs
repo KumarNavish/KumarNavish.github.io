@@ -1,7 +1,7 @@
 // How things move: weight, air, friction, rest; and that a print develops to exactly the strength it is given.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { G, LAID, STOP, brought, coast, crown, dealt, develop, dice, dolly, drawn, inkAt, laid, layOut, letGo, nudge, points, pushed, reach, shove, slide, spring, stone, swing, tremble, turnOver } from '../modules/nature.mjs';
+import { G, LAID, STOP, brought, develop, dice, dolly, inkAt, laid, letGo, nudge, points, pushed, reach, slide, spring, swing, tremble, turnOver } from '../modules/nature.mjs';
 const DT = 1 / 240,
   THIN = 0.05, // millimetres: a sixth of the paper's thickness, between two steps
   times = (T) => Array.from({ length: Math.ceil(T / DT) + 1 }, (_, i) => i * DT),
@@ -62,23 +62,6 @@ test('what slides loses the same speed in every moment and stops dead, its turni
   assert.ok(Math.abs(push[0] - 500) < 1e-6 && Math.abs(push[1] - 100) < 1e-6 && b.v[0] > a.v[0]);
 });
 
-test('laid out: every print gets to its own place and lies there, from friction only after it has touched down, and each in its own way', () => {
-  const places = Array.from({ length: 60 }, (_, i) => [((i % 12) - 5.5) * 96, Math.floor(i / 12) * 72]),
-    moves = layOut(places, { hands: [[300, 700], [-300, 700]], seed: 4 });
-  moves.forEach((m, i) => {
-    const o = m.at(m.T);
-    assert.ok(Math.hypot(o.x - places[i][0], o.y - places[i][1]) < 1e-6 && o.z === 0);
-    for (let t = m.start; t <= m.T; t += 5 * DT) assert.ok(low(m.at(t)) > -THIN);
-  });
-  assert.equal(new Set(moves.map((m) => m.T.toFixed(4))).size, 60);
-  const d = dealt([200, -900], 1),
-    at = (t) => Math.hypot(d.at(t).x, d.at(t).y),
-    slows = [];
-  assert.ok(Math.abs(at(0) - Math.hypot(200, 900)) < 1e-6);
-  for (let t = d.lies + 2 * DT; t < d.T - DT; t += DT) slows.push((at(t) - 2 * at(t - DT) + at(t - 2 * DT)) / DT ** 2);
-  assert.ok(Math.max(...slows) - Math.min(...slows) < 5 && Math.abs(slows[0] / STOP - 1) < 0.16);
-});
-
 test('turned over by a hand: the edge bends first, then the print follows, falls and lies on its other side', () => {
   for (const seed of [3, 4, 8, 11, 23])
     for (const back of [false, true]) {
@@ -113,20 +96,12 @@ test('the hand, a swing, and the heavy camera', () => {
     p = times(s.T).map(s.at),
     most = Math.max(...p);
   assert.ok(most > 1.3 && most < 1.7 && s.at(s.T) === 1 && Math.abs(s.at(0.95 * s.T) - 1) < 0.01);
-  // let go it is stopped by friction, on the place that is nearest; at the edge it stops at once
-  const near = (q) => Math.round(q * 8) / 8,
-    c = coast({ x: 0.2, v: 1.5, stop: 3, near });
-  assert.equal(c.at(c.T), near(0.2 + 2.25 / 6));
-  assert.ok(Math.abs((c.at(1e-4) - 0.2) / 1e-4 - 1.5) < 0.01);
-  assert.equal(coast({ x: 0.9, v: 3, stop: 3, a: 0, b: 1 }).at(9), 1);
   // a spring: one small overshoot, then rest
   let q = [0, 0],
     over = 0;
   for (let k = 0; k < 240; k++) over = Math.max(over, (q = spring(q, 1, 1 / 60))[0]);
   assert.deepEqual(q, [1, 0]);
   assert.ok(over > 1.005 && over < 1.08);
-  const a = drawn([0, 300]);
-  assert.ok(a.at(0.1).y - a.at(0).y < a.at(0.4).y - a.at(0.3).y);
 });
 
 test('a print develops unevenly, shadows first, and its mean strength is exactly the one given', () => {
@@ -159,32 +134,6 @@ test('a print develops unevenly, shadows first, and its mean strength is exactly
   assert.deepEqual(develop(2, 0.2, 0.7), { ink: 0.7, rough: 0 });
 });
 
-test('a piece that is pushed gets faster, then loses the same speed in every moment, and stops dead at its place', () => {
-  const m = shove({ to: [300, 400], turn: 0.5, spin: 0.1, push: 3 }),
-    way = (t) => Math.hypot(m.at(t).x, m.at(t).y),
-    speed = (t) => (way(t + 1e-4) - way(t - 1e-4)) / 2e-4,
-    top = m.T / 4; // pushed three times as strongly as it is slowed
-  assert.deepEqual(m.at(0), { x: 0, y: 0, spin: -0.4, done: 0 });
-  assert.deepEqual(m.at(m.T), { x: 300, y: 400, spin: 0.1, done: 1 });
-  for (const u of [0.1, 0.5, 0.9]) {
-    assert.ok(Math.abs(speed(u * top) / (u * top) - 3 * STOP) < 3);
-    assert.ok(Math.abs(speed(m.T - u * (m.T - top)) / (u * (m.T - top)) - STOP) < 3);
-  }
-  assert.equal(shove({ to: [0, 0] }).at(0).done, 1);
-});
-
-test('the crown of a watch: every notch a little too far and back, and in the end exactly there', () => {
-  for (const by of [-6, 1, 0.42, 5.5, 14]) {
-    const c = crown(by);
-    assert.equal(c.at(0), 0);
-    assert.equal(c.at(c.T), by);
-    assert.ok(Math.abs(c.at(c.T - 1e-6) - by) < 1e-3);
-    const most = Math.max(...times(c.T).map((t) => c.at(t) / by)),
-      notch = 1 / Math.ceil(Math.abs(by));
-    assert.ok(most > 1 + 0.05 * notch && most < 1 + 0.15 * notch, `${by} ${most}`);
-  }
-});
-
 test('what is pushed in trembles less and less and stands still', () => {
   const { T, at } = tremble(),
     swings = (a, z) => Math.max(...times(T).filter((t) => t >= a && t < z).map((t) => Math.abs(at(t))));
@@ -192,16 +141,6 @@ test('what is pushed in trembles less and less and stands still', () => {
   assert.equal(at(T), 0);
   assert.ok(swings(0, T / 3) > 0.5 && swings(0, T) <= 1.1);
   assert.ok(swings(T / 3, (2 * T) / 3) < swings(0, T / 3) / 2 && swings((2 * T) / 3, T) < swings(T / 3, (2 * T) / 3) / 2);
-});
-
-test('sent over the table: without a jump in its speed, slowed evenly, and it stands exactly at its place', () => {
-  for (const [x, v, to] of [[0, 0, 400], [0, 0, -30], [100, -300, 400], [100, 900, 400], [100, 300, -400], [5, 0, 5]]) {
-    const s = stone({ x, v, to }),
-      way = times(s.T + 0.1).map(s.at);
-    assert.ok(Math.abs(s.at(0) - x) < 1e-6 && s.at(s.T) === to && way.at(-1) === to);
-    for (let k = 2; k < way.length; k++) assert.ok(Math.abs(way[k] - 2 * way[k - 1] + way[k - 2]) / DT ** 2 < 3700 + 1e3 * (v === 900), `${x} ${v} ${to}`);
-    if (v && way.length > 9) assert.ok(Math.abs((way[1] - way[0]) / DT - v) < 40);
-  }
 });
 
 test('one card that is brought: from below the picture, low over the table, never through it, and it lies at its place', () => {

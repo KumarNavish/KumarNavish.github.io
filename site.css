@@ -136,56 +136,111 @@ h1:focus {
   padding: 0 var(--left);
   scroll-margin-top: 48px;
 }
-/* the page has one axis: the words in the left column, the picture to its right, up to the edge of the window */
+/* the photograph: as wide as the window, but never higher than one can see. Its rim is white like the page. Everything in the first screen goes with its width */
 #first {
+  --w: min(100vw, 178svh);
   position: relative;
-  height: calc(88svh - 62px);
-  min-height: 470px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  padding-left: min(var(--left), calc(50vw - var(--w) * 0.422)) !important;
+  height: calc(var(--w) * 0.595 - 62px);
+  overflow-x: clip;
 }
 #first > :not(#table) {
   position: relative;
   z-index: 2;
-  max-width: 26em;
+  width: fit-content;
+  pointer-events: none;
 }
 #first h1 {
-  font-size: clamp(50px, 5.3vw, 84px);
+  padding-top: calc(var(--w) * 0.028);
+  font-size: calc(var(--w) * 0.053);
   line-height: 1;
   letter-spacing: -0.035em;
   margin-left: -0.04em;
   white-space: nowrap;
 }
 .role {
-  margin-top: 22px;
-  font-size: 19px;
-}
-#home #first .question {
-  max-width: 16.5em;
+  margin-top: calc(var(--w) * 0.012);
+  font-size: clamp(16px, calc(var(--w) * 0.0132), 24px);
 }
 #home .question {
-  margin-top: clamp(24px, 5svh, 48px);
-  font: 400 clamp(24px, 2.05vw, 32px)/1.22 var(--disp);
+  margin-top: calc(var(--w) * 0.021);
+  max-width: 21em;
+  font: 400 calc(var(--w) * 0.0188) / 1.26 var(--disp);
   letter-spacing: -0.014em;
   text-wrap: balance;
 }
-/* the canvas draws the prints into this place, and lets them fade towards the words, the names above and the next part of the page */
 #table {
   position: absolute;
-  left: calc(var(--left) + 31%);
-  right: 0;
+  left: calc(50% - var(--w) / 2);
   top: -62px;
-  height: 100svh;
-  pointer-events: none;
+  width: var(--w);
+  aspect-ratio: 8 / 5;
 }
 #table img {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: left top;
-  -webkit-mask: linear-gradient(to right, transparent, #000 40%);
-  mask: linear-gradient(to right, transparent, #000 40%);
+}
+/* a thing on it: under the pointer the light stays on it, and its question stands beside it */
+.thing {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  text-decoration: none;
+  outline: 0;
+}
+.thing .hold {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  clip-path: var(--wide);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.light {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse var(--light), transparent 62%, rgb(255 255 255 / 0.55) 125%);
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+.asks {
+  position: absolute;
+  font: 400 calc(var(--w) * 0.015) / 1.25 var(--disp);
+  letter-spacing: -0.01em;
+  color: var(--blue);
+  white-space: nowrap;
+  opacity: 0;
+  translate: 0 6px;
+  transition:
+    opacity 0.35s,
+    translate 0.35s;
+}
+.thing:is(:hover, :focus-visible) :is(.light, .asks) {
+  opacity: 1;
+  translate: 0;
+}
+.thing:focus-visible .asks {
+  outline: 2px solid var(--blue);
+  outline-offset: 5px;
+  border-radius: 2px;
+}
+/* one small thing moves: a short film over its place */
+.piece {
+  position: absolute;
+}
+.piece video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.15s;
+  -webkit-mask: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent), linear-gradient(transparent, #000 9%, #000 91%, transparent);
+  -webkit-mask-composite: source-in;
+  mask: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent) intersect, linear-gradient(transparent, #000 9%, #000 91%, transparent);
+}
+.piece video.on {
+  opacity: 1;
 }
 .stage {
   position: absolute;
@@ -212,21 +267,17 @@ h1:focus {
   display: grid;
   align-items: center;
 }
+/* the four, one after another: the picture is the thing, the words stand quietly beside it */
 #work .room {
-  --words: 410px;
-  --shows: min(100vw - var(--left) - var(--words) - 20px, 111svh);
+  --words: min(320px, 24vw);
+  --shows: min(100vw - var(--left) - var(--words) - 24px, 118svh);
   grid-template-columns: var(--words) minmax(0, var(--shows));
   justify-content: space-between;
   margin-right: calc(-1 * var(--left));
-  margin-top: 13svh;
+  margin-top: 11svh;
 }
 #work .room:first-child {
-  margin-top: 5svh;
-}
-.field {
-  margin-bottom: 12px;
-  font-size: 16px;
-  color: var(--blue);
+  margin-top: 4svh;
 }
 .ask {
   color: var(--ink);
@@ -243,8 +294,8 @@ h1:focus {
 }
 #work .ask {
   display: block;
-  font-size: clamp(29px, 2.72vw, 44px);
-  line-height: 1.12;
+  font-size: clamp(25px, 2.1vw, 34px);
+  line-height: 1.16;
   letter-spacing: -0.022em;
   text-wrap: balance;
 }
@@ -267,24 +318,18 @@ h1:focus {
   color: var(--ink);
 }
 #home .room:not(.known) .keep,
-.known .hook,
-.room:not(.known) .go span + span,
-.known .go span:first-child {
+.known .hook {
   visibility: hidden;
 }
 .go {
-  display: grid;
-  justify-items: start;
-  margin-top: 20px;
+  width: fit-content;
+  margin-top: 16px;
   color: var(--blue);
-}
-.go span {
-  grid-area: 1 / 1;
   text-decoration: underline 1px var(--rule);
   text-underline-offset: 6px;
   transition: text-decoration-color 0.25s;
 }
-.room:hover .go span {
+.room:hover .go {
   text-decoration-color: currentColor;
 }
 .keep.flying {
@@ -306,8 +351,8 @@ h1:focus {
 }
 .pic,
 .grows {
-  --x: 20%;
-  --y: 13%;
+  --x: 9%;
+  --y: 9%;
   -webkit-mask: linear-gradient(to right, transparent, #000 var(--x), #000 calc(100% - var(--x)), transparent), linear-gradient(transparent, #000 var(--y), #000 calc(100% - var(--y)), transparent);
   -webkit-mask-composite: source-in;
   mask: linear-gradient(to right, transparent, #000 var(--x), #000 calc(100% - var(--x)), transparent) intersect, linear-gradient(transparent, #000 var(--y), #000 calc(100% - var(--y)), transparent);
@@ -318,9 +363,7 @@ h1:focus {
   width: 100%;
   height: auto;
   aspect-ratio: 3 / 2;
-}
-#papers :is(.pic img, .pic video) {
-  aspect-ratio: 5 / 3;
+  object-fit: cover;
 }
 .pic video {
   position: absolute;
@@ -338,57 +381,66 @@ h1:focus {
   pointer-events: none;
 }
 
-/* the papers: calm rows */
+/* the papers: a gallery, the newest large, the others two by two */
 #papers {
-  margin-top: 40px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9svh clamp(40px, 6vw, 104px);
+  margin-top: 5svh;
 }
 #papers .room {
-  grid-template-columns: 96px 300px minmax(0, 1fr) 316px;
-  gap: 0 40px;
-  padding: 26px 0;
-  border-top: 1px solid var(--rule);
+  display: block;
 }
-#papers .room:last-child {
-  border-bottom: 1px solid var(--rule);
+#papers .room:first-child {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(320px, 24vw);
+  align-items: center;
+  gap: 40px;
 }
 #papers .pic {
-  --x: 9%;
-  --y: 10%;
+  --x: 8%;
+  --y: 8%;
+  margin-left: -4%;
 }
-.when {
-  font: 400 26px/1.2 var(--disp);
-  letter-spacing: -0.012em;
+#papers .words {
+  margin-top: 10px;
 }
 #papers .ask {
   display: block;
-  font-size: 26px;
+  font-size: clamp(22px, 1.85vw, 30px);
   line-height: 1.18;
-  letter-spacing: -0.016em;
+  letter-spacing: -0.018em;
   text-wrap: balance;
+}
+#papers .room:first-child .ask {
+  font-size: clamp(25px, 2.1vw, 34px);
 }
 #papers .under {
   margin-top: 10px;
 }
 #papers :is(.hook, .keep, .go) {
-  font-size: 16px;
+  font-size: 17px;
 }
 #papers .go {
   margin-top: 10px;
 }
 .what {
-  font-size: 15px;
+  max-width: 30em;
+  margin-top: 16px;
+  font-size: 14.5px;
   line-height: 1.42;
+  color: var(--ink2);
   text-wrap: pretty;
 }
 .what .in {
-  margin-top: 4px;
-  color: var(--ink2);
+  margin-top: 2px;
 }
 .what .links {
   position: relative;
   z-index: 1;
   width: fit-content;
-  margin-top: 6px;
+  margin-top: 4px;
 }
 #home h2 {
   font-size: clamp(34px, 3.05vw, 44px);
@@ -397,11 +449,11 @@ h1:focus {
   margin: 0 0 14px;
 }
 #home :is(#current, #published, #background, #contact) {
-  margin-top: 18svh;
+  margin-top: 14svh;
   scroll-margin-top: 40px;
 }
 #home #current {
-  margin-top: 0;
+  margin-top: 9svh;
 }
 #contact {
   padding-bottom: 128px !important;
@@ -459,27 +511,6 @@ h1:focus {
   .top {
     padding-top: 16px;
   }
-  /* the picture above, its words below */
-  #first {
-    justify-content: flex-start;
-    height: auto;
-    padding-top: 26px !important;
-  }
-  #home .question {
-    font-size: 26px;
-    margin-top: 22px;
-  }
-  .role {
-    margin-top: 14px;
-    font-size: 18px;
-    text-wrap: balance;
-  }
-  #table {
-    position: static;
-    height: calc(88svh - 330px);
-    min-height: 270px;
-    margin: 0 -24px;
-  }
   .lead {
     font-size: 17px;
   }
@@ -500,7 +531,7 @@ h1:focus {
     margin: 0 -24px 10px;
   }
   #work .ask {
-    font-size: 30px;
+    font-size: 27px;
   }
   .under {
     margin-top: 12px;
@@ -508,23 +539,20 @@ h1:focus {
   .go {
     margin-top: 14px;
   }
-  #papers .room {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    margin: 0;
-    padding: 22px 0 30px;
+  #papers {
+    display: block;
   }
-  #papers .pic {
-    order: -1;
+  #papers .room,
+  #papers .room:first-child {
+    display: block;
+    margin-top: 64px;
   }
-  .when {
-    margin-bottom: 4px;
-    font-size: 20px;
-    color: var(--ink2);
+  #papers .words {
+    margin-top: 0;
   }
-  .what {
-    margin-top: 16px;
+  #papers .ask,
+  #papers .room:first-child .ask {
+    font-size: 25px;
   }
 
   .project h1 {
@@ -534,6 +562,49 @@ h1:focus {
   .text {
     font-size: 18px;
     min-height: 4em;
+  }
+}
+/* an upright window: the words above, under them the photograph that was taken for it */
+@media (max-width: 899px), (max-aspect-ratio: 4/5) {
+  #first {
+    --w: min(100vw, 72svh);
+    height: auto;
+    padding: 20px var(--left) 0 !important;
+  }
+  #first h1 {
+    padding: 0;
+    font-size: clamp(46px, 12.8vw, 84px);
+  }
+  .role {
+    margin-top: 12px;
+    font-size: clamp(16px, 2.6vw, 22px);
+    text-wrap: balance;
+  }
+  #home .question {
+    margin-top: 18px;
+    max-width: 19em;
+    font-size: clamp(21px, 3.6vw, 32px);
+  }
+  #table {
+    position: relative;
+    left: calc(50% - var(--w) / 2);
+    top: 0;
+    aspect-ratio: 60 / 77;
+    margin: calc(var(--w) * -0.03) 0 calc(var(--w) * -0.14);
+  }
+  .thing .hold {
+    clip-path: var(--tall);
+  }
+  .thing:is(:hover, :focus-visible) .light,
+  .piece video {
+    display: none;
+  }
+  .asks,
+  .thing:nth-of-type(n) .asks {
+    left: 6% !important;
+    top: 91% !important;
+    font-size: clamp(17px, 2.6vw, 22px);
+    white-space: normal;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -577,11 +648,7 @@ h1:focus {
   grid-template-columns: 176px 300px minmax(0, 1fr);
   gap: 0 40px;
   align-items: baseline;
-  padding: 26px 0;
-  border-top: 1px solid var(--rule);
-}
-#places li:last-child {
-  border-bottom: 1px solid var(--rule);
+  padding: 22px 0;
 }
 #places h3 {
   font: 400 26px/1.2 var(--disp);
@@ -607,4 +674,52 @@ h1:focus {
 }
 :is(.links, .credits, .mail) a:hover {
   text-decoration-color: currentColor;
+}
+
+/* the shadow of leaves before a window, over the whole page: so faint that one sees it only after a while. Its colour is a pale blue violet on white and
+ * nothing on dark letters. Only whole layers move, which costs the page no time. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: -8%;
+  z-index: 9;
+  pointer-events: none;
+  background: url(assets/leaves-a.webp) center / cover no-repeat;
+  opacity: 0.075;
+  transform-origin: 0 0;
+  animation: sway 19s ease-in-out infinite alternate;
+  will-change: transform;
+}
+body::after {
+  background-image: url(assets/leaves-b.webp);
+  opacity: 0.09;
+  transform-origin: 100% 0;
+  animation: sway 27s ease-in-out -11s infinite alternate-reverse;
+}
+@keyframes sway {
+  0% {
+    transform: rotate(-1.1deg) translate(-6px, 0);
+  }
+  38% {
+    transform: rotate(0.5deg) translate(4px, 5px) scale(1.012);
+  }
+  62% {
+    transform: rotate(-0.1deg) translate(1px, 2px);
+  }
+  100% {
+    transform: rotate(1.4deg) translate(12px, 8px) scale(1.02);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  body::after {
+    display: none;
+  }
+}
+@media print {
+  body::before,
+  body::after {
+    display: none;
+  }
 }
