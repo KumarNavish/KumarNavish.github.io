@@ -15,17 +15,17 @@ void main(){ N = n; P = p; T = uv; kind = int(m.x + .5); X = m.yzw; gl_Position 
 const PAPER = `
 uniform sampler2D grain; uniform sampler2DArray words; uniform float px;
 layout(location=0) out vec4 colour; layout(location=1) out vec4 form;
-const vec3 BLUE = vec3(.375,.65,.932), YELLOW = vec3(1.,.812,.12), CREAM = vec3(.992,.985,.945), INK = vec3(.105,.095,.09);
+const vec3 BLUE = vec3(.375,.65,.932), YELLOW = vec3(1.0,.851,.369), CREAM = vec3(.992,.985,.945), INK = vec3(.105,.095,.09);
 float tooth(vec2 p, float size){ return (texture(grain, p / size).r - .5) + (texture(grain, p / size / 9.7).g - .5) * 1.1; }`;
 
 const SHEET_F = COMMON + PAPER + `
 centroid in vec3 N, P; in vec2 T; flat in int kind; in vec3 X;
-uniform sampler2D left, right, loose, close, slip, dust, card; uniform vec4 closeAt, pen, rows; uniform float closeSide, penOn, dustOn, swept, foldOn; uniform vec4 fold;
+uniform sampler2D left, right, loose, close, slip, dust, card; uniform vec4 closeAt, pen, rows; uniform float closeSide, penOn, dustOn, swept, foldOn, dense, under; uniform vec4 fold;
 // a crease in the blue paper: one side of it looks to the light and the other away
-float crease(float d){ float a = abs(d) * px, s = clamp(d * px + .5, 0., 1.); return mix(-.30 * exp(-a / 5.) - .10 * exp(-a / 34.), .20 * exp(-a / 6.) + .07 * exp(-a / 44.), s); }
+float crease(float d){ float a = abs(d) * px / dense, s = clamp(d * px + .5, 0., 1.); return mix(-.20 * exp(-a / 1.9) - .035 * exp(-a / 15.), .17 * exp(-a / 1.9) + .03 * exp(-a / 15.), s); }
 void main(){
   vec3 c = CREAM, n = normalize(N); float gloss = 0., g = tooth(P.xy, 9.);
-  if (kind == 0) { c = BLUE * (1. + (texture(grain, P.xy / 9.).r - .5) * .11 + (texture(grain, P.xy / 87.).g - .5) * .03); if (foldOn > 0.) c *= 1. + foldOn * (crease(P.x - fold.x) + crease(fold.y - P.y) + crease(fold.z - P.y) + crease(fold.w - P.y)); }
+  if (kind == 0) { c = BLUE * (1. + (texture(grain, P.xy / 9.).r - .5) * .11 + (texture(grain, P.xy / 87.).g - .5) * .02); if (foldOn > 0.) c *= 1. + foldOn * (crease(P.x - fold.x) * (1. - smoothstep(under - 36. * dense / px, under, P.y)) + crease(fold.y - P.y) + crease(fold.z - P.y) + crease(fold.w - P.y)); }
   else if (kind == 1 || kind == 8) {
     c = YELLOW * (1. + tooth(T * vec2(21.4, 28.6) + X.y * 3., 9.) * .085);
     if (kind == 8) { float s = T.x * 21.4; c *= 1. - .05 * smoothstep(.52, .48, s) - .12 * smoothstep(.05, .0, abs(s - .5)); if (X.x >= 0.) c = mix(c, INK, texture(words, vec3(T.x, 1. - T.y, X.x)).r * .95); }
@@ -37,7 +37,7 @@ void main(){
       if (abs(X.x - closeSide) < .5) { vec2 d = (q - closeAt.xy) / closeAt.zw; vec2 e = smoothstep(vec2(0.), vec2(.02), d) * smoothstep(vec2(1.), vec2(.98), d); k = mix(k, texture(close, d).r, e.x * e.y);
         vec2 a = (q - pen.xy) * vec2(21., 28.); float w = pen.z * penOn + .22, y = a.y + .018 * a.x * .5 + .012 * sin(a.x * 3.1);
         float on = smoothstep(-.24, -.19, a.x) * smoothstep(w + .02, w - .03, a.x + y * .25) * smoothstep(.185, .165, abs(y + .008 * sin(a.x * 17.))) * step(.001, penOn);
-        c = mix(c, c * vec3(1.02, .90, .06) * (.95 + .05 * sin(a.x * 9.)), on); }
+        c = mix(c, c * vec3(1.02, .89, .37) * (.95 + .05 * sin(a.x * 9.)), on); }
       { vec2 b = vec2(1. - q.x, q.y); c *= 1. - .05 * (X.x < .5 ? texture(left, b, 3.).r : texture(right, b, 3.).r); }
     }
     c = mix(c, INK * vec3(1., 1., 1.25), k * .88);
@@ -70,15 +70,15 @@ void main(){
   { float g = clamp(gather * 1.6 - .6 * (.88 * min(1., d / 104.) + .12 * seed), 0., 1.); g = g * g * (3. - 2. * g); vec2 mid = heart * vec2(23.6, -30.8) + vec2(10.7, 14.3); o = mix(o, mid, g); big *= 1. - .55 * g * g * g - .45 * pow(g, 14.); up += g * 1.5; }
   float sea = exp(come * 6.4) - 1., here = (int(at.x) >= 0 && int(at.x) < lead.x && int(at.y) >= 0 && int(at.y) < lead.y) ? 1. : clamp((sea - d * (.8 + .4 * seed)) / (1. + sea * .35), 0., 1.); up += 46. * (1. - here) * (1. - here); big *= step(.0001, here) * mix(.86, 1., here);
   if (int(hide) == int(at.x) && int(at.y) == int(heart.y) || gather > 0. && d > 104.) big = 0.;
-  // from far away a book is a few points of light wide: its edge is drawn by how much of each point it covers
-  vec2 full = size.xy * big * (1. + vec2(.1, .074) * smoothstep(1.1, .25, px) * (1. - thin)), l = (p.xy - .5) * (full + (px <= 1.1 && big > 0. ? 1.4 / px : 0.)); T = l / max(full, vec2(.001)) + .5; L = l * px; rim = full * px * .5;
+  // from far away a book is a few points of light wide: its edge is drawn by how much of each point it covers, and the narrow gaps close, or yellow and blue would mix to green
+  vec2 full = size.xy * big * (1. + vec2(.1, .074) * smoothstep(1.1, .25, px) * (1. - thin)) + (big > 0. ? smoothstep(.5, .2, px) * (1. - thin) / px : 0.), l = (p.xy - .5) * (full + (px <= 1.1 && big > 0. ? 1.4 / px : 0.)); T = l / max(full, vec2(.001)) + .5; L = l * px; rim = full * px * .5;
   vec3 q = vec3(mat2(cos(a), sin(a), -sin(a), cos(a)) * l, p.z * size.z * big + up);
   N = n; P = vec3(o, 0.) + q; gl_Position = place(P); }`;
 const BOOK_F = COMMON + PAPER + `
 centroid in vec3 N, P; in vec2 T, L; flat in vec2 rim; flat in float layer; in float seed; in float thin;
 void main(){
   vec3 c; if (N.z > .5) { float s = T.x * 21.4; vec3 y = YELLOW * (1. + tooth(T * vec2(21.4, 28.6) + seed * 40., 9.) * .085) * (1. + (seed - .5) * (px <= 1.1 ? mix(.16, .05, smoothstep(.2, 1.1, px)) : .05)); y *= 1. - .05 * smoothstep(.52, .48, s) - .12 * smoothstep(.05, .0, abs(s - .5));
-    vec3 w = CREAM * (1. + tooth(T * 20. + seed * 40., 9.) * .05); c = mix(y, w, smoothstep(.2, .7, thin)); float v = mix(1. - T.y, 1. - T.y * .2657, thin); c = mix(c, INK, texture(words, vec3(T.x, v, layer)).r * .95); }
+    vec3 w = CREAM * (1. + tooth(T * 20. + seed * 40., 9.) * .05); c = mix(y, w, smoothstep(.2, .7, thin)); float v = mix(1. - T.y, 1. - T.y * .2657, thin); c = mix(c, INK, texture(words, vec3(T.x, v, layer)).r * .95 * mix(smoothstep(.08, .5, px), 1., thin)); }
   else { c = vec3(.93,.91,.83) * .95; if (N.x < -.5) c = YELLOW * .97; }
   float on = 1.; if (px <= 1.1) { vec2 e = clamp(min(rim, L + .5) - max(-rim, L - .5), 0., 1.); on = e.x * e.y; }
   colour = vec4(c, px <= 1.1 ? on : 0.); form = vec4(N.xy, P.z, on); }`;
@@ -111,7 +111,7 @@ void main(){
   P = vec3(c + p * max(size, 1.1 / px) * min(1., e * 5.), z); gl_Position = place(P); }`;
 const DOT_F = COMMON + PAPER + `
 in vec3 P; flat in float seed; flat in float bad;
-void main(){ colour = vec4(mix(YELLOW, vec3(.886,.322,.184), bad) * (.95 + .1 * h1(seed + 6.)) * (1. + tooth(P.xy + seed * 9., 9.) * .07), 0.); form = vec4(0., 0., P.z, 1.); }`;
+void main(){ colour = vec4(mix(YELLOW, vec3(.914,.439,.353), bad) * (.95 + .1 * h1(seed + 6.)) * (1. + tooth(P.xy + seed * 9., 9.) * .07), 0.); form = vec4(0., 0., P.z, 1.); }`;
 
 const LIGHT_V = `#version 300 es
 out vec2 uv; void main(){ uv = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = vec4(uv * 2. - 1., 0., 1.); }`;
@@ -134,7 +134,7 @@ void main(){
 }`;
 const LIGHT_F = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
-uniform sampler2D colour, form, grain, shade, tree; uniform vec2 size; uniform vec4 cam, pool; uniform float ppc, top, time, leaves;
+uniform sampler2D colour, form, grain, shade; uniform vec2 size; uniform vec4 cam; uniform float ppc, top;
 vec3 lin(vec3 c){ return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
 vec3 out_(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
 void main(){
@@ -142,15 +142,7 @@ void main(){
   for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) { vec2 p = uv + (vec2(x, y) + .5) / size; float w = .02 + exp(-abs(texture(form, p).z - z) * 9.); g += vec3(texture(shade, p).rg, 1.) * w; }
   float sun = g.x / g.z, sky = g.y / g.z;
   vec3 n = vec3(f.xy, sqrt(max(0., 1. - dot(f.xy, f.xy)))); float facing = max(0., dot(n, vec3(-.6206, .5025, .6018))) / .6018;
-  // the sun comes through a window: a patch of light with a soft edge, and in it the shadow of a tree that moves in the wind. Outside it only the blue of the sky is left
-  float wide = size.x / size.y; vec2 q = (uv - .5) * vec2(wide, 1.), a0 = vec2(pool.x * wide, pool.y), b0 = vec2(pool.z * wide, pool.w), at = vec2(uv.x * wide, 1. - uv.y);
-  vec2 e = min(at - a0, b0 - at); float edge = min(e.x, e.y), patch_ = smoothstep(-.030, .034, e.x) * smoothstep(-.026, .030, e.y);
-  vec2 wind = vec2(sin(time * .43) + .6 * sin(time * 1.07 + 1.), sin(time * .37 + 2.) + .5 * sin(time * .91)) * .011;
-  float near = textureLod(tree, q * vec2(.62, .62) + vec2(.11, .3) + wind, 3.1).r, high = textureLod(tree, q.yx * vec2(.47, -.47) + vec2(.6, .2) + wind.yx * 1.7, 4.4).r;
-  float leaf = 1. - (1. - smoothstep(.3, .72, near) * .8) * (1. - smoothstep(.25, .8, high) * .62); leaf *= mix(1., .34, smoothstep(.02, .30, edge)) * leaves; sun *= patch_ * (1. - leaf);
-  // in the shade the blue table goes deep, white paper turns pale blue, and yellow and red keep their warmth
-  vec3 own = a.rgb, shady = mix(vec3(.28, .385, .53), vec3(.40, .53, .74), smoothstep(.45, .8, min(own.r, min(own.g, own.b)))); shady = mix(shady, vec3(.50, .385, .40), smoothstep(.1, .6, (own.r - own.b) / max(own.r, .001)) * step(own.b, own.r));
-  vec3 light = (1. - shady) * sun * min(facing, 1.28) + shady * sky * (.75 + .25 * n.z) + vec3(.02, .035, .05) * (1. - facing);
+  vec3 light = vec3(.62, .565, .47) * sun * min(facing, 1.28) * vec3(1.) + vec3(.38, .435, .53) * sky * (.75 + .25 * n.z) + vec3(.02, .035, .05) * (1. - facing);
   vec3 c = lin(a.rgb) * light; if (a.a > 0.) { vec3 b = normalize(vec3(-.6206, .5025, 1.6018)); c += a.a * pow(max(0., dot(n, b)), 60.) * .5 * sun; }
   o = vec4(out_(clamp(c, 0., 1.)) + (j - .5) / 255., 1.);
 }`;
@@ -162,7 +154,7 @@ export function light(canvas) {
   const make = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); gl.attachShader(p, x); }
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); } return { p, u }; };
   const P = { sheet: make(SHEET_V, SHEET_F), book: make(BOOK_V, BOOK_F), bit: make(BIT_V, BIT_F), dot: make(DOT_V, DOT_F), shade: make(LIGHT_V, SHADE_F), light: make(LIGHT_V, LIGHT_F) };
-  const names = ['grain', 'words', 'left', 'right', 'loose', 'close', 'slip', 'dust', 'colour', 'form', 'shade', 'card', 'tree'], unit = Object.fromEntries(names.map((n, i) => [n, i])), tex = {};
+  const names = ['grain', 'words', 'left', 'right', 'loose', 'close', 'slip', 'dust', 'colour', 'form', 'shade', 'card'], unit = Object.fromEntries(names.map((n, i) => [n, i])), tex = {};
   const bind = (n, kind = gl.TEXTURE_2D) => { gl.activeTexture(gl.TEXTURE0 + unit[n]); gl.bindTexture(kind, tex[n] ??= gl.createTexture()); };
   const wrap = (k, w, min = gl.LINEAR_MIPMAP_LINEAR) => { gl.texParameteri(k, gl.TEXTURE_WRAP_S, w); gl.texParameteri(k, gl.TEXTURE_WRAP_T, w); gl.texParameteri(k, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(k, gl.TEXTURE_MAG_FILTER, gl.LINEAR); };
   const sharp = gl.getExtension('EXT_texture_filter_anisotropic');
@@ -172,11 +164,6 @@ export function light(canvas) {
     const blur = (x, k) => { const y = new Float32Array(n * n); for (let pass = 0; pass < 2; pass++) { for (let j = 0; j < n; j++) { let t = 0; for (let i = -k; i <= k; i++) t += x[j * n + ((i + n) % n)]; for (let i = 0; i < n; i++) { y[i * n + j] = t; t += x[j * n + ((i + k + 1) % n)] - x[j * n + ((i - k + n) % n)]; } } x.set(y); } return x; };
     for (let i = 0; i < 2; i++) blur(r, 1); for (let i = 0; i < 3; i++) blur(s, 9); const norm = (x) => { let v = 0; for (const q of x) v += q * q; v = Math.sqrt(v / x.length); for (let i = 0; i < x.length; i++) x[i] = Math.max(0, Math.min(255, 128 + x[i] / v * 42)); }; norm(r); norm(s);
     const d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { d[i * 4] = r[i]; d[i * 4 + 1] = s[i]; d[i * 4 + 3] = 255; } bind('grain'); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.generateMipmap(gl.TEXTURE_2D); wrap(gl.TEXTURE_2D, gl.REPEAT); }
-  // the tree at the window: twigs with leaves, drawn once and blurred by being read small
-  { const n = 512, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = n; x.fillRect(0, 0, n, n); x.fillStyle = x.strokeStyle = '#fff'; let a = 41; const rnd = () => (a = (a * 16807) % 2147483647) / 2147483647;
-    const leaf = (l) => { x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(l * .45, l * .36, l, 0); x.quadraticCurveTo(l * .45, -l * .36, 0, 0); x.fill(); };
-    for (let k = 0; k < 9; k++) { const X = rnd() * n, Y = rnd() * n, turn = -.9 + rnd() * 1.1, bend = (rnd() - .5) * .16, size = 44 + rnd() * 34; for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) { x.save(); x.translate(X + dx, Y + dy); x.rotate(turn); for (let i = 0; i < 11; i++) { x.lineWidth = 5 - i * .36; x.beginPath(); x.moveTo(0, 0); x.lineTo(24, 0); x.stroke(); x.translate(24, 0); x.rotate(bend); x.save(); x.rotate((i % 2 ? 1 : -1) * (.75 + (i * 7 % 5) * .07)); leaf(size * (1 - i * .045)); x.restore(); } leaf(size * .6); x.restore(); } }
-    bind('tree'); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); wrap(gl.TEXTURE_2D, gl.REPEAT); }
   const dyn = gl.createVertexArray(), dynB = gl.createBuffer(); gl.bindVertexArray(dyn); gl.bindBuffer(gl.ARRAY_BUFFER, dynB); [[0, 3, 0], [1, 3, 12], [2, 2, 24], [3, 4, 32]].forEach(([l, n, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 48, o); });
   const box = gl.createVertexArray(); { const v = []; const face = (o, a, b, n) => { const q = (s, t) => v.push(o[0] + a[0] * s + b[0] * t, o[1] + a[1] * s + b[1] * t, o[2] + a[2] * s + b[2] * t, ...n); q(0, 0); q(1, 0); q(0, 1); q(0, 1); q(1, 0); q(1, 1); };
     face([0, 0, 1], [1, 0, 0], [0, 1, 0], [0, 0, 1]); face([0, 0, 0], [1, 0, 0], [0, 0, 1], [0, -1, 0]); face([0, 1, 0], [1, 0, 0], [0, 0, 1], [0, 1, 0]); face([0, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0]); face([1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 0, 0]);
@@ -204,7 +191,7 @@ export function light(canvas) {
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); for (const l of [1, 2]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, (l - 1) * 16); gl.vertexAttribDivisor(l, 1); } },
     // a heap of points: four numbers for each, see DOT_V
     heap(name, data) { const k = heaps[name] ??= { v: gl.createVertexArray(), b: gl.createBuffer() }; k.n = data.length / 4; gl.bindVertexArray(k.v); gl.bindBuffer(gl.ARRAY_BUFFER, round); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, k.b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 16, 0); gl.vertexAttribDivisor(1, 1); gl.bindVertexArray(null); },
-    // s: pool [left, top, right, bottom] of the patch of sunlight in parts of the window, cam [x, y, half-widths turned over], far, ppc (pixels in a centimetre), mesh (Float32Array), uniforms, field, bits, top, time
+    // s: cam [x, y, half-widths turned over], far, ppc (pixels in a centimetre), mesh (Float32Array), uniforms, field, bits, top, time
     draw(s) {
       const { width: w, height: h } = canvas; room(w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, G.in); gl.viewport(0, 0, w, h); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clearBufferfv(gl.COLOR, 0, [.375, .65, .932, 0]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 1]); gl.clearBufferfv(gl.DEPTH, 0, [1]);
       for (const n of names) if (!['colour', 'form', 'shade'].includes(n) && tex[n]) bind(n, n === 'words' ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D);
@@ -218,7 +205,7 @@ export function light(canvas) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, G.in); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, G.out);
       for (const i of [0, 1]) { gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); gl.drawBuffers(i ? [gl.NONE, gl.COLOR_ATTACHMENT1] : [gl.COLOR_ATTACHMENT0, gl.NONE]); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
       gl.disable(gl.DEPTH_TEST); bind('colour'); bind('form'); gl.generateMipmap(gl.TEXTURE_2D);
-      const last = (p) => { base(p, s); const u = p.u; gl.uniform2f(u.size, w, h); gl.uniform1f(u.ppc, s.ppc); gl.uniform1f(u.top, s.top); gl.uniform1f(u.time, s.time); gl.uniform1f(u.leaves, s.leaves ?? 1); gl.uniform4f(u.pool, ...s.pool ?? [-1, -1, 2, 2]); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+      const last = (p) => { base(p, s); const u = p.u; gl.uniform2f(u.size, w, h); gl.uniform1f(u.ppc, s.ppc); gl.uniform1f(u.top, s.top); gl.drawArrays(gl.TRIANGLES, 0, 3); };
       gl.bindFramebuffer(gl.FRAMEBUFFER, G.dim); gl.drawBuffers([gl.COLOR_ATTACHMENT0]); last(P.shade); gl.bindFramebuffer(gl.FRAMEBUFFER, null); bind('shade'); last(P.light);
     },
   };

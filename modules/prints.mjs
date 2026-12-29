@@ -1,6 +1,6 @@
 // The printed cards of the four works. Every card is drawn once, in centimetres, the first time it is needed.
 import { FACE } from './print.mjs';
-export const INK = '#1b1816', RED = '#e2452f', GOLD = '#ffcf1f', CREAM = '#fdfbf1', RULE = '#8fb6e6';
+export const INK = '#1b1816', RED = '#e9705a', GOLD = '#ffd95e', CREAM = '#fdfbf1', RULE = '#8fb6e6';
 const lines = (x, s, width) => { const out = []; let l = ''; for (const w of s.split(' ')) { const t = l ? `${l} ${w}` : w; if (width && l && x.measureText(t).width > width) { out.push(l); l = w; } else l = t; } out.push(l); return out; };
 export function write(x, s, at, y, size, { bold = true, align = 'left', color = INK, width = 0, lead = 1.08 } = {}) {
   x.font = `${bold ? 700 : 400} ${size}px ${FACE}`; if ('letterSpacing' in x) x.letterSpacing = `${(bold ? -.04 : -.012) * size}px`; x.fillStyle = color; x.textAlign = align; x.textBaseline = 'alphabetic';
@@ -25,10 +25,10 @@ const cards = {
   wordboard: field(0, 1, 0, 1, [0, .5, 1], [.5, 1], 'the equation says', 'found in the book'),
   // vote
   question: [60, 17, 22, (x) => { write(x, 'Is 221 a prime number?', 1.6, 11.4, 5.25); }],
-  no: word('no', 7.6, GOLD), yes: word('yes', 6.5, RED, CREAM),
+  no: word('no', 7.6, GOLD), yes: word('yes', 6.5, RED),
   answer: [60, 9.5, 22, (x) => write(x, 'The panel says no.', 1.6, 6.9, 5.6)], answer1: [60, 9.5, 22, (x) => write(x, 'The panel says yes.', 1.6, 6.9, 5.6)], answer2: [60, 9.5, 22, (x) => write(x, 'No answer goes out.', 1.6, 6.9, 5.6)],
   check1: [60, 5.8, 24, (x) => write(x, '400 right votes: enough for 133 answers', 1, 4.1, 3.05)], check2: [60, 5.8, 24, (x) => write(x, '400 wrong votes: two for every question', 1, 4.1, 3.05)],
-  voteboard: field(0, 3, 0, 3, [0, 1, 2, 3], [1, 2, 3], 'the estimate says', 'corrections really needed, per question', (x, X, Y) => write(x, 'too high', X(2.93), Y(.12), 3.4, { align: 'right', color: '#c93a26' })),
+  voteboard: field(0, 3, 0, 3, [0, 1, 2, 3], [1, 2, 3], 'the estimate says', 'corrections really needed, per question', (x, X, Y) => write(x, 'too high', X(2.93), Y(.12), 3.4, { align: 'right', color: '#c2503b' })),
   mended: [60, 6.6, 22, () => {}], need: [60, 6.6, 22, (x) => write(x, 'Needed: at least 119', 1.4, 4.9, 4.4)], paid: [60, 6.6, 22, () => {}], verdict: [60, 7.6, 22, (x) => write(x, 'The promise cannot be kept.', 1.4, 5.45, 4.25), GOLD], verdict2: [60, 7.6, 22, (x) => write(x, 'The promise may be kept.', 1.4, 5.45, 4.25), CREAM],
   // practice
   howsure: [60, 6, 30, (x) => { x.fillStyle = INK; for (let i = 0; i <= 50; i++) x.fillRect(4 + 52 * i / 50 - .04, 0, .08, i % 25 ? i % 5 ? .8 : 1.3 : 2); for (const [v, t] of [[0, '0'], [1, '1']]) write(x, t, 4 + 52 * v, 4.7, 2.5, { align: 'center' }); write(x, 'how sure', 8.4, 4.6, 2.2, { bold: false }); }, '#f3c878'],

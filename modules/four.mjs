@@ -8,10 +8,10 @@ const scale = (s) => [PW, 11.4, 20, (x) => { write(x, s, 1.5, 4, 3.25); x.fillSt
 Object.assign(CARDS, {
   sentence: strip('The dog ran after the …', 4.05), every: strip('all 152,064 chances', 4.05), five: strip('or only five numbers?', 4.05, GOLD),
   large: [28, 21.8, 20, (x) => write(x, 'large model', 1.5, 20.2, 4.05)], mini: [15.8, 17.6, 20, (x) => { write(x, 'small', 1.4, 12.3, 4.05); write(x, 'model', 1.4, 16.1, 4.05); }],
-  ask221: strip('Is 221 a prime number?', 4.05), ask51: strip('Is 51 a prime number?', 4.05), say221: strip('3 of 4 models say no.', 4.05), say51: strip('3 of 4 models say yes.', 4.05), is221: strip('Right: 221 is 13 × 17.', 4.05, GOLD), is51: [PW, 7.4, 20, (x) => write(x, 'Wrong: 51 is 3 × 17.', 1.7, 5.1, 4.05, { color: '#fdfbf1' }), FIRE],
-  'says yes': vote('yes', 5.6), 'says no': vote('no', 6.6), 'no right': vote('no', 6.6, GOLD), 'yes wrong': vote('yes', 5.6, FIRE, '#fdfbf1'), empty: vote('', 5),
+  ask221: strip('Is 221 a prime number?', 4.05), ask51: strip('Is 51 a prime number?', 4.05), say221: strip('3 of 4 models say no.', 4.05), say51: strip('3 of 4 models say yes.', 4.05), is221: strip('Right: 221 is 13 × 17.', 4.05, GOLD), is51: [PW, 7.4, 20, (x) => write(x, 'Wrong: 51 is 3 × 17.', 1.7, 5.1, 4.05), FIRE],
+  'says yes': vote('yes', 5.6), 'says no': vote('no', 6.6), 'no right': vote('no', 6.6, GOLD), 'yes wrong': vote('yes', 5.6, FIRE), empty: vote('', 5),
   teaches: scale('what it still teaches'), again: scale('a changed look teaches again'),
-  five_kept: strip('Five old photos are kept.', 3.9), new: strip('Something new is learned.', 3.75), must: strip('So the others are here?', 3.95, GOLD), five_others: strip('The other photos are here.', 3.75), gone: [PW, 7.4, 20, (x) => write(x, 'The kept five point here.', 1.7, 5.1, 3.85, { color: '#fdfbf1' }), FIRE],
+  five_kept: strip('Five old photos are kept.', 3.9), new: strip('Something new is learned.', 3.75), must: strip('So the others are here?', 3.95, GOLD), five_others: strip('The other photos are here.', 3.75), gone: [PW, 7.4, 20, (x) => write(x, 'The kept five point here.', 1.7, 5.1, 3.85), FIRE],
 });
 // a card with several faces: at each of the times it turns to the next one. over: it turns like a page of a calendar, not like a leaf
 const turned = (list, t) => { let i = 0; while (i + 1 < list.length && t >= list[i + 1][0]) i++; const p = i ? clamp((t - list[i][0]) / .5) : 1; return [list[p < .5 ? i - 1 : i][1], Math.max(.03, Math.abs(Math.cos(p * Math.PI))), Math.sin(p * Math.PI)]; };
