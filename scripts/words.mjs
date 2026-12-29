@@ -3,7 +3,7 @@ const part = ([value, name, colour]) => `<span class="part ${colour}"><b>${value
 export const live = (r, c) => `<div class="live" data-r="${r}" data-c="${c}"></div>`;
 /** The first work, told while the page is scrolled: [from, to (in pictures of the film)], class, text. */
 export const film = [
-  ['.95 1.95', 'side', '<h2 id="yours">cat</h2><p id="odds"></p>'],
+  ['.95 1.95', 'side', '<h2 id="yours">cat: 32 in 100.</h2><p id="odds">That is how likely a language model finds this word here. No other word is given more.</p>'],
   ['2.3 3.05', 'tag', '<p>The model is called Qwen2.5-7B. It knows 152,064 words, and at every gap it gives a chance to each of them. Printed out, the chances for this one gap fill a book.</p>'],
   ['4.75 5.6', 'tag', '<p>At the next word the chances are different, so it needs a book of its own.</p>'],
   ['6.35 7.15', 'side', '<h2>One novel takes 100,000 books.</h2><p>A small model can learn from a large one by reading these books: at every word it sees all that the large one thought possible. But a single novel already takes a library.</p>'],
@@ -88,6 +88,7 @@ export const article = `<section id="papers">
   <h2>Contact</h2>
   <p class="lead">Programs collect addresses from pages like this one, so mine is folded away. Touch every photo that does not show the bird’s head, and it opens.</p>
   <form id="lock">
+    <noscript><p>The photos need JavaScript.</p></noscript>
     <div class="cuts" role="group" aria-label="Sixteen photos of birds"></div>
     <p class="fold"><button class="go">Unfold the address</button><span role="status"></span></p>
     <div class="slip" inert><div><p class="mail"><a></a></p><p><button type="button">Copy</button></p></div></div>

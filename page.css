@@ -57,4 +57,7 @@ ul, dl, ol { list-style: none; padding: 0; } #papers li, dl > div { display: gri
   .cuts { grid-template-columns: repeat(4, 1fr); gap: 8px; } .cuts button { border-width: 3px; } .slip > div { padding: 0 20px; } .mail { font-size: min(6.4vw, 28px); }
 }
 @media (prefers-reduced-motion: reduce) { .slip, .cuts button { transition: none; } .fold button:disabled { animation: none; } }
-.still #track, .still #stage { height: auto; position: static; } .still #sun, .still #gap, .still #names, .still #steps, .still #veil { display: none; } .still .say { position: static; opacity: 1; visibility: visible; padding: 60px 40px; width: auto; }
+.still #track, .still #stage { height: auto; position: static; } .still #sun, .still #gap, .still #names, .still #steps, .still #veil { display: none; } .still .live, .still #grips { display: none; }
+.still .say { position: static; opacity: 1; visibility: visible; display: grid; grid-template-columns: 1fr minmax(0, 560px); gap: 14px 40px; align-items: start; width: auto; max-width: none; padding: 34px 40px; background: none; box-shadow: none; rotate: none; scroll-margin-top: 50px; } .still .say:first-of-type { padding-top: 110px; } .still .say :is(h1, h2) { font-size: clamp(32px, 3.6vw, 60px); grid-row: span 4; } .still .say :is(p, .eq) { grid-column: 2; max-width: none; margin: 0; } .still .over { padding-top: 90px; } .still .over h2 { font-size: clamp(38px, 4.9vw, 80px); } .still header { position: absolute; }
+@media (max-aspect-ratio: 1/1) { .still .say, .still .over { display: block; padding: 22px; } .still .say:first-of-type { padding-top: 80px; } .still .over { padding-top: 60px; } .still .say :is(p, .eq) { margin-top: 12px; } }
+html:has(.still) { scroll-behavior: smooth; }
