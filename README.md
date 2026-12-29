@@ -1,11 +1,11 @@
 # Navish Kumar
 
-The source of [kumarnavish.github.io](https://kumarnavish.github.io/): four current works on one table, the published papers, background and contact.
+The source of [kumarnavish.github.io](https://kumarnavish.github.io/): four questions, the published papers, background and contact.
 
-Every work is one set of papers that rearranges itself in six steps: Known, Found, Why, Predicted, Tested, Now. The first is told while the page is scrolled, the others by going from sheet to sheet.
+The first page asks the four questions, each beside a small moving picture. A click opens the page of that question: the same picture, why it is asked, and then one set of papers that rearranges itself in six steps, Known, Found, Why, Predicted, Tested, Now.
 
 - `scripts/words.mjs` holds the words. `npm run build` writes them into `index.html`, which is committed, so everything can be read without JavaScript.
-- `modules/page.mjs` runs the page: the scroll, the first work, the camera. `table.mjs` says where the sheets lie and how the camera moves between them.
+- `modules/page.mjs` runs the page: which question is open, the scroll, the camera, the film of the words. `four.mjs` draws the four moving pictures. `table.mjs` says where the sheets lie and how the camera moves between them.
 - `gaps.mjs`, `vote.mjs`, `stored.mjs` and `trust.mjs` are the four works. Each says where its papers lie in every step, what the equation beside them reads off, and which sliders and grips there are. `flock.mjs` moves the papers with springs, `life.mjs` is the clock of a step, `read.mjs` writes the equations and sliders.
 - `light.mjs` draws everything as paper in sunlight (WebGL 2): heights first, then every point looks for the sun. `shape.mjs`, `kit.mjs`, `print.mjs` and `prints.mjs` make books, sheets and what is printed on them. Without WebGL 2 the page is text.
 - `lock.mjs` keeps the e-mail address. It is encrypted; the key comes from the photos a visitor touches, and which ones is not written down in this repository.
