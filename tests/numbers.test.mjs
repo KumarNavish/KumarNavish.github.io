@@ -6,7 +6,7 @@ globalThis.document = { createElement: () => ({ getContext: () => ({}) }) };
 const load = async (n) => (await import(`../modules/${n}.mjs`)).default, json = (n) => JSON.parse(fs.readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const { count } = await import('../modules/vote.mjs'), [gaps, vote, stored, trust] = await Promise.all(['gaps', 'vote', 'stored', 'trust'].map(load)), points = json('points'), birds = json('birds'), sq = json('squares');
 for (const p of [gaps, vote, stored, trust]) p.load(points, { heap() {} }, birds);
-const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), said = (t) => assert.ok(html.includes(t), t), line = (p, c, h) => p.eq(c, h ?? p.end(c)).map((x) => typeof x === 'string' ? x : `[${x.v} ${x.s}]`).join(' ');
+const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').replaceAll('<i class="m">', '').replaceAll('</i>', ''), said = (t) => assert.ok(html.includes(t), t), line = (p, c, h) => p.eq(c, h ?? p.end(c)).map((x) => typeof x === 'string' ? x : `[${x.v} ${x.s}]`).join(' ');
 
 test('words: the row of the squirrel sentence', () => {
   const four = sq.four.reduce((s, [, side]) => s + side * side, 0), others = 182 / 16; assert.equal(four.toFixed(1), '18.4'); assert.equal(others.toFixed(1), '11.4'); assert.equal((others / (others + four)).toFixed(2), '0.38'); assert.equal((sq.area / (sq.area + four)).toFixed(2), '0.37');

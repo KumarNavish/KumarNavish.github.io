@@ -41,7 +41,7 @@ const V = {
     if (c === 4) { const n = HIGH[Math.round(h.way)]; return [{ v: n, s: 'above the truth', k: n ? 'r' : 'y' }, 'of', { v: '3,520', s: 'checks' }]; }
     return [{ v: 119, s: 'needed', k: 'r', g: 'need' }, h.paid >= 119 ? '≤' : '>', { v: Math.round(h.paid), s: 'paid for', k: 'y', g: 'paid' }];
   },
-  signs: ['h of K votes must agree', 'h + 2 > K', 'places = (K − h) · right + K · wrong + (h − 1) · unanswered', 'corrections ≥ wrong votes − places', 'corrections ≥ wrong votes − places', ''],
+  signs: ['h of K votes must agree', 'h + 2 > K, when h of K votes must agree', 'places = (K − h) · right + K · wrong + (h − 1) · unanswered', 'corrections ≥ wrong votes − places', 'corrections ≥ wrong votes − places', ''],
   grips: (c, h, set) => c ? [] : ID.map((_, k) => ({ x: k * 15.8, y: 14.6, w: 12.6, h: 14, name: `Turn vote ${k + 1}`, tap() { const b = [...h.b]; b[k] = b[k] ? 0 : 1; set({ b }); } })),
 };
 
