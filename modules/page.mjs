@@ -121,6 +121,7 @@ lock($('#lock'));
 const OLD = [[/^majority/, 1], [/^memory/, 8], [/^drift/, 15], [/^(distillation|current)/, 0], [/^(natural-gradient|urban-microregions|gain-graphs|spectral-bounds|interaction-dynamics|published)/, 'papers']], old = OLD.find(([was]) => was.test(location.hash.slice(1)))?.[1];
 (async () => {
   if (!sun) { document.body.classList.add('still'); return; }
+  const w = $('#works'); w.removeAttribute('id'); $('#stage').scrollTop = 0; // the link to it is a flight of the camera now
   let dots; [words, sq, works] = await Promise.all([T.words(), fetch('data/squares.json').then((r) => r.json()), table(sun, () => W, () => H)]);
   dots = new Float32Array(192 * 16); sq.rows.forEach((r, i) => dots.set(r, i * 192)); sun.dust(192, 16, dots);
   sun.covers(512, 684, 53); STORY.forEach((w, i) => sun.cover(i, T.cover(w), false)); sq.four.forEach(([w], i) => sun.cover(48 + i, T.square(w), false)); sun.cover(52, T.cover('a novel'));
@@ -134,5 +135,5 @@ const OLD = [[/^majority/, 1], [/^memory/, 8], [/^drift/, 15], [/^(distillation|
   addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d || e.target.matches('input') || e.altKey || e.metaKey || e.ctrlKey || still()) return; e.preventDefault(); if (U >= place(0) - .3) { const n = (view.t < .5 ? view.a : view.b) + d; return n < 0 ? jump(ANCHOR[5]) : n < STOPS.length ? visit(n) : 0; } const list = [0, 1.4, 2.7, 5.2, 8.65, 9.9, 18, ...ANCHOR, place(0)].sort((a, b) => a - b), next = d > 0 ? list.find((u) => u > U + .45) : list.findLast((u) => u < U - .45); if (next !== undefined) jump(next); });
   const idle = window.requestIdleCallback ?? ((f) => setTimeout(f, 60)), warm = () => works.warm() ? idle(warm) : works.load(); if (!test) idle(warm);
   scrolled(); U = goal; S = film(U); if (location.hash === '#works') land(place(0)); else if (old >= 0) land(place(old)); else if (old) $(`#${old}`).scrollIntoView(); if (test) { await works.load(); Object.assign(window, { at(u, sec = 0) { fly = null; goal = U = u; S = film(u); if (S > 3.8 || S < .6) { B.open = 0; B.pen = 0; B.run = 1; B.f = B.to; } if (S > .3 && !B.typed && B.auto !== 99) { B.auto = 99; choose('cat', false); } if (!sec) step(0); for (let i = 0; i < sec * 60; i++) step(1 / 60); draw(); }, stopAt(n, sec = 6) { at(place(n) - .95, .1); at(place(n), sec); }, place, pageB: B, choose, step, draw, look, visit, works, PIECES, show }); } else requestAnimationFrame(frame);
-  window.ready = true;
+  window.ready = true; document.body.classList.remove('still');
 })();

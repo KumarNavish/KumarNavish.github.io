@@ -1,4 +1,5 @@
 // npm run build: writes index.html from the words in words.mjs
+// The body starts as `still`: a plain page with all the words. The small script takes that away, and gives it back if anything fails before the page is ready.
 import fs from 'node:fs';
 import { film, works, rows, steps, live, article } from './words.mjs';
 const home = 'https://kumarnavish.github.io/', title = 'Navish Kumar · Machine learning, University of Basel', about = 'Navish Kumar, PhD student in machine learning at the University of Basel. I look for the reason behind what language models do, write it as an equation, and measure what the equation says next.';
@@ -7,7 +8,7 @@ const say = (kind, at, html) => `    <section class="say ${kind}" ${at}>${html}<
 const says = [
   say('foot', 'data-at="-1 .42"', '<h1 class="big">I look for the reason behind what language models do.</h1><p>A good reason says more than I have seen so far. It tells me what should happen in a case nobody has tried, and so it can turn out wrong. When it holds, there is something to build on. This page tells of four such reasons. The first begins with a sentence that has lost its last word: type it on the empty book, or just scroll.</p>'),
   ...film.map(([at, kind, html]) => say(kind, `data-at="${at}"`, html)),
-  say('side sheet', 'data-stop="0"', text('Four works, the same six steps.', 'The novel was the first of four works, and they have one thing in common. Each begins with something small that people let stand for something large: five numbers for a book, a vote for the truth, a few stored photos for all that was learned before. I look for the place where this goes wrong, write the reason as an equation, and measure what the equation says next. <b>Touch a sheet to open it.</b>')),
+  say('side sheet', 'id="works" data-stop="0"', text('Four works, the same six steps.', 'The novel was the first of four works, and they have one thing in common. Each begins with something small that people let stand for something large: five numbers for a book, a vote for the truth, a few stored photos for all that was learned before. I look for the place where this goes wrong, write the reason as an equation, and measure what the equation says next. <b>Touch a sheet to open it.</b>')),
   ...works.flatMap(([question, why, sheets], i) => [say('over', `data-stop="${1 + i * 7}"`, text(question, why)), ...sheets.map(([h, p], c) => say('side sheet', `data-stop="${2 + i * 7 + c}"`, text(h, p) + live(i + 1, c)))]),
 ];
 fs.writeFileSync(new URL('../index.html', import.meta.url), `<!doctype html>
@@ -19,7 +20,8 @@ fs.writeFileSync(new URL('../index.html', import.meta.url), `<!doctype html>
 <script type="application/ld+json">${JSON.stringify(person)}</script>
 ${['page', 'light', 'print', 'table', 'works', 'kit'].map((n) => `<link rel="modulepreload" href="modules/${n}.mjs">`).join('')}
 </head>
-<body>
+<body class="still">
+<script>document.body.classList.remove('still');for(const e of['error','unhandledrejection'])addEventListener(e,()=>window.ready||document.body.classList.add('still'),true)</script>
 <header><a href="#top"><b>Navish Kumar</b></a><nav><a href="#works">Four works</a><a href="#papers">Papers</a><a href="#contact">Contact</a></nav><span>PhD student in machine learning, University of Basel</span></header>
 <main id="track">
   <div id="stage"><canvas id="sun" aria-hidden="true"></canvas>
