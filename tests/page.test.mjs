@@ -17,6 +17,10 @@ test('four works with six steps each', () => {
   assert.deepEqual([...html.matchAll(/data-stop="(\d+)"/g)].map((m) => +m[1]), [...Array(22).keys()]); assert.equal([...html.matchAll(/class="open"/g)].length, 24);
   works.forEach(([question], i) => assert.equal(question, rows[i + 1]));
 });
+test('without scripts the page is plain text that can be read', () => {
+  assert.match(html, /<body class="still">/); assert.match(html, /<section class="say side sheet" id="works"/); assert.match(read('page.css'), /\.still \.say \{[^}]*visibility: visible/);
+  for (const [, inner] of html.matchAll(/<section class="say[^>]*>(.*?)<\/section>/g)) for (const [, t] of inner.matchAll(/<(?:h1|h2|p)[^>]*>(.*?)<\/(?:h1|h2|p)>/g)) assert.ok(t.trim(), `an empty line in ${inner.slice(0, 80)}`);
+});
 test('the film goes forward', () => { let last = 0; for (const [at] of film) { const [a, b] = at.split(' ').map(Number); assert.ok(a >= last && b > a, at); last = b; } });
 test('one main heading, and every section with its own', () => { assert.equal([...html.matchAll(/<h1/g)].length, 1); for (const id of ['papers', 'background', 'contact']) assert.match(html, new RegExp(`<section id="${id}">\\s*<h2>`)); });
 test('the person is described for search engines, without the address', () => { const p = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]); assert.equal(p.name, 'Navish Kumar'); assert.ok(!('email' in p)); });
