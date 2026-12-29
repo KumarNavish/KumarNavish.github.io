@@ -18,7 +18,7 @@ export async function table(sun, W, H, opening, under) {
     draw(p, r, clock, time, calm) {
       now = p; const w = p.w, h = w * H() / W(), heaps = [], sees = (y, tall) => y < p.y + h / 2 + 12 && y + tall > p.y - h / 2 - 12; mesh.start(); mesh.ground(p.x - w, p.y - h, w * 2, h * 2);
       if (first && sees(UP, PIC[1])) pictures.draw(r, 0, UP, clock, calm); if (sees(0, BOX[1])) heaps.push(...all.draw(r, 0, 0, time) ?? []);
-      const m = mesh.end(); sun.draw({ cam: [p.x, p.y, 2 / w, 2 / h], far: Math.max(75, w * 2.2), ppc: sun.gl.canvas.width / w, mesh: m.data, runs: m.runs, heaps, top: Math.max(m.top, heaps.length ? 4 : 0) + .05, time, leaves: 1 });
+      const m = mesh.end(); sun.draw({ cam: [p.x, p.y, 2 / w, 2 / h], far: Math.max(75, w * 2.2), ppc: sun.gl.canvas.width / w, mesh: m.data, runs: m.runs, heaps, top: Math.max(m.top, heaps.length ? 4 : 0) + .05, time });
     },
     // where a part of a step stands in the window: left, top, width, height
     on: ([x, y, w, h] = [0, 0, ...BOX]) => { const k = W() / now.w; return [(x - now.x) * k + W() / 2, H() / 2 - (y + h - now.y) * k, w * k, h * k]; },
