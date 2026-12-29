@@ -1,4 +1,4 @@
-import { light } from './light.mjs'; import { lock } from './lock.mjs'; import * as T from './print.mjs'; import { mesh, flat, book, felt, BOOK, ease } from './shape.mjs'; import { table, between, STOPS, index } from './table.mjs'; import { PIECES, BOX } from './works.mjs'; import { PIC, pictures } from './four.mjs'; import { read, grips } from './read.mjs';
+import { light } from './light.mjs'; import { lock } from './lock.mjs'; import * as T from './print.mjs'; import { mesh, flat, book, felt, BOOK, ease } from './shape.mjs'; import { table, between, pool, STOPS, index } from './table.mjs'; import { PIECES, BOX } from './works.mjs'; import { PIC, REST, LAP, pictures } from './four.mjs'; import { read, grips } from './read.mjs';
 const $ = (s) => document.querySelector(s), all = (s) => [...document.querySelectorAll(s)], test = location.search.includes('test'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const STORY = 'The dog ran after the cat and the cat ran up the tree and the tree was tall and the dog sat down and waited until the moon came up and the cat was still there so the dog went home and dreamt that he had caught it'.split(' ');
 const canvas = $('#sun'), sun = light(canvas), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), part = (x, a, b) => clamp((x - a) / (b - a)), mix = (a, b, t) => a + (b - a) * t;
@@ -7,7 +7,7 @@ const LH = 1.75, MG = 1.6; let W = 0, H = 0, tall = false, words, sq, S = 0, U =
 // in the first room it runs the film (S), which waits twice, in the others it goes from stop to stop, and stop n lies at place(n)
 const UNIT = .78, W0 = 30, WAIT = [[10.3, 1.35], [13.45, 1.5]], place = (n) => W0 + 1 + .95 * n, ROOMS = ['words', 'vote', 'photos', 'trust'], RANGE = [[-1.25, 19.85], ...[1, 2, 3].map((r) => [place(index(r)), place(index(r, 5))])];
 let room = -1, trip = null, V = 1;   // V: how much of the window is not covered by the bars of a phone browser
- const clock = [0, 0, 0, 0], lift = [0, 0, 0, 0], start = () => RANGE[room]?.[0] ?? 0, far = () => (room < 0 ? 0 : RANGE[room][1] - RANGE[room][0]); let over = -1;
+const clock = [...REST], lift = [0, 0, 0, 0], start = () => RANGE[room]?.[0] ?? 0, far = () => (room < 0 ? 0 : RANGE[room][1] - RANGE[room][0]); let over = -1;
 const film = (u) => { for (const [f, l] of WAIT) { if (u > f) u = Math.max(f, u - l); } return u; }, wait = (i) => clamp((U - WAIT[i][0] - (i ? WAIT[0][1] : 0)) / WAIT[i][1]);
 // the book: what it shows, how far it is open, and the pages in the air
 const B = { word: 'cat', typed: false, at: 0, open: 0, f: 0, from: 0, to: 0, run: 1, pen: 0, shown: -1 };
@@ -21,10 +21,10 @@ function layout() {
 const spot = (e) => { let x = 0, y = 0; for (let q = e; q && q.id !== 'stage'; q = q.offsetParent) { x += q.offsetLeft; y += q.offsetTop; } return [x / W, y / H, (x + e.offsetWidth) / W, (y + e.offsetHeight) / H]; }, pics = all('#home .pic'), openings = all('.ask .pic'), opening = (r) => spot(openings[r]), foot = new Map();   // foot: where the text of a step ends, below which its papers have room on a phone
 let scale = 1;
 // where the camera looks: a rectangle on the table and the part of the window it should fill
-const fit = ([x, y, w, h], [l, t, r, b], z = 0) => { const wide = Math.max(w / (r - l), h / (b - t) * W / H), high = wide * H / W; return { x: x + w / 2 + wide * (.5 - (l + r) / 2), y: y + h / 2 - high * (.5 - (t + b) / 2), w: wide, z }; };
+const fit = ([x, y, w, h], [l, t, r, b], z = 0, light = [l, t, r, b]) => { const wide = Math.max(w / (r - l), h / (b - t) * W / H), high = wide * H / W; return { x: x + w / 2 + wide * (.5 - (l + r) / 2), y: y + h / 2 - high * (.5 - (t + b) / 2), w: wide, z, pool: pool(light) }; };
 function shots() {
   const [x, y] = home(), D = BOOK, s = sheet(), L = T.lineAt(B.at), hero = tall ? fit([0, y, 68.6, 59.4], [.055, 54 / H, .945, films[1].offsetTop / H - .02]) : fit([0, y, 139.4, 28.6], [.028, .08, .972, .61]);
-  const px = L.right ? x + L.x * D.page / 21 : x - (21 - L.x) * D.page / 21, low = (i) => under(films[i]), spread = tall ? fit([L.right ? x - 1 : x - 21.6, y, 22.6, 28.6], [0, low(2)[1], 1, V - .01], 1) : fit([x - 21.8, y, 43.4, 28.6], [.365, .10, 1.0, .96], 1), line = fit([px - .5, y + .3 + 28 - L.y - .5, 5.4, .8], tall ? [.05, .3, .95, .62] : [.27, .3, .73, .62], 2);
+  const px = L.right ? x + L.x * D.page / 21 : x - (21 - L.x) * D.page / 21, low = (i) => under(films[i]), spread = tall ? fit([L.right ? x - 1 : x - 21.6, y, 22.6, 28.6], [0, low(2)[1], 1, V - .01], 1) : fit([x - 21.8, y, 43.4, 28.6], [.365, .10, 1.0, .96], 1), line = fit([px - .5, y + .3 + 28 - L.y - .5, 5.4, .8], tall ? [.05, .3, .95, .62] : [.27, .3, .73, .62], 2, [0, 0, 1, 1]);
   const all = tall ? [-125 * D.dx, -230 * D.dy, 250 * D.dx, 400 * D.dy] : [-198 * D.dx, -130 * D.dy, 400 * D.dx, 250 * D.dy], field = tall ? fit(all, low(5)) : fit(all, [.40, .11, .975, .95]);
   const last = tall ? fit([-29 * D.dx, -31 * D.dy, 60 * D.dx, 60 * D.dy], [0, low(12)[1], 1, 1]) : fit([-60 * D.dx, -44 * D.dy, 155 * D.dx, 88 * D.dy], [.40, 0, 1, 1]);
   const rows = tall ? fit([-1.1, y - 2 * D.dy + 1, 92, 6 * D.dy], [0, 0, 1, 1]) : fit([-1, y - 3 * D.dy + 1, 141, 4 * D.dy - 1], [0, .0, 1, 1]);
@@ -36,7 +36,7 @@ const above = () => { const [, y] = home(); return tall ? [10, y + 175] : [45, y
 // the first wait: two rows of the same length, on two more sheets beside the first
 const twins = () => { const s = sheet(); return tall ? [s.x, s.y - s.h * .9 - 92, s.w * .9, s.h * .9] : [s.x + s.w + 70, s.y, s.w, s.h]; }, twin = () => { const [a, b, w, h] = twins(); return tall ? fit([a, b, w * 2 + 6, h], under(films[8])) : fit([a, b, w * 2 + 5, h], [.40, .115, .975, .955]); };
 const board = () => { const [x, y] = home(); return tall ? [x + 32, y - 10] : [x + 96, y - 11]; }, bench = () => fit([...board(), ...BOX], works.region({ r: 0, c: 4 }));
-function look() { const k = shots(); let i = 0; while (i + 2 < k.length && k[i + 1][0] <= S) i++; let c = between(k[i][1], k[i + 1][1], part(S, k[i][0], k[i + 1][0])); const v = wait(0); if (v > 0 && v < 1) c = between(c, twin(), part(v, 0, .24) * (1 - part(v, .76, 1))); const q = wait(1); if (q > 0 && q < 1) c = between(c, bench(), part(q, 0, .2) * (1 - part(q, .82, 1))); const far = Math.max(75, c.w * 2.2), w = c.w * far / (far - c.z); return { x: c.x, y: c.y, w, h: w * H / W, far }; }
+function look() { const k = shots(); let i = 0; while (i + 2 < k.length && k[i + 1][0] <= S) i++; let c = between(k[i][1], k[i + 1][1], part(S, k[i][0], k[i + 1][0])); const v = wait(0); if (v > 0 && v < 1) c = between(c, twin(), part(v, 0, .24) * (1 - part(v, .76, 1))); const q = wait(1); if (q > 0 && q < 1) c = between(c, bench(), part(q, 0, .2) * (1 - part(q, .82, 1))); const far = Math.max(75, c.w * 2.2), w = c.w * far / (far - c.z); return { x: c.x, y: c.y, w, h: w * H / W, far, pool: c.pool }; }
 const onScreen = (x, y, z = 0) => { const k = cam.far / (cam.far - z); return [((x - cam.x) * k / cam.w + .5) * W, (.5 - (y - cam.y) * k / cam.h) * H]; };
 
 // small squares: where each one lands, and its place in the strip when all are pushed together
@@ -73,9 +73,19 @@ function prints() { // the two open pages, and the close view of the line
   if (B.shown === B.at) return; B.shown = B.at; const L = T.lineAt(B.at), l = L.page - (L.page % 2), k = tall ? 62 : 74; sun.ink('left', T.page(words, l, k, undefined, B.at)); sun.ink('right', T.page(words, l + 1, k, undefined, B.at));
   const w = tall ? 9 : 14, h = tall ? 17 : 10, x = clamp(L.x + 2.2 - w / 2, 0, 21 - w), y = clamp(L.y - h * (tall ? .46 : .46), 0, 28 - h), c = Math.min(canvas.width / (tall ? 6 : 11.6), 4096 / w, 4096 / h, 260); sun.ink('close', T.page(words, L.page, c, [x, y, w, h], B.at)); B.close = [x / 21, y / 28, w / 21, h / 28]; B.pens = [L.x / 21, (L.y - .07) / 28, L.w, 0]; B.side = L.right ? 1 : 0;
 }
+// On the first page the sun goes to one question at a time. Only the picture it lies on moves; the others rest where they say most, and wait
+// the four panels of the folded sheet, in parts of the window: the creases lie in the middle of what is left free between two questions
+const folds = () => { const [a, b, c, d] = doors.map(spot); return tall ? { x: [], y: [(a[3] + b[1]) / 2, (b[3] + c[1]) / 2, (c[3] + d[1]) / 2], top: a[1] } : { x: [(a[2] + b[0]) / 2], y: [(a[3] + c[1]) / 2], top: a[1] }; };
+const panels = () => { const { x, y, top } = folds(), m = .004; return tall ? [top, ...y, 1.25].slice(0, 4).map((t, i) => [-.25, t + (i ? m : 0), 1.25, i < 3 ? y[i] - m : 1.25]) : [0, 1, 2, 3].map((i) => [i % 2 ? x[0] + m : -.25, i < 2 ? top : y[0] + m, i % 2 ? 1.25 : x[0] - m, i < 2 ? y[0] - m : 1.25]); };
+let lead = 0, hold = 0; const beam = { from: [-.9, -.3, -.4, .2], to: null, t: 0 }, doors = all('#home a'), panel = (i) => panels()[i], lit = () => beam.from.map((v, i) => mix(v, beam.to[i], ease(beam.t)));
+function visitSun(dt) {
+  const go = (i) => { beam.from = beam.to ? lit() : beam.from; beam.t = 0; lead = i; hold = 0; }; if (!beam.to) { beam.to = panel(0); doors[0].classList.add('on'); } if (over >= 0 && over !== lead) go(over);
+  beam.to = panel(lead); beam.t = calm ? 1 : Math.min(1, beam.t + dt / 1.5); doors.forEach((e, i) => e.classList.toggle('on', i === lead)); if (calm) return;
+  for (let i = 0; i < 4; i++) { const next = REST[i] + LAP[i] * (Math.floor((clock[i] - REST[i]) / LAP[i] + 1e-6) + 1), rest = next - clock[i] > LAP[i] - 1e-4; if (i !== lead) { if (!rest) clock[i] = Math.min(next, clock[i] + dt * 1.2); continue; } if (beam.t < .7) continue; if (rest && hold > 0) { if ((hold += dt) > 2.4) over < 0 ? go((lead + 1) % 4) : hold = 0; continue; } clock[i] = Math.min(next, clock[i] + dt * 1.2); if (clock[i] >= next) hold = dt; }
+}
 function step(dt) {
-  time += dt; V += (Math.min(1, innerHeight / H) - V) * (test ? 1 : 1 - Math.exp(-dt * 6)); for (let i = 0; i < 4; i++) { clock[i] += dt; lift[i] += ((over === i && !trip ? 4 : 0) - lift[i]) * (1 - Math.exp(-dt * 12)); }
-  if (trip && (trip.t += dt / 1.05) >= 1) { const { back } = trip; trip = null; if (back) enter(-1); } if (room < 0 || trip) return;
+  time += dt; V += (Math.min(1, innerHeight / H) - V) * (test ? 1 : 1 - Math.exp(-dt * 6)); if (room >= 0) clock[trip?.r ?? room] += dt; for (let i = 0; i < 4; i++) { lift[i] += ((over === i && !trip ? 4 : 0) - lift[i]) * (1 - Math.exp(-dt * 12)); }
+  if (trip && (trip.t += dt / 1.05) >= 1) { const { back } = trip; trip = null; if (back) { const from = opening(room); lead = room; enter(-1); Object.assign(beam, { from: panel(lead), to: panel(lead), t: 1 }); } } if (trip) return; if (room < 0) return visitSun(dt);
   S = film(U); if (fly && (fly.t += dt / .7) >= 1) fly = null; if (room) { view = where(); works.step(dt, STOPS[view.t < .5 ? view.a : view.b], mix(...[view.a, view.b].map((n) => (STOPS[n].c < 0 ? 0 : 1)), ease(view.t))); return; }
   { const v = wait(1), L = works.live[0]; if (v > .16 && v < 1) { if (!tested) { tested = true; L.go(4); } L.step(dt); } else if (v <= 0) tested = false; }
   const want = S > .62 && S < 3.75 ? 1 : 0; B.open = clamp(B.open + Math.sign(want - B.open) * dt / (want ? .95 : .8)); if (want && B.open < .02) { B.from = 0; B.run = 0; }
@@ -104,7 +114,7 @@ function draw() {
   const m = mesh.end(), far = cam.far, halfW = cam.w / 2, halfH = cam.h / 2, F = tall ? { c0: -125, c1: 125, r0: S > 13.5 ? -28 : -170, r1: 230 } : { c0: S > 13.5 ? -60 : -198, c1: 202, r0: -120, r1: 130 };
   const gather = part(S, 15.35, 16.4), X = cam.x, Y = cam.y, pad = S < 7.95 && S > 7.1 || clear > 0 ? 9 : 1, c0 = Math.max(F.c0, gather > 0 ? col() - 104 : Math.floor((X - halfW) / D.dx) - pad), c1 = Math.min(F.c1, gather > 0 ? col() + 105 : Math.ceil((X + halfW) / D.dx) + pad), r0 = Math.max(F.r0, gather > 0 ? row() - 104 : Math.floor(-(Y + halfH) / D.dy) - pad), r1 = Math.min(F.r1, gather > 0 ? row() + 105 : Math.ceil(-(Y - halfH) / D.dy) + pad);
   const slips = S < 13.4 ? 0 : ease(part(S, 13.7, 14.9)), field = clear >= 329 || gather >= 1 ? null : { span: [c0, r0, c1 - c0, r1 - r0], fold: tall ? [3, 13] : [449, 449], come: part(S, 4.25, 6.1), lead: tall ? [3, 2] : [6, 1], stories: STORY.length, slips, clear, gather, hide: ppc > .9 && S < 14.4 || S > 15.35 ? col() : -9999, heart: [col(), row()] };
-  sun.draw({ cam: [cam.x, cam.y, 2 / cam.w, 2 / cam.h], far, ppc, mesh: m.data, runs: m.runs, heaps, top: Math.max(m.top, heaps ? 4 : 0, field ? 3.7 + (slips > 0 && slips < 1 || gather > 0 ? 3 : 0) + (S > 4.25 && S < 6.1 ? 30 : 0) : 0) + .05, time: calm ? 0 : time, leaves: 1, field,
+  sun.draw({ cam: [cam.x, cam.y, 2 / cam.w, 2 / cam.h], far, ppc, mesh: m.data, runs: m.runs, heaps, top: Math.max(m.top, heaps ? 4 : 0, field ? 3.7 + (slips > 0 && slips < 1 || gather > 0 ? 3 : 0) + (S > 4.25 && S < 6.1 ? 30 : 0) : 0) + .05, time: calm ? 0 : time, pool: cam.pool, field,
     bits: inTable && S > 8.25 ? { from: tall ? [x + 3, y - 1, 15, 3] : [x + 17, y + 3, 5, 21], fall: part(S, 8.35, 9.65), push: part(S, 10.4, 10.95), line: LH, base: [s.x + MG, s.y + s.h - MG - LH] } : null,
     set: { closeAt: B.close, closeSide: B.side, pen: B.pens, penOn: ease(B.pen), rows: [MG, MG, LH, sq.line * LH], dustOn: part(S, 9.15, 9.7), swept: part(S, 10.4, 10.7) } });
   overlay();
@@ -113,11 +123,11 @@ function draw() {
 }
 // the first page: the four pictures where the text leaves room for them. On the way into a room the camera goes to one of them, the others make way, and it stops where that room begins
 function entrance() {
-  const t = trip ? (trip.back ? 1 - trip.t : trip.t) : 0, r = trip?.r ?? -1, e = ease(t), at = pics.map(spot), k = Math.max(PIC[0] / ((at[0][2] - at[0][0]) * W), PIC[1] / ((at[0][3] - at[0][1]) * H)), dy = trip?.y ?? 0;
+  const t = trip ? (trip.back ? 1 - trip.t : trip.t) : 0, r = trip?.r ?? -1, e = ease(t), at = pics.map(spot), f = folds(), k = Math.max(PIC[0] / ((at[0][2] - at[0][0]) * W), PIC[1] / ((at[0][3] - at[0][1]) * H)), dy = trip?.y ?? 0;
   const mid = at.map(([l, t, r, b]) => [((l + r) / 2 - .5) * W * k, (.5 - (t + b) / 2) * H * k]), o = mid.map(([x, y], i) => (r < 0 || i === r ? [x, y] : [x + (x - mid[r][0]) * e * 2.2, y + (y - mid[r][1]) * e * 2.2]));
-  const a = { x: 0, y: -dy * k, w: W * k, z: 0 }, c = r < 0 ? a : between(a, works.fit([mid[r][0] - PIC[0] / 2, mid[r][1] - PIC[1] / 2, ...PIC], opening(r)), t), h = c.w * H / W; mesh.start(); mesh.ground(c.x - c.w, c.y - h, c.w * 2, h * 2);
+  const light = beam.to ? lit() : beam.from, a = { x: 0, y: -dy * k, w: W * k, z: 0, pool: light.map((v, i) => (i % 2 ? v - dy / H : v)) }, c = r < 0 ? a : between(a, works.fit([mid[r][0] - PIC[0] / 2, mid[r][1] - PIC[1] / 2, ...PIC], opening(r)), t), h = c.w * H / W; mesh.start(); mesh.ground(c.x - c.w, c.y - h, c.w * 2, h * 2);
   o.forEach(([x, y], i) => { const from = mesh.count(); pictures.draw(i, x - PIC[0] / 2, y - PIC[1] / 2, clock[i], calm); if (lift[i] > .01) mesh.lift(from, lift[i]); }); const m = mesh.end();
-  sun.draw({ cam: [c.x, c.y, 2 / c.w, 2 / h], far: Math.max(75, c.w * 2.2), ppc: canvas.width / c.w, mesh: m.data, runs: m.runs, top: m.top + .05, time: calm ? 0 : time, leaves: 1 });
+  sun.draw({ cam: [c.x, c.y, 2 / c.w, 2 / h], far: Math.max(75, c.w * 2.2), ppc: canvas.width / c.w, mesh: m.data, runs: m.runs, top: m.top + .05, time: calm ? 0 : time, pool: c.pool, set: { foldOn: 1 - part(t, .1, .6), fold: [...(f.x.length ? f.x : [99]).map((v) => (v - .5) * W * k), ...[0, 1, 2].map((i) => (.5 - (f.y[i] ?? 99)) * H * k)] } });
   put($('#home'), 1 - part(t, 0, .2)); overlay();
 }
 const ruled = () => { document.body.classList.toggle('home', room < 0); document.body.classList.toggle('room', room >= 0); };

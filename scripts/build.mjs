@@ -16,7 +16,7 @@ fs.writeFileSync(new URL('../index.html', import.meta.url), `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${title}</title><meta name="description" content="${about}"><link rel="canonical" href="${home}"><meta name="theme-color" content="#60a6ee"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="${v('page.css')}">
+<title>${title}</title><meta name="description" content="${about}"><link rel="canonical" href="${home}"><meta name="theme-color" content="#326bb3"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="${v('page.css')}">
 <script type="importmap">${JSON.stringify({ imports: Object.fromEntries(modules.map((f) => [`./${f}`, `./${v(f)}`])) })}</script>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Navish Kumar"><meta property="og:title" content="${title}"><meta property="og:description" content="${about}"><meta property="og:url" content="${home}"><meta property="og:image" content="${home}assets/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Four questions on a blue table, each beside a small picture made of paper and photos"><meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${JSON.stringify(person)}</script>
@@ -28,7 +28,7 @@ ${['page', 'light', 'print', 'table', 'works', 'four', 'kit'].map((n) => `<link 
 <main id="track">
   <div id="stage"><canvas id="sun" aria-hidden="true"></canvas>
     <div id="home"><h1>PhD student in machine learning, University of Basel. I work on four questions.</h1>
-${questions.map(([id, q]) => `      <a href="#${id}"><span class="pic"></span><span class="q"><b>${q}</b><i>Open</i></span></a>`).join('\n')}
+${questions.map(([id, q, , , about]) => `      <a href="#${id}"><span class="pic"></span><span class="q"><b>${q}</b><span>${about}</span><i>Open</i></span></a>`).join('\n')}
     </div>
     <form id="gap" autocomplete="off"><label for="word" class="hide">The dog ran after the</label><input id="word" type="text" maxlength="14" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"><i></i></form>
 ${says.join('\n')}
