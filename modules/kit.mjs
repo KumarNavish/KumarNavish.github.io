@@ -1,7 +1,7 @@
 // What all works are made of: printed cards, plain papers, photos, punched dots, and the board on which an equation meets its measurements.
 import { flat, shape, mesh, ease } from './shape.mjs'; import CARDS, { card, FIELD as BOARD } from './prints.mjs'; import { cover } from './print.mjs';
 export { ease }; export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), part = (x, a, b) => clamp((x - a) / (b - a)), mix = (a, b, t) => a + (b - a) * t, rnd = (n) => { const x = Math.sin(n * 91.7 + 3.1) * 43758.5; return x - Math.floor(x); };
-export const YELLOW = [1, .812, .12], RED = [.886, .322, .184], CREAM = [.992, .985, .945], WHITE = [.985, .985, .975], INK = [.105, .095, .09], PINK = [.975, .80, .72], RULE = [.56, .71, .9];
+export const YELLOW = [1.0, .851, .369], RED = [.914, .439, .353], CREAM = [.992, .985, .945], WHITE = [.985, .985, .975], INK = [.105, .095, .09], PINK = [.984, .839, .784], RULE = [.56, .71, .9];
 const sizes = {}, made = {}; let sun, X = 0, Y = 0;
 export const kit = { sun(s) { sun = s; }, at(x, y) { X = x; Y = y; }, made, get x() { return X; }, get y() { return Y; } };
 const tint = (c) => { const x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height), p = d.data; for (let i = 0; i < p.length; i += 4) { const k = p[i] / 255 * .95, s = (i / 4 % c.width) / c.width * 21.4, e = Math.max(0, 1 - Math.abs(s - .5) / .06) * .12 + (s < .5 ? .05 : 0); for (let j = 0; j < 3; j++) p[i + j] = 255 * mix([1, .812, .12][j] * (1 - e), INK[j], k); p[i + 3] = 255; } x.putImageData(d, 0, 0); return c; };

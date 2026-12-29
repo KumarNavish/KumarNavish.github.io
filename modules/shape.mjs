@@ -43,6 +43,6 @@ export function book({ x, y, z, o, f, flights = [], loose, word }) {
 }
 // a felt pen lying at x, y, its tip there, pointing to the left
 export function felt(x, y, z, turn) {
-  const c = Math.cos(turn), s = Math.sin(turn), prof = [[0, .05], [.25, .24], [.8, .24], [.8, .5], [2.2, .66], [2.3, .74], [2.35, .78], [10.6, .78], [10.9, .7], [11, .62]], col = [[1, .9, .1], [1, .9, .1], [.1, .1, .11], [.1, .1, .11], [.1, .1, .11], [1, .86, .13], [1, .86, .13], [1, .86, .13], [1, .86, .13]];
+  const c = Math.cos(turn), s = Math.sin(turn), prof = [[0, .05], [.25, .24], [.8, .24], [.8, .5], [2.2, .66], [2.3, .74], [2.35, .78], [10.6, .78], [10.9, .7], [11, .62]], col = [[1, .85, .36], [1, .85, .36], [.1, .1, .11], [.1, .1, .11], [.1, .1, .11], [1, .83, .34], [1, .83, .34], [1, .83, .34], [1, .83, .34]];
   for (let i = 0; i + 1 < prof.length; i++) for (let j = 0; j < 14; j++) { const q = (P, t) => { const a = t / 14 * Math.PI, X = P[0], Y = Math.cos(a) * P[1], Z = Math.sin(a) * P[1] + .78; return [x + X * c - Y * s, y + X * s + Y * c, z + Z, -Math.cos(a) * s, Math.cos(a) * c, Math.sin(a)]; }, a = q(prof[i], j), b = q(prof[i + 1], j), d = q(prof[i], j + 1), e = q(prof[i + 1], j + 1); for (const p of [a, b, d, d, b, e]) v(...p, 0, 0, 7, ...col[i]); }
 }

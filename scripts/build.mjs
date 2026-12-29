@@ -28,7 +28,7 @@ ${['page', 'light', 'print', 'table', 'works', 'four', 'kit'].map((n) => `<link 
 <main id="track">
   <div id="stage"><canvas id="sun" aria-hidden="true"></canvas>
     <div id="home"><h1>PhD student in machine learning, University of Basel. I work on four questions.</h1>
-${questions.map(([id, q]) => `      <a href="#${id}"><span class="pic"></span><span class="q"><b>${q}</b><i>Open</i></span></a>`).join('\n')}
+${questions.map(([id, q, , , about]) => `      <a href="#${id}"><span class="pic"></span><span class="q"><b>${q}</b><span>${about}</span><i>Open</i></span></a>`).join('\n')}
     </div>
     <form id="gap" autocomplete="off"><label for="word" class="hide">The dog ran after the</label><input id="word" type="text" maxlength="14" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"><i></i></form>
 ${says.join('\n')}
