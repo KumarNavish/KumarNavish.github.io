@@ -1,20 +1,20 @@
 # Navish Kumar
 
-The source of [kumarnavish.github.io](https://kumarnavish.github.io/): current work, published papers, background.
+The source of [kumarnavish.github.io](https://kumarnavish.github.io/): four current works on one table, the published papers, background and contact.
 
-- `modules/content.mjs` holds the words. `npm run build` writes them into `index.html`, which is committed, so everything on the home page can be read without JavaScript.
-- `modules/app.mjs` follows the address (`#memory`: the model, `#memory/1` and further numbers: the parts of its film, the same for every work; older addresses are led on by `modules/address.mjs`) and fetches a project's module and data when they are first wanted.
-- One module for each work (`modules/<id>.mjs`): it fetches the data and pictures and starts the work's film. `film-page.mjs` puts a film on its page and `film.mjs` plays it. One film is made of pictures: `reel.mjs` plays the video of `data/majority/`, stops it at marks for the words, and needs no WebGL. All others play on the table of `town.mjs`, and `town-film.mjs` says how to write one: `birds-film.mjs` (with `town-birds.mjs`, the blocks with a photo on top), `town-pizza.mjs`, `town-words.mjs`, `town-rain-film.mjs` and `town-city-film.mjs` (which extend their models `town-rain.mjs` and `town-city.mjs`), and `town-clocks.mjs`, `town-guests.mjs` and `town-beam.mjs`, whose thing is in the visitor's hand before, in and after the film (`town-tale.mjs`). `stage.mjs` is an older room for cards (`README-stage.md`). `home.mjs` moves the photograph at the top of the home page: a table with the four current works on it. `scripts/desk.mjs` lays that table from the films' own things and `scripts/desk-shot.mjs` takes its pictures and short films into `data/home/`; `pieces.mjs` says where on it each work lies.
-- `rooms.mjs` plays the moving pictures beside the questions and leads from them into the films and back. `scripts/loops.mjs` cuts them from the films into `data/loops/` (that of `majority` is a piece of its video); run it again when a film has changed.
-- `maths.mjs`, `gap.mjs` and `published-maths.mjs`: the mathematics, without anything of the page.
-- `data/` holds what the films show, with the credits of all photos. `memory.mjs` says how the birds are packed. `tests/data/` holds what the pages are checked against, packed with gzip: the full scores of one sentence.
+Every work is one set of papers that rearranges itself in six steps: Known, Found, Why, Predicted, Tested, Now. The first is told while the page is scrolled, the others by going from sheet to sheet.
+
+- `scripts/words.mjs` holds the words. `npm run build` writes them into `index.html`, which is committed, so everything can be read without JavaScript.
+- `modules/page.mjs` runs the page: the scroll, the first work, the camera. `table.mjs` says where the sheets lie and how the camera moves between them.
+- `gaps.mjs`, `vote.mjs`, `stored.mjs` and `trust.mjs` are the four works. Each says where its papers lie in every step, what the equation beside them reads off, and which sliders and grips there are. `flock.mjs` moves the papers with springs, `life.mjs` is the clock of a step, `read.mjs` writes the equations and sliders.
+- `light.mjs` draws everything as paper in sunlight (WebGL 2): heights first, then every point looks for the sun. `shape.mjs`, `kit.mjs`, `print.mjs` and `prints.mjs` make books, sheets and what is printed on them. Without WebGL 2 the page is text.
+- `lock.mjs` keeps the e-mail address. It is encrypted; the key comes from the photos a visitor touches, and which ones is not written down in this repository.
+- `data/` holds the words and chances of one sentence, the points of the tests and the photos.
 
 ```bash
-npm test        # the mathematics, the data, the page
+npm test        # the numbers of the page, its files, the lock
 npm run build   # writes index.html
 npm run serve   # http://127.0.0.1:8765
 ```
 
-Every film ends in "Your turn". What is measured, read off or only an example in a picture stands in the card "About this work" on its page (`measured` in `content.mjs`). On a slow computer the pictures get coarser by themselves (`Pace` in `stage.mjs`); without WebGL each chapter is a picture and a sentence.
-
-There are no dependencies. Sources and licences of data and fonts: [CREDITS.md](CREDITS.md).
+There are no dependencies. Sources and licences: [CREDITS.md](CREDITS.md).
